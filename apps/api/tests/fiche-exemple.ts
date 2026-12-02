@@ -93,7 +93,7 @@ export function ficheExemple(o: Partial<DonneesDeLaFiche> = {}): DonneesDeLaFich
       competences: {
         connaissances: 'A',
         qualite: 'A',
-        organisation: 'B',
+        organisation: 'C',
         initiative: 'B',
         engagement: 'A',
         equipe: 'B',
@@ -103,21 +103,6 @@ export function ficheExemple(o: Partial<DonneesDeLaFiche> = {}): DonneesDeLaFich
         resolution: 'B',
         management: null,
       },
-      pointsForts:
-        '- Rigueur et qualité des analyses\n- Grande fiabilité dans les délais\n- Bonne communication avec les partenaires',
-      axesDeDeveloppement: '- Prise de parole en réunion\n- Délégation des tâches de collecte',
-      plan: [
-        {
-          action: 'Formation à la prise de parole en public',
-          delai: 'Mars 2027',
-          suivi: 'Bilan avec le N+1 au retour de formation',
-        },
-        {
-          action: 'Mentorat dans l’équipe de gestion de projets',
-          delai: 'Toute l’année 2027',
-          suivi: 'Point mensuel',
-        },
-      ],
       formations: [
         {
           intitule: 'Prise de parole en public',

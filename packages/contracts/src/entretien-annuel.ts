@@ -240,6 +240,31 @@ export const COMPETENCES: readonly Competence[] = [
 export const competencesDe = (personnel: PersonnelDeLaFiche): readonly Competence[] =>
   COMPETENCES.filter((c) => !c.cadres || personnel === 'cadre');
 
+/** Les points forts et les points faibles du bilan global. */
+export interface PointsDuBilan {
+  forts: string[];
+  faibles: string[];
+}
+
+/**
+ * Le bilan global se lit dans la grille des compétences (ADR-0292) : une
+ * compétence notée A donne un point fort, une compétence notée C ou D un
+ * point faible, avec la phrase de son niveau, dans l'ordre de la grille. Le
+ * niveau B n'en donne pas.
+ */
+export function pointsDuBilan(
+  competences: Partial<Record<CleDeCompetence, Niveau | null>>,
+  personnel: PersonnelDeLaFiche,
+): PointsDuBilan {
+  const points: PointsDuBilan = { forts: [], faibles: [] };
+  for (const c of competencesDe(personnel)) {
+    const niveau = competences[c.cle];
+    if (niveau === 'A') points.forts.push(c.niveaux.A);
+    else if (niveau === 'C' || niveau === 'D') points.faibles.push(c.niveaux[niveau]);
+  }
+  return points;
+}
+
 export const PERSONNELS_DE_LA_FICHE = ['cadre', 'non_cadre'] as const;
 export type PersonnelDeLaFiche = (typeof PERSONNELS_DE_LA_FICHE)[number];
 
@@ -332,15 +357,13 @@ export const LONGUEURS_DE_LA_FICHE = {
   indicateurs: 600,
   /** Une réponse ou un commentaire. */
   texte: 2000,
-  /** Une cellule d'un tableau : une action, une formation. */
+  /** Une cellule d'un tableau : une formation, sa justification. */
   ligne: 300,
-  delai: 80,
 } as const;
 
 /** Au plus, dans les tableaux de la fiche. */
 export const MAXIMUMS_DE_LA_FICHE = {
   objectifs: 12,
-  actions: 8,
   objectifsAVenir: 10,
   formations: 6,
 } as const;
@@ -427,13 +450,6 @@ export const pucesDe = (texte: string): string[] =>
     .map((l) => l.replace(/^\s*[-•*–]\s+/, '').trim())
     .filter(Boolean);
 
-export const actionSchema = z.object({
-  action: ligne,
-  delai: z.string().max(LONGUEURS_DE_LA_FICHE.delai),
-  suivi: ligne,
-});
-export type ActionDuPlan = z.infer<typeof actionSchema>;
-
 export const objectifAVenirSchema = z.object({
   objectif: z.string().max(LONGUEURS_DE_LA_FICHE.intitule),
   indicateur: z.string().max(LONGUEURS_DE_LA_FICHE.indicateurs),
@@ -483,13 +499,16 @@ export const formationSouhaiteeSchema = z.object({
 });
 export type FormationSouhaitee = z.infer<typeof formationSouhaiteeSchema>;
 
-/** L'évaluation du N+1 : ce que l'agent lit aussi. */
+/**
+ * L'évaluation du N+1 : ce que l'agent lit aussi. Les points forts et les
+ * points faibles du bilan global ne s'écrivent pas : ils se lisent dans la
+ * grille des compétences (`pointsDuBilan`, ADR-0292). Une évaluation écrite
+ * avant garde en base ses points forts, ses axes de développement et son
+ * plan d'action : la lecture les laisse de côté.
+ */
 export const evaluationDuN1Schema = z.object({
   objectifs: z.record(z.uuid(), appreciationDuN1Schema),
   competences: z.partialRecord(z.enum(CLES_DE_COMPETENCE), niveauSchema.nullable()),
-  pointsForts: texte,
-  axesDeDeveloppement: texte,
-  plan: z.array(actionSchema).max(MAXIMUMS_DE_LA_FICHE.actions),
   formations: z.array(formationSouhaiteeSchema).max(MAXIMUMS_DE_LA_FICHE.formations),
   /** Le N+1 confirme avoir reçu l'agent en entretien (ADR-0265). */
   entretienConfirme: z.boolean().default(false),
@@ -607,12 +626,12 @@ export function autoEvaluationTransmise(auto: AutoEvaluation): AutoEvaluation {
  * Ce qui manque à l'évaluation du N+1 pour partir à l'agent (ADR-0216), dans
  * l'ordre de la fiche : la note de chaque objectif (ADR-0275), la
  * justification d'une moyenne arrondie à 2 (ADR-0276), chaque compétence
- * (le management, pour le personnel cadre, seulement s'il y a lieu), les
- * points forts et les axes de développement, la synthèse
- * générale de la partie réservée, puis l'entretien : sa confirmation et sa
- * date (ADR-0265). Avec `entretien`, la date doit tomber entre la
- * transmission de l'auto-évaluation (`du`) et le jour même (`au`). Le plan
- * d'action, les formations et les observations se remplissent s'il y a lieu.
+ * (le management, pour le personnel cadre, seulement s'il y a lieu), la
+ * synthèse générale de la partie réservée, puis l'entretien : sa
+ * confirmation et sa date (ADR-0265). Avec `entretien`, la date doit tomber
+ * entre la transmission de l'auto-évaluation (`du`) et le jour même (`au`).
+ * Les points forts et les points faibles suivent la grille (ADR-0292) ; les
+ * formations et les observations se remplissent s'il y a lieu.
  */
 export function ceQuiManqueALEvaluationDuN1(
   evaluation: EvaluationDuN1,
@@ -636,8 +655,6 @@ export function ceQuiManqueALEvaluationDuN1(
       manque.push(`la compétence « ${c.intitule} »`);
     }
   }
-  if (!evaluation.pointsForts.trim()) manque.push('les points forts');
-  if (!evaluation.axesDeDeveloppement.trim()) manque.push('les axes de développement');
   for (const c of SYNTHESE_GENERALE) {
     if (!reservee[c.cle]) manque.push(`la ${c.intitule.toLocaleLowerCase('fr')}`);
   }
@@ -657,13 +674,12 @@ export function ceQuiManqueALEvaluationDuN1(
 const ecrite = (...cases: (string | null)[]) => cases.some((c) => c !== null && c.trim() !== '');
 
 /**
- * Les tableaux de l'évaluation du N+1 sans leurs lignes restées vides : une
- * ligne ajoutée puis laissée blanche ne part pas avec l'évaluation transmise.
+ * Le tableau des formations sans ses lignes restées vides : une ligne
+ * ajoutée puis laissée blanche ne part pas avec l'évaluation transmise.
  */
 export function sansLignesVides(e: EvaluationDuN1): EvaluationDuN1 {
   return {
     ...e,
-    plan: e.plan.filter((a) => ecrite(a.action, a.delai, a.suivi)),
     formations: e.formations.filter((f) => ecrite(f.intitule, f.justification)),
   };
 }
@@ -685,9 +701,6 @@ export const autoEvaluationVide = (): AutoEvaluation => ({
 export const evaluationDuN1Vide = (): EvaluationDuN1 => ({
   objectifs: {},
   competences: {},
-  pointsForts: '',
-  axesDeDeveloppement: '',
-  plan: [],
   formations: [],
   entretienConfirme: false,
   dateDeLEntretien: null,

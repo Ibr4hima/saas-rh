@@ -429,6 +429,7 @@ export function Reponse({
   large = false,
   enPuces = false,
   choix,
+  vide = 'Non renseigné',
 }: {
   question: string;
   texte: string;
@@ -437,6 +438,8 @@ export function Reponse({
   enPuces?: boolean;
   /** Le oui ou le non d'une question à choix ; `null` : aucun choix, comme sur une fiche d'avant. */
   choix?: boolean | null;
+  /** Sans réponse : « Non renseigné » ; « Néant » pour une liste que la fiche remplit (ADR-0292). */
+  vide?: string;
 }) {
   const puces = pucesDe(texte);
   let reponse: ReactNode;
@@ -454,7 +457,7 @@ export function Reponse({
   } else if (texte.trim()) {
     reponse = <p className={cn(TEXTE_LU, 'whitespace-pre-line')}>{texte.trim()}</p>;
   } else {
-    reponse = <p className="text-[13px] text-ink-muted/70">Non renseigné</p>;
+    reponse = <p className="text-[13px] text-ink-muted/70">{vide}</p>;
   }
   return (
     <div className={cn(large && 'lg:col-span-2')}>

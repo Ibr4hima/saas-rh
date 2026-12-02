@@ -8,9 +8,9 @@ import {
   MAXIMUMS_DE_LA_FICHE,
   NIVEAUX,
   NIVEAUX_DE_COMPETENCE,
+  pointsDuBilan,
   sansLignesVides,
   SYNTHESE_GENERALE,
-  type ActionDuPlan,
   type AppreciationDuN1,
   type AutoEvaluation,
   type EcritureDeLEvaluation,
@@ -22,7 +22,7 @@ import {
   type PersonneDeLaCampagne,
   type PersonnelDeLaFiche,
 } from '@teranga/contracts';
-import { Card, Checkbox, cn, DateInput, Field, Input } from '@teranga/ui';
+import { Card, Checkbox, cn, DateInput, Field } from '@teranga/ui';
 import { BoutonAjouter } from '../bouton-ajouter';
 import { ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from '../grille-evaluation';
 import { Icon } from '../icons';
@@ -36,7 +36,6 @@ import {
   PAR_L_AGENT,
   PAR_LE_N1,
   Question,
-  QuestionEnPuces,
   RecapitulatifEnLecture,
   Reponse,
   SouhaitsEnLecture,
@@ -49,9 +48,10 @@ import { ChoixDeLaNote, NoteDonnee, ReleveDesNotes } from './notes';
    entière, dans son ordre, les parties de l'agent en lecture, celles du N+1
    à remplir. Pour chaque objectif, l'auto-évaluation de l'agent et
    l'appréciation du N+1 côte à côte sur un grand écran. Puis les
-   compétences, la synthèse et le plan d'action, les besoins de formation
-   (ADR-0272), les préoccupations et les souhaits de l'agent, et la partie
-   réservée à la hiérarchie. Les intitulés sont ceux de la fiche de la DCH.
+   compétences, la synthèse que la grille remplit (ADR-0292), les besoins
+   en formation (ADR-0272), les préoccupations et les souhaits de l'agent,
+   et la partie réservée à la hiérarchie. Les intitulés sont ceux de la
+   fiche de la DCH.
    Transmise, la même fiche se lit.
    ──────────────────────────────────────────────────────────────── */
 
@@ -63,9 +63,9 @@ const appreciationVide = (): AppreciationDuN1 => ({ note: null, commentaire: '' 
 /**
  * La fiche du N+1. Obligatoires, et marqués d'un astérisque : la note de
  * chaque objectif, de 1 à 4 (ADR-0276), la justification d'une moyenne
- * arrondie à 2, chaque compétence (sauf le management, s'il y a lieu), les
- * points forts, les axes de développement, puis la compréhension et la
- * tenue du poste. Sans `onChange`, la fiche se lit ; sans `reservee`, c'est
+ * arrondie à 2, chaque compétence (sauf le management, s'il y a lieu), puis
+ * la compréhension et la tenue du poste. Sans `onChange`, la fiche se lit ;
+ * sans `reservee`, c'est
  * celle de l'agent, qui s'arrête avant la partie réservée (ADR-0217). Les
  * commentaires du N+2, en lecture ou à écrire, ferment la partie réservée
  * (ADR-0218).
@@ -117,7 +117,7 @@ export function FicheDuN1({
         onChange={changer}
       />
       <Competences personnel={personnel} evaluation={evaluation} onChange={changer} />
-      <Synthese evaluation={evaluation} onChange={changer} />
+      <Synthese personnel={personnel} evaluation={evaluation} />
       <Formations evaluation={evaluation} onChange={changer} />
       <SouhaitsEnLecture auto={auto} qui={PAR_L_AGENT} />
       {reservee ? (
@@ -439,91 +439,41 @@ function Competences({
 
 // ──────────────────────────────────────────────── 4. la synthèse
 
+/**
+ * Le bilan global, que la grille des compétences remplit (ADR-0292) : les
+ * compétences notées A en points forts, celles notées C ou D en points
+ * faibles, en puces. Il suit chaque niveau choisi, pendant la saisie comme
+ * en lecture.
+ */
 function Synthese({
+  personnel,
   evaluation: e,
-  onChange,
 }: {
+  personnel: PersonnelDeLaFiche;
   evaluation: EvaluationDuN1;
-  onChange?: MiseAJour;
 }) {
-  const bilan = [
-    { cle: 'pointsForts', question: 'Points forts' },
-    { cle: 'axesDeDeveloppement', question: 'Axes de développement' },
-  ] as const;
+  const points = pointsDuBilan(e.competences, personnel);
   return (
     <CarteDeLaFiche titre="Synthèse de l’évaluation et axes d’amélioration" qui={PAR_LE_N1}>
       <SousPartie titre="Bilan global">
         <DeuxParDeux className="pt-4">
-          {/* En puces, une par ligne, comme les réponses en puces de
-              l'auto-évaluation (ADR-0251). */}
-          {bilan.map((q) =>
-            onChange ? (
-              <QuestionEnPuces
-                key={q.cle}
-                question={q.question}
-                requise
-                valeur={e[q.cle]}
-                onChange={(v) => onChange((x) => ({ ...x, [q.cle]: v }))}
-              />
-            ) : (
-              <Reponse key={q.cle} question={q.question} texte={e[q.cle]} enPuces />
-            ),
-          )}
+          <Reponse question="Points forts" texte={points.forts.join('\n')} enPuces vide="Néant" />
+          <Reponse
+            question="Points faibles"
+            texte={points.faibles.join('\n')}
+            enPuces
+            vide="Néant"
+          />
         </DeuxParDeux>
-      </SousPartie>
-      <SousPartie
-        titre="Plan d’action pour développer les compétences"
-        chapeau="Les actions concrètes à mettre en place pour développer les compétences à améliorer."
-      >
-        <Tableau<ActionDuPlan>
-          nom="Action"
-          leNom="l’action"
-          colonnes={[
-            'Action ou moyen (coaching, mentorat, délégation…)',
-            'Délai',
-            'Suivi ou justification',
-          ]}
-          gabarit="@[46rem]:grid-cols-[1.75rem_minmax(0,2.3fr)_minmax(0,1.05fr)_minmax(0,2.1fr)_1.75rem]"
-          lignes={e.plan}
-          max={MAXIMUMS_DE_LA_FICHE.actions}
-          ajouter="Ajouter une action"
-          vide={() => ({ action: '', delai: '', suivi: '' })}
-          lecture={(a) => [a.action, a.delai, a.suivi]}
-          saisie={(a, changer, attrs) => [
-            <CelluleDeTexte
-              key="action"
-              {...attrs(0)}
-              max={LONGUEURS_DE_LA_FICHE.ligne}
-              valeur={a.action}
-              onChange={(action) => changer({ action })}
-            />,
-            <Input
-              key="delai"
-              {...attrs(1)}
-              maxLength={LONGUEURS_DE_LA_FICHE.delai}
-              value={a.delai}
-              onChange={(ev) => changer({ delai: ev.target.value })}
-              className="text-[12.5px]"
-            />,
-            <CelluleDeTexte
-              key="suivi"
-              {...attrs(2)}
-              max={LONGUEURS_DE_LA_FICHE.ligne}
-              valeur={a.suivi}
-              onChange={(suivi) => changer({ suivi })}
-            />,
-          ]}
-          onChange={onChange ? (plan) => onChange((x) => ({ ...x, plan })) : undefined}
-        />
       </SousPartie>
     </CarteDeLaFiche>
   );
 }
 
-// ──────────────────────────────────────────────── 5. les besoins de formation
+// ──────────────────────────────────────────────── 5. les besoins en formation
 
 /**
- * Les besoins et projets de formation, que remplit le N+1 (ADR-0272). Les
+ * Les besoins en formation, que remplit le N+1 (ADR-0272, ADR-0292). Les
  * objectifs de l'année suivante ne se fixent plus pendant l'évaluation.
  */
 function Formations({
@@ -535,7 +485,7 @@ function Formations({
 }) {
   return (
     <CarteDeLaFiche
-      titre="Besoins et projets de formation"
+      titre="Besoins en formation"
       chapeau="Les formations que le N+1 juge nécessaires."
       qui={PAR_LE_N1}
     >
@@ -602,9 +552,8 @@ export function CelluleDeTexte({
 }
 
 /**
- * Un tableau de la fiche à remplir, ligne par ligne : le plan d'action, les
- * formations, et les objectifs de l'année que fixe le N+1 (ADR-0274). Sur
- * une zone large, une ligne par entrée sous les titres des colonnes, comme
+ * Un tableau de la fiche à remplir, ligne par ligne : les formations, et
+ * les objectifs de l'année que fixe le N+1 (ADR-0274). Sur une zone large, une ligne par entrée sous les titres des colonnes, comme
  * sur la fiche ; sur une zone étroite, chaque entrée s'empile, chaque case
  * sous son titre. Sans `onChange`, le tableau se lit ; vide, il dit
  * « Néant », comme le PDF. Avec un minimum, il montre d'emblée autant de

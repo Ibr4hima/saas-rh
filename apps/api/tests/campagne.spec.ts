@@ -572,8 +572,10 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     expect(erreur).toMatchObject({ status: 422, code: 'campagne.evaluation_incomplete' });
     expect(erreur?.detail).toContain('la note de l’objectif 2');
     expect(erreur?.detail).toContain('la compétence « Qualité du travail »');
-    expect(erreur?.detail).toContain('les points forts');
     expect(erreur?.detail).toContain('la tenue du poste');
+    // Les points forts et les points faibles suivent la grille : rien à écrire (ADR-0292).
+    expect(erreur?.detail).not.toContain('points');
+    expect(erreur?.detail).not.toContain('axes');
     // L'évaluation ne fixe plus les objectifs de l'année à venir (ADR-0272).
     expect(erreur?.detail).not.toContain('année à venir');
     expect(erreur?.detail).not.toContain('Management');
@@ -582,7 +584,7 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
   it('« Valider » montre la fiche en PDF, telle que l’évaluation la remplit, sans l’enregistrer (ADR-0260)', async () => {
     const v = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
     const ecriture: EcritureDeLEvaluation = {
-      evaluation: { ...v.evaluation, pointsForts: 'Rigueur.' },
+      evaluation: { ...v.evaluation, competences: { ...v.evaluation.competences, qualite: 'A' } },
       reservee: v.reservee,
     };
     const { filename, pdf } = await campagne.apercuDeLEvaluation(
@@ -594,7 +596,7 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     expect(filename).toBe(`fiche-entretien-${ANNEE}-CAMP-IBOU-complete.pdf`);
     // Rien ne s'enregistre : le brouillon reste celui d'avant.
     const apres = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
-    expect(apres.evaluation.pointsForts).toBe(v.evaluation.pointsForts);
+    expect(apres.evaluation.competences).toEqual(v.evaluation.competences);
     expect(apres.etatDeLEvaluation).toBe('en_cours');
     // Hors de son équipe, l'agent est introuvable ; sans auto-évaluation transmise, pas de fiche.
     await expect(
@@ -614,8 +616,6 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
           v.objectifs.map((o) => [o.id, { note: 3 as const, commentaire: '' }]),
         ),
         competences: competencesB('non_cadre'),
-        pointsForts: 'Rigueur.',
-        axesDeDeveloppement: 'Déléguer.',
         ...entretien,
       },
       reservee: { comprehension: 'B', tenue: 'A', observations: '' },
@@ -666,8 +666,6 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     const complete = {
       ...evaluationDuN1Vide(),
       competences: competencesB('non_cadre'),
-      pointsForts: 'Rigueur.',
-      axesDeDeveloppement: 'Déléguer.',
       entretienConfirme: true,
       dateDeLEntretien: AUJOURD_HUI,
     };
@@ -688,7 +686,7 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
         reservee: v.reservee,
       });
       const textes = espion.mock.calls.map((appel) => String(appel[0])).join('\n');
-      expect(textes).toContain('BESOINS ET PROJETS DE FORMATION');
+      expect(textes).toContain('BESOINS EN FORMATION');
       expect(textes).not.toContain('OBJECTIFS ET PERSPECTIVES');
       expect(textes).not.toContain(String(ANNEE + 1));
     } finally {
@@ -729,12 +727,10 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
           v.objectifs.map((o) => [o.id, { note: 3 as const, commentaire: '' }]),
         ),
         competences: competencesB('non_cadre'),
-        pointsForts: 'Rigueur et disponibilité.',
-        axesDeDeveloppement: 'Déléguer davantage.',
         // Une ligne ajoutée puis laissée vide ne part pas.
-        plan: [
-          { action: 'Tutorat par un pair', delai: '3 mois', suivi: '' },
-          { action: ' ', delai: '', suivi: '' },
+        formations: [
+          { intitule: 'Conduite de projet', justification: 'Piloter les études.' },
+          { intitule: ' ', justification: '' },
         ],
         // L'entretien, confirmé le jour même de l'auto-évaluation (ADR-0265).
         entretienConfirme: true,
@@ -782,8 +778,8 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
       false,
       AUJOURD_HUI,
     ]);
-    expect(t.evaluation.plan).toEqual([
-      { action: 'Tutorat par un pair', delai: '3 mois', suivi: '' },
+    expect(t.evaluation.formations).toEqual([
+      { intitule: 'Conduite de projet', justification: 'Piloter les études.' },
     ]);
     const { equipe } = await campagne.accueil(session('awa'));
     expect(equipe.find((a) => a.employeeId === agents.ibou)?.evaluation).toBe('transmise');
@@ -802,8 +798,6 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
       evaluation: {
         ...evaluationDuN1Vide(),
         competences: competencesB('cadre'),
-        pointsForts: 'Autonomie.',
-        axesDeDeveloppement: 'Prise de parole.',
         entretienConfirme: true,
         dateDeLEntretien: AUJOURD_HUI,
       },
@@ -850,7 +844,9 @@ describe('la validation par l’agent (ADR-0217)', () => {
     const v = await campagne.monEvaluation(session('ibou'));
     expect([v.etat, v.transmiseLe, v.validable]).toEqual(['a_valider', AUJOURD_HUI, true]);
     expect(v.personnel).toBe('non_cadre');
-    expect(v.evaluation?.pointsForts).toBe('Rigueur et disponibilité.');
+    expect(v.evaluation?.formations).toEqual([
+      { intitule: 'Conduite de projet', justification: 'Piloter les études.' },
+    ]);
     expect(v.evaluateur).toMatchObject({ prenom: 'Awa', nom: 'Diop' });
     expect(JSON.stringify(v)).not.toContain('comprehension');
     expect((await campagne.accueil(session('ibou'))).monEvaluation).toEqual({
@@ -893,7 +889,9 @@ describe('la validation par l’agent (ADR-0217)', () => {
   it('validée, elle ne change plus : ni nouvelle validation, ni écriture du N+1', async () => {
     const v = await campagne.validerMonEvaluation(session('ibou'));
     expect([v.etat, v.valideeLe, v.validable]).toEqual(['validee', AUJOURD_HUI, false]);
-    expect(v.evaluation?.pointsForts).toBe('Rigueur et disponibilité.');
+    expect(v.evaluation?.formations).toEqual([
+      { intitule: 'Conduite de projet', justification: 'Piloter les études.' },
+    ]);
     await expect(campagne.validerMonEvaluation(session('ibou'))).rejects.toMatchObject({
       problem: { status: 409, code: 'campagne.evaluation_validee' },
     });
@@ -984,7 +982,9 @@ describe('les commentaires du N+2 (ADR-0218)', () => {
     const v = await campagne.ficheDuN2(session('dg'), agents.ibou);
     expect([v.etat, v.modifiable, v.valideeLe]).toEqual(['a_commenter', true, AUJOURD_HUI]);
     expect(v.fiche?.reservee.comprehension).toBe('B');
-    expect(v.fiche?.evaluation.pointsForts).toBe('Rigueur et disponibilité.');
+    expect(v.fiche?.evaluation.formations).toEqual([
+      { intitule: 'Conduite de projet', justification: 'Piloter les études.' },
+    ]);
     expect(v.agent.evaluateur).toMatchObject({ prenom: 'Awa', nom: 'Diop' });
 
     const attente = await campagne.ficheDuN2(session('dg'), agents.fatou);
@@ -1175,7 +1175,7 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       false,
       AUJOURD_HUI,
     ]);
-    expect(copie.fiche?.evaluation.pointsForts).toBe('Autonomie.');
+    expect(copie.fiche?.evaluation.competences.qualite).toBe('B');
     await expect(
       campagne.enregistrerCommentaires(session('dg'), agents.moussa, 'Encore.'),
     ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.fiche_reprise' } });

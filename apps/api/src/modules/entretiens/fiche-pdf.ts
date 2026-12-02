@@ -14,6 +14,7 @@ import {
   NOTES_D_OBJECTIF,
   partieReserveeVide,
   PERSONNELS_DE_LA_FICHE,
+  pointsDuBilan,
   pucesDe,
   QUESTIONS_DES_SOUHAITS,
   QUESTIONS_DU_BILAN,
@@ -157,13 +158,12 @@ const PAS_D_ECRITURE = 22;
 /** La fiche vierge : ses blocs d'objectifs, ses lignes de tableaux, ses lignes de réponse. */
 const VIERGE = {
   objectifs: 3,
-  plan: 3,
   formations: 3,
   /** Les deux questions du récapitulatif de l'année : la place d'y revenir en détail. */
   recapitulatif: 8,
   /** Une réponse aux questions de l'agent. */
   reponse: 4,
-  /** Un commentaire, des points forts, des axes de développement. */
+  /** Un commentaire, les points forts, les points faibles. */
   commentaire: 4,
   /** Les résultats et les commentaires d'un objectif. */
   objectif: 2,
@@ -1572,25 +1572,6 @@ function avecPrecision(f: Composition, intitule: string, precision: string): Cel
 
 // ──────────────────────────────────────────────── 4. Synthèse
 
-/**
- * Un tableau sous son titre de sous-section : le titre ne reste pas seul en
- * bas de page, il part avec la première ligne du tableau.
- */
-function tableauTitre(
-  f: Composition,
-  titre: readonly [numero: string, intitule: string],
-  chapeau: string | null,
-  colonnesDuTableau: readonly Colonne[],
-  lignes: readonly (readonly Cellule[])[],
-): void {
-  const sChapeau: Style = { coupe: 'italic', taille: 9 };
-  const hChapeau = chapeau ? f.hauteurDe(chapeau, f.largeur, sChapeau) + 14 : 0;
-  f.sousSection(titre[0], titre[1], hChapeau + debutDuTableauTitre(f, colonnesDuTableau, lignes));
-  if (chapeau) f.chapeau(chapeau);
-  if (lignes.length === 0) paragrapheLibre(f, '');
-  else f.tableau(colonnesDuTableau, lignes);
-}
-
 /** Le début d'un tableau sous un titre ; vide, son « Néant ». */
 function debutDuTableauTitre(
   f: Composition,
@@ -1602,13 +1583,17 @@ function debutDuTableauTitre(
     : f.debutDuTableau(pleineLargeur(f), [[f.texte('')]], { titres: false });
 }
 
+/**
+ * Le bilan global, tiré de la grille des compétences (ADR-0292) : les
+ * compétences notées A en points forts, celles notées C ou D en points
+ * faibles, une puce chacune. Sur la fiche vierge, la place de les écrire.
+ */
 function synthese(f: Composition, d: DonneesDeLaFiche): void {
-  const e = d.evaluation;
+  const points = pointsDuBilan(d.evaluation.competences, d.personnel);
   f.nouvellePage('portrait');
   const bilanGlobal: [string, Cellule][] = [
-    // En puces, comme le N+1 les écrit (ADR-0251).
-    ['Points forts', f.saisie(enPuces(e.pointsForts), VIERGE.commentaire)],
-    ['Axes de développement', f.saisie(enPuces(e.axesDeDeveloppement), VIERGE.commentaire)],
+    ['Points forts', f.saisie(enPuces(points.forts.join('\n')), VIERGE.commentaire)],
+    ['Points faibles', f.saisie(enPuces(points.faibles.join('\n')), VIERGE.commentaire)],
   ];
   const hBilan = f.hauteurDesCles(bilanGlobal) + 2;
   f.section(
@@ -1619,30 +1604,12 @@ function synthese(f: Composition, d: DonneesDeLaFiche): void {
   );
   f.sousSection('4.1', 'Bilan global', hBilan);
   f.cles(bilanGlobal);
-
-  const plan = f.vierge
-    ? Array.from({ length: VIERGE.plan }, () => [f.aEcrire(2), f.aEcrire(2), f.aEcrire(2)])
-    : e.plan
-        .filter((a) => a.action.trim() || a.suivi.trim())
-        .map((a) => [f.texte(a.action), f.texte(a.delai), f.texte(a.suivi)]);
-  tableauTitre(
-    f,
-    ['4.2', 'Plan d’action pour développer les compétences'],
-    'Les actions concrètes à mettre en place pour développer les compétences à améliorer.',
-    colonnes(
-      f,
-      ['Action ou moyen (coaching, mentorat, délégation…)', 2.3],
-      ['Délai', 1.05],
-      ['Suivi ou justification', 2.1],
-    ),
-    plan,
-  );
 }
 
-// ──────────────────────────────────────────────── 5. Besoins et projets de formation
+// ──────────────────────────────────────────────── 5. Besoins en formation
 
 /**
- * Les besoins et projets de formation, que remplit le N+1. La fiche ne fixe
+ * Les besoins en formation, que remplit le N+1 (ADR-0292). La fiche ne fixe
  * plus les objectifs de l'année suivante : ils ont leur propre campagne, en
  * début d'année (ADR-0272).
  */
@@ -1663,7 +1630,7 @@ function formations(f: Composition, d: DonneesDeLaFiche): void {
   const sChapeau: Style = { coupe: 'italic', taille: 9 };
   f.section(
     5,
-    'Besoins et projets de formation',
+    'Besoins en formation',
     f.hauteurDe(chapeau, f.largeur, sChapeau) +
       14 +
       debutDuTableauTitre(f, colonnesDesFormations, lignes),

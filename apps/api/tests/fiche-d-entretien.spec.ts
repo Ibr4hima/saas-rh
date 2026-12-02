@@ -20,8 +20,10 @@ import {
   evaluationDuN1Schema,
   LONGUEURS_DE_LA_FICHE,
   MAXIMUMS_DE_LA_FICHE,
+  evaluationDuN1Vide,
   moyenneDesNotes,
   moyenneEnChiffres,
+  pointsDuBilan,
   releveDesObjectifs,
 } from '@teranga/contracts';
 import {
@@ -109,24 +111,57 @@ describe('la fiche en PDF', () => {
     }
   });
 
-  it('imprime les points forts et les axes de développement en puces (ADR-0251)', async () => {
+  it('tire les points forts et les points faibles de la grille des compétences (ADR-0292)', async () => {
     const base = ficheExemple();
-    /** Les puces dessinées : un rond bleu chacune. */
-    const puces = async (pointsForts: string, axesDeDeveloppement: string) => {
-      const espion = vi.spyOn(PDFDocument.prototype, 'circle');
-      try {
-        await ficheDEntretienPdf(
-          ficheExemple({ evaluation: { ...base.evaluation, pointsForts, axesDeDeveloppement } }),
-        );
-        return espion.mock.calls.length;
-      } finally {
-        espion.mockRestore();
-      }
-    };
-    // Une ligne, une puce, que le N+1 l'ait écrite avec un tiret ou non.
-    const sansTiret = await puces('Rigueur\nFiabilité', 'Déléguer');
-    expect(sansTiret).toBe(await puces('- Rigueur\n- Fiabilité', '- Déléguer'));
-    expect(sansTiret - (await puces('', ''))).toBe(3);
+    const d = ficheExemple({
+      evaluation: {
+        ...base.evaluation,
+        competences: {
+          ...base.evaluation.competences,
+          responsabilite: 'A',
+          qualite: 'C',
+          assiduite: 'D',
+          equipe: 'B',
+        },
+      },
+    });
+    const { textes, tout } = await imprimer(d);
+    /** Une phrase de la grille : une fois dans la grille, une fois de plus dans le bilan. */
+    const fois = (phrase: string) => textes.filter((t) => t === typographie(phrase)).length;
+    // Le niveau A : un point fort.
+    expect(fois('Assume pleinement ses responsabilités, grande fiabilité.')).toBe(2);
+    // Les niveaux C et D : un point faible.
+    expect(fois('Travail à peine satisfaisant, souvent repris.')).toBe(2);
+    expect(fois('Beaucoup d’absences et de retards, ne se consacre jamais à son travail.')).toBe(2);
+    // Le niveau B ne donne rien, ni les niveaux qui ne sont pas choisis.
+    expect(fois('Collabore bien avec ses collègues et sa hiérarchie.')).toBe(1);
+    expect(fois('Travail irréprochable et constant.')).toBe(1);
+    expect(textes).toEqual(expect.arrayContaining(['Points forts', 'Points faibles']));
+    // Ni axes de développement ni plan d'action ; la partie 5 a son nouveau titre.
+    expect(tout).not.toContain('Axes de développement');
+    expect(tout).not.toContain('Plan d’action');
+    expect(tout).toContain('BESOINS EN FORMATION');
+    expect(tout).not.toContain('Besoins et projets');
+  });
+
+  it('sans niveau A, ni C ou D, le bilan dit « Néant » (ADR-0292)', async () => {
+    const base = ficheExemple();
+    const toutB = Object.fromEntries(
+      Object.keys(base.evaluation.competences).map((cle) => [
+        cle,
+        cle === 'management' ? null : 'B',
+      ]),
+    );
+    const { textes } = await imprimer(
+      ficheExemple({ evaluation: { ...base.evaluation, competences: toutB } }),
+    );
+    const debut = textes.indexOf('Points forts');
+    expect(textes.slice(debut, debut + 4)).toEqual([
+      'Points forts',
+      'Néant',
+      'Points faibles',
+      'Néant',
+    ]);
   });
 
   it('imprime les autres réalisations en puces (ADR-0261)', async () => {
@@ -155,7 +190,7 @@ describe('la fiche en PDF', () => {
       'Connaît parfaitement le poste de travail.',
       'S1/EN05',
       '15/12/2018',
-      'BESOINS ET PROJETS DE FORMATION',
+      'BESOINS EN FORMATION',
     ]) {
       expect(tout).toContain(juste);
     }
@@ -289,13 +324,6 @@ describe('la fiche en PDF', () => {
         objectifs: Object.fromEntries(
           objectifs.map((o) => [o.id, { note: 2 as const, commentaire: texte }]),
         ),
-        pointsForts: texte,
-        axesDeDeveloppement: texte,
-        plan: Array.from({ length: MAXIMUMS_DE_LA_FICHE.actions }, () => ({
-          action: long(LONGUEURS_DE_LA_FICHE.ligne),
-          delai: long(LONGUEURS_DE_LA_FICHE.delai),
-          suivi: long(LONGUEURS_DE_LA_FICHE.ligne),
-        })),
         formations: Array.from({ length: MAXIMUMS_DE_LA_FICHE.formations }, () => ({
           intitule: long(LONGUEURS_DE_LA_FICHE.ligne),
           justification: long(LONGUEURS_DE_LA_FICHE.ligne),
@@ -320,7 +348,7 @@ describe('la fiche vierge', () => {
       'BILAN DE L’ANNÉE 2026',
       'ÉVALUATION DES COMPÉTENCES ET DES PERFORMANCES',
       'SYNTHÈSE DE L’ÉVALUATION ET AXES D’AMÉLIORATION',
-      'BESOINS ET PROJETS DE FORMATION',
+      'BESOINS EN FORMATION',
       'PRÉOCCUPATIONS ET SOUHAITS DE L’AGENT',
       'VALIDATION ET SUIVI',
       'PARTIE STRICTEMENT RÉSERVÉE À LA HIÉRARCHIE',
@@ -365,6 +393,56 @@ describe('la fiche vierge', () => {
     for (const c of couleursDe(pdf)) expect(COULEURS).toContain(c);
     expect(policesDe(pdf)).toContain('Raleway-Bold');
     expect(policesDe(pdf)).not.toContain('Allura-Regular');
+  });
+});
+
+describe('le bilan global (ADR-0292)', () => {
+  it('A en point fort, C ou D en point faible, B en rien, dans l’ordre de la grille', () => {
+    const competences = {
+      qualite: 'A',
+      organisation: 'C',
+      equipe: 'B',
+      assiduite: 'D',
+      management: 'A',
+    } as const;
+    expect(pointsDuBilan(competences, 'non_cadre')).toEqual({
+      forts: ['Travail irréprochable et constant.'],
+      faibles: [
+        'Difficultés à respecter les délais.',
+        'Beaucoup d’absences et de retards, ne se consacre jamais à son travail.',
+      ],
+    });
+    // Le management ne compte que pour le personnel cadre.
+    expect(pointsDuBilan(competences, 'cadre').forts).toEqual([
+      'Travail irréprochable et constant.',
+      'Très fort ascendant, aptitude naturelle à diriger.',
+    ]);
+    expect(pointsDuBilan({}, 'cadre')).toEqual({ forts: [], faibles: [] });
+  });
+
+  it('les points forts, les axes et le plan d’action écrits avant ne se relisent plus', () => {
+    const avant = {
+      ...evaluationDuN1Vide(),
+      pointsForts: 'Rigueur.',
+      axesDeDeveloppement: 'Déléguer.',
+      plan: [{ action: 'Tutorat par un pair', delai: '3 mois', suivi: '' }],
+    };
+    const lue = evaluationDuN1Schema.parse(avant);
+    for (const cle of ['pointsForts', 'axesDeDeveloppement', 'plan']) {
+      expect(lue).not.toHaveProperty(cle);
+    }
+  });
+
+  it('ne demande plus de points forts ni d’axes pour partir', () => {
+    const d = ficheExemple();
+    const manque = ceQuiManqueALEvaluationDuN1(
+      d.evaluation,
+      d.reservee!,
+      d.objectifs,
+      d.personnel,
+    ).join();
+    expect(manque).not.toContain('points forts');
+    expect(manque).not.toContain('axes');
   });
 });
 
