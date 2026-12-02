@@ -16,6 +16,7 @@ import {
   BarreDeTransmission,
   useEnregistrementAuto,
 } from '../../../../../components/campagne/enregistrement';
+import { CommentairesLus } from '../../../../../components/campagne/commentaires-de-l-agent';
 import {
   CommentairesDuN2Lus,
   FicheDuN1,
@@ -167,6 +168,11 @@ function Fiche({ vue: v }: { vue: FichePourLeN2 }) {
           commentairesDuN2={
             v.etat === 'reprise' ? undefined : <CommentairesDuN2Lus texte={v.commentaires} />
           }
+          commentairesDeLAgent={
+            v.fiche.commentairesDeLAgent ? (
+              <CommentairesLus commentaires={v.fiche.commentairesDeLAgent} />
+            ) : undefined
+          }
         />
       )}
     </>
@@ -226,6 +232,11 @@ function Saisie({ vue: v, fiche }: { vue: FichePourLeN2; fiche: FicheComplete })
               changer(() => texte);
             }}
           />
+        }
+        commentairesDeLAgent={
+          fiche.commentairesDeLAgent ? (
+            <CommentairesLus commentaires={fiche.commentairesDeLAgent} />
+          ) : undefined
         }
       />
       <BarreDeTransmission

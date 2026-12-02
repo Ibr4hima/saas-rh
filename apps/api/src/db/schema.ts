@@ -1052,6 +1052,8 @@ export const fichesEntretien = pgTable('fiches_entretien', {
   objectifsBrouillon: jsonb('objectifs_brouillon'),
   objectifsParEmployeeId: uuid('objectifs_par_employee_id'),
   objectifsTransmisLe: timestamp('objectifs_transmis_le', { withTimezone: true }),
+  /** Les commentaires de l'agent à la validation : le brouillon, puis sa réponse (0151, ADR-0294). */
+  commentairesAgent: jsonb('commentaires_agent'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

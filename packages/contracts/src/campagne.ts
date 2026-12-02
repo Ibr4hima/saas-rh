@@ -7,6 +7,7 @@ import {
   objectifAVenirSchema,
   partieReserveeSchema,
   type AutoEvaluation,
+  type CommentairesDeLAgent,
   type EvaluationDuN1,
   type ObjectifDeLAnneeAVenir,
   type ObjectifEvalue,
@@ -236,6 +237,8 @@ export interface EvaluationDeLAgent {
   evaluation: EvaluationDuN1;
   /** La partie réservée à la hiérarchie : jamais lue par l'agent. */
   reservee: PartieReservee;
+  /** Les commentaires de l'agent, une fois l'évaluation validée ; `null` avant (ADR-0294). */
+  commentairesDeLAgent: CommentairesDeLAgent | null;
   etatDeLEvaluation: EtatDeLEvaluation;
   /** AAAA-MM-JJ : le jour où le N+1 l'a transmise à l'agent. */
   evaluationTransmiseLe: string | null;
@@ -323,6 +326,11 @@ export interface MonEvaluation extends EvaluationRecue {
   evaluateur: PersonneDeLaCampagne | null;
   /** À valider : transmise, pas encore validée. */
   validable: boolean;
+  /**
+   * Ses commentaires sur l'évaluation (ADR-0294) : le brouillon tant
+   * qu'elle n'est pas validée, puis la réponse donnée à la validation.
+   */
+  commentaires: CommentairesDeLAgent;
 }
 
 /** La fiche complète d'un agent : son auto-évaluation, l'évaluation du N+1, la partie réservée. */
@@ -330,6 +338,8 @@ export interface FicheComplete {
   auto: AutoEvaluation;
   evaluation: EvaluationDuN1;
   reservee: PartieReservee;
+  /** Les commentaires de l'agent, une fois l'évaluation validée ; `null` avant (ADR-0294). */
+  commentairesDeLAgent: CommentairesDeLAgent | null;
 }
 
 /** La fiche d'un agent, telle que son N+2 l'ouvre pour la commenter (ADR-0218, ADR-0278). */

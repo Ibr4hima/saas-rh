@@ -20,6 +20,7 @@ export const COLONNES_DE_LA_CAMPAGNE = [
   'envoyee_n2_le',
   'envoyee_n2_a',
   'validee_le',
+  'commentaires_agent',
   'renvoyee_le',
   'renvoi_mot',
   'commentaires_n2',

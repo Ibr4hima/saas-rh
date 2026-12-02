@@ -534,6 +534,42 @@ export const partieReserveeSchema = z.object({
 });
 export type PartieReservee = z.infer<typeof partieReserveeSchema>;
 
+/** La question posée à l'agent au bas de son évaluation, avant de la valider (ADR-0294). */
+export const QUESTION_DES_COMMENTAIRES =
+  'Souhaitez-vous ajouter des commentaires à votre évaluation ?';
+
+/**
+ * Les commentaires de l'agent sur son évaluation, à la validation
+ * (ADR-0294) : oui ou non, obligatoirement, puis, sur un oui, le texte. Le
+ * N+1, le N+2 et la DCH les lisent une fois l'évaluation validée.
+ */
+export const commentairesDeLAgentSchema = z.object({
+  aDesCommentaires: z.boolean().nullable(),
+  commentaires: texte,
+});
+export type CommentairesDeLAgent = z.infer<typeof commentairesDeLAgentSchema>;
+
+export const commentairesDeLAgentVides = (): CommentairesDeLAgent => ({
+  aDesCommentaires: null,
+  commentaires: '',
+});
+
+/**
+ * Ce qui manque pour valider l'évaluation (ADR-0294) : la réponse à la
+ * question, puis, sur un oui, les commentaires. Vide : elle peut se valider.
+ */
+export function ceQuiManqueALaValidation(c: CommentairesDeLAgent): string[] {
+  if (c.aDesCommentaires === null) return ['la réponse sur les commentaires'];
+  if (c.aDesCommentaires && !c.commentaires.trim()) return ['vos commentaires'];
+  return [];
+}
+
+/** Les commentaires tels qu'ils se gardent à la validation : sur un non, pas de texte. */
+export const commentairesValides = (c: CommentairesDeLAgent): CommentairesDeLAgent => ({
+  aDesCommentaires: c.aDesCommentaires,
+  commentaires: c.aDesCommentaires ? c.commentaires.trim() : '',
+});
+
 /**
  * Ce qui manque à une auto-évaluation pour partir au N+1 (ADR-0215,
  * ADR-0238), dans l'ordre de la fiche : les deux questions du

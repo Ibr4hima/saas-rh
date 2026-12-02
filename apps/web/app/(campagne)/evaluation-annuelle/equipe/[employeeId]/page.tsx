@@ -33,6 +33,7 @@ import {
   type Statut,
 } from '../../../../../components/campagne/fiche';
 import { ApercuEnPdf } from '../../../../../components/campagne/apercu';
+import { CommentairesLus } from '../../../../../components/campagne/commentaires-de-l-agent';
 import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
 import { TelechargerLaFiche } from '../../../../../components/campagne/telecharger';
 import { Confirmation, messageDe } from '../../../../../components/grille-evaluation';
@@ -163,6 +164,11 @@ function Agent({ vue: v }: { vue: EvaluationDeLAgent }) {
                 reservee={v.reservee}
                 commentairesDuN2={
                   n2 ? <CommentairesDuN2Lus texte={n2.texte} par={n2.par} le={n2.le} /> : undefined
+                }
+                commentairesDeLAgent={
+                  v.commentairesDeLAgent ? (
+                    <CommentairesLus commentaires={v.commentairesDeLAgent} />
+                  ) : undefined
                 }
               />
               <VersLaDCH vue={v} />

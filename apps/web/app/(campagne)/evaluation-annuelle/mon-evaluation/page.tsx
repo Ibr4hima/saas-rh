@@ -4,13 +4,23 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ceQuiManqueALaValidation,
   dateEnLettres,
   nomDeLaFiche,
   TITRE_DE_LA_FICHE,
+  type CommentairesDeLAgent,
+  type EvaluationDuN1,
   type MonEvaluation,
 } from '@teranga/contracts';
-import { Button, Card, EmptyState, Skeleton } from '@teranga/ui';
-import { ActionDeLaBarre } from '../../../../components/campagne/coque';
+import { Card, EmptyState, Skeleton } from '@teranga/ui';
+import {
+  CommentairesLus,
+  SaisieDesCommentaires,
+} from '../../../../components/campagne/commentaires-de-l-agent';
+import {
+  BarreDeTransmission,
+  useEnregistrementAuto,
+} from '../../../../components/campagne/enregistrement';
 import { FicheDuN1 } from '../../../../components/campagne/evaluation-du-n1';
 import {
   EvaluationValidee,
@@ -32,12 +42,14 @@ import { ACCUEIL_DE_LA_CAMPAGNE, CLE_CAMPAGNE } from '../../../../lib/campagne';
    En tête : le N+1, le jour où l'évaluation est arrivée, le nombre
    d'objectifs, sa validation. Dessous, la fiche telle que le N+1 l'a
    transmise, qui s'arrête avant la partie réservée à la hiérarchie : la
-   page ne la reçoit pas. « Valider mon évaluation », le seul geste de
-   l'agent, se tient en haut, à gauche de la date (ADR-0285) : le renvoi au
-   N+1 n'existe plus (ADR-0267). Validée, la fiche se lit et ne change plus.
-   Une fois l'évaluation validée, « Télécharger », dans le bandeau, enregistre
-   la fiche en PDF, sans la partie réservée à la hiérarchie (ADR-0268,
-   ADR-0269).
+   page ne la reçoit pas. Tout en bas, « Souhaitez-vous ajouter des
+   commentaires à votre évaluation ? », oui ou non, puis, sur un oui, le
+   bloc de saisie, qui s'enregistre seul ; enfin « Valider mon évaluation »,
+   actif une fois la question répondue (ADR-0294). Le renvoi au N+1 n'existe
+   plus (ADR-0267). Validée, la fiche se lit et ne change plus, avec la
+   réponse de l'agent au bas. « Télécharger », dans le bandeau, enregistre
+   alors la fiche en PDF, sans la partie réservée à la hiérarchie
+   (ADR-0268, ADR-0269).
    ──────────────────────────────────────────────────────────────── */
 
 const CHEMIN = '/campagne/mon-evaluation';
@@ -84,23 +96,8 @@ export default function MonEvaluationPage() {
 }
 
 function Evaluation({ vue: v }: { vue: MonEvaluation }) {
-  const qc = useQueryClient();
-  const [aConfirmer, setAConfirmer] = useState(false);
   const n1 = v.evaluateur;
   const nomDuN1 = n1 ? `${n1.prenom} ${n1.nom}` : null;
-
-  const valider = useMutation({
-    mutationFn: () => api<MonEvaluation>(`${CHEMIN}/validation`, { method: 'POST' }),
-    onSuccess: async (nouvelle) => {
-      qc.setQueryData(CLE, nouvelle);
-      await qc.invalidateQueries({ queryKey: CLE_CAMPAGNE, exact: true });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    },
-  });
-  const fermer = () => {
-    setAConfirmer(false);
-    valider.reset();
-  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -143,32 +140,82 @@ function Evaluation({ vue: v }: { vue: MonEvaluation }) {
             title="Votre N+1 n’a pas encore transmis votre évaluation"
           />
         </Card>
+      ) : v.evaluation && v.validable ? (
+        <AValider vue={v} evaluation={v.evaluation} />
       ) : v.evaluation ? (
-        <>
-          <FicheDuN1
-            annee={v.annee}
-            objectifs={v.objectifs}
-            personnel={v.personnel}
-            auto={v.auto}
-            evaluation={v.evaluation}
-            reservee={null}
-          />
-          {v.validable ? (
-            // En haut, à gauche de la date, comme les gestes de l'en-tête de
-            // la plateforme : 36 px de haut, l'aplat dans son filet (ADR-0285).
-            <ActionDeLaBarre>
-              <Button
-                className="h-9 shrink-0 bg-clip-padding px-3 whitespace-nowrap"
-                onClick={() => setAConfirmer(true)}
-              >
-                <Icon name="task_alt" size={18} />
-                Valider mon évaluation
-              </Button>
-            </ActionDeLaBarre>
-          ) : null}
-        </>
+        <FicheDuN1
+          annee={v.annee}
+          objectifs={v.objectifs}
+          personnel={v.personnel}
+          auto={v.auto}
+          evaluation={v.evaluation}
+          reservee={null}
+          commentairesDeLAgent={
+            // Validée avant la question, la fiche n'a pas de réponse à montrer.
+            v.etat === 'validee' && v.commentaires.aDesCommentaires !== null ? (
+              <CommentairesLus commentaires={v.commentaires} />
+            ) : undefined
+          }
+        />
       ) : null}
+    </div>
+  );
+}
 
+/** Le corps d'un envoi : la réponse, telle qu'elle est écrite. */
+const corpsDesCommentaires = (c: CommentairesDeLAgent) => c;
+
+/** La réponse, telle que le serveur la rend après un enregistrement. */
+const lireLesCommentaires = (r: unknown) => (r as MonEvaluation).commentaires;
+
+/**
+ * L'évaluation à valider : la fiche, la question des commentaires au bas,
+ * puis « Valider mon évaluation », tout en bas (ADR-0294).
+ */
+function AValider({ vue: v, evaluation }: { vue: MonEvaluation; evaluation: EvaluationDuN1 }) {
+  const qc = useQueryClient();
+  const { valeur, etat, changer, vider, contenu } = useEnregistrementAuto(
+    `${CHEMIN}/commentaires`,
+    v.commentaires,
+    corpsDesCommentaires,
+    { lire: lireLesCommentaires },
+  );
+  const [aConfirmer, setAConfirmer] = useState(false);
+
+  const valider = useMutation({
+    mutationFn: async () => {
+      await vider();
+      return api<MonEvaluation>(`${CHEMIN}/validation`, { method: 'POST', body: contenu() });
+    },
+    onSuccess: async (nouvelle) => {
+      qc.setQueryData(CLE, nouvelle);
+      await qc.invalidateQueries({ queryKey: CLE_CAMPAGNE, exact: true });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+  });
+  const fermer = () => {
+    setAConfirmer(false);
+    valider.reset();
+  };
+
+  return (
+    <>
+      <FicheDuN1
+        annee={v.annee}
+        objectifs={v.objectifs}
+        personnel={v.personnel}
+        auto={v.auto}
+        evaluation={evaluation}
+        reservee={null}
+        commentairesDeLAgent={<SaisieDesCommentaires valeur={valeur} onChange={changer} />}
+      />
+      <BarreDeTransmission
+        etat={etat}
+        manque={ceQuiManqueALaValidation(valeur)}
+        libelle="Valider mon évaluation"
+        enCours={valider.isPending}
+        onTransmettre={() => setAConfirmer(true)}
+      />
       {aConfirmer ? (
         <Confirmation
           titre="Valider votre évaluation ?"
@@ -181,6 +228,6 @@ function Evaluation({ vue: v }: { vue: MonEvaluation }) {
           Elle devient définitive : elle ne pourra plus être modifiée.
         </Confirmation>
       ) : null}
-    </div>
+    </>
   );
 }

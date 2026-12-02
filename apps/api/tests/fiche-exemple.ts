@@ -124,6 +124,11 @@ export function ficheExemple(o: Partial<DonneesDeLaFiche> = {}): DonneesDeLaFich
       observations: 'Fort potentiel. À accompagner vers des responsabilités de gestion de projet.',
     },
     validations: { n1: '2026-12-22', agent: '2026-12-23' },
+    commentairesDeLAgent: {
+      aDesCommentaires: true,
+      commentaires:
+        'Le troisième objectif dépendait de la validation du cahier des charges, arrivée en octobre : le retard ne tient pas à mon travail.',
+    },
     n2: {
       prenom: 'Aminata',
       nom: 'Ndour',

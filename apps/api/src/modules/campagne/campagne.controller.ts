@@ -15,6 +15,7 @@ import {
 import type { Response } from 'express';
 import {
   choixDeLEvaluateurSchema,
+  commentairesDeLAgentSchema,
   datesDeLaCampagneSchema,
   datesDesObjectifsSchema,
   ecritureDeLAutoSchema,
@@ -23,6 +24,7 @@ import {
   ecritureDesObjectifsSchema,
   transmissionDeLEvaluationSchema,
   type ChoixDeLEvaluateur,
+  type CommentairesDeLAgent,
   type DatesDeLaCampagne,
   type DatesDesObjectifs,
   type EcritureDeLAuto,
@@ -301,11 +303,26 @@ export class CampagneController {
     return this.campagne.monEvaluation(req.sessionUser);
   }
 
-  /** Sa validation : l'évaluation ne change plus. */
+  /** Le brouillon de ses commentaires sur l'évaluation, avant la validation (ADR-0294). */
+  @Put('mon-evaluation/commentaires')
+  enregistrerMesCommentaires(
+    @Req() req: AuthenticatedRequest,
+    @Body(new ZodValidationPipe(commentairesDeLAgentSchema)) body: CommentairesDeLAgent,
+  ) {
+    return this.campagne.enregistrerMesCommentaires(req.sessionUser, body);
+  }
+
+  /**
+   * Sa validation, avec sa réponse sur les commentaires (ADR-0294) :
+   * l'évaluation ne change plus.
+   */
   @Post('mon-evaluation/validation')
   @HttpCode(200)
-  valider(@Req() req: AuthenticatedRequest) {
-    return this.campagne.validerMonEvaluation(req.sessionUser);
+  valider(
+    @Req() req: AuthenticatedRequest,
+    @Body(new ZodValidationPipe(commentairesDeLAgentSchema)) body: CommentairesDeLAgent,
+  ) {
+    return this.campagne.validerMonEvaluation(req.sessionUser, body);
   }
 
   /**

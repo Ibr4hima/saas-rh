@@ -16,6 +16,7 @@ import {
   PERSONNELS_DE_LA_FICHE,
   pointsDuBilan,
   pucesDe,
+  QUESTION_DES_COMMENTAIRES,
   QUESTIONS_DES_SOUHAITS,
   QUESTIONS_DU_BILAN,
   REFERENCE_DE_LA_FICHE,
@@ -23,6 +24,7 @@ import {
   SYNTHESE_GENERALE,
   TITRE_DE_LA_FICHE,
   type AutoEvaluation,
+  type CommentairesDeLAgent,
   type EvaluationDuN1,
   type Niveau,
   type NoteDObjectif,
@@ -103,6 +105,11 @@ export interface DonneesDeLaFiche {
   reservee: PartieReservee | null;
   /** AAAA-MM-JJ : les validations en ligne. */
   validations: { n1: string | null; agent: string | null };
+  /**
+   * Les commentaires de l'agent, donnés à la validation (ADR-0294) ; `null`
+   * avant, ou sur une fiche validée avant la question.
+   */
+  commentairesDeLAgent: CommentairesDeLAgent | null;
   /** Le N+2, une fois la fiche commentée. */
   n2: (PersonneDeLaFiche & { le: string | null; commentaires: string }) | null;
 }
@@ -963,6 +970,7 @@ export async function ficheViergePdf(annee: number): Promise<Buffer> {
       evaluation: evaluationDuN1Vide(),
       reservee: partieReserveeVide(),
       validations: { n1: null, agent: null },
+      commentairesDeLAgent: null,
       n2: null,
     },
     true,
@@ -1710,10 +1718,38 @@ function validation(f: Composition, d: DonneesDeLaFiche): void {
     ligne('Agent (N)', d.agent, d.validations.agent),
     ligne('Responsable hiérarchique (N+1)', d.n1, d.validations.n1),
   ];
-  f.section(7, 'Validation et suivi', f.debutDuTableau(cols, lignes) + 50);
+  // La réponse de l'agent, donnée à la validation, avant les signatures
+  // (ADR-0294) ; sur la fiche vierge, la place d'y répondre.
+  const c = d.commentairesDeLAgent;
+  const commentaires: Question[] = f.vierge
+    ? [[QUESTION_DES_COMMENTAIRES, '', VIERGE.reponse]]
+    : c
+      ? [[QUESTION_DES_COMMENTAIRES, reponseDesCommentaires(c)]]
+      : [];
+  f.section(
+    7,
+    'Validation et suivi',
+    commentaires.length > 0
+      ? debutDesQuestions(f, commentaires)
+      : f.debutDuTableau(cols, lignes) + 50,
+  );
+  if (commentaires.length > 0) {
+    questionsReponses(f, commentaires);
+    // Les signatures partent ensemble, un peu à l'écart de la réponse.
+    const ecart = 18;
+    f.place(ecart + f.debutDuTableau(cols, lignes) + 50);
+    if (!f.enHautDePage) f.y += ecart;
+  }
   f.tableau(cols, lignes);
   f.mention('La fiche n’est valable qu’une fois validée par l’agent.', 12);
   f.mention('Diffusion : original au dossier du personnel (DCH)  ·  copie à l’agent.', 5);
+}
+
+/** La réponse de l'agent : « Non », ou « Oui » et ses commentaires. */
+function reponseDesCommentaires(c: CommentairesDeLAgent): string {
+  if (c.aDesCommentaires === false) return 'Non';
+  if (c.aDesCommentaires === true) return ['Oui', c.commentaires.trim()].filter(Boolean).join('\n');
+  return '';
 }
 
 // ──────────────────────────────────────────────── 8. Partie réservée

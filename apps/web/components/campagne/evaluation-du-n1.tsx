@@ -68,7 +68,8 @@ const appreciationVide = (): AppreciationDuN1 => ({ note: null, commentaire: '' 
  * sans `reservee`, c'est
  * celle de l'agent, qui s'arrête avant la partie réservée (ADR-0217). Les
  * commentaires du N+2, en lecture ou à écrire, ferment la partie réservée
- * (ADR-0218).
+ * (ADR-0218). Les commentaires de l'agent, à écrire avant de valider ou en
+ * lecture une fois validée, ferment la fiche (ADR-0294).
  */
 export function FicheDuN1({
   annee,
@@ -78,6 +79,7 @@ export function FicheDuN1({
   evaluation: ecrite,
   reservee,
   commentairesDuN2,
+  commentairesDeLAgent,
   entretien,
   onChange,
 }: {
@@ -88,6 +90,8 @@ export function FicheDuN1({
   evaluation: EvaluationDuN1;
   reservee: PartieReservee | null;
   commentairesDuN2?: ReactNode;
+  /** Les commentaires de l'agent, au bas de la fiche (ADR-0294). */
+  commentairesDeLAgent?: ReactNode;
   /**
    * Pendant la saisie : l'agent reçu en entretien, et les bornes de la date
    * de l'entretien, de la transmission de l'auto-évaluation à aujourd'hui
@@ -124,6 +128,7 @@ export function FicheDuN1({
         <Reservee reservee={reservee} commentairesDuN2={commentairesDuN2} onChange={reserver} />
       ) : null}
       <Entretien evaluation={evaluation} saisie={entretien} onChange={changer} />
+      {commentairesDeLAgent}
     </>
   );
 }

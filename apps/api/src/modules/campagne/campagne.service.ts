@@ -8,8 +8,12 @@ import {
   autoEvaluationVide,
   avecSonArrondi,
   ceQuiManqueALAutoEvaluation,
+  ceQuiManqueALaValidation,
   ceQuiManqueALEvaluationDuN1,
   ceQuiManqueAuxObjectifs,
+  commentairesDeLAgentSchema,
+  commentairesDeLAgentVides,
+  commentairesValides,
   competencesDe,
   dateEnLettres,
   evaluationDuN1Schema,
@@ -32,6 +36,7 @@ import {
   type AgentDeLEquipe,
   type AutoDeLAgent,
   type AutoEvaluation,
+  type CommentairesDeLAgent,
   type CommentairesDuN2,
   type DatesDeLaCampagne,
   type DatesDesObjectifs,
@@ -229,6 +234,7 @@ export class CampagneService {
           ),
           reservee,
           validations: { n1: null, agent: null },
+          commentairesDeLAgent: null,
           n2: null,
         };
       },
@@ -455,10 +461,24 @@ export class CampagneService {
     );
   }
 
-  /** L'agent valide son évaluation : elle ne change plus. */
-  async validerMonEvaluation(user: SessionUser): Promise<MonEvaluation> {
+  /** Le brouillon de ses commentaires, avant la validation (ADR-0294). */
+  async enregistrerMesCommentaires(
+    user: SessionUser,
+    commentaires: CommentairesDeLAgent,
+  ): Promise<MonEvaluation> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await validerMonEvaluationDans(tx, user);
+      await ecrireMesCommentaires(tx, user, commentaires, false);
+      return monEvaluationDans(tx, user);
+    });
+  }
+
+  /** L'agent valide son évaluation, avec sa réponse sur les commentaires : elle ne change plus. */
+  async validerMonEvaluation(
+    user: SessionUser,
+    commentaires: CommentairesDeLAgent,
+  ): Promise<MonEvaluation> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      await validerMonEvaluationDans(tx, user, commentaires);
       return monEvaluationDans(tx, user);
     });
   }
@@ -496,6 +516,7 @@ export class CampagneService {
           evaluation: annuelle.evaluation,
           reservee: null,
           validations: { n1: annuelle.evaluationTransmiseLe, agent: annuelle.valideeLe },
+          commentairesDeLAgent: annuelle.commentairesAgent,
           n2: null,
         };
       },
@@ -552,6 +573,7 @@ export class CampagneService {
           evaluation: evaluationDuN1Vide(),
           reservee: null,
           validations: { n1: null, agent: null },
+          commentairesDeLAgent: null,
           n2: null,
         };
         return donnees;
@@ -658,6 +680,7 @@ async function agentDans(
     autoEvaluation: autoTransmise ? annuelle.auto : null,
     evaluation: annuelle.evaluation ?? evaluationDuN1Vide(),
     reservee: annuelle.reservee ?? partieReserveeVide(),
+    commentairesDeLAgent: commentairesValidesDe(annuelle),
     etatDeLEvaluation,
     evaluationTransmiseLe: annuelle.evaluationTransmiseLe,
     valideeLe: annuelle.valideeLe,
@@ -948,6 +971,11 @@ interface FicheDeLAnnee {
   evaluationTransmiseLe: string | null;
   /** AAAA-MM-JJ : la validation par l'agent. */
   valideeLe: string | null;
+  /**
+   * Les commentaires de l'agent : son brouillon, puis sa réponse à la
+   * validation (ADR-0294) ; `null` tant que rien n'est écrit.
+   */
+  commentairesAgent: CommentairesDeLAgent | null;
   /** AAAA-MM-JJ : l'envoi au N+2, avec l'évaluation ; `null` sans envoi (ADR-0278). */
   envoyeeAuN2Le: string | null;
   /**
@@ -982,6 +1010,7 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     reservee: unknown;
     evaluation_transmise_le: string | null;
     validee_le: string | null;
+    commentaires_agent: unknown;
     envoyee_n2_le: string | null;
     d_id: string | null;
     d_prenom: string | null;
@@ -1003,7 +1032,7 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
   }>(sql`
     SELECT f.objectifs, f.auto, f.evaluation, f.reservee,
            f.evaluation_transmise_le::date::text AS evaluation_transmise_le,
-           f.validee_le::date::text AS validee_le,
+           f.validee_le::date::text AS validee_le, f.commentaires_agent,
            f.envoyee_n2_le::date::text AS envoyee_n2_le,
            d.id AS d_id, pd.given_name AS d_prenom, pd.family_name AS d_nom,
            ad.position_title AS d_poste,
@@ -1042,6 +1071,9 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
   const auto = r?.auto ? autoEvaluationSchema.partial().safeParse(r.auto) : null;
   const evaluation = r?.evaluation ? evaluationDuN1Schema.partial().safeParse(r.evaluation) : null;
   const reservee = r?.reservee ? partieReserveeSchema.partial().safeParse(r.reservee) : null;
+  const commentairesAgent = r?.commentaires_agent
+    ? commentairesDeLAgentSchema.safeParse(r.commentaires_agent)
+    : null;
   return {
     objectifs: objectifs.success ? objectifs.data : [],
     auto: auto?.success ? autoEvaluationRelue(auto.data) : null,
@@ -1049,6 +1081,7 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     reservee: reservee?.success ? { ...partieReserveeVide(), ...reservee.data } : null,
     evaluationTransmiseLe: r?.evaluation_transmise_le ?? null,
     valideeLe: r?.validee_le ?? null,
+    commentairesAgent: commentairesAgent?.success ? commentairesAgent.data : null,
     envoyeeAuN2Le: r?.envoyee_n2_le ?? null,
     destinataireN2:
       r?.d_id && r.d_nom
@@ -1068,6 +1101,14 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     transmisePar: r?.t_nom ? { prenom: r.t_prenom!, nom: r.t_nom, poste: r.t_poste } : null,
   };
 }
+
+/**
+ * Les commentaires de l'agent, tels que le N+1, le N+2 et la DCH les lisent :
+ * une fois l'évaluation validée, jamais le brouillon (ADR-0294). Validée
+ * avant la question, la fiche n'en a pas.
+ */
+const commentairesValidesDe = (f: FicheDeLAnnee): CommentairesDeLAgent | null =>
+  f.valideeLe ? f.commentairesAgent : null;
 
 /** Où en sont les commentaires du N+2, sur ce que garde la fiche de l'année. */
 function etatDesCommentaires(f: FicheDeLAnnee): EtatDesCommentaires {
@@ -1172,6 +1213,10 @@ async function monEvaluationDans(tx: Tx, user: SessionUser): Promise<MonEvaluati
     evaluateur: fiche.evaluateur,
     ...recue,
     validable: recue.etat === 'a_valider' && !evaluationTerminee(phase),
+    commentaires:
+      recue.etat === 'en_attente'
+        ? commentairesDeLAgentVides()
+        : (annuelle.commentairesAgent ?? commentairesDeLAgentVides()),
   };
 }
 
@@ -1195,14 +1240,49 @@ async function aValider(tx: Tx, user: SessionUser): Promise<{ id: string; annee:
 
 /**
  * L'agent valide son évaluation une fois transmise, jusqu'à la fin de la
- * période (ADR-0273) : la fiche n'est valable qu'une fois validée. Elle ne
- * change plus ensuite, même par deux gestes qui se croisent.
+ * période (ADR-0273) : la fiche n'est valable qu'une fois validée. La
+ * validation porte sa réponse à « Souhaitez-vous ajouter des commentaires à
+ * votre évaluation ? » : oui ou non, et sur un oui, ses commentaires
+ * (ADR-0294). Elle ne change plus ensuite, même par deux gestes qui se
+ * croisent.
  */
-async function validerMonEvaluationDans(tx: Tx, user: SessionUser): Promise<void> {
+async function validerMonEvaluationDans(
+  tx: Tx,
+  user: SessionUser,
+  commentaires: CommentairesDeLAgent,
+): Promise<void> {
+  // L'état d'abord : déjà validée ou hors période, la réponse ne change rien.
+  const { annee } = await aValider(tx, user);
+  await ficheNonVerrouillee(tx, annee);
+  const manque = ceQuiManqueALaValidation(commentaires);
+  if (manque.length > 0) {
+    problem(
+      422,
+      'campagne.validation_incomplete',
+      'Validation incomplète',
+      `À compléter : ${manque.join(', ')}.`,
+    );
+  }
+  await ecrireMesCommentaires(tx, user, commentairesValides(commentaires), true);
+}
+
+/**
+ * Ses commentaires sur l'évaluation (ADR-0294) : le brouillon, ou la réponse
+ * qui accompagne la validation. Seulement une évaluation transmise et pas
+ * encore validée, pendant la période ; revérifié sous le verrou de la ligne.
+ */
+async function ecrireMesCommentaires(
+  tx: Tx,
+  user: SessionUser,
+  commentaires: CommentairesDeLAgent,
+  valider: boolean,
+): Promise<void> {
   const { id, annee } = await aValider(tx, user);
   await ficheNonVerrouillee(tx, annee);
   const { rows } = await tx.execute(sql`
-    UPDATE fiches_entretien SET validee_le = now(), updated_at = now()
+    UPDATE fiches_entretien
+       SET commentaires_agent = ${JSON.stringify(commentaires)}::jsonb,
+           validee_le = ${valider ? sql`now()` : sql`NULL`}, updated_at = now()
      WHERE employee_id = ${id} AND annee = ${annee}
        AND evaluation_transmise_le IS NOT NULL AND validee_le IS NULL
     RETURNING id`);
@@ -1574,6 +1654,7 @@ async function ficheDuN2Dans(
           auto: annuelle.auto ?? autoEvaluationVide(),
           evaluation: annuelle.evaluation ?? evaluationDuN1Vide(),
           reservee: annuelle.reservee ?? partieReserveeVide(),
+          commentairesDeLAgent: commentairesValidesDe(annuelle),
         }
       : null,
     autoTransmiseLe: agent.auto?.transmiseLe ?? null,
@@ -1928,6 +2009,7 @@ async function ficheDeLaDCHDans(
         auto: annuelle.auto ?? autoEvaluationVide(),
         evaluation: annuelle.evaluation ?? evaluationDuN1Vide(),
         reservee: annuelle.reservee ?? partieReserveeVide(),
+        commentairesDeLAgent: commentairesValidesDe(annuelle),
       },
       autoTransmiseLe: agent.auto?.transmiseLe ?? null,
       evaluationTransmiseLe: annuelle.evaluationTransmiseLe,
@@ -2000,6 +2082,7 @@ function donneesDuPdf({ fiche: f, posteDepuis, aujourdhui }: FicheDuPdfComplet):
     evaluation: f.fiche.evaluation,
     reservee: f.fiche.reservee,
     validations: { n1: f.evaluationTransmiseLe, agent: f.valideeLe },
+    commentairesDeLAgent: f.fiche.commentairesDeLAgent,
     n2:
       c && n2
         ? { prenom: n2.prenom, nom: n2.nom, fonction: n2.poste, le: c.le, commentaires: c.texte }
@@ -2031,6 +2114,7 @@ async function pdfCompletDe(
         auto: annuelle.auto ?? autoEvaluationVide(),
         evaluation: annuelle.evaluation ?? evaluationDuN1Vide(),
         reservee: annuelle.reservee ?? partieReserveeVide(),
+        commentairesDeLAgent: commentairesValidesDe(annuelle),
       },
       evaluationTransmiseLe: annuelle.evaluationTransmiseLe,
       valideeLe: annuelle.valideeLe,

@@ -24,6 +24,7 @@ import {
   evaluationDuN1Vide,
   partieReserveeVide,
   type AutoEvaluation,
+  type CommentairesDeLAgent,
   type EcritureDeLEvaluation,
   type EvaluationDuN1,
   type SessionUser,
@@ -828,6 +829,10 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
   });
 });
 
+/** La réponse de l'agent à la validation : non, ou oui et ses commentaires (ADR-0294). */
+const SANS_COMMENTAIRE = { aDesCommentaires: false, commentaires: '' } as const;
+const avecCommentaires = (commentaires: string) => ({ aDesCommentaires: true, commentaires });
+
 describe('la validation par l’agent (ADR-0217)', () => {
   it('se lit une fois transmise, sans le brouillon du N+1 ni la partie réservée', async () => {
     // Cheikh Mbaye a commencé l'évaluation d'Ousmane Fall, sans la transmettre.
@@ -837,7 +842,9 @@ describe('la validation par l’agent (ADR-0217)', () => {
       null,
       false,
     ]);
-    await expect(campagne.validerMonEvaluation(session('ousmane'))).rejects.toMatchObject({
+    await expect(
+      campagne.validerMonEvaluation(session('ousmane'), SANS_COMMENTAIRE),
+    ).rejects.toMatchObject({
       problem: { status: 409, code: 'campagne.evaluation_non_transmise' },
     });
 
@@ -886,15 +893,75 @@ describe('la validation par l’agent (ADR-0217)', () => {
     );
   });
 
+  it('ne se valide qu’avec la réponse sur les commentaires, et sur un oui, les commentaires (ADR-0294)', async () => {
+    const refus = (c: CommentairesDeLAgent) =>
+      campagne.validerMonEvaluation(session('ibou'), c).then(
+        () => null,
+        (e: { problem: { status: number; code: string; detail: string } }) => e.problem,
+      );
+    expect(await refus({ aDesCommentaires: null, commentaires: '' })).toMatchObject({
+      status: 422,
+      code: 'campagne.validation_incomplete',
+      detail: 'À compléter : la réponse sur les commentaires.',
+    });
+    expect(await refus(avecCommentaires(' \n  '))).toMatchObject({
+      status: 422,
+      detail: 'À compléter : vos commentaires.',
+    });
+    // Le brouillon se garde, et reste à l'agent : ni le N+1 ni le N+2 ne le lisent.
+    const brouillon = await campagne.enregistrerMesCommentaires(
+      session('ibou'),
+      avecCommentaires('Brouillon pas encore relu.'),
+    );
+    expect(brouillon.commentaires).toEqual(avecCommentaires('Brouillon pas encore relu.'));
+    expect((await campagne.monEvaluation(session('ibou'))).commentaires.commentaires).toBe(
+      'Brouillon pas encore relu.',
+    );
+    expect((await campagne.agentDeLEquipe(session('awa'), agents.ibou)).commentairesDeLAgent).toBe(
+      null,
+    );
+    expect((await campagne.ficheDuN2(session('dg'), agents.ibou)).fiche?.commentairesDeLAgent).toBe(
+      null,
+    );
+    expect((await campagne.monEvaluation(session('ibou'))).etat).toBe('a_valider');
+    // Sans évaluation transmise, rien ne s'écrit.
+    await expect(
+      campagne.enregistrerMesCommentaires(session('ousmane'), SANS_COMMENTAIRE),
+    ).rejects.toMatchObject({
+      problem: { status: 409, code: 'campagne.evaluation_non_transmise' },
+    });
+  });
+
   it('validée, elle ne change plus : ni nouvelle validation, ni écriture du N+1', async () => {
-    const v = await campagne.validerMonEvaluation(session('ibou'));
+    const v = await campagne.validerMonEvaluation(
+      session('ibou'),
+      avecCommentaires('  Le troisième objectif dépendait d’un tiers.  '),
+    );
     expect([v.etat, v.valideeLe, v.validable]).toEqual(['validee', AUJOURD_HUI, false]);
     expect(v.evaluation?.formations).toEqual([
       { intitule: 'Conduite de projet', justification: 'Piloter les études.' },
     ]);
-    await expect(campagne.validerMonEvaluation(session('ibou'))).rejects.toMatchObject({
+    // La réponse part avec la validation ; le N+1 et le N+2 la lisent (ADR-0294).
+    const reponse = avecCommentaires('Le troisième objectif dépendait d’un tiers.');
+    expect(v.commentaires).toEqual(reponse);
+    expect(
+      (await campagne.agentDeLEquipe(session('awa'), agents.ibou)).commentairesDeLAgent,
+    ).toEqual(reponse);
+    expect(
+      (await campagne.ficheDuN2(session('dg'), agents.ibou)).fiche?.commentairesDeLAgent,
+    ).toEqual(reponse);
+    await expect(
+      campagne.validerMonEvaluation(session('ibou'), SANS_COMMENTAIRE),
+    ).rejects.toMatchObject({
       problem: { status: 409, code: 'campagne.evaluation_validee' },
     });
+    // Validée, la réponse ne se réécrit plus, même incomplète : l'état d'abord.
+    await expect(
+      campagne.validerMonEvaluation(session('ibou'), { aDesCommentaires: null, commentaires: '' }),
+    ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.evaluation_validee' } });
+    await expect(
+      campagne.enregistrerMesCommentaires(session('ibou'), SANS_COMMENTAIRE),
+    ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.evaluation_validee' } });
     await expect(
       campagne.enregistrerEvaluation(session('awa'), agents.ibou, {
         evaluation: evaluationDuN1Vide(),
@@ -915,12 +982,22 @@ describe('la validation par l’agent (ADR-0217)', () => {
     await periode(-20, -15, -1);
     const v = await campagne.monEvaluation(session('moussa'));
     expect([v.etat, v.validable]).toEqual(['a_valider', false]);
-    await expect(campagne.validerMonEvaluation(session('moussa'))).rejects.toMatchObject({
+    await expect(
+      campagne.validerMonEvaluation(session('moussa'), SANS_COMMENTAIRE),
+    ).rejects.toMatchObject({
       problem: { status: 409, code: 'campagne.evaluation_terminee' },
     });
-    // Les dates repoussées, la fiche se déverrouille.
+    await expect(
+      campagne.enregistrerMesCommentaires(session('moussa'), SANS_COMMENTAIRE),
+    ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.evaluation_terminee' } });
+    // Les dates repoussées, la fiche se déverrouille. Sur un non, un texte
+    // resté du brouillon ne part pas.
     await periode(-2, 3, 10);
-    expect((await campagne.validerMonEvaluation(session('moussa'))).etat).toBe('validee');
+    const validee = await campagne.validerMonEvaluation(session('moussa'), {
+      aDesCommentaires: false,
+      commentaires: 'Un texte resté là.',
+    });
+    expect([validee.etat, validee.commentaires]).toEqual(['validee', SANS_COMMENTAIRE]);
   });
 
   it('n’existe pas sans évaluation : au sommet, en stage, sans dossier', async () => {

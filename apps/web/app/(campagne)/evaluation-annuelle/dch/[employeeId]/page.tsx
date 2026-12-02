@@ -8,6 +8,7 @@ import {
   CommentairesDuN2Lus,
   FicheDuN1,
 } from '../../../../../components/campagne/evaluation-du-n1';
+import { CommentairesLus } from '../../../../../components/campagne/commentaires-de-l-agent';
 import {
   CarteDEtape,
   Etapes,
@@ -116,6 +117,11 @@ function Fiche({ vue: v }: { vue: FichePourLaDCH }) {
         commentairesDuN2={
           recus ? (
             <CommentairesDuN2Lus texte={recus.texte} par={recus.par} le={recus.le} />
+          ) : undefined
+        }
+        commentairesDeLAgent={
+          v.fiche.commentairesDeLAgent ? (
+            <CommentairesLus commentaires={v.fiche.commentairesDeLAgent} />
           ) : undefined
         }
       />

@@ -173,6 +173,30 @@ describe('la fiche en PDF', () => {
     }
   });
 
+  it('section 7 : la réponse de l’agent avant les signatures, ou rien avant la validation (ADR-0294)', async () => {
+    const question = 'Souhaitez-vous ajouter des commentaires à votre évaluation ?';
+    const commentaire =
+      'Le troisième objectif dépendait de la validation du cahier des charges, arrivée en octobre : le retard ne tient pas à mon travail.';
+    // Oui : la question, « Oui », puis le texte.
+    const oui = await imprimer(ficheExemple());
+    const i = oui.textes.indexOf(typographie(question));
+    expect(i).toBeGreaterThan(oui.textes.indexOf('VALIDATION ET SUIVI'));
+    expect(oui.textes.slice(i + 1, i + 3)).toEqual(['Oui', typographie(commentaire)]);
+    expect(i).toBeLessThan(oui.textes.indexOf('Agent (N)'));
+    // Non : la question et « Non ».
+    const non = await imprimer(
+      ficheExemple({ commentairesDeLAgent: { aDesCommentaires: false, commentaires: '' } }),
+    );
+    const j = non.textes.indexOf(typographie(question));
+    expect(non.textes[j + 1]).toBe('Non');
+    // Avant la validation, ou validée avant la question : rien.
+    const avant = await imprimer(ficheExemple({ commentairesDeLAgent: null }));
+    expect(avant.tout).not.toContain('commentaires à votre évaluation');
+    // La fiche vierge laisse la place d'y répondre.
+    const vierge = await imprimerLaVierge();
+    expect(vierge.textes).toContain(typographie(question));
+  });
+
   it('imprime les autres réalisations en puces (ADR-0261)', async () => {
     const base = ficheExemple();
     const puces = async (autresRealisations: string) => {
