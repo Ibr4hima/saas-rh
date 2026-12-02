@@ -164,6 +164,15 @@ describe('la fiche en PDF', () => {
     ]);
   });
 
+  it('la partie 4 : « Synthèse de l’évaluation », le bilan global sans numéro (ADR-0293)', async () => {
+    for (const { textes, tout } of [await imprimer(ficheExemple()), await imprimerLaVierge()]) {
+      expect(tout).toContain('SYNTHÈSE DE L’ÉVALUATION');
+      expect(tout).not.toContain('AXES D’AMÉLIORATION');
+      expect(textes).toContain('Bilan global');
+      expect(textes).not.toContain('4.1');
+    }
+  });
+
   it('imprime les autres réalisations en puces (ADR-0261)', async () => {
     const base = ficheExemple();
     const puces = async (autresRealisations: string) => {
@@ -347,7 +356,7 @@ describe('la fiche vierge', () => {
       'IDENTIFICATION DE L’AGENT ET DE L’ÉVALUATEUR',
       'BILAN DE L’ANNÉE 2026',
       'ÉVALUATION DES COMPÉTENCES ET DES PERFORMANCES',
-      'SYNTHÈSE DE L’ÉVALUATION ET AXES D’AMÉLIORATION',
+      'SYNTHÈSE DE L’ÉVALUATION',
       'BESOINS EN FORMATION',
       'PRÉOCCUPATIONS ET SOUHAITS DE L’AGENT',
       'VALIDATION ET SUIVI',

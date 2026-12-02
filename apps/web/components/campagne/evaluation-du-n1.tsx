@@ -454,7 +454,7 @@ function Synthese({
 }) {
   const points = pointsDuBilan(e.competences, personnel);
   return (
-    <CarteDeLaFiche titre="Synthèse de l’évaluation et axes d’amélioration" qui={PAR_LE_N1}>
+    <CarteDeLaFiche titre="Synthèse de l’évaluation" qui={PAR_LE_N1}>
       <SousPartie titre="Bilan global">
         <DeuxParDeux className="pt-4">
           <Reponse question="Points forts" texte={points.forts.join('\n')} enPuces vide="Néant" />

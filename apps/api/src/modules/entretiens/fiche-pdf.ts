@@ -249,6 +249,12 @@ function largeurDeLaCellule(colonnes: readonly Colonne[], i: number, cellule: Ce
   return colonnes.slice(i, i + (cellule.colonnes ?? 1)).reduce((l, c) => l + c.largeur, 0);
 }
 
+/**
+ * La place du numéro d'une sous-section : « 2.2.1 » en prend plus que « 8.1 ».
+ * Sans numéro, l'intitulé part du bord gauche (ADR-0293).
+ */
+const largeurDuNumeroDe = (numero: string): number => (numero ? (numero.length > 3 ? 38 : 30) : 0);
+
 /** La fiche, page après page. */
 class Composition {
   private haut = HAUT_DU_TEXTE;
@@ -460,14 +466,19 @@ class Composition {
   /** Le titre d'une sous-section : « 2.1 » en orange, son intitulé, et qui la remplit. */
   sousSection(numero: string, intitule: string, suite: number, qui?: string): void {
     const sTitre: Style = { coupe: 'bold', taille: 10.4 };
-    const largeurDuNumero = numero.length > 3 ? 38 : 30;
+    const largeurDuNumero = largeurDuNumeroDe(numero);
     const largeurDuQui = qui ? 190 : 0;
     const largeurDuTitre = this.largeur - largeurDuNumero - largeurDuQui;
     const h = this.hauteurDe(intitule, largeurDuTitre, sTitre);
     const avant = this.enHautDePage || this.y === this.sousLeTitre ? 0 : AIR.avantSousSection;
     this.place(avant + h + AIR.apresSousSection + suite);
     if (!this.enHautDePage) this.y += avant;
-    this.ecrire(numero, this.gauche, this.y, largeurDuNumero, { ...sTitre, couleur: ORANGE_TEXTE });
+    if (numero) {
+      this.ecrire(numero, this.gauche, this.y, largeurDuNumero, {
+        ...sTitre,
+        couleur: ORANGE_TEXTE,
+      });
+    }
     this.ecrire(intitule, this.gauche + largeurDuNumero, this.y, largeurDuTitre, sTitre);
     if (qui) this.qui(qui, this.droite - largeurDuQui, this.y + 2, largeurDuQui);
     this.y += h + AIR.apresSousSection;
@@ -475,7 +486,7 @@ class Composition {
 
   /** La hauteur du titre d'une sous-section qui suit directement celui de sa section. */
   hauteurDuSousTitre(numero: string, intitule: string, qui?: string): number {
-    const largeurDuNumero = numero.length > 3 ? 38 : 30;
+    const largeurDuNumero = largeurDuNumeroDe(numero);
     const largeurDuQui = qui ? 190 : 0;
     return (
       this.hauteurDe(intitule, this.largeur - largeurDuNumero - largeurDuQui, {
@@ -1598,11 +1609,12 @@ function synthese(f: Composition, d: DonneesDeLaFiche): void {
   const hBilan = f.hauteurDesCles(bilanGlobal) + 2;
   f.section(
     4,
-    'Synthèse de l’évaluation et axes d’amélioration',
-    f.hauteurDuSousTitre('4.1', 'Bilan global') + hBilan,
+    'Synthèse de l’évaluation',
+    f.hauteurDuSousTitre('', 'Bilan global') + hBilan,
     'Rempli par le N+1',
   );
-  f.sousSection('4.1', 'Bilan global', hBilan);
+  // Seule dans sa partie, la sous-section n'a pas de numéro (ADR-0293).
+  f.sousSection('', 'Bilan global', hBilan);
   f.cles(bilanGlobal);
 }
 
