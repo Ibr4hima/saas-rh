@@ -17,6 +17,7 @@ import {
   autoEvaluationVide,
   avecSonArrondi,
   ceQuiManqueALEvaluationDuN1,
+  COMPETENCES,
   evaluationDuN1Schema,
   LONGUEURS_DE_LA_FICHE,
   MAXIMUMS_DE_LA_FICHE,
@@ -147,10 +148,7 @@ describe('la fiche en PDF', () => {
   it('sans niveau A, ni C ou D, le bilan dit « Néant » (ADR-0292)', async () => {
     const base = ficheExemple();
     const toutB = Object.fromEntries(
-      Object.keys(base.evaluation.competences).map((cle) => [
-        cle,
-        cle === 'management' ? null : 'B',
-      ]),
+      Object.keys(base.evaluation.competences).map((cle) => [cle, 'B']),
     );
     const { textes } = await imprimer(
       ficheExemple({ evaluation: { ...base.evaluation, competences: toutB } }),
@@ -254,24 +252,38 @@ describe('la fiche en PDF', () => {
     expect(arrive.tout).toContain('Oui, depuis le 1er mars 2026');
   });
 
-  it('le management ne vaut que pour le personnel cadre ; sans niveau, « Sans objet »', async () => {
-    const cadre = await imprimer(ficheExemple());
-    expect(cadre.textes).toContain('Management');
-    expect(cadre.textes).toContain('Sans objet');
+  it('les compétences managériales, seulement quand l’agent encadre une équipe (ADR-0295)', async () => {
+    const manageriales = COMPETENCES.filter((c) => c.manageriale);
+    expect(manageriales).toHaveLength(5);
+    const sans = await imprimer(ficheExemple());
+    for (const c of manageriales) expect(sans.textes).not.toContain(typographie(c.intitule));
 
-    const note = await imprimer(
+    const base = ficheExemple().evaluation;
+    const avec = await imprimer(
       ficheExemple({
+        encadreUneEquipe: true,
         evaluation: {
-          ...ficheExemple().evaluation,
-          competences: { ...ficheExemple().evaluation.competences, management: 'B' },
+          ...base,
+          competences: {
+            ...base.competences,
+            management: 'A',
+            accompagnement: 'B',
+            delegation: 'C',
+            cohesion: 'B',
+            exemplarite: 'D',
+          },
         },
       }),
     );
-    expect(note.textes).not.toContain('Sans objet');
-    expect(note.tout).toContain('Son autorité est acceptée, se fait obéir.');
-
-    const nonCadre = await imprimer(ficheExemple({ personnel: 'non_cadre' }));
-    expect(nonCadre.textes).not.toContain('Management');
+    for (const c of COMPETENCES) expect(avec.textes).toContain(typographie(c.intitule));
+    // La mention de la fiche vierge ne sert pas sur une fiche remplie.
+    expect(avec.textes).not.toContain('Si l’agent encadre une équipe');
+    // Au bilan, le A en point fort, le C et le D en points faibles ; le B, nulle part.
+    const fois = (phrase: string) => avec.textes.filter((t) => t.includes(phrase)).length;
+    expect(fois('Décide rapidement et à bon escient')).toBe(2);
+    expect(fois('tendance à tout faire soi-même')).toBe(2);
+    expect(fois('contraire à ce qui est exigé de son équipe')).toBe(2);
+    expect(fois('donne des retours lorsque c’est nécessaire')).toBe(1);
   });
 
   it('un champ vide s’imprime « Néant »', async () => {
@@ -404,12 +416,13 @@ describe('la fiche vierge', () => {
     expect(tout).not.toContain('Matricule ');
   });
 
-  it('trois objectifs à remplir ; le management, pour le personnel cadre', async () => {
+  it('trois objectifs à remplir ; les quinze compétences, les managériales avec leur mention (ADR-0295)', async () => {
     const { textes } = await imprimerLaVierge();
     expect(textes).toContain('OBJECTIF 3');
     expect(textes).not.toContain('OBJECTIF 4');
-    expect(textes).toContain('Management');
-    expect(textes).toContain('Personnel cadre seulement');
+    for (const c of COMPETENCES) expect(textes).toContain(typographie(c.intitule));
+    expect(textes.filter((t) => t === 'Si l’agent encadre une équipe')).toHaveLength(5);
+    expect(textes).not.toContain('Personnel cadre seulement');
   });
 
   it('chaque page porte l’en-tête du modèle ; la grille des compétences à l’italienne', async () => {
@@ -429,6 +442,30 @@ describe('la fiche vierge', () => {
   });
 });
 
+describe('les compétences managériales (ADR-0295)', () => {
+  it('cinq, après les dix de tout le personnel ; « Management » garde sa clé', () => {
+    const manageriales = ['management', 'accompagnement', 'delegation', 'cohesion', 'exemplarite'];
+    expect(COMPETENCES).toHaveLength(15);
+    expect(COMPETENCES.slice(10).map((c) => c.cle)).toEqual(manageriales);
+    expect(COMPETENCES.filter((c) => c.manageriale).map((c) => c.cle)).toEqual(manageriales);
+    // La note de l'ancien critère « Management » se relit.
+    const avant = { ...evaluationDuN1Vide(), competences: { management: 'B' } };
+    expect(evaluationDuN1Schema.parse(avant).competences).toEqual({ management: 'B' });
+  });
+
+  it('obligatoires quand l’agent encadre une équipe, absentes sinon', () => {
+    const d = ficheExemple();
+    const competencesQuiManquent = (encadreUneEquipe: boolean) =>
+      ceQuiManqueALEvaluationDuN1(d.evaluation, d.reservee!, d.objectifs, encadreUneEquipe).filter(
+        (m) => m.startsWith('la compétence'),
+      );
+    expect(competencesQuiManquent(false)).toEqual([]);
+    expect(competencesQuiManquent(true)).toEqual(
+      COMPETENCES.filter((c) => c.manageriale).map((c) => `la compétence « ${c.intitule} »`),
+    );
+  });
+});
+
 describe('le bilan global (ADR-0292)', () => {
   it('A en point fort, C ou D en point faible, B en rien, dans l’ordre de la grille', () => {
     const competences = {
@@ -437,20 +474,28 @@ describe('le bilan global (ADR-0292)', () => {
       equipe: 'B',
       assiduite: 'D',
       management: 'A',
+      delegation: 'C',
     } as const;
-    expect(pointsDuBilan(competences, 'non_cadre')).toEqual({
+    expect(pointsDuBilan(competences, false)).toEqual({
       forts: ['Travail irréprochable et constant.'],
       faibles: [
         'Difficultés à respecter les délais.',
         'Beaucoup d’absences et de retards, ne se consacre jamais à son travail.',
       ],
     });
-    // Le management ne compte que pour le personnel cadre.
-    expect(pointsDuBilan(competences, 'cadre').forts).toEqual([
-      'Travail irréprochable et constant.',
-      'Très fort ascendant, aptitude naturelle à diriger.',
-    ]);
-    expect(pointsDuBilan({}, 'cadre')).toEqual({ forts: [], faibles: [] });
+    // Les compétences managériales comptent quand l'agent encadre une équipe (ADR-0295).
+    expect(pointsDuBilan(competences, true)).toEqual({
+      forts: [
+        'Travail irréprochable et constant.',
+        'Très fort ascendant, aptitude naturelle à diriger. Décide rapidement et à bon escient, assume ses décisions.',
+      ],
+      faibles: [
+        'Difficultés à respecter les délais.',
+        'Beaucoup d’absences et de retards, ne se consacre jamais à son travail.',
+        'Délègue peu ou mal, tendance à tout faire soi-même.',
+      ],
+    });
+    expect(pointsDuBilan({}, true)).toEqual({ forts: [], faibles: [] });
   });
 
   it('les points forts, les axes et le plan d’action écrits avant ne se relisent plus', () => {
@@ -472,7 +517,7 @@ describe('le bilan global (ADR-0292)', () => {
       d.evaluation,
       d.reservee!,
       d.objectifs,
-      d.personnel,
+      d.encadreUneEquipe,
     ).join();
     expect(manque).not.toContain('points forts');
     expect(manque).not.toContain('axes');
@@ -573,7 +618,12 @@ describe('les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276)', () => {
       false,
     ]);
     const manque = (d: ReturnType<typeof noteeParLeN1>) =>
-      ceQuiManqueALEvaluationDuN1(d.evaluation, d.reservee!, d.objectifs, d.personnel).join();
+      ceQuiManqueALEvaluationDuN1(
+        d.evaluation,
+        d.reservee!,
+        d.objectifs,
+        d.encadreUneEquipe,
+      ).join();
     // 2, 2 et 1 : 1,67. Arrondie, la moyenne demande pourquoi.
     expect(manque(noteeParLeN1([2, 2, 1], true))).toContain('la justification de l’arrondi');
     expect(manque(noteeParLeN1([2, 2, 1], true, 'Six mois d’arrêt.'))).not.toContain('arrondi');

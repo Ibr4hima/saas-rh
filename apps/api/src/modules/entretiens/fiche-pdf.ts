@@ -94,6 +94,8 @@ export interface AgentDeLaFiche extends PersonneDeLaFiche {
 export interface DonneesDeLaFiche {
   annee: number;
   personnel: PersonnelDeLaFiche;
+  /** La grille compte les cinq compétences managériales (ADR-0295). */
+  encadreUneEquipe: boolean;
   agent: AgentDeLaFiche;
   n1: PersonneDeLaFiche | null;
   /** AAAA-MM-JJ. */
@@ -950,8 +952,9 @@ export async function ficheViergePdf(annee: number): Promise<Buffer> {
   return composer(
     {
       annee,
-      // Toutes les compétences, le management compris ; aucune case n'est cochée.
       personnel: 'cadre',
+      // Toutes les compétences, les managériales comprises ; aucune case n'est cochée.
+      encadreUneEquipe: true,
       agent: {
         prenom: '',
         nom: '',
@@ -1547,7 +1550,7 @@ function competences(f: Composition, d: DonneesDeLaFiche): void {
   // La grille des compétences, à l'italienne, comme dans le modèle.
   f.nouvellePage('landscape');
   f.section(3, 'Évaluation des compétences et des performances', 120, 'Rempli par le N+1');
-  const liste = competencesDe(d.personnel);
+  const liste = competencesDe(d.encadreUneEquipe);
   f.tableau(
     colonnes(
       f,
@@ -1558,20 +1561,15 @@ function competences(f: Composition, d: DonneesDeLaFiche): void {
     liste.map((c, i) => {
       const choisi = d.evaluation.competences[c.cle] ?? null;
       const intitule = typographie(c.intitule);
-      const debut = [
+      return [
         f.intitule(String(i + 1), { taille: 9 }, 8.6),
-        // Sur la fiche vierge, le management dit à qui il s'applique.
-        c.cadres && f.vierge
-          ? avecPrecision(f, intitule, 'Personnel cadre seulement')
+        // Sur la fiche vierge, chaque compétence managériale dit quand elle
+        // s'applique (ADR-0295).
+        c.manageriale && f.vierge
+          ? avecPrecision(f, intitule, 'Si l’agent encadre une équipe')
           : f.intitule(intitule, { taille: 9 }, 8.6),
+        ...NIVEAUX.map((n) => f.niveauDeLaGrille(n, c.niveaux[n], choisi)),
       ];
-      if (c.cadres && !choisi && !f.vierge) {
-        return [
-          ...debut,
-          { ...f.texte('Sans objet', { coupe: 'italic', taille: 9 }), colonnes: 4 },
-        ];
-      }
-      return [...debut, ...NIVEAUX.map((n) => f.niveauDeLaGrille(n, c.niveaux[n], choisi))];
     }),
   );
 }
@@ -1608,7 +1606,7 @@ function debutDuTableauTitre(
  * faibles, une puce chacune. Sur la fiche vierge, la place de les écrire.
  */
 function synthese(f: Composition, d: DonneesDeLaFiche): void {
-  const points = pointsDuBilan(d.evaluation.competences, d.personnel);
+  const points = pointsDuBilan(d.evaluation.competences, d.encadreUneEquipe);
   f.nouvellePage('portrait');
   const bilanGlobal: [string, Cellule][] = [
     ['Points forts', f.saisie(enPuces(points.forts.join('\n')), VIERGE.commentaire)],

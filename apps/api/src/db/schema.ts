@@ -1032,6 +1032,8 @@ export const fichesEntretien = pgTable('fiches_entretien', {
   reservee: jsonb('reservee'),
   evaluationParEmployeeId: uuid('evaluation_par_employee_id'),
   evaluationTransmiseLe: timestamp('evaluation_transmise_le', { withTimezone: true }),
+  /** L'agent encadre une équipe : figé à la transmission de l'évaluation (0152, ADR-0295). */
+  encadreUneEquipe: boolean('encadre_une_equipe'),
   /** La validation par l'agent, ou son dernier renvoi au N+1, avec son mot (0140, ADR-0217). */
   valideeLe: timestamp('validee_le', { withTimezone: true }),
   /** Le renvoi n'existe plus (ADR-0267) : ces deux colonnes ne s'écrivent ni ne se lisent. */

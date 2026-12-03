@@ -12,6 +12,7 @@ export function ficheExemple(o: Partial<DonneesDeLaFiche> = {}): DonneesDeLaFich
   return {
     annee: 2026,
     personnel: 'cadre',
+    encadreUneEquipe: false,
     agent: {
       prenom: 'Moussa',
       nom: 'Sarr',
@@ -101,7 +102,6 @@ export function ficheExemple(o: Partial<DonneesDeLaFiche> = {}): DonneesDeLaFich
         imprevus: 'B',
         assiduite: 'B',
         resolution: 'B',
-        management: null,
       },
       formations: [
         {

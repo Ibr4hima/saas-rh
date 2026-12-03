@@ -513,13 +513,9 @@ describe('l’auto-évaluation (ADR-0215)', () => {
 });
 
 describe('l’évaluation du N+1 (ADR-0216)', () => {
-  /** Toutes les compétences d'une fiche au niveau B, le management laissé de côté. */
-  const competencesB = (personnel: 'cadre' | 'non_cadre') =>
-    Object.fromEntries(
-      competencesDe(personnel)
-        .filter((c) => !c.cadres)
-        .map((c) => [c.cle, 'B' as const]),
-    );
+  /** Toutes les compétences d'une grille au niveau B : dix, ou quinze avec une équipe (ADR-0295). */
+  const competencesB = (encadreUneEquipe: boolean) =>
+    Object.fromEntries(competencesDe(encadreUneEquipe).map((c) => [c.cle, 'B' as const]));
 
   it('s’ouvre au N+1 une fois l’auto-évaluation transmise, vide', async () => {
     const v = await campagne.agentDeLEquipe(session('awa'), agents.moussa);
@@ -546,7 +542,7 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
           [o1!.id]: { note: 3, commentaire: 'Délai tenu.' },
           [randomUUID()]: { note: 4, commentaire: 'Hors fiche.' },
         },
-        // Ibou Ndiaye n'est pas cadre : le management ne s'enregistre pas.
+        // Ibou Ndiaye n'encadre personne : le management ne s'enregistre pas (ADR-0295).
         competences: { connaissances: 'B', management: 'A' },
       },
       reservee: { comprehension: 'B', tenue: null, observations: 'Bonne année.' },
@@ -616,7 +612,7 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
         objectifs: Object.fromEntries(
           v.objectifs.map((o) => [o.id, { note: 3 as const, commentaire: '' }]),
         ),
-        competences: competencesB('non_cadre'),
+        competences: competencesB(false),
         ...entretien,
       },
       reservee: { comprehension: 'B', tenue: 'A', observations: '' },
@@ -666,12 +662,12 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
   it('ne fixe plus les objectifs de l’année à venir (ADR-0272)', async () => {
     const complete = {
       ...evaluationDuN1Vide(),
-      competences: competencesB('non_cadre'),
+      competences: competencesB(false),
       entretienConfirme: true,
       dateDeLEntretien: AUJOURD_HUI,
     };
     const reservee = { comprehension: 'B' as const, tenue: 'A' as const, observations: '' };
-    expect(ceQuiManqueALEvaluationDuN1(complete, reservee, [], 'non_cadre')).toEqual([]);
+    expect(ceQuiManqueALEvaluationDuN1(complete, reservee, [], false)).toEqual([]);
     // Ceux d'une évaluation écrite avant restent en base, mais ne se relisent plus.
     const avant = {
       ...complete,
@@ -727,7 +723,7 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
         objectifs: Object.fromEntries(
           v.objectifs.map((o) => [o.id, { note: 3 as const, commentaire: '' }]),
         ),
-        competences: competencesB('non_cadre'),
+        competences: competencesB(false),
         // Une ligne ajoutée puis laissée vide ne part pas.
         formations: [
           { intitule: 'Conduite de projet', justification: 'Piloter les études.' },
@@ -793,19 +789,112 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.evaluation_transmise' } });
   });
 
-  it('pour le personnel cadre, le management se remplit s’il y a lieu', async () => {
+  it('sans équipe, dix compétences, même quand une équipe arrive après la transmission (ADR-0295)', async () => {
+    // Moussa Sarr, cadre, n'encadre personne.
+    expect((await campagne.agentDeLEquipe(session('awa'), agents.moussa)).encadreUneEquipe).toBe(
+      false,
+    );
     const t = await campagne.transmettreEvaluation(session('awa'), agents.moussa, {
       envoyerAuN2: true,
       evaluation: {
         ...evaluationDuN1Vide(),
-        competences: competencesB('cadre'),
+        // Des compétences managériales envoyées quand même ne s'enregistrent pas.
+        competences: { ...competencesB(false), management: 'A', exemplarite: 'C' },
         entretienConfirme: true,
         dateDeLEntretien: AUJOURD_HUI,
       },
       reservee: { comprehension: 'A', tenue: 'B', observations: '' },
     });
-    expect(t.etatDeLEvaluation).toBe('transmise');
-    expect(t.evaluation.competences.management).toBeUndefined();
+    expect([t.etatDeLEvaluation, t.encadreUneEquipe]).toEqual(['transmise', false]);
+    expect(t.evaluation.competences).toEqual(competencesB(false));
+
+    // Fatou Sall passe à Moussa Sarr après la transmission : la grille ne bouge plus.
+    await raw(`UPDATE fiches_entretien SET evaluateur_employee_id = $1 WHERE employee_id = $2`, [
+      agents.moussa,
+      agents.fatou,
+    ]);
+    try {
+      const { equipe } = await campagne.accueil(session('moussa'));
+      expect(equipe.map((a) => a.employeeId)).toEqual([agents.fatou]);
+      const n1 = await campagne.agentDeLEquipe(session('awa'), agents.moussa);
+      expect(n1.encadreUneEquipe).toBe(false);
+      expect((await campagne.monEvaluation(session('moussa'))).encadreUneEquipe).toBe(false);
+    } finally {
+      await raw(
+        `UPDATE fiches_entretien SET evaluateur_employee_id = NULL WHERE employee_id = $1`,
+        [agents.fatou],
+      );
+    }
+  });
+
+  it('avec une équipe, quinze compétences ; la transmission fige la grille (ADR-0295)', async () => {
+    // Awa Diop évalue Moussa Sarr, Fatou Sall et Ibou Ndiaye ; Cheikh Mbaye évalue Awa Diop.
+    await fiche('awa', { transmise: true });
+    try {
+      const v = await campagne.agentDeLEquipe(session('dg'), agents.awa);
+      expect([v.modifiable, v.encadreUneEquipe]).toEqual([true, true]);
+      const ecriture = (competences: Record<string, 'B'>) => ({
+        envoyerAuN2: false,
+        evaluation: {
+          ...evaluationDuN1Vide(),
+          competences,
+          entretienConfirme: true,
+          dateDeLEntretien: AUJOURD_HUI,
+        },
+        reservee: { comprehension: 'A' as const, tenue: 'B' as const, observations: '' },
+      });
+      // Les dix compétences de tout le personnel ne suffisent plus.
+      const erreur = await campagne
+        .transmettreEvaluation(session('dg'), agents.awa, ecriture(competencesB(false)))
+        .then(
+          () => null,
+          (e: { problem: { status: number; code: string; detail: string } }) => e.problem,
+        );
+      expect(erreur).toMatchObject({ status: 422, code: 'campagne.evaluation_incomplete' });
+      expect(erreur?.detail).toContain('la compétence « Management et prise de décision »');
+      expect(erreur?.detail).toContain('la compétence « Exemplarité »');
+      expect(erreur?.detail).not.toContain('Qualité du travail');
+
+      const t = await campagne.transmettreEvaluation(
+        session('dg'),
+        agents.awa,
+        ecriture(competencesB(true)),
+      );
+      expect([t.etatDeLEvaluation, t.encadreUneEquipe]).toEqual(['transmise', true]);
+      expect(Object.keys(t.evaluation.competences)).toHaveLength(15);
+
+      // Son équipe partie après la transmission, la fiche garde ses quinze compétences.
+      const equipe = [agents.moussa, agents.fatou, agents.ibou];
+      const avant = await raw(
+        `SELECT employee_id, evaluateur_employee_id FROM fiches_entretien
+          WHERE employee_id = ANY($1)`,
+        [equipe],
+      );
+      await raw(
+        `UPDATE fiches_entretien SET evaluateur_employee_id = $1 WHERE employee_id = ANY($2)`,
+        [agents.dg, equipe],
+      );
+      const espion = vi.spyOn(PDFDocument.prototype, 'text');
+      try {
+        expect((await campagne.accueil(session('awa'))).equipe).toEqual([]);
+        const n1 = await campagne.agentDeLEquipe(session('dg'), agents.awa);
+        expect(n1.encadreUneEquipe).toBe(true);
+        expect((await campagne.monEvaluation(session('awa'))).encadreUneEquipe).toBe(true);
+        await campagne.pdfDeLEquipe(session('dg'), agents.awa);
+        const texte = espion.mock.calls.map((appel) => String(appel[0])).join(' ');
+        expect(texte).toContain('Exemplarité');
+      } finally {
+        espion.mockRestore();
+        for (const r of avant.rows as { employee_id: string; evaluateur_employee_id: string }[]) {
+          await raw(
+            `UPDATE fiches_entretien SET evaluateur_employee_id = $1 WHERE employee_id = $2`,
+            [r.evaluateur_employee_id, r.employee_id],
+          );
+        }
+      }
+    } finally {
+      await raw(`DELETE FROM fiches_entretien WHERE employee_id = $1`, [agents.awa]);
+    }
   });
 
   it('ne s’ouvre qu’à l’évaluateur, et pendant la période', async () => {
@@ -850,7 +939,7 @@ describe('la validation par l’agent (ADR-0217)', () => {
 
     const v = await campagne.monEvaluation(session('ibou'));
     expect([v.etat, v.transmiseLe, v.validable]).toEqual(['a_valider', AUJOURD_HUI, true]);
-    expect(v.personnel).toBe('non_cadre');
+    expect(v.encadreUneEquipe).toBe(false);
     expect(v.evaluation?.formations).toEqual([
       { intitule: 'Conduite de projet', justification: 'Piloter les études.' },
     ]);
@@ -1608,8 +1697,16 @@ describe('l’administration de la campagne (ADR-0222)', () => {
     expect(avant.agents.find((a) => a.employeeId === agents.ibou)?.avancement).toBe(
       'transmise_a_la_dch',
     );
+    // La grille figée à la transmission repart aussi (ADR-0295).
+    const grille = () =>
+      raw(`SELECT encadre_une_equipe FROM fiches_entretien WHERE employee_id = $1 AND annee = $2`, [
+        agents.ibou,
+        ANNEE,
+      ]);
+    expect((await grille()).rows).toEqual([{ encadre_une_equipe: false }]);
 
     const apres = await campagne.remettreAZero(session('admin'), agents.ibou);
+    expect((await grille()).rows).toEqual([{ encadre_une_equipe: null }]);
     const ibou = apres.agents.find((a) => a.employeeId === agents.ibou)!;
     expect([ibou.avancement, ibou.transmise]).toEqual([null, false]);
     // La fiche repart de l'auto-évaluation, avec ses objectifs.

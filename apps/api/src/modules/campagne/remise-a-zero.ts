@@ -17,6 +17,7 @@ export const COLONNES_DE_LA_CAMPAGNE = [
   'reservee',
   'evaluation_par_employee_id',
   'evaluation_transmise_le',
+  'encadre_une_equipe',
   'envoyee_n2_le',
   'envoyee_n2_a',
   'validee_le',

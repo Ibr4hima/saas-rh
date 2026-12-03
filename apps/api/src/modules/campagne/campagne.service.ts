@@ -51,6 +51,7 @@ import {
   type EvaluationDeLAgent,
   type EvaluationDuN1,
   type EvaluationRecue,
+  type FicheComplete,
   type FichePourLaDCH,
   type FichePourLeN2,
   type MonAutoEvaluation,
@@ -218,11 +219,13 @@ export class CampagneService {
       async (tx): Promise<DonneesDeLaFiche> => {
         const { annee, agent, annuelle } = await evaluationEcrivable(tx, user, employeeId);
         const { posteDepuis, aujourdhui } = await prisePoste(tx, employeeId);
-        const personnel = personnelDeLaFiche(agent.personnel);
+        // Pas encore transmise : la grille suit l'équipe d'aujourd'hui (ADR-0295).
+        const encadre = await aUneEquipe(tx, employeeId, annee);
         const n1 = agent.evaluateur;
         return {
           annee,
-          personnel,
+          personnel: personnelDeLaFiche(agent.personnel),
+          encadreUneEquipe: encadre,
           agent: agentDuPdf(agent, posteDepuis, aujourdhui),
           n1: n1 ? { prenom: n1.prenom, nom: n1.nom, fonction: n1.poste } : null,
           dateDeLEntretien: evaluation.entretienConfirme ? evaluation.dateDeLEntretien : null,
@@ -230,7 +233,7 @@ export class CampagneService {
           auto: annuelle.auto ?? autoEvaluationVide(),
           // Telle qu'elle partirait : sans les lignes de ses tableaux restées vides.
           evaluation: sansLignesVides(
-            evaluationSurLaFiche(evaluation, annuelle.objectifs, personnel),
+            evaluationSurLaFiche(evaluation, annuelle.objectifs, encadre),
           ),
           reservee,
           validations: { n1: null, agent: null },
@@ -508,6 +511,7 @@ export class CampagneService {
         return {
           annee,
           personnel: personnelDeLaFiche(agent.personnel),
+          encadreUneEquipe: await encadreUneEquipeDe(tx, id, annee, annuelle),
           agent: agentDuPdf(agent, posteDepuis, aujourdhui),
           n1: n1 ? { prenom: n1.prenom, nom: n1.nom, fonction: n1.poste } : null,
           dateDeLEntretien: annuelle.evaluation.dateDeLEntretien,
@@ -554,11 +558,13 @@ export class CampagneService {
       async (tx) => {
         const { annee, id } = await autoEcrivable(tx, user);
         const agent = await ficheDe(tx, id, annee);
-        const { objectifs } = await ficheDeLAnnee(tx, id, annee);
+        const annuelle = await ficheDeLAnnee(tx, id, annee);
+        const { objectifs } = annuelle;
         const { posteDepuis, aujourdhui } = await prisePoste(tx, id);
         const donnees: DonneesDeLaFiche = {
           annee,
           personnel: personnelDeLaFiche(agent.personnel),
+          encadreUneEquipe: await encadreUneEquipeDe(tx, id, annee, annuelle),
           agent: agentDuPdf(agent, posteDepuis, aujourdhui),
           n1: agent.evaluateur
             ? {
@@ -679,6 +685,7 @@ async function agentDans(
     // Le brouillon reste à l'agent : le N+1 ne lit que la version transmise.
     autoEvaluation: autoTransmise ? annuelle.auto : null,
     evaluation: annuelle.evaluation ?? evaluationDuN1Vide(),
+    encadreUneEquipe: await encadreUneEquipeDe(tx, employeeId, annee, annuelle),
     reservee: annuelle.reservee ?? partieReserveeVide(),
     commentairesDeLAgent: commentairesValidesDe(annuelle),
     etatDeLEvaluation,
@@ -756,8 +763,9 @@ async function ecrireEvaluation(
     user,
     employeeId,
   );
-  const personnel = personnelDeLaFiche(agent.personnel);
-  const surLaFiche = evaluationSurLaFiche(evaluation, annuelle.objectifs, personnel);
+  // La grille suit l'équipe d'aujourd'hui ; la transmission la fige (ADR-0295).
+  const encadre = await aUneEquipe(tx, employeeId, annee);
+  const surLaFiche = evaluationSurLaFiche(evaluation, annuelle.objectifs, encadre);
   // Transmise, l'évaluation part sans les lignes de ses tableaux restées
   // vides, ni un arrondi à 2 que la moyenne ne permet plus (ADR-0276).
   const propre = transmettre
@@ -771,7 +779,7 @@ async function ecrireEvaluation(
     // L'entretien a lieu entre la transmission de l'auto-évaluation et le
     // jour où l'évaluation part à l'agent (ADR-0265).
     const { aujourdhui } = await prisePoste(tx, employeeId);
-    const manque = ceQuiManqueALEvaluationDuN1(propre, reservee, annuelle.objectifs, personnel, {
+    const manque = ceQuiManqueALEvaluationDuN1(propre, reservee, annuelle.objectifs, encadre, {
       du: autoTransmiseLe,
       au: aujourdhui,
     });
@@ -794,6 +802,7 @@ async function ecrireEvaluation(
            reservee = ${JSON.stringify(reservee)}::jsonb,
            evaluation_par_employee_id = ${moi},
            evaluation_transmise_le = ${transmettre ? sql`now()` : sql`NULL`},
+           encadre_une_equipe = ${transmettre ? encadre : null},
            envoyee_n2_le = ${n2 ? sql`now()` : sql`NULL`},
            envoyee_n2_a = ${n2?.id ?? null},
            updated_at = now()
@@ -836,14 +845,14 @@ async function n2DeLaFiche(
   return (await n2De(tx, employeeId, annee))?.personne ?? null;
 }
 
-/** De ce qu'écrit le N+1, les objectifs de la fiche et les compétences de l'agent seulement. */
+/** De ce qu'écrit le N+1, les objectifs de la fiche et les compétences de sa grille seulement. */
 function evaluationSurLaFiche(
   e: EvaluationDuN1,
   objectifs: readonly ObjectifEvalue[],
-  personnel: PersonnelDeLaFiche,
+  encadreUneEquipe: boolean,
 ): EvaluationDuN1 {
   const ids = new Set(objectifs.map((o) => o.id));
-  const cles = new Set<string>(competencesDe(personnel).map((c) => c.cle));
+  const cles = new Set<string>(competencesDe(encadreUneEquipe).map((c) => c.cle));
   return {
     ...e,
     objectifs: Object.fromEntries(Object.entries(e.objectifs).filter(([id]) => ids.has(id))),
@@ -969,6 +978,11 @@ interface FicheDeLAnnee {
   reservee: PartieReservee | null;
   /** AAAA-MM-JJ. */
   evaluationTransmiseLe: string | null;
+  /**
+   * L'agent encadre une équipe, figé à la transmission de l'évaluation
+   * (ADR-0295) ; `null` avant, et sur une évaluation transmise plus tôt.
+   */
+  encadreUneEquipe: boolean | null;
   /** AAAA-MM-JJ : la validation par l'agent. */
   valideeLe: string | null;
   /**
@@ -1009,6 +1023,7 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     evaluation: unknown;
     reservee: unknown;
     evaluation_transmise_le: string | null;
+    encadre_une_equipe: boolean | null;
     validee_le: string | null;
     commentaires_agent: unknown;
     envoyee_n2_le: string | null;
@@ -1032,6 +1047,7 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
   }>(sql`
     SELECT f.objectifs, f.auto, f.evaluation, f.reservee,
            f.evaluation_transmise_le::date::text AS evaluation_transmise_le,
+           f.encadre_une_equipe,
            f.validee_le::date::text AS validee_le, f.commentaires_agent,
            f.envoyee_n2_le::date::text AS envoyee_n2_le,
            d.id AS d_id, pd.given_name AS d_prenom, pd.family_name AS d_nom,
@@ -1080,6 +1096,7 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     evaluation: evaluation?.success ? { ...evaluationDuN1Vide(), ...evaluation.data } : null,
     reservee: reservee?.success ? { ...partieReserveeVide(), ...reservee.data } : null,
     evaluationTransmiseLe: r?.evaluation_transmise_le ?? null,
+    encadreUneEquipe: r?.encadre_une_equipe ?? null,
     valideeLe: r?.validee_le ?? null,
     commentairesAgent: commentairesAgent?.success ? commentairesAgent.data : null,
     envoyeeAuN2Le: r?.envoyee_n2_le ?? null,
@@ -1109,6 +1126,55 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
  */
 const commentairesValidesDe = (f: FicheDeLAnnee): CommentairesDeLAgent | null =>
   f.valideeLe ? f.commentairesAgent : null;
+
+/**
+ * L'agent encadre une équipe aujourd'hui : au moins une personne à évaluer
+ * cette année l'a pour évaluateur, comme sur sa liste « Mon équipe »
+ * (ADR-0295).
+ */
+async function aUneEquipe(tx: Tx, employeeId: string, annee: number): Promise<boolean> {
+  const { rows } = await tx.execute<{ oui: boolean }>(sql`
+    SELECT EXISTS (
+      SELECT 1
+        FROM employees e
+        JOIN persons p ON p.id = e.person_id
+        LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
+       WHERE ${evaluable(sql`e`)} AND ${EVALUATEUR} = ${employeeId}
+    ) AS oui`);
+  return rows[0]?.oui === true;
+}
+
+/**
+ * La grille de la fiche compte les compétences managériales : l'agent
+ * encadre une équipe (ADR-0295). La transmission de l'évaluation fige la
+ * réponse ; avant, elle suit l'équipe d'aujourd'hui. Une évaluation
+ * transmise avant l'ADR-0295 garde la grille commune.
+ */
+async function encadreUneEquipeDe(
+  tx: Tx,
+  employeeId: string,
+  annee: number,
+  f: FicheDeLAnnee,
+): Promise<boolean> {
+  if (f.evaluationTransmiseLe) return f.encadreUneEquipe ?? false;
+  return aUneEquipe(tx, employeeId, annee);
+}
+
+/** La fiche complète, telle que le N+2 et la DCH la lisent, et que son PDF l'imprime. */
+async function ficheCompleteDe(
+  tx: Tx,
+  employeeId: string,
+  annee: number,
+  f: FicheDeLAnnee,
+): Promise<FicheComplete> {
+  return {
+    auto: f.auto ?? autoEvaluationVide(),
+    evaluation: f.evaluation ?? evaluationDuN1Vide(),
+    reservee: f.reservee ?? partieReserveeVide(),
+    commentairesDeLAgent: commentairesValidesDe(f),
+    encadreUneEquipe: await encadreUneEquipeDe(tx, employeeId, annee, f),
+  };
+}
 
 /** Où en sont les commentaires du N+2, sur ce que garde la fiche de l'année. */
 function etatDesCommentaires(f: FicheDeLAnnee): EtatDesCommentaires {
@@ -1203,7 +1269,7 @@ async function monEvaluationDans(tx: Tx, user: SessionUser): Promise<MonEvaluati
     matricule: fiche.matricule,
     periode,
     phase,
-    personnel: personnelDeLaFiche(fiche.personnel),
+    encadreUneEquipe: await encadreUneEquipeDe(tx, id, annee, annuelle),
     objectifs: annuelle.objectifs,
     auto: annuelle.auto ?? autoEvaluationVide(),
     evaluation:
@@ -1649,14 +1715,7 @@ async function ficheDuN2Dans(
     phase,
     agent,
     objectifs: annuelle.objectifs,
-    fiche: annuelle.envoyeeAuN2Le
-      ? {
-          auto: annuelle.auto ?? autoEvaluationVide(),
-          evaluation: annuelle.evaluation ?? evaluationDuN1Vide(),
-          reservee: annuelle.reservee ?? partieReserveeVide(),
-          commentairesDeLAgent: commentairesValidesDe(annuelle),
-        }
-      : null,
+    fiche: annuelle.envoyeeAuN2Le ? await ficheCompleteDe(tx, employeeId, annee, annuelle) : null,
     autoTransmiseLe: agent.auto?.transmiseLe ?? null,
     evaluationTransmiseLe: annuelle.evaluationTransmiseLe,
     valideeLe: annuelle.valideeLe,
@@ -2005,12 +2064,7 @@ async function ficheDeLaDCHDans(
       annee,
       agent,
       objectifs: annuelle.objectifs,
-      fiche: {
-        auto: annuelle.auto ?? autoEvaluationVide(),
-        evaluation: annuelle.evaluation ?? evaluationDuN1Vide(),
-        reservee: annuelle.reservee ?? partieReserveeVide(),
-        commentairesDeLAgent: commentairesValidesDe(annuelle),
-      },
+      fiche: await ficheCompleteDe(tx, employeeId, annee, annuelle),
       autoTransmiseLe: agent.auto?.transmiseLe ?? null,
       evaluationTransmiseLe: annuelle.evaluationTransmiseLe,
       valideeLe: annuelle.valideeLe,
@@ -2074,6 +2128,7 @@ function donneesDuPdf({ fiche: f, posteDepuis, aujourdhui }: FicheDuPdfComplet):
   return {
     annee: f.annee,
     personnel: personnelDeLaFiche(a.personnel),
+    encadreUneEquipe: f.fiche.encadreUneEquipe,
     agent: agentDuPdf(a, posteDepuis, aujourdhui),
     n1: n1 ? { prenom: n1.prenom, nom: n1.nom, fonction: n1.poste } : null,
     dateDeLEntretien: f.fiche.evaluation.dateDeLEntretien,
@@ -2110,12 +2165,7 @@ async function pdfCompletDe(
       annee,
       agent,
       objectifs: annuelle.objectifs,
-      fiche: {
-        auto: annuelle.auto ?? autoEvaluationVide(),
-        evaluation: annuelle.evaluation ?? evaluationDuN1Vide(),
-        reservee: annuelle.reservee ?? partieReserveeVide(),
-        commentairesDeLAgent: commentairesValidesDe(annuelle),
-      },
+      fiche: await ficheCompleteDe(tx, employeeId, annee, annuelle),
       evaluationTransmiseLe: annuelle.evaluationTransmiseLe,
       valideeLe: annuelle.valideeLe,
       evaluePar: annuelle.signataireN1,

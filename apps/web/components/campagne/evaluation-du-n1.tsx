@@ -20,7 +20,6 @@ import {
   type ObjectifEvalue,
   type PartieReservee,
   type PersonneDeLaCampagne,
-  type PersonnelDeLaFiche,
 } from '@teranga/contracts';
 import { Card, Checkbox, cn, DateInput, Field } from '@teranga/ui';
 import { BoutonAjouter } from '../bouton-ajouter';
@@ -63,8 +62,9 @@ const appreciationVide = (): AppreciationDuN1 => ({ note: null, commentaire: '' 
 /**
  * La fiche du N+1. Obligatoires, et marqués d'un astérisque : la note de
  * chaque objectif, de 1 à 4 (ADR-0276), la justification d'une moyenne
- * arrondie à 2, chaque compétence (sauf le management, s'il y a lieu), puis
- * la compréhension et la tenue du poste. Sans `onChange`, la fiche se lit ;
+ * arrondie à 2, chaque compétence (les cinq compétences managériales
+ * comprises quand l'agent encadre une équipe, ADR-0295), puis la
+ * compréhension et la tenue du poste. Sans `onChange`, la fiche se lit ;
  * sans `reservee`, c'est
  * celle de l'agent, qui s'arrête avant la partie réservée (ADR-0217). Les
  * commentaires du N+2, en lecture ou à écrire, ferment la partie réservée
@@ -74,7 +74,7 @@ const appreciationVide = (): AppreciationDuN1 => ({ note: null, commentaire: '' 
 export function FicheDuN1({
   annee,
   objectifs,
-  personnel,
+  encadreUneEquipe,
   auto,
   evaluation: ecrite,
   reservee,
@@ -85,7 +85,8 @@ export function FicheDuN1({
 }: {
   annee: number;
   objectifs: readonly ObjectifEvalue[];
-  personnel: PersonnelDeLaFiche;
+  /** La grille compte les compétences managériales (ADR-0295). */
+  encadreUneEquipe: boolean;
   auto: AutoEvaluation;
   evaluation: EvaluationDuN1;
   reservee: PartieReservee | null;
@@ -120,8 +121,8 @@ export function FicheDuN1({
         evaluation={evaluation}
         onChange={changer}
       />
-      <Competences personnel={personnel} evaluation={evaluation} onChange={changer} />
-      <Synthese personnel={personnel} evaluation={evaluation} />
+      <Competences encadreUneEquipe={encadreUneEquipe} evaluation={evaluation} onChange={changer} />
+      <Synthese encadreUneEquipe={encadreUneEquipe} evaluation={evaluation} />
       <Formations evaluation={evaluation} onChange={changer} />
       <SouhaitsEnLecture auto={auto} qui={PAR_L_AGENT} />
       {reservee ? (
@@ -381,11 +382,11 @@ function Echelle() {
 }
 
 function Competences({
-  personnel,
+  encadreUneEquipe,
   evaluation: e,
   onChange,
 }: {
-  personnel: PersonnelDeLaFiche;
+  encadreUneEquipe: boolean;
   evaluation: EvaluationDuN1;
   onChange?: MiseAJour;
 }) {
@@ -396,7 +397,7 @@ function Competences({
       chapeau={<Echelle />}
     >
       <ol>
-        {competencesDe(personnel).map((c, i) => {
+        {competencesDe(encadreUneEquipe).map((c, i) => {
           const niveau = e.competences[c.cle] ?? null;
           return (
             <li
@@ -414,11 +415,8 @@ function Competences({
                 <p className="text-[13.5px] leading-snug font-bold text-ink-strong">
                   <span className="mr-1.5 text-ink-muted tabular-nums">{i + 1}.</span>
                   {c.intitule}
-                  {onChange && !c.cadres ? <span className="text-danger">{' '}*</span> : null}
+                  {onChange ? <span className="text-danger">{' '}*</span> : null}
                 </p>
-                {c.cadres ? (
-                  <p className="mt-0.5 text-[12px] text-ink-muted">S’il y a lieu</p>
-                ) : null}
               </div>
               {onChange ? (
                 <ChoixDeNiveau
@@ -429,8 +427,6 @@ function Competences({
                     onChange((x) => ({ ...x, competences: { ...x.competences, [c.cle]: n } }))
                   }
                 />
-              ) : c.cadres && !niveau ? (
-                <p className="text-[12.5px] text-ink-muted">Sans objet</p>
               ) : (
                 <NiveauDonne niveau={niveau} libelle={niveau ? c.niveaux[niveau] : undefined} />
               )}
@@ -451,13 +447,13 @@ function Competences({
  * en lecture.
  */
 function Synthese({
-  personnel,
+  encadreUneEquipe,
   evaluation: e,
 }: {
-  personnel: PersonnelDeLaFiche;
+  encadreUneEquipe: boolean;
   evaluation: EvaluationDuN1;
 }) {
-  const points = pointsDuBilan(e.competences, personnel);
+  const points = pointsDuBilan(e.competences, encadreUneEquipe);
   return (
     <CarteDeLaFiche titre="Synthèse de l’évaluation" qui={PAR_LE_N1}>
       <SousPartie titre="Bilan global">

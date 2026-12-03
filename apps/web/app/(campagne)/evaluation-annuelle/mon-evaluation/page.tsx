@@ -146,7 +146,7 @@ function Evaluation({ vue: v }: { vue: MonEvaluation }) {
         <FicheDuN1
           annee={v.annee}
           objectifs={v.objectifs}
-          personnel={v.personnel}
+          encadreUneEquipe={v.encadreUneEquipe}
           auto={v.auto}
           evaluation={v.evaluation}
           reservee={null}
@@ -203,7 +203,7 @@ function AValider({ vue: v, evaluation }: { vue: MonEvaluation; evaluation: Eval
       <FicheDuN1
         annee={v.annee}
         objectifs={v.objectifs}
-        personnel={v.personnel}
+        encadreUneEquipe={v.encadreUneEquipe}
         auto={v.auto}
         evaluation={evaluation}
         reservee={null}

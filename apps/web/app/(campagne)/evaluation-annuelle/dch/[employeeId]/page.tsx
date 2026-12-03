@@ -2,7 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { nomDeLaFiche, personnelDeLaFiche, type FichePourLaDCH } from '@teranga/contracts';
+import { nomDeLaFiche, type FichePourLaDCH } from '@teranga/contracts';
 import { Card, EmptyState, Skeleton } from '@teranga/ui';
 import {
   CommentairesDuN2Lus,
@@ -110,7 +110,7 @@ function Fiche({ vue: v }: { vue: FichePourLaDCH }) {
       <FicheDuN1
         annee={v.annee}
         objectifs={v.objectifs}
-        personnel={personnelDeLaFiche(v.agent.personnel)}
+        encadreUneEquipe={v.fiche.encadreUneEquipe}
         auto={v.fiche.auto}
         evaluation={v.fiche.evaluation}
         reservee={v.fiche.reservee}

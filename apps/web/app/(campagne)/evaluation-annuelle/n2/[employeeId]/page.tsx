@@ -7,7 +7,6 @@ import {
   dateEnLettres,
   LONGUEURS_DE_LA_FICHE,
   nomDeLaFiche,
-  personnelDeLaFiche,
   type FicheComplete,
   type FichePourLeN2,
 } from '@teranga/contracts';
@@ -160,7 +159,7 @@ function Fiche({ vue: v }: { vue: FichePourLeN2 }) {
         <FicheDuN1
           annee={v.annee}
           objectifs={v.objectifs}
-          personnel={personnelDeLaFiche(v.agent.personnel)}
+          encadreUneEquipe={v.fiche.encadreUneEquipe}
           auto={v.fiche.auto}
           evaluation={v.fiche.evaluation}
           reservee={v.fiche.reservee}
@@ -218,7 +217,7 @@ function Saisie({ vue: v, fiche }: { vue: FichePourLeN2; fiche: FicheComplete })
       <FicheDuN1
         annee={v.annee}
         objectifs={v.objectifs}
-        personnel={personnelDeLaFiche(v.agent.personnel)}
+        encadreUneEquipe={fiche.encadreUneEquipe}
         auto={fiche.auto}
         evaluation={fiche.evaluation}
         reservee={fiche.reservee}

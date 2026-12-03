@@ -7,7 +7,6 @@ import {
   ceQuiManqueALEvaluationDuN1,
   dateEnLettres,
   nomDeLaFiche,
-  personnelDeLaFiche,
   type AutoEvaluation,
   type EcritureDeLEvaluation,
   type EvaluationDeLAgent,
@@ -158,7 +157,7 @@ function Agent({ vue: v }: { vue: EvaluationDeLAgent }) {
               <FicheDuN1
                 annee={v.annee}
                 objectifs={v.objectifs}
-                personnel={personnelDeLaFiche(v.agent.personnel)}
+                encadreUneEquipe={v.encadreUneEquipe}
                 auto={v.autoEvaluation}
                 evaluation={v.evaluation}
                 reservee={v.reservee}
@@ -209,7 +208,6 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
     setValidee(valider);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const personnel = personnelDeLaFiche(v.agent.personnel);
   // L'entretien se tient entre la transmission de l'auto-évaluation et
   // aujourd'hui (ADR-0265).
   const entretien = { du: v.agent.auto?.transmiseLe ?? null, au: aujourdhui() };
@@ -217,7 +215,7 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
     valeur.evaluation,
     valeur.reservee,
     v.objectifs,
-    personnel,
+    v.encadreUneEquipe,
     entretien,
   );
 
@@ -251,7 +249,7 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
         <FicheDuN1
           annee={v.annee}
           objectifs={v.objectifs}
-          personnel={personnel}
+          encadreUneEquipe={v.encadreUneEquipe}
           auto={auto}
           evaluation={valeur.evaluation}
           reservee={valeur.reservee}

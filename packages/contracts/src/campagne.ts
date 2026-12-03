@@ -235,6 +235,12 @@ export interface EvaluationDeLAgent {
   autoEvaluation: AutoEvaluation | null;
   /** L'évaluation du N+1, telle qu'elle est écrite ; vide tant que rien ne l'est (ADR-0216). */
   evaluation: EvaluationDuN1;
+  /**
+   * L'agent encadre une équipe : sa grille compte alors les cinq compétences
+   * managériales. Figé quand le N+1 transmet l'évaluation ; avant, l'équipe
+   * d'aujourd'hui (ADR-0295).
+   */
+  encadreUneEquipe: boolean;
   /** La partie réservée à la hiérarchie : jamais lue par l'agent. */
   reservee: PartieReservee;
   /** Les commentaires de l'agent, une fois l'évaluation validée ; `null` avant (ADR-0294). */
@@ -315,8 +321,12 @@ export interface MonEvaluation extends EvaluationRecue {
   matricule: string;
   periode: PeriodeDeLaCampagne | null;
   phase: PhaseDeLaCampagne;
-  /** Le personnel de sa fiche : le management n'y figure que pour le personnel cadre. */
-  personnel: PersonnelDeLaFiche;
+  /**
+   * L'agent encadre une équipe : sa grille compte alors les cinq compétences
+   * managériales. Figé quand le N+1 transmet l'évaluation ; avant, l'équipe
+   * d'aujourd'hui (ADR-0295).
+   */
+  encadreUneEquipe: boolean;
   objectifs: ObjectifEvalue[];
   /** Son auto-évaluation. */
   auto: AutoEvaluation;
@@ -340,6 +350,12 @@ export interface FicheComplete {
   reservee: PartieReservee;
   /** Les commentaires de l'agent, une fois l'évaluation validée ; `null` avant (ADR-0294). */
   commentairesDeLAgent: CommentairesDeLAgent | null;
+  /**
+   * L'agent encadre une équipe : sa grille compte alors les cinq compétences
+   * managériales. Figé quand le N+1 transmet l'évaluation ; avant, l'équipe
+   * d'aujourd'hui (ADR-0295).
+   */
+  encadreUneEquipe: boolean;
 }
 
 /** La fiche d'un agent, telle que son N+2 l'ouvre pour la commenter (ADR-0218, ADR-0278). */

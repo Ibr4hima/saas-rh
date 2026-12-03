@@ -108,7 +108,12 @@ export const CLES_DE_COMPETENCE = [
   'imprevus',
   'assiduite',
   'resolution',
+  // Les compétences managériales (ADR-0295).
   'management',
+  'accompagnement',
+  'delegation',
+  'cohesion',
+  'exemplarite',
 ] as const;
 export type CleDeCompetence = (typeof CLES_DE_COMPETENCE)[number];
 
@@ -117,11 +122,14 @@ export interface Competence {
   intitule: string;
   /** Ce que veut dire chaque niveau pour cette compétence. */
   niveaux: Record<Niveau, string>;
-  /** Le management : le personnel cadre seulement, et s'il y a lieu. */
-  cadres?: true;
+  /** Une compétence managériale : seulement quand l'agent encadre une équipe (ADR-0295). */
+  manageriale?: true;
 }
 
-/** Les onze compétences, dans l'ordre de la grille. */
+/**
+ * Les quinze compétences, dans l'ordre de la grille : les dix de tout le
+ * personnel, puis les cinq compétences managériales (ADR-0295).
+ */
 export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'connaissances',
@@ -223,22 +231,72 @@ export const COMPETENCES: readonly Competence[] = [
       D: 'Évite de prendre en charge les problèmes ou réagit tardivement.',
     },
   },
+  // « Management et prise de décision » garde la clé de l'ancien critère
+  // « Management », qui ne valait que pour le personnel cadre (ADR-0295).
   {
     cle: 'management',
-    intitule: 'Management',
+    intitule: 'Management et prise de décision',
     niveaux: {
-      A: 'Très fort ascendant, aptitude naturelle à diriger.',
-      B: 'Son autorité est acceptée, se fait obéir.',
-      C: 'Son autorité est souvent contestée.',
-      D: 'Aucune autorité, pratique le laisser-faire.',
+      A: 'Très fort ascendant, aptitude naturelle à diriger. Décide rapidement et à bon escient, assume ses décisions.',
+      B: 'Son autorité est acceptée, se fait obéir. Prend les décisions nécessaires dans les délais.',
+      C: 'Son autorité est souvent contestée. Hésite et reporte souvent ses décisions.',
+      D: 'Aucune autorité, pratique le laisser-faire. Évite de décider ou prend des décisions inadaptées.',
     },
-    cadres: true,
+    manageriale: true,
+  },
+  {
+    cle: 'accompagnement',
+    intitule: 'Développement professionnel – Accompagnement et feedback',
+    niveaux: {
+      A: 'Accompagne activement chaque collaborateur, donne des retours réguliers, constructifs et justes.',
+      B: 'Accompagne ses collaborateurs et donne des retours lorsque c’est nécessaire.',
+      C: 'Accompagnement limité, retours rares ou peu utiles.',
+      D: 'Aucun accompagnement ni retour, ne se soucie pas de la progression de son équipe.',
+    },
+    manageriale: true,
+  },
+  {
+    cle: 'delegation',
+    intitule: 'Délégation',
+    niveaux: {
+      A: 'Délègue judicieusement selon les compétences de chaque personne et assure le suivi.',
+      B: 'Délègue correctement les tâches courantes.',
+      C: 'Délègue peu ou mal, tendance à tout faire soi-même.',
+      D: 'Ne délègue pas, ou se décharge sans suivi.',
+    },
+    manageriale: true,
+  },
+  {
+    cle: 'cohesion',
+    intitule: 'Motivation et cohésion d’équipe',
+    niveaux: {
+      A: 'Crée une forte dynamique collective, l’équipe est soudée et engagée.',
+      B: 'Maintient un bon climat de travail.',
+      C: 'Climat d’équipe tendu ou démotivé par moments.',
+      D: 'Équipe démotivée et divisée, climat dégradé.',
+    },
+    manageriale: true,
+  },
+  {
+    cle: 'exemplarite',
+    intitule: 'Exemplarité',
+    niveaux: {
+      A: 'Modèle pour son équipe dans son comportement et son engagement.',
+      B: 'Adopte un comportement cohérent avec ce qui est demandé à son équipe.',
+      C: 'Exemplarité inégale, décalage entre ses paroles et ses actes.',
+      D: 'Comportement contraire à ce qui est exigé de son équipe.',
+    },
+    manageriale: true,
   },
 ];
 
-/** Les compétences de la fiche d'un agent : le management ne vaut que pour le personnel cadre. */
-export const competencesDe = (personnel: PersonnelDeLaFiche): readonly Competence[] =>
-  COMPETENCES.filter((c) => !c.cadres || personnel === 'cadre');
+/**
+ * Les compétences de la fiche d'un agent : les dix de tout le personnel,
+ * et les cinq compétences managériales quand l'agent encadre une équipe
+ * (ADR-0295).
+ */
+export const competencesDe = (encadreUneEquipe: boolean): readonly Competence[] =>
+  COMPETENCES.filter((c) => !c.manageriale || encadreUneEquipe);
 
 /** Les points forts et les points faibles du bilan global. */
 export interface PointsDuBilan {
@@ -250,14 +308,15 @@ export interface PointsDuBilan {
  * Le bilan global se lit dans la grille des compétences (ADR-0292) : une
  * compétence notée A donne un point fort, une compétence notée C ou D un
  * point faible, avec la phrase de son niveau, dans l'ordre de la grille. Le
- * niveau B n'en donne pas.
+ * niveau B n'en donne pas. Les compétences managériales comptent quand
+ * l'agent encadre une équipe (ADR-0295).
  */
 export function pointsDuBilan(
   competences: Partial<Record<CleDeCompetence, Niveau | null>>,
-  personnel: PersonnelDeLaFiche,
+  encadreUneEquipe: boolean,
 ): PointsDuBilan {
   const points: PointsDuBilan = { forts: [], faibles: [] };
-  for (const c of competencesDe(personnel)) {
+  for (const c of competencesDe(encadreUneEquipe)) {
     const niveau = competences[c.cle];
     if (niveau === 'A') points.forts.push(c.niveaux.A);
     else if (niveau === 'C' || niveau === 'D') points.faibles.push(c.niveaux[niveau]);
@@ -268,10 +327,7 @@ export function pointsDuBilan(
 export const PERSONNELS_DE_LA_FICHE = ['cadre', 'non_cadre'] as const;
 export type PersonnelDeLaFiche = (typeof PERSONNELS_DE_LA_FICHE)[number];
 
-/**
- * Le personnel de la fiche d'un agent : cadre, sinon non cadre. Sans statut
- * connu, le management ne s'applique pas.
- */
+/** Le personnel de la fiche d'un agent : cadre, sinon non cadre, statut inconnu compris. */
 export const personnelDeLaFiche = (statut: PersonnelDeLaFiche | null): PersonnelDeLaFiche =>
   statut === 'cadre' ? 'cadre' : 'non_cadre';
 
@@ -662,8 +718,8 @@ export function autoEvaluationTransmise(auto: AutoEvaluation): AutoEvaluation {
  * Ce qui manque à l'évaluation du N+1 pour partir à l'agent (ADR-0216), dans
  * l'ordre de la fiche : la note de chaque objectif (ADR-0275), la
  * justification d'une moyenne arrondie à 2 (ADR-0276), chaque compétence
- * (le management, pour le personnel cadre, seulement s'il y a lieu), la
- * synthèse générale de la partie réservée, puis l'entretien : sa
+ * (les compétences managériales comprises quand l'agent encadre une équipe,
+ * ADR-0295), la synthèse générale de la partie réservée, puis l'entretien : sa
  * confirmation et sa date (ADR-0265). Avec `entretien`, la date doit tomber
  * entre la transmission de l'auto-évaluation (`du`) et le jour même (`au`).
  * Les points forts et les points faibles suivent la grille (ADR-0292) ; les
@@ -673,7 +729,7 @@ export function ceQuiManqueALEvaluationDuN1(
   evaluation: EvaluationDuN1,
   reservee: PartieReservee,
   objectifs: readonly ObjectifEvalue[],
-  personnel: PersonnelDeLaFiche,
+  encadreUneEquipe: boolean,
   entretien?: { du: string | null; au: string },
 ): string[] {
   const manque: string[] = [];
@@ -686,8 +742,8 @@ export function ceQuiManqueALEvaluationDuN1(
   if (arrondiDeLEvaluation(evaluation, objectifs) && !evaluation.justificationDeLArrondi.trim()) {
     manque.push('la justification de l’arrondi');
   }
-  for (const c of competencesDe(personnel)) {
-    if (!c.cadres && !evaluation.competences[c.cle]) {
+  for (const c of competencesDe(encadreUneEquipe)) {
+    if (!evaluation.competences[c.cle]) {
       manque.push(`la compétence « ${c.intitule} »`);
     }
   }
