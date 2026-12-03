@@ -220,7 +220,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0212](0212-barre-de-la-campagne.md)                  | La barre de la campagne, son titre en grand ; la connexion des agents par code          | acceptée, complétée (0219), révisée (0231)  |
 | [0213](0213-fond-clair-fafafa.md)                     | Le fond clair de l'application revient à #FAFAFA                                        | acceptée                                    |
 | [0214](0214-bouton-m-auto-evaluer.md)                 | Le bouton M'auto-évaluer et la coche bleue de l'auto-évaluation faite                   | complétée 0217, révisée 0220, 0226, 0227    |
-| [0215](0215-formulaire-d-auto-evaluation.md)          | Le formulaire d'auto-évaluation de la campagne, sur la fiche S1/EN05                    | compl. 0216/0280, rév. 0233/0238/0241/0275  |
+| [0215](0215-formulaire-d-auto-evaluation.md)          | Le formulaire d'auto-évaluation de la campagne, sur la fiche S1/EN05                    | compl. 0216/0280, rév. 5 fois (0233 à 0296) |
 | [0216](0216-evaluation-par-le-n1.md)                  | L'évaluation par le N+1 sur la fiche S1/EN05, à côté de l'auto-évaluation de l'agent    | compl. 0217, révisée 9 fois, de 0226 à 0295 |
 | [0217](0217-validation-par-l-agent.md)                | La validation de l'évaluation par l'agent, ou son renvoi au N+1 avec un mot             | compl. 0218/0268, rév. 0220 à 0294 (6 fois) |
 | [0218](0218-commentaires-du-n2.md)                    | Les commentaires du N+2, sur la fiche validée par l'agent, transmis au N+1              | compl. 0221, révisée 7 fois, de 0226 à 0289 |
@@ -253,7 +253,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0245](0245-puce-de-l-entretien-avec-le-n1.md)        | La puce de l'entretien : votre N+1, au lieu de votre supérieur hiérarchique             | acceptée                                    |
 | [0246](0246-code-au-dossier-en-campagne.md)           | En campagne, le code part à l'adresse du dossier, et le compte s'ouvre au premier code  | acceptée, révisée par 0288                  |
 | [0247](0247-cles-d-acces.md)                          | Les clés d'accès : le code à la première connexion, puis Face ID ou l'empreinte         | acceptée, révisée par 0288                  |
-| [0248](0248-civilite-du-n1-a-la-transmission.md)      | La confirmation de l'auto-évaluation nomme le N+1 avec sa civilité                      | acceptée                                    |
+| [0248](0248-civilite-du-n1-a-la-transmission.md)      | La confirmation de l'auto-évaluation nomme le N+1 avec sa civilité                      | acceptée, révisée par 0296                  |
 | [0249](0249-titre-des-fenetres-a-la-ligne.md)         | Le titre d'une fenêtre passe à la ligne, il n'est plus coupé                            | acceptée                                    |
 | [0250](0250-cartes-sans-point-ni-fiche.md)            | Les cartes des agents sans point de couleur, et sans la fiche dans Mon équipe           | acceptée, révisée par 0253                  |
 | [0251](0251-synthese-du-n1-en-puces.md)               | Les points forts et les axes de développement du N+1, en puces                          | acceptée, révisée par 0292                  |
@@ -301,3 +301,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0293](0293-synthese-de-l-evaluation.md)              | La partie 4 de la fiche : Synthèse de l'évaluation, sans le numéro 4.1                  | acceptée                                    |
 | [0294](0294-commentaires-de-l-agent.md)               | Validation par l'agent : ses commentaires au choix, Valider mon évaluation au bas       | acceptée                                    |
 | [0295](0295-competences-manageriales.md)              | Fiche : cinq compétences managériales quand l'agent encadre une équipe                  | acceptée                                    |
+| [0296](0296-reprise-de-l-auto-evaluation.md)          | L'agent reprend son auto-évaluation transmise, tant que le N+1 n'a rien saisi           | acceptée                                    |

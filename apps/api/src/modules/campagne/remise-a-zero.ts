@@ -13,6 +13,7 @@
 export const COLONNES_DE_LA_CAMPAGNE = [
   'auto',
   'auto_transmise_le',
+  'auto_premiere_transmission_le',
   'evaluation',
   'reservee',
   'evaluation_par_employee_id',

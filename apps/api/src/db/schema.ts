@@ -1027,6 +1027,8 @@ export const fichesEntretien = pgTable('fiches_entretien', {
   objectifs: jsonb('objectifs').notNull().default([]),
   auto: jsonb('auto'),
   autoTransmiseLe: timestamp('auto_transmise_le', { withTimezone: true }),
+  /** La première transmission, qu'une reprise ne repousse pas (0153, ADR-0296). */
+  autoPremiereTransmissionLe: timestamp('auto_premiere_transmission_le', { withTimezone: true }),
   /** L'évaluation du N+1 et la partie réservée, à part (0139, ADR-0216). */
   evaluation: jsonb('evaluation'),
   reservee: jsonb('reservee'),

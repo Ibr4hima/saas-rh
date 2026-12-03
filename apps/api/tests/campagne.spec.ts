@@ -494,18 +494,164 @@ describe('l’auto-évaluation (ADR-0215)', () => {
     });
   });
 
+  /** Un brouillon du N+1 : une compétence notée suffit à commencer l'évaluation. */
+  const saisieDuN1 = {
+    evaluation: { ...evaluationDuN1Vide(), competences: { qualite: 'B' as const } },
+    reservee: partieReserveeVide(),
+  };
+
+  it('transmise, l’agent la reprend tant que le N+1 n’a rien saisi, puis la transmet à nouveau (ADR-0296)', async () => {
+    // Partie il y a trois jours.
+    await raw(
+      `UPDATE fiches_entretien
+          SET auto_transmise_le = now() - interval '3 days',
+              auto_premiere_transmission_le = now() - interval '3 days'
+        WHERE employee_id = $1 AND annee = $2`,
+      [agents.ibou, ANNEE],
+    );
+    expect((await campagne.monAuto(session('ibou'))).reprenable).toBe(true);
+    const v = await campagne.reprendreMonAuto(session('ibou'));
+    expect([v.etat, v.modifiable, v.reprenable, v.transmiseLe]).toEqual([
+      'en_cours',
+      true,
+      false,
+      null,
+    ]);
+    // Ses réponses restent ; le N+1 ne la lit plus et ne peut pas l'évaluer.
+    expect(v.auto.avenir).toBe(complete.avenir);
+    const vu = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
+    expect([vu.autoEvaluation, vu.modifiable]).toEqual([null, false]);
+    await expect(
+      campagne.enregistrerEvaluation(session('awa'), agents.ibou, saisieDuN1),
+    ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.auto_non_transmise' } });
+    const { equipe } = await campagne.accueil(session('awa'));
+    expect(equipe.find((a) => a.employeeId === agents.ibou)?.auto.etat).toBe('en_cours');
+    // Reprise, elle ne se reprend pas une seconde fois.
+    await expect(campagne.reprendreMonAuto(session('ibou'))).rejects.toMatchObject({
+      problem: { status: 409, code: 'campagne.auto_non_transmise' },
+    });
+    // Le journal d'audit garde la reprise, et qui l'a faite.
+    const trace = await raw(
+      `SELECT actor_user_id AS auteur FROM audit_log
+        WHERE table_name = 'fiches_entretien' AND action = 'UPDATE'
+          AND row_id = (SELECT id FROM fiches_entretien WHERE employee_id = $1 AND annee = $2)
+          AND old_data->>'auto_transmise_le' IS NOT NULL
+          AND new_data->>'auto_transmise_le' IS NULL`,
+      [agents.ibou, ANNEE],
+    );
+    expect(trace.rows).toEqual([{ auteur: comptes.ibou }]);
+
+    // Corrigée, elle repart au N+1, qui lit la nouvelle version.
+    const avenir = 'Rester au service du personnel, puis encadrer une équipe.';
+    const t = await campagne.transmettreMonAuto(session('ibou'), { ...v.auto, avenir });
+    expect([t.etat, t.reprenable, t.transmiseLe]).toEqual(['transmise', true, AUJOURD_HUI]);
+    const relue = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
+    expect(relue.autoEvaluation?.avenir).toBe(avenir);
+
+    // La reprise ne repousse pas l'entretien : il peut dater d'avant la
+    // nouvelle transmission, pas d'avant la première (ADR-0265).
+    expect([relue.agent.auto?.transmiseLe, relue.premiereTransmissionDeLAuto]).toEqual([
+      AUJOURD_HUI,
+      jour(-3),
+    ]);
+    const dateRefusee = async (dateDeLEntretien: string) => {
+      const detail = await campagne
+        .transmettreEvaluation(session('awa'), agents.ibou, {
+          evaluation: { ...evaluationDuN1Vide(), entretienConfirme: true, dateDeLEntretien },
+          reservee: partieReserveeVide(),
+        })
+        .then(
+          () => '',
+          (e: { problem: { detail: string } }) => e.problem.detail,
+        );
+      return detail.includes('la date de l’entretien');
+    };
+    expect(await dateRefusee(jour(-2))).toBe(false);
+    expect(await dateRefusee(jour(-4))).toBe(true);
+    // La suite part d'une auto-évaluation partie aujourd'hui.
+    await raw(
+      `UPDATE fiches_entretien SET auto_premiere_transmission_le = NULL
+        WHERE employee_id = $1 AND annee = $2`,
+      [agents.ibou, ANNEE],
+    );
+  });
+
+  it('la reprise et la première saisie du N+1, croisées : une seule passe (ADR-0296)', async () => {
+    const [reprise, saisie] = await Promise.allSettled([
+      campagne.reprendreMonAuto(session('ibou')),
+      campagne.enregistrerEvaluation(session('awa'), agents.ibou, saisieDuN1),
+    ]);
+    const repriseAboutie = reprise.status === 'fulfilled';
+    expect(saisie.status === 'fulfilled').toBe(!repriseAboutie);
+    expect(repriseAboutie ? saisie : reprise).toMatchObject({
+      reason: {
+        problem: {
+          status: 409,
+          code: repriseAboutie ? 'campagne.auto_non_transmise' : 'campagne.evaluation_commencee',
+        },
+      },
+    });
+    // Jamais une évaluation commencée sur une auto-évaluation reprise.
+    const fiche = await raw(
+      `SELECT auto_transmise_le IS NOT NULL AS transmise, evaluation IS NOT NULL AS commencee
+         FROM fiches_entretien WHERE employee_id = $1 AND annee = $2`,
+      [agents.ibou, ANNEE],
+    );
+    expect(fiche.rows).toEqual([{ transmise: !repriseAboutie, commencee: !repriseAboutie }]);
+    // La suite part d'une auto-évaluation transmise, que le N+1 a commencé à évaluer.
+    if (reprise.status === 'fulfilled') {
+      await campagne.transmettreMonAuto(session('ibou'), reprise.value.auto);
+      await campagne.enregistrerEvaluation(session('awa'), agents.ibou, saisieDuN1);
+    }
+  });
+
+  it('ne se reprend plus dès que le N+1 a saisi quelque chose (ADR-0296)', async () => {
+    const v = await campagne.monAuto(session('ibou'));
+    expect([v.etat, v.reprenable]).toEqual(['transmise', false]);
+    await expect(campagne.reprendreMonAuto(session('ibou'))).rejects.toMatchObject({
+      problem: {
+        status: 409,
+        code: 'campagne.evaluation_commencee',
+        title: 'Votre N+1 a commencé votre évaluation',
+      },
+    });
+    expect(
+      (await campagne.agentDeLEquipe(session('awa'), agents.ibou)).autoEvaluation,
+    ).not.toBeNull();
+    // Sans transmission, rien à reprendre.
+    await expect(campagne.reprendreMonAuto(session('fatou'))).rejects.toMatchObject({
+      problem: { status: 409, code: 'campagne.auto_non_transmise' },
+    });
+    // L'évaluation du N+1 repart de rien pour la suite.
+    await raw(
+      `UPDATE fiches_entretien
+          SET evaluation = NULL, reservee = NULL, evaluation_par_employee_id = NULL
+        WHERE employee_id = $1 AND annee = $2`,
+      [agents.ibou, ANNEE],
+    );
+  });
+
   it('se ferme quand la période de l’auto-évaluation est passée', async () => {
     await periode(-8, -3, 10);
     expect((await campagne.monAuto(session('fatou'))).modifiable).toBe(false);
     await expect(
       campagne.enregistrerMonAuto(session('fatou'), autoEvaluationVide()),
     ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.auto_fermee' } });
+    // Transmise, elle ne se reprend plus : elle ne pourrait plus repartir (ADR-0296).
+    expect((await campagne.monAuto(session('ibou'))).reprenable).toBe(false);
+    await expect(campagne.reprendreMonAuto(session('ibou'))).rejects.toMatchObject({
+      problem: { status: 409, code: 'campagne.auto_fermee' },
+    });
+    expect((await campagne.monAuto(session('ibou'))).etat).toBe('transmise');
     await periode(-2, 3, 10);
   });
 
   it('n’existe ni au sommet de l’organigramme, ni pour un stage, ni sans dossier', async () => {
     for (const qui of ['dg', 'lamine', 'admin'] as const) {
       await expect(campagne.monAuto(session(qui))).rejects.toMatchObject({
+        problem: { status: 404, code: 'campagne.sans_auto_evaluation' },
+      });
+      await expect(campagne.reprendreMonAuto(session(qui))).rejects.toMatchObject({
         problem: { status: 404, code: 'campagne.sans_auto_evaluation' },
       });
     }

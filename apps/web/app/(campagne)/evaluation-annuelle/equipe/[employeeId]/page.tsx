@@ -208,9 +208,12 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
     setValidee(valider);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  // L'entretien se tient entre la transmission de l'auto-évaluation et
-  // aujourd'hui (ADR-0265).
-  const entretien = { du: v.agent.auto?.transmiseLe ?? null, au: aujourdhui() };
+  // L'entretien se tient entre la première transmission de l'auto-évaluation
+  // et aujourd'hui (ADR-0265, ADR-0296).
+  const entretien = {
+    du: v.premiereTransmissionDeLAuto ?? v.agent.auto?.transmiseLe ?? null,
+    au: aujourdhui(),
+  };
   const manque = ceQuiManqueALEvaluationDuN1(
     valeur.evaluation,
     valeur.reservee,

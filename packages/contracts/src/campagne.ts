@@ -233,6 +233,12 @@ export interface EvaluationDeLAgent {
   objectifs: ObjectifEvalue[];
   /** Son auto-évaluation, une fois transmise ; `null` avant (ADR-0215). */
   autoEvaluation: AutoEvaluation | null;
+  /**
+   * AAAA-MM-JJ : la première transmission de l'auto-évaluation, qu'une
+   * reprise ne repousse pas (ADR-0296) ; la date de l'entretien ne tombe pas
+   * avant (ADR-0265). `null` : pas encore transmise.
+   */
+  premiereTransmissionDeLAuto: string | null;
   /** L'évaluation du N+1, telle qu'elle est écrite ; vide tant que rien ne l'est (ADR-0216). */
   evaluation: EvaluationDuN1;
   /**
@@ -308,6 +314,12 @@ export interface MonAutoEvaluation {
   evaluateur: PersonneDeLaCampagne | null;
   /** Ouverte à l'écriture : pendant l'auto-évaluation, tant qu'elle n'est pas transmise. */
   modifiable: boolean;
+  /**
+   * Transmise, l'agent peut encore la reprendre pour la corriger : pendant
+   * la période d'auto-évaluation, tant que le N+1 n'a rien saisi de son
+   * évaluation (ADR-0296).
+   */
+  reprenable: boolean;
 }
 
 /** L'écriture de son auto-évaluation : le brouillon, ou la version transmise. */

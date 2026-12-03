@@ -600,6 +600,18 @@ export class CampagneService {
   }
 
   /**
+   * Son auto-évaluation transmise, reprise pour la corriger avant de la
+   * transmettre à nouveau (ADR-0296) : elle redevient un brouillon, que le
+   * N+1 ne lit plus.
+   */
+  async reprendreMonAuto(user: SessionUser): Promise<MonAutoEvaluation> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      await reprendreMonAutoDans(tx, user);
+      return monAutoDans(tx, user);
+    });
+  }
+
+  /**
    * Les objectifs d'un agent de son équipe dans l'organigramme, pour son
    * N+1, une fois leur fixation ouverte (ADR-0274).
    */
@@ -684,6 +696,7 @@ async function agentDans(
     objectifs: annuelle.objectifs,
     // Le brouillon reste à l'agent : le N+1 ne lit que la version transmise.
     autoEvaluation: autoTransmise ? annuelle.auto : null,
+    premiereTransmissionDeLAuto: annuelle.premiereTransmissionDeLAuto,
     evaluation: annuelle.evaluation ?? evaluationDuN1Vide(),
     encadreUneEquipe: await encadreUneEquipeDe(tx, employeeId, annee, annuelle),
     reservee: annuelle.reservee ?? partieReserveeVide(),
@@ -779,8 +792,9 @@ async function ecrireEvaluation(
     // L'entretien a lieu entre la transmission de l'auto-évaluation et le
     // jour où l'évaluation part à l'agent (ADR-0265).
     const { aujourdhui } = await prisePoste(tx, employeeId);
+    // Une reprise de l'auto-évaluation ne repousse pas l'entretien (ADR-0296).
     const manque = ceQuiManqueALEvaluationDuN1(propre, reservee, annuelle.objectifs, encadre, {
-      du: autoTransmiseLe,
+      du: annuelle.premiereTransmissionDeLAuto ?? autoTransmiseLe,
       au: aujourdhui,
     });
     if (manque.length > 0) {
@@ -893,7 +907,59 @@ async function monAutoDans(tx: Tx, user: SessionUser): Promise<MonAutoEvaluation
     transmiseLe: auto.transmiseLe,
     evaluateur: fiche.evaluateur,
     modifiable: phase === 'auto_evaluation' && auto.etat !== 'transmise',
+    reprenable:
+      phase === 'auto_evaluation' && auto.etat === 'transmise' && !annuelle.evaluationCommencee,
   };
+}
+
+/**
+ * L'agent reprend son auto-évaluation transmise (ADR-0296) : elle redevient
+ * un brouillon, ses réponses gardées, et le N+1 ne la lit plus. Seulement
+ * pendant la période d'auto-évaluation, pour pouvoir la transmettre à
+ * nouveau, et tant que le N+1 n'a rien saisi de son évaluation. La reprise
+ * et la première saisie du N+1 écrivent la même ligne, chacune sous sa
+ * condition : si elles se croisent, la première passe et l'autre reçoit son
+ * refus. Le N+1 n'évalue donc jamais une auto-évaluation reprise.
+ */
+async function reprendreMonAutoDans(tx: Tx, user: SessionUser): Promise<void> {
+  const { annee, id } = await autoReprenable(tx, user);
+  const { rows } = await tx.execute(sql`
+    UPDATE fiches_entretien f
+       SET auto_premiere_transmission_le = COALESCE(f.auto_premiere_transmission_le,
+                                                    f.auto_transmise_le),
+           auto_transmise_le = NULL,
+           updated_at = now()
+     WHERE f.employee_id = ${id} AND f.annee = ${annee}
+       AND f.auto_transmise_le IS NOT NULL
+       AND f.evaluation IS NULL AND f.reservee IS NULL
+       AND f.evaluation_transmise_le IS NULL AND f.validee_le IS NULL
+    RETURNING f.id`);
+  if (rows.length === 0) {
+    await autoReprenable(tx, user);
+    ficheModifiee();
+  }
+}
+
+/** Son auto-évaluation, transmise et encore reprenable ; sinon, le refus qui dit pourquoi. */
+async function autoReprenable(tx: Tx, user: SessionUser): Promise<{ annee: number; id: string }> {
+  const annee = await anneeDeLaCampagne(tx);
+  const { id, auto } = await monDossierEvalue(tx, user, annee);
+  const { phase } = await periodeDe(tx, annee);
+  if (phase !== 'auto_evaluation') {
+    problem(409, 'campagne.auto_fermee', 'L’auto-évaluation n’est pas ouverte');
+  }
+  if (auto.etat !== 'transmise') {
+    problem(409, 'campagne.auto_non_transmise', 'Votre auto-évaluation n’est pas transmise');
+  }
+  if ((await ficheDeLAnnee(tx, id, annee)).evaluationCommencee) {
+    problem(
+      409,
+      'campagne.evaluation_commencee',
+      'Votre N+1 a commencé votre évaluation',
+      'Votre auto-évaluation ne peut plus être modifiée.',
+    );
+  }
+  return { annee, id };
 }
 
 /**
@@ -927,12 +993,17 @@ async function ecrireMonAuto(
   // ne se réécrit plus, même par deux envois qui se croisent : le second
   // reçoit le refus du premier (ADR-0289).
   const { rows } = await tx.execute(sql`
-    INSERT INTO fiches_entretien (id, tenant_id, employee_id, annee, auto, auto_transmise_le)
+    INSERT INTO fiches_entretien (id, tenant_id, employee_id, annee, auto, auto_transmise_le,
+                                  auto_premiere_transmission_le)
     VALUES (${uuidv7()}, ${user.tenantId}, ${id}, ${annee}, ${JSON.stringify(ecrite)}::jsonb,
-            ${transmettre ? sql`now()` : sql`NULL`})
+            ${transmettre ? sql`now()` : sql`NULL`}, ${transmettre ? sql`now()` : sql`NULL`})
     ON CONFLICT (tenant_id, employee_id, annee) DO UPDATE
        SET auto = EXCLUDED.auto,
            auto_transmise_le = EXCLUDED.auto_transmise_le,
+           -- Après une reprise, la première transmission reste (ADR-0296).
+           auto_premiere_transmission_le = COALESCE(
+             fiches_entretien.auto_premiere_transmission_le,
+             EXCLUDED.auto_premiere_transmission_le),
            updated_at = now()
      WHERE fiches_entretien.auto_transmise_le IS NULL
     RETURNING id`);
@@ -974,8 +1045,18 @@ interface FicheDeLAnnee {
   objectifs: ObjectifEvalue[];
   /** `null` tant que rien n'est écrit. */
   auto: AutoEvaluation | null;
+  /**
+   * AAAA-MM-JJ : la première transmission de l'auto-évaluation, qu'une
+   * reprise ne repousse pas (ADR-0296) ; `null` tant qu'elle n'est pas partie.
+   */
+  premiereTransmissionDeLAuto: string | null;
   evaluation: EvaluationDuN1 | null;
   reservee: PartieReservee | null;
+  /**
+   * Le N+1 a enregistré quelque chose de son évaluation, ou de la partie
+   * réservée : l'auto-évaluation ne se reprend plus (ADR-0296).
+   */
+  evaluationCommencee: boolean;
   /** AAAA-MM-JJ. */
   evaluationTransmiseLe: string | null;
   /**
@@ -1020,8 +1101,10 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
   const { rows } = await tx.execute<{
     objectifs: unknown;
     auto: unknown;
+    premiere_transmission: string | null;
     evaluation: unknown;
     reservee: unknown;
+    evaluation_commencee: boolean;
     evaluation_transmise_le: string | null;
     encadre_une_equipe: boolean | null;
     validee_le: string | null;
@@ -1046,6 +1129,9 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     t_poste: string | null;
   }>(sql`
     SELECT f.objectifs, f.auto, f.evaluation, f.reservee,
+           COALESCE(f.auto_premiere_transmission_le, f.auto_transmise_le)::date::text
+             AS premiere_transmission,
+           f.evaluation IS NOT NULL OR f.reservee IS NOT NULL AS evaluation_commencee,
            f.evaluation_transmise_le::date::text AS evaluation_transmise_le,
            f.encadre_une_equipe,
            f.validee_le::date::text AS validee_le, f.commentaires_agent,
@@ -1093,8 +1179,10 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
   return {
     objectifs: objectifs.success ? objectifs.data : [],
     auto: auto?.success ? autoEvaluationRelue(auto.data) : null,
+    premiereTransmissionDeLAuto: r?.premiere_transmission ?? null,
     evaluation: evaluation?.success ? { ...evaluationDuN1Vide(), ...evaluation.data } : null,
     reservee: reservee?.success ? { ...partieReserveeVide(), ...reservee.data } : null,
+    evaluationCommencee: r?.evaluation_commencee === true,
     evaluationTransmiseLe: r?.evaluation_transmise_le ?? null,
     encadreUneEquipe: r?.encadre_une_equipe ?? null,
     valideeLe: r?.validee_le ?? null,

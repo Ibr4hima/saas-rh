@@ -380,4 +380,14 @@ export class CampagneController {
   ) {
     return this.campagne.transmettreMonAuto(req.sessionUser, body.auto);
   }
+
+  /**
+   * Son auto-évaluation transmise, reprise pour la corriger : elle redevient
+   * un brouillon (ADR-0296).
+   */
+  @Post('auto-evaluation/reprise')
+  @HttpCode(200)
+  reprendre(@Req() req: AuthenticatedRequest) {
+    return this.campagne.reprendreMonAuto(req.sessionUser);
+  }
 }

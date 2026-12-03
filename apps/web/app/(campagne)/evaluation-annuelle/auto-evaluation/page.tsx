@@ -47,9 +47,10 @@ import { ACCUEIL_DE_LA_CAMPAGNE, CLE_CAMPAGNE } from '../../../../lib/campagne';
    est l'enregistrement, ce qui manque, et porte « Valider » et
    « Transmettre à mon N+1 » (ADR-0241). « Valider » replie la saisie et
    montre la fiche de l'agent en PDF, comme un document généré ;
-   « Modifier » rouvre la saisie. Transmise, l'auto-évaluation se lit et ne
-   change plus. Sans auto-évaluation à faire (au sommet de l'organigramme,
-   en stage), la page renvoie à l'accueil.
+   « Modifier » rouvre la saisie. Transmise, l'auto-évaluation se lit ;
+   « Modifier » la reprend en brouillon, pendant la période d'auto-évaluation
+   et tant que le N+1 n'a rien saisi (ADR-0296). Sans auto-évaluation à faire
+   (au sommet de l'organigramme, en stage), la page renvoie à l'accueil.
    ──────────────────────────────────────────────────────────────── */
 
 const CHEMIN = '/campagne/auto-evaluation';
@@ -129,6 +130,7 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
     apresEnregistrement: () => qc.setQueryData<AccueilDeLaCampagne>(CLE_CAMPAGNE, commencee),
   });
   const [confirmer, setConfirmer] = useState(false);
+  const [confirmerLaReprise, setConfirmerLaReprise] = useState(false);
   // Validée, la saisie se replie : la fiche s'affiche en PDF (ADR-0241).
   const [validee, setValidee] = useState(false);
   const transmise = vue.etat === 'transmise';
@@ -155,6 +157,16 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
   });
+  // Reprise, l'auto-évaluation redevient un brouillon : la saisie se rouvre
+  // avec ses réponses (ADR-0296).
+  const reprendre = useMutation({
+    mutationFn: () => api<MonAutoEvaluation>(`${CHEMIN}/reprise`, { method: 'POST' }),
+    onSuccess: async (v) => {
+      qc.setQueryData(CLE_AUTO, v);
+      await qc.invalidateQueries({ queryKey: CLE_CAMPAGNE, exact: true });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -163,10 +175,20 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
         titre="Mon auto-évaluation"
         marque={transmise ? <AutoFaite le={vue.transmiseLe} /> : null}
         sousTitre={periodeDeLAuto(vue.periode)}
-        // La fiche affichée, « Modifier » rouvre la saisie depuis le bandeau (ADR-0242).
+        // La fiche affichée, « Modifier » rouvre la saisie depuis le bandeau
+        // (ADR-0242) ; transmise, il reprend l'auto-évaluation (ADR-0296).
         action={
           vue.modifiable && validee ? (
             <button type="button" className={BOUTON_DU_BANDEAU} onClick={() => basculer(false)}>
+              <Icon name="edit" size={17} />
+              Modifier
+            </button>
+          ) : transmise && vue.reprenable ? (
+            <button
+              type="button"
+              className={BOUTON_DU_BANDEAU}
+              onClick={() => setConfirmerLaReprise(true)}
+            >
               <Icon name="edit" size={17} />
               Modifier
             </button>
@@ -267,7 +289,25 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
           ) : (
             'votre N+1'
           )}
-          . Vous ne pourrez plus la modifier après transmission.
+          . Vous pourrez encore la modifier{fin ? ` jusqu’au ${dateEnLettres(fin)}` : ''}, tant que
+          votre N+1 n’aura pas commencé votre évaluation.
+        </Confirmation>
+      ) : null}
+
+      {confirmerLaReprise ? (
+        <Confirmation
+          titre="Modifier votre auto-évaluation ?"
+          libelle="Modifier"
+          enCours={reprendre.isPending}
+          erreur={reprendre.error ? messageDe(reprendre.error) : null}
+          onConfirmer={() => reprendre.mutate()}
+          onClose={() => {
+            setConfirmerLaReprise(false);
+            reprendre.reset();
+          }}
+        >
+          Votre N+1 ne la verra plus jusqu’à ce que vous la transmettiez à nouveau
+          {fin ? `, au plus tard le ${dateEnLettres(fin)}` : ''}.
         </Confirmation>
       ) : null}
     </div>
