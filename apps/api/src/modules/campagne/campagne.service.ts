@@ -561,10 +561,11 @@ export class CampagneService {
         const annuelle = await ficheDeLAnnee(tx, id, annee);
         const { objectifs } = annuelle;
         const { posteDepuis, aujourdhui } = await prisePoste(tx, id);
+        const encadre = await encadreUneEquipeDe(tx, id, annee, annuelle);
         const donnees: DonneesDeLaFiche = {
           annee,
           personnel: personnelDeLaFiche(agent.personnel),
-          encadreUneEquipe: await encadreUneEquipeDe(tx, id, annee, annuelle),
+          encadreUneEquipe: encadre,
           agent: agentDuPdf(agent, posteDepuis, aujourdhui),
           n1: agent.evaluateur
             ? {
@@ -575,7 +576,7 @@ export class CampagneService {
             : null,
           dateDeLEntretien: null,
           objectifs,
-          auto: surLesObjectifs(auto, objectifs),
+          auto: autoSurLaFiche(auto, objectifs, encadre),
           evaluation: evaluationDuN1Vide(),
           reservee: null,
           validations: { n1: null, agent: null },
@@ -906,6 +907,7 @@ async function monAutoDans(tx: Tx, user: SessionUser): Promise<MonAutoEvaluation
     etat: auto.etat,
     transmiseLe: auto.transmiseLe,
     evaluateur: fiche.evaluateur,
+    encadreUneEquipe: await encadreUneEquipeDe(tx, id, annee, annuelle),
     modifiable: phase === 'auto_evaluation' && auto.etat !== 'transmise',
     reprenable:
       phase === 'auto_evaluation' && auto.etat === 'transmise' && !annuelle.evaluationCommencee,
@@ -975,9 +977,11 @@ async function ecrireMonAuto(
 ): Promise<void> {
   const { annee, id } = await autoEcrivable(tx, user);
   const { objectifs } = await ficheDeLAnnee(tx, id, annee);
-  const propre = surLesObjectifs(auto, objectifs);
+  // La grille des compétences suit l'équipe d'aujourd'hui (ADR-0295, ADR-0297).
+  const encadre = await aUneEquipe(tx, id, annee);
+  const propre = autoSurLaFiche(auto, objectifs, encadre);
   if (transmettre) {
-    const manque = ceQuiManqueALAutoEvaluation(propre, objectifs);
+    const manque = ceQuiManqueALAutoEvaluation(propre, objectifs, encadre);
     if (manque.length > 0) {
       problem(
         422,
@@ -1028,15 +1032,23 @@ async function autoEcrivable(tx: Tx, user: SessionUser): Promise<{ annee: number
   return { annee, id };
 }
 
-/** De ce qu'écrit l'agent, les appréciations des objectifs de sa fiche seulement. */
-function surLesObjectifs(
+/**
+ * De ce qu'écrit l'agent, les appréciations des objectifs de sa fiche et les
+ * compétences de sa grille seulement (ADR-0297).
+ */
+function autoSurLaFiche(
   auto: AutoEvaluation,
   objectifs: readonly ObjectifEvalue[],
+  encadreUneEquipe: boolean,
 ): AutoEvaluation {
   const ids = new Set(objectifs.map((o) => o.id));
+  const cles = new Set<string>(competencesDe(encadreUneEquipe).map((c) => c.cle));
   return {
     ...auto,
     objectifs: Object.fromEntries(Object.entries(auto.objectifs).filter(([id]) => ids.has(id))),
+    competences: Object.fromEntries(
+      Object.entries(auto.competences).filter(([cle]) => cles.has(cle)),
+    ) as AutoEvaluation['competences'],
   };
 }
 

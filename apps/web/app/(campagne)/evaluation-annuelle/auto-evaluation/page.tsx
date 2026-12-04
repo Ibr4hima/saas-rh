@@ -134,8 +134,8 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
   // Validée, la saisie se replie : la fiche s'affiche en PDF (ADR-0241).
   const [validee, setValidee] = useState(false);
   const transmise = vue.etat === 'transmise';
-  const manque = ceQuiManqueALAutoEvaluation(auto, vue.objectifs);
-  const total = reponsesObligatoiresDeLAuto(vue.objectifs);
+  const manque = ceQuiManqueALAutoEvaluation(auto, vue.objectifs, vue.encadreUneEquipe);
+  const total = reponsesObligatoiresDeLAuto(vue.objectifs, vue.encadreUneEquipe);
   const n1 = vue.evaluateur;
   const fin = vue.periode ? (vue.periode.autoAu ?? vue.periode.au) : null;
   /** Valider, ou revenir à la saisie : la page repart de son haut. */
@@ -237,6 +237,7 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
             <SaisieDeLAuto
               annee={vue.annee}
               objectifs={vue.objectifs}
+              encadreUneEquipe={vue.encadreUneEquipe}
               auto={auto}
               onChange={changer}
             />
@@ -267,7 +268,12 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
           />
         </>
       ) : (
-        <AutoEvaluationEnLecture annee={vue.annee} objectifs={vue.objectifs} auto={vue.auto} />
+        <AutoEvaluationEnLecture
+          annee={vue.annee}
+          objectifs={vue.objectifs}
+          encadreUneEquipe={vue.encadreUneEquipe}
+          auto={vue.auto}
+        />
       )}
 
       {confirmer ? (

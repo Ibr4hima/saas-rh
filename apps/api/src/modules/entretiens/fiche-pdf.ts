@@ -937,8 +937,9 @@ export async function ficheDEntretienPdf(d: DonneesDeLaFiche): Promise<Buffer> {
 /**
  * La partie de l'agent, avant sa transmission au N+1 (ADR-0241) :
  * l'identification, le bilan de l'année, chaque objectif avec son
- * auto-évaluation, et les souhaits. Rien du N+1 : ni son appréciation,
- * ni les compétences, ni les formations, ni les validations.
+ * auto-évaluation, la grille des compétences telle que l'agent la remplit
+ * (ADR-0297), et les souhaits. Rien du N+1 : ni son appréciation, ni ses
+ * niveaux, ni les formations, ni les validations.
  */
 export async function ficheDeLAgentPdf(d: DonneesDeLaFiche): Promise<Buffer> {
   return composer(d, false, true);
@@ -1008,10 +1009,12 @@ async function composer(d: DonneesDeLaFiche, vierge: boolean, agentSeul = false)
   const f = new Composition(doc, vierge, agentSeul);
   identification(f, d);
   bilan(f, d);
+  competences(f, d);
   if (agentSeul) {
+    // Après la grille à l'italienne, les souhaits reprennent la page en hauteur.
+    f.nouvellePage('portrait');
     souhaits(f, d);
   } else {
-    competences(f, d);
     synthese(f, d);
     formations(f, d);
     souhaits(f, d);
@@ -1546,45 +1549,57 @@ function hauteurDuParagraphe(
 
 // ──────────────────────────────────────────────── 3. Compétences
 
+/**
+ * La grille des compétences, à l'italienne, comme dans le modèle. La partie
+ * de l'agent porte sa propre grille, les phrases à la première personne et
+ * ses niveaux cochés (ADR-0297). La fiche complète porte la grille du N+1,
+ * et, devant ses niveaux, la lettre que l'agent s'est donnée ; sur la fiche
+ * vierge, sa case reste blanche, pour l'écrire. Les compétences managériales
+ * s'y ajoutent quand l'agent encadre une équipe (ADR-0295).
+ */
 function competences(f: Composition, d: DonneesDeLaFiche): void {
-  // La grille des compétences, à l'italienne, comme dans le modèle.
   f.nouvellePage('landscape');
-  f.section(3, 'Évaluation des compétences et des performances', 120, 'Rempli par le N+1');
+  f.section(
+    3,
+    'Évaluation des compétences et des performances',
+    120,
+    f.agentSeul ? 'Rempli par l’agent' : 'Auto-évaluation, puis appréciation du N+1',
+  );
   const liste = competencesDe(d.encadreUneEquipe);
+  const niveaux = NIVEAUX.map(
+    (n) => [`${n}  ·  ${NIVEAUX_DE_COMPETENCE[n]}`, 1.62] as [string, number],
+  );
+  const debut = (i: number, intitule: string) => [
+    f.intitule(String(i + 1), { taille: 9 }, 8.6),
+    f.intitule(typographie(intitule), { taille: 9 }, 8.6),
+  ];
+  if (f.agentSeul) {
+    f.tableau(
+      colonnes(f, ['N°', 0.3], ['Compétence', 1.5], ...niveaux),
+      liste.map((c, i) => {
+        const choisi = d.auto.competences[c.cle] ?? null;
+        return [
+          ...debut(i, c.intitule),
+          ...NIVEAUX.map((n) => f.niveauDeLaGrille(n, c.niveauxDeLAgent[n], choisi)),
+        ];
+      }),
+    );
+    return;
+  }
   f.tableau(
-    colonnes(
-      f,
-      ['N°', 0.3],
-      ['Compétence', 1.5],
-      ...NIVEAUX.map((n) => [`${n}  ·  ${NIVEAUX_DE_COMPETENCE[n]}`, 1.62] as [string, number]),
+    colonnes(f, ['N°', 0.3], ['Compétence', 1.4], ['Auto-évaluation', 1.05], ...niveaux).map(
+      (c, i) => (i === 2 ? { ...c, centre: true } : c),
     ),
     liste.map((c, i) => {
       const choisi = d.evaluation.competences[c.cle] ?? null;
-      const intitule = typographie(c.intitule);
+      const parLAgent = d.auto.competences[c.cle] ?? null;
       return [
-        f.intitule(String(i + 1), { taille: 9 }, 8.6),
-        // Sur la fiche vierge, chaque compétence managériale dit quand elle
-        // s'applique (ADR-0295).
-        c.manageriale && f.vierge
-          ? avecPrecision(f, intitule, 'Si l’agent encadre une équipe')
-          : f.intitule(intitule, { taille: 9 }, 8.6),
+        ...debut(i, c.intitule),
+        f.vierge ? f.blanc(1) : f.chiffre(parLAgent ?? '–', { coupe: 'bold', taille: 9 }),
         ...NIVEAUX.map((n) => f.niveauDeLaGrille(n, c.niveaux[n], choisi)),
       ];
     }),
   );
-}
-
-/** Un intitulé en gras, et dessous sa précision en italique. */
-function avecPrecision(f: Composition, intitule: string, precision: string): Cellule {
-  const s: Style = { coupe: 'bold', taille: 9 };
-  const sPrecision: Style = { coupe: 'italic', taille: PETIT };
-  return {
-    hauteur: (l) => f.hauteurDe(intitule, l, s) + f.hauteurDe(precision, l, sPrecision),
-    dessiner: (x, y, l) => {
-      f.ecrire(intitule, x, y, l, s);
-      f.ecrire(precision, x, y + f.hauteurDe(intitule, l, s), l, sPrecision);
-    },
-  };
 }
 
 // ──────────────────────────────────────────────── 4. Synthèse

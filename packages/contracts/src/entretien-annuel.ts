@@ -122,6 +122,11 @@ export interface Competence {
   intitule: string;
   /** Ce que veut dire chaque niveau pour cette compétence. */
   niveaux: Record<Niveau, string>;
+  /**
+   * Les mêmes niveaux, dits par l'agent dans son auto-évaluation, à la
+   * première personne (ADR-0297).
+   */
+  niveauxDeLAgent: Record<Niveau, string>;
   /** Une compétence managériale : seulement quand l'agent encadre une équipe (ADR-0295). */
   manageriale?: true;
 }
@@ -140,6 +145,12 @@ export const COMPETENCES: readonly Competence[] = [
       C: 'Lacunes techniques, maîtrise limitée.',
       D: 'Lacunes graves, ne maîtrise pas son travail.',
     },
+    niveauxDeLAgent: {
+      A: 'Je maîtrise parfaitement mon travail.',
+      B: 'Je maîtrise mes tâches avec compétence.',
+      C: 'J’ai des lacunes techniques, ma maîtrise est limitée.',
+      D: 'J’ai de graves lacunes, je ne maîtrise pas mon travail.',
+    },
   },
   {
     cle: 'qualite',
@@ -149,6 +160,12 @@ export const COMPETENCES: readonly Competence[] = [
       B: 'Travail satisfaisant et de qualité.',
       C: 'Travail à peine satisfaisant, souvent repris.',
       D: 'Travail à reprendre constamment.',
+    },
+    niveauxDeLAgent: {
+      A: 'Mon travail est irréprochable et constant.',
+      B: 'Mon travail est satisfaisant et de qualité.',
+      C: 'Mon travail est à peine satisfaisant et souvent repris.',
+      D: 'Mon travail est constamment à reprendre.',
     },
   },
   {
@@ -160,6 +177,12 @@ export const COMPETENCES: readonly Competence[] = [
       C: 'Difficultés à respecter les délais.',
       D: 'N’organise pas son travail, se laisse vite déborder.',
     },
+    niveauxDeLAgent: {
+      A: 'J’organise parfaitement mon travail et j’anticipe.',
+      B: 'J’organise mon travail et je respecte les délais.',
+      C: 'J’ai des difficultés à respecter les délais.',
+      D: 'Je n’organise pas mon travail, je me laisse vite déborder.',
+    },
   },
   {
     cle: 'initiative',
@@ -169,6 +192,12 @@ export const COMPETENCES: readonly Competence[] = [
       B: 'Prend souvent de bonnes initiatives.',
       C: 'Prend peu d’initiatives, a besoin d’aide.',
       D: 'Ne prend aucune initiative.',
+    },
+    niveauxDeLAgent: {
+      A: 'Je prends des initiatives et des décisions judicieuses.',
+      B: 'Je prends souvent de bonnes initiatives.',
+      C: 'Je prends peu d’initiatives, j’ai besoin d’aide.',
+      D: 'Je ne prends aucune initiative.',
     },
   },
   {
@@ -180,6 +209,12 @@ export const COMPETENCES: readonly Competence[] = [
       C: 'A besoin d’encouragements pour travailler.',
       D: 'Doit faire l’objet de rappels à l’ordre constants.',
     },
+    niveauxDeLAgent: {
+      A: 'Je ne ménage ni mon temps ni mes efforts.',
+      B: 'Je fais des efforts pour mener à bien mes tâches.',
+      C: 'J’ai besoin d’encouragements pour travailler.',
+      D: 'Je fais l’objet de rappels à l’ordre constants.',
+    },
   },
   {
     cle: 'equipe',
@@ -189,6 +224,12 @@ export const COMPETENCES: readonly Competence[] = [
       B: 'Collabore bien avec ses collègues et sa hiérarchie.',
       C: 'Collabore peu, tend à travailler en solitaire.',
       D: 'Rejette toute collaboration.',
+    },
+    niveauxDeLAgent: {
+      A: 'J’ai un excellent esprit d’équipe, ma collaboration est sans faille.',
+      B: 'Je collabore bien avec mes collègues et ma hiérarchie.',
+      C: 'Je collabore peu, j’ai tendance à travailler en solitaire.',
+      D: 'Je rejette toute collaboration.',
     },
   },
   {
@@ -200,6 +241,12 @@ export const COMPETENCES: readonly Competence[] = [
       C: 'N’assume qu’après rappel, a besoin d’un suivi.',
       D: 'N’assume pas ses responsabilités, demande un contrôle systématique.',
     },
+    niveauxDeLAgent: {
+      A: 'J’assume pleinement mes responsabilités, avec une grande fiabilité.',
+      B: 'J’assume correctement mes responsabilités.',
+      C: 'Je n’assume mes responsabilités qu’après un rappel, j’ai besoin d’un suivi.',
+      D: 'Je n’assume pas mes responsabilités, mon travail demande un contrôle systématique.',
+    },
   },
   {
     cle: 'imprevus',
@@ -209,6 +256,12 @@ export const COMPETENCES: readonly Competence[] = [
       B: 'Gère efficacement les imprévus lorsqu’ils se présentent.',
       C: 'Perd pied face à une crise complexe ou à l’accumulation de problèmes.',
       D: 'Ignore le problème ou prend des décisions qui aggravent la situation initiale.',
+    },
+    niveauxDeLAgent: {
+      A: 'J’anticipe les imprévus avant qu’ils ne surviennent.',
+      B: 'Je gère efficacement les imprévus lorsqu’ils se présentent.',
+      C: 'Je perds pied face à une crise complexe ou à l’accumulation de problèmes.',
+      D: 'J’ignore le problème ou je prends des décisions qui aggravent la situation initiale.',
     },
   },
   {
@@ -220,6 +273,12 @@ export const COMPETENCES: readonly Competence[] = [
       C: 'Quelques absences et retards, perd parfois son temps dans la journée.',
       D: 'Beaucoup d’absences et de retards, ne se consacre jamais à son travail.',
     },
+    niveauxDeLAgent: {
+      A: 'Mon assiduité et ma ponctualité sont remarquables, je ne quitte mon lieu de travail qu’exceptionnellement.',
+      B: 'Mes absences et mes retards sont rares, mon assiduité et ma ponctualité constantes.',
+      C: 'J’ai quelques absences et retards, je perds parfois mon temps dans la journée.',
+      D: 'J’ai beaucoup d’absences et de retards, je ne me consacre jamais à mon travail.',
+    },
   },
   {
     cle: 'resolution',
@@ -229,6 +288,12 @@ export const COMPETENCES: readonly Competence[] = [
       B: 'Autonome dans la résolution de la plupart des problèmes de son domaine d’expertise.',
       C: 'A souvent besoin d’un appui pour structurer son approche de résolution.',
       D: 'Évite de prendre en charge les problèmes ou réagit tardivement.',
+    },
+    niveauxDeLAgent: {
+      A: 'J’identifie la cause profonde des problèmes et je propose des solutions innovantes.',
+      B: 'Je suis autonome dans la résolution de la plupart des problèmes de mon domaine d’expertise.',
+      C: 'J’ai souvent besoin d’un appui pour structurer mon approche de résolution.',
+      D: 'J’évite de prendre en charge les problèmes ou je réagis tardivement.',
     },
   },
   // « Management et prise de décision » garde la clé de l'ancien critère
@@ -242,6 +307,12 @@ export const COMPETENCES: readonly Competence[] = [
       C: 'Son autorité est souvent contestée. Hésite et reporte souvent ses décisions.',
       D: 'Aucune autorité, pratique le laisser-faire. Évite de décider ou prend des décisions inadaptées.',
     },
+    niveauxDeLAgent: {
+      A: 'J’ai un très fort ascendant et une aptitude naturelle à diriger. Je décide rapidement et à bon escient, j’assume mes décisions.',
+      B: 'Mon autorité est acceptée, je me fais obéir. Je prends les décisions nécessaires dans les délais.',
+      C: 'Mon autorité est souvent contestée. J’hésite et je reporte souvent mes décisions.',
+      D: 'Je n’ai aucune autorité, je pratique le laisser-faire. J’évite de décider ou je prends des décisions inadaptées.',
+    },
     manageriale: true,
   },
   {
@@ -252,6 +323,12 @@ export const COMPETENCES: readonly Competence[] = [
       B: 'Accompagne ses collaborateurs et donne des retours lorsque c’est nécessaire.',
       C: 'Accompagnement limité, retours rares ou peu utiles.',
       D: 'Aucun accompagnement ni retour, ne se soucie pas de la progression de son équipe.',
+    },
+    niveauxDeLAgent: {
+      A: 'J’accompagne activement chaque collaborateur, je donne des retours réguliers, constructifs et justes.',
+      B: 'J’accompagne mes collaborateurs et je donne des retours lorsque c’est nécessaire.',
+      C: 'Mon accompagnement est limité, mes retours sont rares ou peu utiles.',
+      D: 'Je n’apporte ni accompagnement ni retour, je ne me soucie pas de la progression de mon équipe.',
     },
     manageriale: true,
   },
@@ -264,6 +341,12 @@ export const COMPETENCES: readonly Competence[] = [
       C: 'Délègue peu ou mal, tendance à tout faire soi-même.',
       D: 'Ne délègue pas, ou se décharge sans suivi.',
     },
+    niveauxDeLAgent: {
+      A: 'Je délègue judicieusement selon les compétences de chaque personne et j’assure le suivi.',
+      B: 'Je délègue correctement les tâches courantes.',
+      C: 'Je délègue peu ou mal, j’ai tendance à tout faire moi-même.',
+      D: 'Je ne délègue pas, ou je me décharge sans suivi.',
+    },
     manageriale: true,
   },
   {
@@ -275,6 +358,12 @@ export const COMPETENCES: readonly Competence[] = [
       C: 'Climat d’équipe tendu ou démotivé par moments.',
       D: 'Équipe démotivée et divisée, climat dégradé.',
     },
+    niveauxDeLAgent: {
+      A: 'Je crée une forte dynamique collective, mon équipe est soudée et engagée.',
+      B: 'Je maintiens un bon climat de travail.',
+      C: 'Par moments, le climat de mon équipe est tendu ou l’équipe démotivée.',
+      D: 'Mon équipe est démotivée et divisée, le climat est dégradé.',
+    },
     manageriale: true,
   },
   {
@@ -285,6 +374,12 @@ export const COMPETENCES: readonly Competence[] = [
       B: 'Adopte un comportement cohérent avec ce qui est demandé à son équipe.',
       C: 'Exemplarité inégale, décalage entre ses paroles et ses actes.',
       D: 'Comportement contraire à ce qui est exigé de son équipe.',
+    },
+    niveauxDeLAgent: {
+      A: 'Mon comportement et mon engagement sont un modèle pour mon équipe.',
+      B: 'J’adopte un comportement cohérent avec ce que je demande à mon équipe.',
+      C: 'Mon exemplarité est inégale, il y a un décalage entre mes paroles et mes actes.',
+      D: 'Mon comportement est contraire à ce que j’exige de mon équipe.',
     },
     manageriale: true,
   },
@@ -481,6 +576,11 @@ export const autoEvaluationSchema = z.object({
   /** Par objectif, sous son identifiant. */
   objectifs: z.record(z.uuid(), appreciationDeLAgentSchema),
   autresRealisations: texte,
+  /**
+   * Le niveau que l'agent se donne pour chaque compétence de sa grille
+   * (ADR-0297). Absent d'une auto-évaluation écrite avant : vide.
+   */
+  competences: z.partialRecord(z.enum(CLES_DE_COMPETENCE), niveauSchema.nullable()).default({}),
   avenir: texte,
   /** En puces. */
   missions: texte,
@@ -629,15 +729,18 @@ export const commentairesValides = (c: CommentairesDeLAgent): CommentairesDeLAge
 /**
  * Ce qui manque à une auto-évaluation pour partir au N+1 (ADR-0215,
  * ADR-0238), dans l'ordre de la fiche : les deux questions du
- * récapitulatif, pour chaque objectif sa note et ses résultats obtenus,
- * puis les quatre questions des préoccupations et des souhaits. Une
- * question à choix demande oui ou non, et, si oui, une puce au moins. Les
- * commentaires, les autres réalisations et les autres commentaires se
- * remplissent s'il y a lieu. L'écran et l'API appliquent la même règle.
+ * récapitulatif, pour chaque objectif sa note et ses résultats obtenus, le
+ * niveau de chaque compétence de sa grille, les managériales comprises quand
+ * l'agent encadre une équipe (ADR-0297), puis les quatre questions des
+ * préoccupations et des souhaits. Une question à choix demande oui ou non,
+ * et, si oui, une puce au moins. Les commentaires, les autres réalisations
+ * et les autres commentaires se remplissent s'il y a lieu. L'écran et l'API
+ * appliquent la même règle.
  */
 export function ceQuiManqueALAutoEvaluation(
   auto: AutoEvaluation,
   objectifs: readonly ObjectifEvalue[],
+  encadreUneEquipe: boolean,
 ): string[] {
   const manque: string[] = [];
   const choix = (oui: boolean | null, texte: string, quoi: string) => {
@@ -650,6 +753,9 @@ export function ceQuiManqueALAutoEvaluation(
     if ((a?.note ?? null) === null) manque.push(`la note de l’objectif ${i + 1}`);
     if (!a?.resultats.trim()) manque.push(`les résultats de l’objectif ${i + 1}`);
   });
+  for (const c of competencesDe(encadreUneEquipe)) {
+    if (!auto.competences[c.cle]) manque.push(`la compétence « ${c.intitule} »`);
+  }
   if (!auto.avenir.trim()) manque.push('l’avenir professionnel');
   if (pucesDe(auto.missions).length === 0) manque.push('les missions');
   if (pucesDe(auto.contraintes).length === 0) manque.push('les contraintes du travail');
@@ -661,9 +767,14 @@ export function ceQuiManqueALAutoEvaluation(
   return manque;
 }
 
-/** Les réponses obligatoires d'une auto-évaluation : six questions, et deux par objectif (ADR-0238). */
-export const reponsesObligatoiresDeLAuto = (objectifs: readonly ObjectifEvalue[]): number =>
-  6 + 2 * objectifs.length;
+/**
+ * Les réponses obligatoires d'une auto-évaluation : six questions, deux par
+ * objectif (ADR-0238), et une par compétence de la grille (ADR-0297).
+ */
+export const reponsesObligatoiresDeLAuto = (
+  objectifs: readonly ObjectifEvalue[],
+  encadreUneEquipe: boolean,
+): number => 6 + 2 * objectifs.length + competencesDe(encadreUneEquipe).length;
 
 /**
  * Le choix que donnait une réponse écrite avant les choix oui ou non
@@ -782,6 +893,7 @@ export const autoEvaluationVide = (): AutoEvaluation => ({
   difficultes: '',
   objectifs: {},
   autresRealisations: '',
+  competences: {},
   avenir: '',
   missions: '',
   contraintes: '',

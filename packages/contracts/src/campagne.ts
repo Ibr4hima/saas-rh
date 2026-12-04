@@ -312,6 +312,11 @@ export interface MonAutoEvaluation {
   transmiseLe: string | null;
   /** Le N+1 qui la reçoit. */
   evaluateur: PersonneDeLaCampagne | null;
+  /**
+   * L'agent encadre une équipe : sa grille des compétences compte les cinq
+   * compétences managériales (ADR-0295, ADR-0297).
+   */
+  encadreUneEquipe: boolean;
   /** Ouverte à l'écriture : pendant l'auto-évaluation, tant qu'elle n'est pas transmise. */
   modifiable: boolean;
   /**

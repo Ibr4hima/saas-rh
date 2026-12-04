@@ -16,6 +16,7 @@ import {
   autoEvaluationSchema,
   autoEvaluationVide,
   avecSonArrondi,
+  ceQuiManqueALAutoEvaluation,
   ceQuiManqueALEvaluationDuN1,
   COMPETENCES,
   evaluationDuN1Schema,
@@ -26,6 +27,7 @@ import {
   moyenneEnChiffres,
   pointsDuBilan,
   releveDesObjectifs,
+  reponsesObligatoiresDeLAuto,
 } from '@teranga/contracts';
 import {
   ficheDEntretienPdf,
@@ -76,12 +78,16 @@ describe('la fiche en PDF', () => {
     expect(pagesDe(complete.pdf)).toBe(pagesDe(agent.pdf) + 1);
   });
 
-  it('la partie de l’agent seule : ni le N+1, ni ses sections, ni les validations (ADR-0241)', async () => {
+  it('la partie de l’agent seule : sa grille, ni le N+1, ni les validations (ADR-0241, ADR-0297)', async () => {
     const agent = await capter(() => ficheDeLAgentPdf(ficheExemple()));
     const complete = await imprimer(ficheExemple());
     // L'auto-évaluation d'un objectif, et les souhaits.
     expect(agent.tout).toContain('Le nouveau circuit de collecte a fait gagner une semaine.');
     expect(agent.tout).toContain('Évoluer vers la gestion de projets');
+    // Sa grille des compétences, à la première personne, sans colonne du N+1.
+    expect(agent.textes).toContain('ÉVALUATION DES COMPÉTENCES ET DES PERFORMANCES');
+    expect(agent.tout).toContain('Je maîtrise parfaitement mon travail.');
+    expect(agent.tout).not.toContain('Maîtrise parfaitement son travail.');
     // Rien de ce que remplit le N+1.
     expect(agent.tout).not.toContain('Résultat remarquable, salué par la Direction générale.');
     expect(agent.tout).not.toContain('VALIDATION ET SUIVI');
@@ -416,12 +422,12 @@ describe('la fiche vierge', () => {
     expect(tout).not.toContain('Matricule ');
   });
 
-  it('trois objectifs à remplir ; les quinze compétences, les managériales avec leur mention (ADR-0295)', async () => {
+  it('trois objectifs à remplir ; les quinze compétences, sans mention (ADR-0295, ADR-0297)', async () => {
     const { textes } = await imprimerLaVierge();
     expect(textes).toContain('OBJECTIF 3');
     expect(textes).not.toContain('OBJECTIF 4');
     for (const c of COMPETENCES) expect(textes).toContain(typographie(c.intitule));
-    expect(textes.filter((t) => t === 'Si l’agent encadre une équipe')).toHaveLength(5);
+    expect(textes).not.toContain('Si l’agent encadre une équipe');
     expect(textes).not.toContain('Personnel cadre seulement');
   });
 
@@ -439,6 +445,44 @@ describe('la fiche vierge', () => {
     for (const c of couleursDe(pdf)) expect(COULEURS).toContain(c);
     expect(policesDe(pdf)).toContain('Raleway-Bold');
     expect(policesDe(pdf)).not.toContain('Allura-Regular');
+  });
+});
+
+describe('les compétences dans l’auto-évaluation (ADR-0297)', () => {
+  it('chaque niveau se dit aussi à la première personne', () => {
+    for (const c of COMPETENCES) {
+      for (const n of ['A', 'B', 'C', 'D'] as const) {
+        const phrase = c.niveauxDeLAgent[n];
+        expect(phrase).toMatch(/\b(je|mon|ma|mes)\b|j’/i);
+        // Plus de « son », « sa » ou « ses » : c'est l'agent qui parle.
+        expect(phrase).not.toMatch(/(^|\s)(son|sa|ses)\s/i);
+        expect(phrase.endsWith('.')).toBe(true);
+      }
+    }
+  });
+
+  it('la fiche complète porte la lettre de l’agent devant les niveaux du N+1', async () => {
+    const base = ficheExemple();
+    const avec = await imprimer(base);
+    const sans = await imprimer(ficheExemple({ auto: { ...base.auto, competences: {} } }));
+    const fois = (textes: string[], t: string) => textes.filter((x) => x === t).length;
+    // Six compétences notées A par l'agent ; sans auto-évaluation, un tiret sur chaque ligne.
+    expect(fois(avec.textes, 'A') - fois(sans.textes, 'A')).toBe(6);
+    expect(fois(sans.textes, '–') - fois(avec.textes, '–')).toBe(10);
+  });
+
+  it('obligatoires pour partir au N+1 : dix compétences, ou quinze avec une équipe', () => {
+    const auto = { ...ficheExemple().auto, competences: {} };
+    const objectifs = ficheExemple().objectifs;
+    const competencesQuiManquent = (encadreUneEquipe: boolean) =>
+      ceQuiManqueALAutoEvaluation(auto, objectifs, encadreUneEquipe).filter((m) =>
+        m.startsWith('la compétence'),
+      );
+    expect(competencesQuiManquent(false)).toHaveLength(10);
+    expect(competencesQuiManquent(true)).toHaveLength(15);
+    expect(ceQuiManqueALAutoEvaluation(ficheExemple().auto, objectifs, false)).toEqual([]);
+    expect(reponsesObligatoiresDeLAuto(objectifs, false)).toBe(6 + 2 * 3 + 10);
+    expect(reponsesObligatoiresDeLAuto(objectifs, true)).toBe(6 + 2 * 3 + 15);
   });
 });
 

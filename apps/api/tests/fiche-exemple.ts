@@ -71,6 +71,19 @@ export function ficheExemple(o: Partial<DonneesDeLaFiche> = {}): DonneesDeLaFich
       },
       autresRealisations:
         'Appui à la préparation du forum Invest in Sénégal ; rédaction de deux notes de conjoncture.',
+      // L'agent se note un peu plus haut que le N+1 sur trois compétences (ADR-0297).
+      competences: {
+        connaissances: 'A',
+        qualite: 'A',
+        organisation: 'B',
+        initiative: 'B',
+        engagement: 'A',
+        equipe: 'A',
+        responsabilite: 'A',
+        imprevus: 'B',
+        assiduite: 'A',
+        resolution: 'B',
+      },
       avenir: 'Évoluer vers la gestion de projets d’études, à moyen terme.',
       missions:
         'Les études de terrain et la modélisation.\nJe souhaite développer l’animation de formations.',

@@ -2,18 +2,24 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import {
+  competencesDe,
   LONGUEURS_DE_LA_FICHE,
+  NIVEAUX,
+  NIVEAUX_DE_COMPETENCE,
   pucesDe,
   QUESTIONS_DES_SOUHAITS,
   QUESTIONS_DU_BILAN,
   type AppreciationDeLAgent,
   type AutoEvaluation,
   type ChoixDeLAuto,
+  type CleDeCompetence,
+  type Competence,
+  type Niveau,
   type ObjectifEvalue,
 } from '@teranga/contracts';
 import { Card, cn, Field } from '@teranga/ui';
 import { insecables } from '../../lib/mots';
-import { ZoneDeTexte } from '../grille-evaluation';
+import { ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from '../grille-evaluation';
 import { type IconName } from '../icons';
 import { OuiNon } from '../saisie-de-fiche';
 import { TitreDeSection } from './charte';
@@ -24,10 +30,11 @@ import { ChoixDeLaNote, NoteDonnee, ReleveDesNotes } from './notes';
 /* ────────────────────────────────────────────────────────────────
    L'auto-évaluation sur la fiche S1/EN05 (ADR-0215) : ce que l'agent
    remplit, dans l'ordre de la fiche, avec les questions de la DCH mot pour
-   mot (contrats, entretien-annuel.ts). Trois cartes : le récapitulatif de
+   mot (contrats, entretien-annuel.ts). Quatre cartes : le récapitulatif de
    l'année, l'évaluation des résultats (chaque objectif, puis les autres
-   réalisations), les préoccupations et les souhaits. La même forme se lit
-   une fois transmise. Les pièces servent aussi la fiche du N+1 (ADR-0216).
+   réalisations), l'évaluation de ses compétences (ADR-0297), les
+   préoccupations et les souhaits. La même forme se lit une fois transmise.
+   Les pièces servent aussi la fiche du N+1 (ADR-0216).
    ──────────────────────────────────────────────────────────────── */
 
 /** Qui remplit une partie de la fiche, comme le dit le PDF. */
@@ -37,7 +44,7 @@ export const PAR_LE_N1 = 'Rempli par le N+1';
 const MAX = LONGUEURS_DE_LA_FICHE.texte;
 
 /** Les réponses en toutes lettres de l'auto-évaluation : tout, sauf les objectifs et les choix. */
-type CleDeTexte = Exclude<keyof AutoEvaluation, 'objectifs' | ChoixDeLAuto>;
+type CleDeTexte = Exclude<keyof AutoEvaluation, 'objectifs' | 'competences' | ChoixDeLAuto>;
 
 /**
  * Une question de la fiche et sa forme : du texte, des puces, ou oui ou non
@@ -311,18 +318,22 @@ function ChampDeLaQuestion({
 /**
  * Le formulaire de l'auto-évaluation. Obligatoires, et marqués d'un
  * astérisque : les deux questions du récapitulatif, pour chaque objectif sa
- * note, de 1 à 4 (ADR-0276), et ses résultats obtenus (ADR-0215), puis les
- * questions des préoccupations et des souhaits, sauf « Autres commentaires »
- * (ADR-0238). Sous les objectifs, le relevé de ses notes et leur moyenne.
+ * note, de 1 à 4 (ADR-0276), et ses résultats obtenus (ADR-0215), le niveau
+ * de chaque compétence (ADR-0297), puis les questions des préoccupations et
+ * des souhaits, sauf « Autres commentaires » (ADR-0238). Sous les objectifs,
+ * le relevé de ses notes et leur moyenne.
  */
 export function SaisieDeLAuto({
   annee,
   objectifs,
+  encadreUneEquipe,
   auto,
   onChange,
 }: {
   annee: number;
   objectifs: readonly ObjectifEvalue[];
+  /** Sa grille compte les compétences managériales (ADR-0295). */
+  encadreUneEquipe: boolean;
   auto: AutoEvaluation;
   onChange: Changement<AutoEvaluation>;
 }) {
@@ -402,6 +413,15 @@ export function SaisieDeLAuto({
         </div>
       </CarteDeLaFiche>
 
+      <GrilleDesCompetences
+        encadreUneEquipe={encadreUneEquipe}
+        niveaux={auto.competences}
+        phrases={PHRASES_DE_L_AGENT}
+        onChange={(cle, niveau) =>
+          onChange((a) => ({ ...a, competences: { ...a.competences, [cle]: niveau } }))
+        }
+      />
+
       <CarteDeLaFiche titre="Préoccupations et souhaits">
         <DeuxParDeux>
           {SOUHAITS.map((q) => (
@@ -410,6 +430,102 @@ export function SaisieDeLAuto({
         </DeuxParDeux>
       </CarteDeLaFiche>
     </>
+  );
+}
+
+// ──────────────────────────────────────────────── les compétences (ADR-0297)
+
+/** L'échelle des compétences, comme les colonnes de la fiche : « A Excellent »… */
+export function Echelle() {
+  return (
+    <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1.5">
+      {NIVEAUX.map((n) => (
+        <NiveauDonne key={n} niveau={n} libelle={NIVEAUX_DE_COMPETENCE[n]} />
+      ))}
+    </div>
+  );
+}
+
+/** Ce que veut dire chaque niveau : dit par l'agent, à la première personne, ou par le N+1. */
+export const PHRASES_DE_L_AGENT = (c: Competence) => c.niveauxDeLAgent;
+export const PHRASES_DU_N1 = (c: Competence) => c.niveaux;
+
+type NiveauxDesCompetences = Partial<Record<CleDeCompetence, Niveau | null>>;
+
+/**
+ * La grille des compétences, à cocher ou en lecture : les dix de tout le
+ * personnel, et les cinq compétences managériales quand l'agent encadre une
+ * équipe (ADR-0295). L'agent la remplit avec ses phrases, à la première
+ * personne, le N+1 avec les siennes (ADR-0297) ; chez le N+1, chaque
+ * compétence rappelle le niveau que l'agent s'est donné. Pendant la saisie,
+ * chaque compétence est obligatoire, marquée d'un astérisque.
+ */
+export function GrilleDesCompetences({
+  qui,
+  encadreUneEquipe,
+  niveaux,
+  phrases,
+  parLAgent,
+  onChange,
+}: {
+  qui?: string;
+  encadreUneEquipe: boolean;
+  niveaux: NiveauxDesCompetences;
+  phrases: (c: Competence) => Record<Niveau, string>;
+  /** Les niveaux de l'auto-évaluation, rappelés sous chaque compétence chez le N+1. */
+  parLAgent?: NiveauxDesCompetences;
+  onChange?: (cle: CleDeCompetence, niveau: Niveau | null) => void;
+}) {
+  return (
+    <CarteDeLaFiche
+      titre="Évaluation des compétences et des performances"
+      qui={qui}
+      chapeau={<Echelle />}
+    >
+      <ol>
+        {competencesDe(encadreUneEquipe).map((c, i) => {
+          const niveau = niveaux[c.cle] ?? null;
+          const deLAgent = parLAgent?.[c.cle] ?? null;
+          return (
+            <li
+              key={c.cle}
+              className={cn(
+                'border-b border-line-soft px-5 last:border-b-0',
+                // En lecture, la compétence à gauche et son niveau à droite,
+                // comme une ligne du tableau de la fiche.
+                onChange
+                  ? 'py-5'
+                  : 'grid grid-cols-1 gap-2 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:gap-6',
+              )}
+            >
+              <div className={cn(onChange && 'mb-3')}>
+                <p className="text-[13.5px] leading-snug font-bold text-ink-strong">
+                  <span className="mr-1.5 text-ink-muted tabular-nums">{i + 1}.</span>
+                  {c.intitule}
+                  {onChange ? <span className="text-danger">{'\u00a0'}*</span> : null}
+                </p>
+                {deLAgent ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span className="text-[12px] text-ink-muted">Auto-évaluation de l’agent</span>
+                    <NiveauDonne niveau={deLAgent} libelle={NIVEAUX_DE_COMPETENCE[deLAgent]} />
+                  </div>
+                ) : null}
+              </div>
+              {onChange ? (
+                <ChoixDeNiveau
+                  legende={c.intitule}
+                  valeur={niveau}
+                  libelles={phrases(c)}
+                  onChange={(n) => onChange(c.cle, n)}
+                />
+              ) : (
+                <NiveauDonne niveau={niveau} libelle={niveau ? phrases(c)[niveau] : undefined} />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </CarteDeLaFiche>
   );
 }
 
@@ -547,14 +663,20 @@ export function SouhaitsEnLecture({ auto, qui }: { auto: AutoEvaluation; qui?: s
   );
 }
 
-/** L'auto-évaluation en lecture : la même forme que le formulaire, les réponses à la place des zones. */
+/**
+ * L'auto-évaluation en lecture : la même forme que le formulaire, les
+ * réponses à la place des zones. Une auto-évaluation transmise avant la
+ * grille des compétences n'en a pas (ADR-0297) : la carte ne s'affiche pas.
+ */
 export function AutoEvaluationEnLecture({
   annee,
   objectifs,
+  encadreUneEquipe,
   auto,
 }: {
   annee: number;
   objectifs: readonly ObjectifEvalue[];
+  encadreUneEquipe: boolean;
   auto: AutoEvaluation;
 }) {
   return (
@@ -580,6 +702,14 @@ export function AutoEvaluationEnLecture({
         <ReleveDesNotes objectifs={objectifs} auto={auto} />
         <AutresRealisationsEnLecture auto={auto} />
       </CarteDeLaFiche>
+
+      {Object.keys(auto.competences).length > 0 ? (
+        <GrilleDesCompetences
+          encadreUneEquipe={encadreUneEquipe}
+          niveaux={auto.competences}
+          phrases={PHRASES_DE_L_AGENT}
+        />
+      ) : null}
 
       <SouhaitsEnLecture auto={auto} />
     </>

@@ -32,8 +32,10 @@ import {
   CarteDeLaFiche,
   DeuxParDeux,
   EnTeteDeLObjectif,
+  GrilleDesCompetences,
   PAR_L_AGENT,
   PAR_LE_N1,
+  PHRASES_DU_N1,
   Question,
   RecapitulatifEnLecture,
   Reponse,
@@ -121,7 +123,12 @@ export function FicheDuN1({
         evaluation={evaluation}
         onChange={changer}
       />
-      <Competences encadreUneEquipe={encadreUneEquipe} evaluation={evaluation} onChange={changer} />
+      <Competences
+        encadreUneEquipe={encadreUneEquipe}
+        auto={auto}
+        evaluation={evaluation}
+        onChange={changer}
+      />
       <Synthese encadreUneEquipe={encadreUneEquipe} evaluation={evaluation} />
       <Formations evaluation={evaluation} onChange={changer} />
       <SouhaitsEnLecture auto={auto} qui={PAR_L_AGENT} />
@@ -370,71 +377,35 @@ function Resultats({
 
 // ──────────────────────────────────────────────── 3. les compétences
 
-/** L'échelle des compétences, comme les colonnes de la fiche : « A Excellent »… */
-function Echelle() {
-  return (
-    <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1.5">
-      {NIVEAUX.map((n) => (
-        <NiveauDonne key={n} niveau={n} libelle={NIVEAUX_DE_COMPETENCE[n]} />
-      ))}
-    </div>
-  );
-}
-
+/**
+ * La grille du N+1, ses phrases, et sous chaque compétence le niveau que
+ * l'agent s'est donné dans son auto-évaluation (ADR-0297).
+ */
 function Competences({
   encadreUneEquipe,
+  auto,
   evaluation: e,
   onChange,
 }: {
   encadreUneEquipe: boolean;
+  auto: AutoEvaluation;
   evaluation: EvaluationDuN1;
   onChange?: MiseAJour;
 }) {
   return (
-    <CarteDeLaFiche
-      titre="Évaluation des compétences et des performances"
+    <GrilleDesCompetences
       qui={PAR_LE_N1}
-      chapeau={<Echelle />}
-    >
-      <ol>
-        {competencesDe(encadreUneEquipe).map((c, i) => {
-          const niveau = e.competences[c.cle] ?? null;
-          return (
-            <li
-              key={c.cle}
-              className={cn(
-                'border-b border-line-soft px-5 last:border-b-0',
-                // En lecture, la compétence à gauche et son niveau à droite,
-                // comme une ligne du tableau de la fiche.
-                onChange
-                  ? 'py-5'
-                  : 'grid grid-cols-1 gap-2 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:gap-6',
-              )}
-            >
-              <div className={cn(onChange && 'mb-3')}>
-                <p className="text-[13.5px] leading-snug font-bold text-ink-strong">
-                  <span className="mr-1.5 text-ink-muted tabular-nums">{i + 1}.</span>
-                  {c.intitule}
-                  {onChange ? <span className="text-danger">{' '}*</span> : null}
-                </p>
-              </div>
-              {onChange ? (
-                <ChoixDeNiveau
-                  legende={c.intitule}
-                  valeur={niveau}
-                  libelles={c.niveaux}
-                  onChange={(n) =>
-                    onChange((x) => ({ ...x, competences: { ...x.competences, [c.cle]: n } }))
-                  }
-                />
-              ) : (
-                <NiveauDonne niveau={niveau} libelle={niveau ? c.niveaux[niveau] : undefined} />
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </CarteDeLaFiche>
+      encadreUneEquipe={encadreUneEquipe}
+      niveaux={e.competences}
+      phrases={PHRASES_DU_N1}
+      parLAgent={auto.competences}
+      onChange={
+        onChange
+          ? (cle, niveau) =>
+              onChange((x) => ({ ...x, competences: { ...x.competences, [cle]: niveau } }))
+          : undefined
+      }
+    />
   );
 }
 

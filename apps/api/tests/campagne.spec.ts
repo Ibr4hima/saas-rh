@@ -388,6 +388,10 @@ describe('l’auto-évaluation (ADR-0215)', () => {
     contraintes: 'Des archives à reprendre.',
     aDesCompetencesInexploitees: true,
     competencesInexploitees: 'La rédaction',
+    // Ibou Ndiaye n'encadre personne : dix compétences (ADR-0297).
+    competences: Object.fromEntries(
+      competencesDe(false).map((c) => [c.cle, 'B']),
+    ) as AutoEvaluation['competences'],
   };
 
   beforeAll(async () => {
@@ -409,10 +413,16 @@ describe('l’auto-évaluation (ADR-0215)', () => {
   });
 
   it('garde le brouillon, que le N+1 ne lit pas', async () => {
-    const v = await campagne.enregistrerMonAuto(session('ibou'), brouillon);
+    const v = await campagne.enregistrerMonAuto(session('ibou'), {
+      ...brouillon,
+      // Sans équipe, les compétences managériales ne s'enregistrent pas (ADR-0297).
+      competences: { qualite: 'A', management: 'B' },
+    });
     expect(v.etat).toBe('en_cours');
+    expect(v.encadreUneEquipe).toBe(false);
     expect(v.auto.vecu).toBe(brouillon.vecu);
     expect(Object.keys(v.auto.objectifs)).toEqual([OBJ1]);
+    expect(v.auto.competences).toEqual({ qualite: 'A' });
     const vu = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
     expect(vu.objectifs).toHaveLength(2);
     expect(vu.autoEvaluation).toBeNull();
@@ -425,8 +435,13 @@ describe('l’auto-évaluation (ADR-0215)', () => {
         code: 'campagne.auto_incomplete',
         detail:
           'À compléter : les difficultés rencontrées, les résultats de l’objectif 1, ' +
-          'la note de l’objectif 2, les résultats de l’objectif 2, l’avenir professionnel, ' +
-          'les missions, les contraintes du travail, les compétences peu exploitées.',
+          'la note de l’objectif 2, les résultats de l’objectif 2, ' +
+          // Chaque compétence de sa grille, dans l'ordre de la fiche (ADR-0297).
+          competencesDe(false)
+            .map((c) => `la compétence « ${c.intitule} », `)
+            .join('') +
+          'l’avenir professionnel, les missions, les contraintes du travail, ' +
+          'les compétences peu exploitées.',
       },
     });
     // Un oui demande une puce au moins (ADR-0238).
@@ -483,6 +498,8 @@ describe('l’auto-évaluation (ADR-0215)', () => {
       competencesInexploitees: 'La rédaction',
     });
     expect(vu.autoEvaluation?.objectifs[OBJ2]?.note).toBe(2);
+    // Le N+1 lit le niveau que l'agent s'est donné pour chaque compétence (ADR-0297).
+    expect(vu.autoEvaluation?.competences).toEqual(complete.competences);
     const { equipe } = await campagne.accueil(session('awa'));
     expect(equipe.find((a) => a.employeeId === agents.ibou)?.auto.etat).toBe('transmise');
     await expect(campagne.enregistrerMonAuto(session('ibou'), complete)).rejects.toMatchObject({
@@ -644,6 +661,37 @@ describe('l’auto-évaluation (ADR-0215)', () => {
     });
     expect((await campagne.monAuto(session('ibou'))).etat).toBe('transmise');
     await periode(-2, 3, 10);
+  });
+
+  it('avec une équipe, l’agent note aussi les cinq compétences managériales (ADR-0297)', async () => {
+    // Awa Diop évalue trois agents : sa grille compte quinze compétences.
+    await fiche('awa', { commencee: true });
+    try {
+      expect((await campagne.monAuto(session('awa'))).encadreUneEquipe).toBe(true);
+      const dix = { ...complete, objectifs: {} };
+      const erreur = await campagne.transmettreMonAuto(session('awa'), dix).then(
+        () => null,
+        (e: { problem: { status: number; detail: string } }) => e.problem,
+      );
+      expect(erreur?.status).toBe(422);
+      expect(erreur?.detail).toBe(
+        `À compléter : ${competencesDe(true)
+          .filter((c) => c.manageriale)
+          .map((c) => `la compétence « ${c.intitule} »`)
+          .join(', ')}.`,
+      );
+      const quinze = {
+        ...dix,
+        competences: Object.fromEntries(
+          competencesDe(true).map((c) => [c.cle, 'A']),
+        ) as AutoEvaluation['competences'],
+      };
+      expect((await campagne.transmettreMonAuto(session('awa'), quinze)).etat).toBe('transmise');
+      const vu = await campagne.agentDeLEquipe(session('dg'), agents.awa);
+      expect(Object.keys(vu.autoEvaluation?.competences ?? {})).toHaveLength(15);
+    } finally {
+      await raw(`DELETE FROM fiches_entretien WHERE employee_id = $1`, [agents.awa]);
+    }
   });
 
   it('n’existe ni au sommet de l’organigramme, ni pour un stage, ni sans dossier', async () => {
