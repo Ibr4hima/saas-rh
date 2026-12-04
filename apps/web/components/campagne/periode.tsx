@@ -52,10 +52,10 @@ export function CarteDeLaPeriode({
             titre="Auto-évaluation"
             marque={autoFaite ? <AutoFaite le={auto.transmiseLe} /> : null}
             periode={periodeDeLAuto(periode)}
-            // Les textes de l'APIX (ADR-0223, ADR-0236, ADR-0237, ADR-0245).
+            // Les textes de l'APIX (ADR-0223, ADR-0236, ADR-0237, ADR-0245, ADR-0298).
             puces={[
               'Faites le bilan de votre année ainsi que des difficultés rencontrées.',
-              'Évaluez chacun de vos objectifs de l’année en cours.',
+              'Évaluez chacun de vos objectifs de l’année écoulée.',
               'Exprimez vos souhaits conformément à vos projets personnel et professionnel.',
             ]}
             lien={
