@@ -100,7 +100,7 @@ export function FicheDuN1({
    * de l'entretien, de la transmission de l'auto-évaluation à aujourd'hui
    * (ADR-0265).
    */
-  entretien?: { agent: string; du: string | null; au: string };
+  entretien?: SaisieDeLEntretien;
   onChange?: Changement<EcritureDeLEvaluation>;
 }) {
   // En lecture, les lignes laissées vides d'un tableau ne se montrent pas.
@@ -142,10 +142,24 @@ export function FicheDuN1({
 }
 
 /**
+ * Ce que la confirmation de l'entretien sait : l'agent, les bornes de la
+ * date (ADR-0265), et le jour où l'entretien a été fixé (ADR-0301).
+ */
+export interface SaisieDeLEntretien {
+  agent: string;
+  du: string | null;
+  au: string;
+  /** AAAA-MM-JJ : le jour de l'entretien fixé ; `null` sans entretien fixé. */
+  prevu?: string | null;
+}
+
+/**
  * L'entretien avec l'agent, au bout de la fiche (ADR-0265). Pendant la
  * saisie, le N+1 confirme l'avoir tenu, puis en donne la date, entre la
  * transmission de l'auto-évaluation et le jour même : sans les deux, ni
- * « Valider » ni « Transmettre ». En lecture, la date seule, s'il y en a une.
+ * « Valider » ni « Transmettre ». Cochée, la case reprend le jour de
+ * l'entretien fixé, s'il tombe entre ces bornes (ADR-0301). En lecture, la
+ * date seule, s'il y en a une.
  */
 function Entretien({
   evaluation: e,
@@ -153,7 +167,7 @@ function Entretien({
   onChange,
 }: {
   evaluation: EvaluationDuN1;
-  saisie?: { agent: string; du: string | null; au: string };
+  saisie?: SaisieDeLEntretien;
   onChange?: MiseAJour;
 }) {
   const id = useId();
@@ -175,11 +189,15 @@ function Entretien({
           checked={e.entretienConfirme}
           onChange={(ev) => {
             const coche = ev.target.checked;
+            const prevu =
+              saisie.prevu && (!saisie.du || saisie.prevu >= saisie.du) && saisie.prevu <= saisie.au
+                ? saisie.prevu
+                : null;
             // Décochée, la case emporte la date avec elle.
             onChange((x) => ({
               ...x,
               entretienConfirme: coche,
-              dateDeLEntretien: coche ? x.dateDeLEntretien : null,
+              dateDeLEntretien: coche ? (x.dateDeLEntretien ?? prevu) : null,
             }));
           }}
         />

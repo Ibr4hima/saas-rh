@@ -101,6 +101,12 @@ export async function reinitialiserLaCampagne(
           WHERE id = ANY($1::uuid[])`,
         [rows.map((r) => r.id)],
       );
+      // L'entretien fixé s'annule avec la fiche (ADR-0301).
+      await client.query(
+        `UPDATE entretiens SET annule_le = now(), version = version + 1, updated_at = now()
+          WHERE fiche_id = ANY($1::uuid[]) AND annule_le IS NULL`,
+        [rows.map((r) => r.id)],
+      );
     }
     await client.query(appliquer ? 'COMMIT' : 'ROLLBACK');
     return {

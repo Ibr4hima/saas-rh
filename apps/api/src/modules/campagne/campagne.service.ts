@@ -62,6 +62,7 @@ import {
   type ObjectifsDeLAgent,
   type PartieReservee,
   type PeriodeDeLaCampagne,
+  type PlanificationDeLEntretien,
   type PeriodeDesObjectifs,
   type PersonneDeLaCampagne,
   type PersonneDesignee,
@@ -75,7 +76,7 @@ import {
 import { v7 as uuidv7 } from 'uuid';
 import { problem } from '../../common/problem';
 import { loadEnv } from '../../config/env';
-import { TenantDb, type Tx } from '../../db/tenant-db';
+import { FUSEAU_HORAIRE, TenantDb, type Tx } from '../../db/tenant-db';
 import {
   ficheDEntretienPdf,
   ficheDeLAgentPdf,
@@ -85,6 +86,12 @@ import { evaluable } from '../evaluations/circuit';
 import { avancementDeLaFiche, ficheCommencee, REMISE_A_ZERO } from './remise-a-zero';
 import { EVALUATEUR } from './evaluateur';
 import { annoncerLEtape } from './courriels';
+import {
+  annoncerLEntretien,
+  entretienDe,
+  entretienDeLAgent,
+  type ChangementDEntretien,
+} from './entretien';
 import { ExpediteurCourriels } from '../courriels/expediteur';
 import { unitesDe } from '../evaluations/unites';
 import { directionDeLUnite } from '../people/chaine';
@@ -166,6 +173,7 @@ export class CampagneService {
           moi: null,
           equipe: [],
           monEvaluation: null,
+          monEntretien: null,
           aCommenter: [],
           dch,
           administration: user.role === 'admin',
@@ -173,13 +181,19 @@ export class CampagneService {
         };
       }
       const fiche = await ficheDe(tx, moi, annee);
+      const annuelle = fiche.auto ? await ficheDeLAnnee(tx, moi, annee) : null;
       return {
         annee,
         periode,
         phase,
         moi: fiche,
         equipe: await equipeDe(tx, moi, annee),
-        monEvaluation: fiche.auto ? evaluationRecue(await ficheDeLAnnee(tx, moi, annee)) : null,
+        monEvaluation: annuelle ? evaluationRecue(annuelle) : null,
+        // L'entretien à venir : l'évaluation transmise, il a eu lieu (ADR-0301).
+        monEntretien:
+          annuelle && !annuelle.evaluationTransmiseLe
+            ? await entretienDeLAgent(tx, moi, annee)
+            : null,
         aCommenter: await aCommenterDe(tx, moi, annee),
         dch,
         administration: user.role === 'admin',
@@ -322,6 +336,34 @@ export class CampagneService {
   async reprendreAuN2(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await reprendreAuN2Dans(tx, user, employeeId);
+      return agentDans(tx, user, employeeId);
+    });
+  }
+
+  /**
+   * Le N+1 fixe l'entretien avec l'agent, ou le déplace (ADR-0301) : l'agent
+   * et le N+1 reçoivent l'invitation pour leur calendrier. Le même entretien,
+   * envoyé deux fois, ne change rien et ne fait rien partir.
+   */
+  async planifierLEntretien(
+    user: SessionUser,
+    employeeId: string,
+    p: PlanificationDeLEntretien,
+  ): Promise<EvaluationDeLAgent> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      const fait = await planifierDans(tx, user, employeeId, p, false);
+      if (fait) {
+        await annoncerLEntretien(tx, this.expediteur, user.tenantId, fait.id, fait.changement);
+      }
+      return agentDans(tx, user, employeeId);
+    });
+  }
+
+  /** Le N+1 annule l'entretien fixé (ADR-0301) : l'annulation part à qui avait l'invitation. */
+  async annulerLEntretien(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      const id = await annulerDans(tx, user, employeeId);
+      await annoncerLEntretien(tx, this.expediteur, user.tenantId, id, 'annule');
       return agentDans(tx, user, employeeId);
     });
   }
@@ -725,6 +767,8 @@ async function agentDans(
       evaluationOuverte(phase) &&
       etatDeLEvaluation !== 'transmise' &&
       etatDeLEvaluation !== 'validee',
+    entretien: await entretienDeLAgent(tx, employeeId, annee),
+    teamsDisponible: false,
   };
 }
 
@@ -851,6 +895,117 @@ function ficheModifiee(): never {
     'La fiche vient de changer',
     'Rechargez la page pour la voir telle qu’elle est.',
   );
+}
+
+// ──────────────────────────────────────────────── l'entretien (ADR-0301)
+
+/**
+ * La fiche d'un agent de son équipe, verrouillée pour fixer l'entretien :
+ * dans les conditions de l'évaluation (l'auto-évaluation transmise, la
+ * période ouverte, l'évaluation pas encore transmise) ; sinon, le refus
+ * qui dit pourquoi.
+ */
+async function ficheDeLEntretien(
+  tx: Tx,
+  user: SessionUser,
+  employeeId: string,
+): Promise<{ ficheId: string; moi: string; annee: number; periode: PeriodeDeLaCampagne | null }> {
+  const { annee, moi } = await evaluationEcrivable(tx, user, employeeId);
+  const { rows } = await tx.execute<{ id: string }>(sql`
+    SELECT f.id FROM fiches_entretien f JOIN employees e ON e.id = f.employee_id
+     WHERE f.employee_id = ${employeeId} AND f.annee = ${annee}
+       AND f.auto_transmise_le IS NOT NULL
+       AND f.evaluation_transmise_le IS NULL AND f.validee_le IS NULL
+       AND ${EVALUATEUR} = ${moi}
+       FOR UPDATE OF f`);
+  if (!rows[0]) {
+    await evaluationEcrivable(tx, user, employeeId);
+    ficheModifiee();
+  }
+  const { periode } = await periodeDe(tx, annee);
+  return { ficheId: rows[0].id, moi, annee, periode };
+}
+
+/**
+ * Fixe ou déplace l'entretien : un jour et une heure à venir, au plus tard
+ * le dernier jour de la période ; en présentiel, un lieu. Rend ce qui a
+ * changé, ou `null` quand rien n'a changé.
+ */
+async function planifierDans(
+  tx: Tx,
+  user: SessionUser,
+  employeeId: string,
+  p: PlanificationDeLEntretien,
+  teamsDisponible: boolean,
+): Promise<{ id: string; changement: ChangementDEntretien } | null> {
+  const { ficheId, moi, periode } = await ficheDeLEntretien(tx, user, employeeId);
+  const lieu = p.mode === 'presentiel' ? p.lieu.trim() : null;
+  if (p.mode === 'teams' && !teamsDisponible) {
+    problem(
+      422,
+      'campagne.teams_indisponible',
+      'Microsoft Teams n’est pas disponible',
+      'L’entretien peut se tenir en présentiel.',
+    );
+  }
+  if (p.mode === 'presentiel' && !lieu) {
+    problem(422, 'campagne.entretien_incomplet', 'Entretien incomplet', 'À compléter : le lieu.');
+  }
+  const { rows: quand } = await tx.execute<{ passe: boolean }>(sql`
+    SELECT (${p.date}::date + ${p.heure}::time) AT TIME ZONE ${FUSEAU_HORAIRE} <= now() AS passe`);
+  if (quand[0]?.passe) {
+    problem(
+      422,
+      'campagne.entretien_passe',
+      'Ce moment est passé',
+      'Choisissez un jour et une heure à venir.',
+    );
+  }
+  if (periode && p.date > periode.au) {
+    problem(
+      422,
+      'campagne.entretien_hors_periode',
+      'Après la fin de l’évaluation',
+      `L’entretien a lieu au plus tard le ${dateEnLettres(periode.au)}.`,
+    );
+  }
+  const avant = await entretienDe(tx, ficheId, true);
+  const enCours = avant !== null && !avant.annule;
+  if (
+    enCours &&
+    avant.date === p.date &&
+    avant.heure === p.heure &&
+    avant.duree === p.duree &&
+    avant.mode === p.mode &&
+    avant.lieu === lieu &&
+    avant.par_employee_id === moi
+  ) {
+    return null;
+  }
+  const { rows } = await tx.execute<{ id: string }>(sql`
+    INSERT INTO entretiens (id, tenant_id, fiche_id, debut, duree, mode, lieu, par_employee_id)
+    VALUES (${uuidv7()}, ${user.tenantId}, ${ficheId},
+            (${p.date}::date + ${p.heure}::time) AT TIME ZONE ${FUSEAU_HORAIRE},
+            ${p.duree}, ${p.mode}, ${lieu}, ${moi})
+    ON CONFLICT (fiche_id) DO UPDATE
+       SET debut = EXCLUDED.debut, duree = EXCLUDED.duree, mode = EXCLUDED.mode,
+           lieu = EXCLUDED.lieu, par_employee_id = EXCLUDED.par_employee_id,
+           version = entretiens.version + 1, annule_le = NULL, updated_at = now()
+    RETURNING id`);
+  return { id: rows[0]!.id, changement: enCours ? 'deplace' : 'fixe' };
+}
+
+/** Annule l'entretien fixé ; sans entretien, le refus le dit. */
+async function annulerDans(tx: Tx, user: SessionUser, employeeId: string): Promise<string> {
+  const { ficheId } = await ficheDeLEntretien(tx, user, employeeId);
+  const { rows } = await tx.execute<{ id: string }>(sql`
+    UPDATE entretiens SET annule_le = now(), version = version + 1, updated_at = now()
+     WHERE fiche_id = ${ficheId} AND annule_le IS NULL
+    RETURNING id`);
+  if (!rows[0]) {
+    problem(409, 'campagne.sans_entretien', 'Aucun entretien n’est fixé');
+  }
+  return rows[0].id;
 }
 
 /**
@@ -2435,6 +2590,12 @@ async function remettreAZeroDans(tx: Tx, user: SessionUser, employeeId: string):
        SET ${sql.raw(REMISE_A_ZERO)}, updated_at = now()
      WHERE f.employee_id = ${employeeId} AND f.annee = ${annee}
        AND ${sql.raw(ficheCommencee('f'))}`);
+  // L'entretien fixé s'annule avec la fiche ; son invitation qui attend ne part plus.
+  await tx.execute(sql`
+    UPDATE entretiens e SET annule_le = now(), version = e.version + 1, updated_at = now()
+      FROM fiches_entretien f
+     WHERE e.fiche_id = f.id AND f.employee_id = ${employeeId} AND f.annee = ${annee}
+       AND e.annule_le IS NULL`);
 }
 
 /**

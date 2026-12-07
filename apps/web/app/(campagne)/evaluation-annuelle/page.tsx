@@ -158,7 +158,13 @@ export default function AccueilDeLaCampagnePage() {
       ) : null}
       {auto ? (
         <Bloc rang={rang++}>
-          <CarteDeLaPeriode annee={v.annee} periode={v.periode} auto={auto} recue={recue} />
+          <CarteDeLaPeriode
+            annee={v.annee}
+            periode={v.periode}
+            auto={auto}
+            recue={recue}
+            entretien={v.monEntretien}
+          />
         </Bloc>
       ) : null}
       {v.equipe.length > 0 ? (

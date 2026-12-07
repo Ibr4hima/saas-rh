@@ -142,6 +142,12 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  // Rien ne reste en file : l'expéditeur d'un autre fichier l'enverrait.
+  await raw(
+    `UPDATE outbound_emails SET status = 'cancelled', body_encrypted = NULL
+      WHERE tenant_id = $1 AND status = 'pending'`,
+    [tenantId],
+  );
   await ownerPool?.end();
   await db?.pool.end();
 });

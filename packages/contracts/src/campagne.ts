@@ -202,6 +202,8 @@ export interface AccueilDeLaCampagne {
   equipe: AgentDeLEquipe[];
   /** Son évaluation par le N+1 ; `null` : cette personne n'est pas évaluée (ADR-0217). */
   monEvaluation: EvaluationRecue | null;
+  /** Son entretien d'évaluation, une fois fixé par son N+1 ; `null` sinon (ADR-0301). */
+  monEntretien: EntretienPlanifie | null;
   /**
    * Les fiches arrivées chez la personne connectée, N+2 de leurs agents :
    * celles que le N+1 a envoyées au N+2 avec l'évaluation (ADR-0255, ADR-0278) ;
@@ -275,9 +277,14 @@ export interface EvaluationDeLAgent {
   transmiseALaDCHLe: string | null;
   /**
    * Ouverte à l'écriture du N+1 : l'auto-évaluation transmise, pendant la
-   * période de l'année, tant que l'évaluation n'est pas transmise.
+   * période de l'année, tant que l'évaluation n'est pas transmise. L'entretien
+   * se fixe, se déplace et s'annule dans les mêmes conditions (ADR-0301).
    */
   modifiable: boolean;
+  /** L'entretien fixé avec l'agent ; `null` tant qu'il ne l'est pas (ADR-0301). */
+  entretien: EntretienPlanifie | null;
+  /** L'entretien peut se tenir sur Microsoft Teams : les calendriers sont branchés (ADR-0302). */
+  teamsDisponible: boolean;
 }
 
 /** L'écriture de l'évaluation du N+1 : le brouillon, ou la version transmise. */
@@ -297,6 +304,52 @@ export const transmissionDeLEvaluationSchema = ecritureDeLEvaluationSchema.exten
 });
 /** Sans `envoyerAuN2`, la fiche ne part qu'à l'agent. */
 export type TransmissionDeLEvaluation = EcritureDeLEvaluation & { envoyerAuN2?: boolean };
+
+// ──────────────────────────────────────────────── l'entretien (ADR-0301)
+
+/** Les durées d'un entretien, en minutes. */
+export const DUREES_DE_L_ENTRETIEN = [30, 45, 60, 90, 120] as const;
+export type DureeDeLEntretien = (typeof DUREES_DE_L_ENTRETIEN)[number];
+
+/** Où se tient l'entretien : en présentiel, ou sur Microsoft Teams (ADR-0302). */
+export const MODES_DE_L_ENTRETIEN = ['presentiel', 'teams'] as const;
+export type ModeDeLEntretien = (typeof MODES_DE_L_ENTRETIEN)[number];
+
+/** Le lieu d'un entretien en présentiel : 200 caractères au plus. */
+export const LIEU_MAX = 200;
+
+/** L'entretien que le N+1 fixe avec l'agent : le jour, l'heure, la durée, le lieu. */
+export const planificationDeLEntretienSchema = z.object({
+  /** AAAA-MM-JJ. */
+  date: z.iso.date(),
+  /** HH:MM, à l'heure de l'organisation. */
+  heure: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  duree: z.literal(DUREES_DE_L_ENTRETIEN),
+  mode: z.enum(MODES_DE_L_ENTRETIEN),
+  /** Le lieu, en présentiel ; ignoré sur Teams. */
+  lieu: z.string().max(LIEU_MAX).default(''),
+});
+export type PlanificationDeLEntretien = z.infer<typeof planificationDeLEntretienSchema>;
+
+/** L'entretien fixé, tel que le N+1 et l'agent le lisent. */
+export interface EntretienPlanifie {
+  /** AAAA-MM-JJ, à l'heure de l'organisation. */
+  date: string;
+  /** HH:MM. */
+  heure: string;
+  duree: DureeDeLEntretien;
+  mode: ModeDeLEntretien;
+  /** Le lieu, en présentiel ; `null` sur Teams. */
+  lieu: string | null;
+}
+
+/** « 1 h », « 1 h 30 », « 45 min » : la durée d'un entretien. */
+export function dureeDeLEntretien(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m}\u00a0min`;
+  return m === 0 ? `${h}\u00a0h` : `${h}\u00a0h\u00a0${String(m).padStart(2, '0')}`;
+}
 
 /** Son auto-évaluation, telle que son formulaire la lit (ADR-0215). */
 export interface MonAutoEvaluation {

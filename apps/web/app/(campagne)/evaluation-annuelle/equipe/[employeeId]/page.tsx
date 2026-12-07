@@ -32,6 +32,7 @@ import {
   type Statut,
 } from '../../../../../components/campagne/fiche';
 import { ApercuEnPdf } from '../../../../../components/campagne/apercu';
+import { CarteDeLEntretien } from '../../../../../components/campagne/entretien';
 import { CommentairesLus } from '../../../../../components/campagne/commentaires-de-l-agent';
 import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
 import { TelechargerLaFiche } from '../../../../../components/campagne/telecharger';
@@ -150,6 +151,8 @@ function Agent({ vue: v }: { vue: EvaluationDeLAgent }) {
       {/* Sans auto-évaluation transmise, la page s'arrête aux étapes (ADR-0257). */}
       {v.autoEvaluation ? (
         <>
+          {/* L'entretien, fixé par le N+1 avant l'évaluation (ADR-0301). */}
+          <CarteDeLEntretien vue={v} />
           {v.modifiable ? (
             <Saisie vue={v} auto={v.autoEvaluation} />
           ) : (
@@ -256,7 +259,11 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
           auto={auto}
           evaluation={valeur.evaluation}
           reservee={valeur.reservee}
-          entretien={{ agent: `${v.agent.prenom} ${v.agent.nom}`, ...entretien }}
+          entretien={{
+            agent: `${v.agent.prenom} ${v.agent.nom}`,
+            ...entretien,
+            prevu: v.entretien?.date ?? null,
+          }}
           onChange={changer}
         />
       )}

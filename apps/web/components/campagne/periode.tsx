@@ -1,9 +1,15 @@
 import Link from 'next/link';
-import type { AutoDeLAgent, EvaluationRecue, PeriodeDeLaCampagne } from '@teranga/contracts';
+import type {
+  AutoDeLAgent,
+  EntretienPlanifie,
+  EvaluationRecue,
+  PeriodeDeLaCampagne,
+} from '@teranga/contracts';
 import { Card } from '@teranga/ui';
 import { AUTO_EVALUATION, MON_EVALUATION } from '../../lib/campagne';
 import { Icon } from '../icons';
 import { TitreDeSection } from './charte';
+import { EntretienDeLAgent } from './entretien';
 import { AutoFaite, EvaluationValidee, periodeDeLAuto, periodeDeLEvaluationDuN1 } from './fiche';
 
 /* ────────────────────────────────────────────────────────────────
@@ -32,11 +38,14 @@ export function CarteDeLaPeriode({
   periode,
   auto,
   recue,
+  entretien,
 }: {
   annee: number;
   periode: PeriodeDeLaCampagne | null;
   auto: AutoDeLAgent;
   recue: EvaluationRecue | null;
+  /** L'entretien fixé par le N+1, sous l'évaluation (ADR-0301). */
+  entretien: EntretienPlanifie | null;
 }) {
   const autoFaite = auto.etat === 'transmise';
   return (
@@ -71,6 +80,7 @@ export function CarteDeLaPeriode({
               'Rencontrez votre N+1 et discutez autour de votre auto-évaluation.',
               'Prenez connaissance de votre évaluation, puis validez-la.',
             ]}
+            apresLesPuces={entretien ? <EntretienDeLAgent entretien={entretien} /> : null}
             lien={
               recue && recue.etat !== 'en_attente'
                 ? { href: MON_EVALUATION, libelle: 'Lire mon évaluation' }
@@ -94,6 +104,7 @@ function Temps({
   marque,
   periode,
   puces,
+  apresLesPuces = null,
   lien,
 }: {
   numero: number;
@@ -101,6 +112,8 @@ function Temps({
   marque: React.ReactNode;
   periode: string;
   puces: readonly string[];
+  /** Sous les puces : l'entretien fixé, pour l'évaluation (ADR-0301). */
+  apresLesPuces?: React.ReactNode;
   lien: Lien | null;
 }) {
   return (
@@ -133,6 +146,7 @@ function Temps({
           </li>
         ))}
       </ul>
+      {apresLesPuces}
       {lien ? (
         <Link
           href={lien.href}

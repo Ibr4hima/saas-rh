@@ -1,4 +1,5 @@
-import { deElide, premierDuMois } from '@teranga/contracts';
+import { deElide, dureeDeLEntretien, heureEnLettres, premierDuMois } from '@teranga/contracts';
+import { invitationCalendrier, type Invitation } from './invitation-calendrier';
 import { MARGE_DU_LOGO, type LogoCourriel } from './logo';
 
 /* ────────────────────────────────────────────────────────────────
@@ -32,6 +33,8 @@ export interface ContenuCourriel {
   subject: string;
   text: string;
   html: string;
+  /** L'invitation pour le calendrier, jointe au courriel (ADR-0301). */
+  invitation?: Invitation;
 }
 
 /** Ce qu'un courriel dit, gardé tel quel jusqu'à son départ. */
@@ -52,7 +55,37 @@ export type Gabarit =
   | ({ nom: 'accuse_candidature' } & AuCandidat)
   | ({ nom: 'refus_candidature' } & AuCandidat)
   | EtapeDeLaCampagne
-  | RecapitulatifDeLaDCH;
+  | RecapitulatifDeLaDCH
+  | EntretienAnnonce;
+
+/**
+ * L'entretien fixé, déplacé ou annulé par le N+1 (ADR-0301), annoncé à
+ * l'agent et au N+1, avec l'invitation pour le calendrier.
+ */
+export interface EntretienAnnonce {
+  nom: 'entretien_fixe' | 'entretien_deplace' | 'entretien_annule';
+  /** À qui : l'agent, ou le N+1 qui l'organise. */
+  pour: 'agent' | 'n1';
+  prenom: string;
+  organisation: string;
+  annee: number;
+  agent: string;
+  agentId: string;
+  /** L'annonce part aussi à l'agent : le courriel au N+1 le dit. */
+  agentPrevenu: boolean;
+  n1: string;
+  /** ISO 8601. */
+  debut: string;
+  duree: number;
+  mode: 'presentiel' | 'teams';
+  lieu: string | null;
+  invitation: {
+    uid: string;
+    sequence: number;
+    organisateur: { nom: string; email: string };
+    participants: { nom: string; email: string }[];
+  };
+}
 
 /**
  * Le récapitulatif du jour à la DCH (ADR-0300) : les fiches qui lui ont été
@@ -166,6 +199,9 @@ const SURTITRES: Record<Gabarit['nom'], string> = {
   evaluation_validee: 'Évaluation annuelle',
   commentaires_du_n2: 'Évaluation annuelle',
   recapitulatif_dch: 'Évaluation annuelle',
+  entretien_fixe: 'Évaluation annuelle',
+  entretien_deplace: 'Évaluation annuelle',
+  entretien_annule: 'Évaluation annuelle',
 };
 
 const echapper = (v: string) =>
@@ -207,7 +243,140 @@ export function objetDe(g: Gabarit): string {
     return `Nous avons bien reçu votre candidature ${auPoste(g.poste)}`;
   }
   if (g.nom === 'notification') return g.titre;
+  if (estUnEntretien(g)) {
+    return annonceDeLEntretien(g).objet;
+  }
   return etapeDeLaCampagne(g).objet;
+}
+
+/** Le courriel d'un entretien (ADR-0301), parmi les autres. */
+const estUnEntretien = (g: Gabarit): g is EntretienAnnonce =>
+  g.nom === 'entretien_fixe' || g.nom === 'entretien_deplace' || g.nom === 'entretien_annule';
+
+/** Les parties d'un jour et d'une heure, à Dakar. */
+const aDakar = (d: Date, o: Intl.DateTimeFormatOptions) =>
+  d.toLocaleString('fr-FR', { timeZone: 'Africa/Dakar', ...o });
+
+/** « 10:30 », l'heure d'un instant à Dakar. */
+const heureDe = (d: Date) =>
+  aDakar(d, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).replace(/\s/g, '');
+
+/** « mardi 15 décembre 2026 », ou sans l'année. */
+const jourDe = (d: Date, avecAnnee = true) =>
+  premierDuMois(
+    aDakar(d, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      ...(avecAnnee ? { year: 'numeric' } : {}),
+    }),
+  );
+
+/**
+ * Ce que dit l'annonce de l'entretien, à l'agent ou au N+1 : l'objet, la
+ * phrase, le bouton, et l'invitation pour le calendrier.
+ */
+function annonceDeLEntretien(g: EntretienAnnonce): {
+  objet: string;
+  titre: string;
+  texte: string;
+  bouton: string;
+  chemin: string;
+  apres: string[];
+} {
+  const debut = new Date(g.debut);
+  const fin = new Date(debut.getTime() + g.duree * 60_000);
+  const quand = `${jourDe(debut)}, de ${heureEnLettres(heureDe(debut))} à ${heureEnLettres(heureDe(fin))}`;
+  const quandCourt = `${jourDe(debut, false)} à ${heureEnLettres(heureDe(debut))}`;
+  const ou = g.mode === 'teams' ? 'sur Microsoft Teams' : `en présentiel : ${g.lieu ?? ''}`;
+  const annule = g.nom === 'entretien_annule';
+  const deplace = g.nom === 'entretien_deplace';
+  const pieceJointe = annule
+    ? 'L’annulation est jointe à ce message : ouvrez-la pour retirer l’entretien de votre calendrier.'
+    : deplace
+      ? 'L’invitation jointe à ce message remplace la précédente dans votre calendrier.'
+      : 'L’invitation est jointe à ce message : ouvrez-la pour ajouter l’entretien à votre calendrier.';
+  if (g.pour === 'agent') {
+    return {
+      objet: annule
+        ? `Votre entretien d’évaluation du ${quandCourt} est annulé`
+        : deplace
+          ? `Votre entretien d’évaluation est déplacé au ${quandCourt}`
+          : `Votre entretien d’évaluation, ${quandCourt}`,
+      titre: annule ? 'Entretien annulé' : deplace ? 'Entretien déplacé' : 'Entretien d’évaluation',
+      texte: annule
+        ? `${g.n1} a annulé votre entretien d’évaluation du ${jourDe(debut)} à ${heureEnLettres(heureDe(debut))}.`
+        : `${g.n1} a ${deplace ? 'déplacé' : 'fixé'} votre entretien d’évaluation au ${quand}, ${ou}.`,
+      bouton: annule ? 'Voir sur la plateforme' : 'Relire mon auto-évaluation',
+      chemin: annule ? CAMPAGNE : `${CAMPAGNE}/auto-evaluation`,
+      apres: [pieceJointe],
+    };
+  }
+  const recu = !g.agentPrevenu
+    ? ''
+    : annule
+      ? ` ${g.agent} a reçu l’annulation.`
+      : ` ${g.agent} a reçu ${deplace ? 'la nouvelle invitation' : 'l’invitation'}.`;
+  return {
+    objet: annule
+      ? `Entretien d’évaluation de ${g.agent} annulé`
+      : deplace
+        ? `Entretien d’évaluation de ${g.agent} déplacé au ${quandCourt}`
+        : `Entretien d’évaluation de ${g.agent}, ${quandCourt}`,
+    titre: annule ? 'Entretien annulé' : deplace ? 'Entretien déplacé' : 'Entretien fixé',
+    texte: annule
+      ? `Votre entretien d’évaluation avec ${g.agent} du ${jourDe(debut)} à ${heureEnLettres(heureDe(debut))} est annulé.${recu}`
+      : `Votre entretien d’évaluation avec ${g.agent} est ${deplace ? 'déplacé' : 'fixé'} au ${quand}, ${ou}.${recu}`,
+    bouton: 'Voir la fiche',
+    chemin: `${CAMPAGNE}/equipe/${g.agentId}`,
+    apres: [pieceJointe],
+  };
+}
+
+/** Le courriel de l'entretien : l'annonce, et l'invitation jointe pour le calendrier. */
+function courrielDeLEntretien(g: EntretienAnnonce, rendu: Rendu): ContenuCourriel {
+  const e = annonceDeLEntretien(g);
+  const portail = rendu.portail.replace(/\/$/, '');
+  const lien = `${portail}${e.chemin}`;
+  const bonjour = `Bonjour ${g.prenom},`;
+  const debut = new Date(g.debut);
+  const invitation = invitationCalendrier({
+    methode: g.nom === 'entretien_annule' ? 'CANCEL' : 'REQUEST',
+    uid: g.invitation.uid,
+    sequence: g.invitation.sequence,
+    debut,
+    fin: new Date(debut.getTime() + g.duree * 60_000),
+    titre:
+      g.pour === 'agent'
+        ? `Entretien d’évaluation ${g.annee} avec ${g.n1}`
+        : `Entretien d’évaluation ${g.annee} de ${g.agent}`,
+    lieu: g.mode === 'teams' ? 'Microsoft Teams' : g.lieu,
+    description: `Entretien annuel d’évaluation ${g.annee}, entre ${g.agent} et ${g.n1} (N+1).\nFiche : ${portail}${g.pour === 'agent' ? `${CAMPAGNE}/auto-evaluation` : `${CAMPAGNE}/equipe/${g.agentId}`}`,
+    organisateur: g.invitation.organisateur,
+    participants: g.invitation.participants,
+  });
+  return {
+    subject: e.objet,
+    text: [
+      bonjour,
+      '',
+      e.texte,
+      '',
+      `${e.bouton} : ${lien}`,
+      ...e.apres.flatMap((l) => ['', l]),
+    ].join('\n'),
+    html: page(rendu, {
+      organisation: g.organisation,
+      apercu: e.texte,
+      surtitre: `${SURTITRES[g.nom]} ${g.annee}`,
+      salutation: bonjour,
+      titre: e.titre,
+      texte: e.texte,
+      bouton: { libelle: e.bouton, lien },
+      apres: e.apres,
+    }),
+    invitation,
+  };
 }
 
 /** Les pages de la campagne sur le site (apps/web/lib/campagne.ts). */
@@ -515,6 +684,9 @@ function corps(g: Gabarit, rendu: Rendu): ContenuCourriel {
         apres: APRES_LE_CODE,
       }),
     };
+  }
+  if (estUnEntretien(g)) {
+    return courrielDeLEntretien(g, rendu);
   }
   if (g.nom !== 'notification' && g.nom !== 'reinitialisation') return courrielDeLEtape(g, rendu);
   if (g.nom === 'reinitialisation') {

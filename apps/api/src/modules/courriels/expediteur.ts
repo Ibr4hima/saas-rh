@@ -143,6 +143,13 @@ async function annulerCeQuiNaPlusLieu(tx: Tx): Promise<void> {
                SELECT 1 FROM fiches_entretien f
                 WHERE f.id = o.subject_id AND f.commentaires_n2_transmis_le IS NOT NULL
                   AND f.transmise_dch_le IS NULL)
+             -- L'entretien (ADR-0301) : fixé, il l'est toujours ; annulé, il l'est toujours.
+             WHEN 'entretien_fixe' THEN NOT EXISTS (
+               SELECT 1 FROM entretiens e WHERE e.id = o.subject_id AND e.annule_le IS NULL)
+             WHEN 'entretien_deplace' THEN NOT EXISTS (
+               SELECT 1 FROM entretiens e WHERE e.id = o.subject_id AND e.annule_le IS NULL)
+             WHEN 'entretien_annule' THEN NOT EXISTS (
+               SELECT 1 FROM entretiens e WHERE e.id = o.subject_id AND e.annule_le IS NOT NULL)
              ELSE FALSE
            END`);
 }
@@ -210,6 +217,11 @@ export class ExpediteurCourriels implements OnModuleInit, OnModuleDestroy {
   /** Un serveur de courrier est configuré : les invitations partent seules. */
   get actif(): boolean {
     return this.transport !== null;
+  }
+
+  /** L'adresse qui envoie (« Capital Humain <rh@apix.sn> ») : l'organisateur d'une invitation. */
+  get adresseDEnvoi(): string {
+    return this.expediteur;
   }
 
   onModuleInit(): void {
@@ -391,6 +403,7 @@ export class ExpediteurCourriels implements OnModuleInit, OnModuleDestroy {
         subject: corps.subject,
         text: corps.text,
         html: corps.html,
+        ...(corps.invitation ? { invitation: corps.invitation } : {}),
       });
       return { ok: true };
     } catch (e) {
