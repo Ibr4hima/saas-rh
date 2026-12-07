@@ -10,6 +10,8 @@ import { pourLeJournal } from '../../common/problem';
 import { parLeSysteme } from '../../db/systeme';
 import { TenantDb, type Tx } from '../../db/tenant-db';
 import { NotificationsService } from '../notifications/notifications.service';
+import { recapitulerPourLaDCH } from '../campagne/recapitulatif-dch';
+import { ExpediteurCourriels } from '../courriels/expediteur';
 import { annoncerLOuverture } from '../evaluations/circuit';
 import { inactiverLesContratsEchus } from '../people/activite';
 import { reconcilierLeCircuit } from '../time/visas';
@@ -43,6 +45,7 @@ export class Veille implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(TenantDb) private readonly db: TenantDb,
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
+    @Inject(ExpediteurCourriels) private readonly expediteur?: ExpediteurCourriels,
   ) {}
 
   onModuleInit(): void {
@@ -99,6 +102,8 @@ export class Veille implements OnModuleInit, OnModuleDestroy {
       ['échéances', (tx) => this.notifications.genererLesEcheances(tx, tenantId)],
       ['circuit', (tx) => reconcilierLeCircuit(tx, tenantId)],
       ['évaluation', (tx) => annoncerLOuverture(tx, tenantId)],
+      // Du lundi au vendredi, à 16 h (ADR-0300).
+      ['récapitulatif de la DCH', (tx) => recapitulerPourLaDCH(tx, tenantId, this.expediteur)],
     ];
   }
 }

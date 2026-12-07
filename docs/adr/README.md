@@ -226,7 +226,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0218](0218-commentaires-du-n2.md)                    | Les commentaires du N+2, sur la fiche validée par l'agent, transmis au N+1              | compl. 0221, révisée 7 fois, de 0226 à 0289 |
 | [0219](0219-date-dans-la-barre-de-la-campagne.md)     | La date du jour dans la barre de la campagne, sans le calendrier des jours fériés       | acceptée, révisée par 0243                  |
 | [0220](0220-periode-d-evaluation-sur-l-accueil.md)    | La période d'évaluation annuelle sur l'accueil, ses deux temps expliqués                | acceptée, révisée par 0223, 0227 et 0258    |
-| [0221](0221-transmission-a-la-dch.md)                 | La transmission de la fiche à la DCH par le N+1, et le suivi de la DCH                  | révisée 9 fois, de 0226 à 0289, compl. 0279 |
+| [0221](0221-transmission-a-la-dch.md)                 | La transmission de la fiche à la DCH par le N+1, et le suivi de la DCH                  | rév. 9 fois (0226 à 0289), compl. 0279/0300 |
 | [0222](0222-administration-de-la-campagne.md)         | L'administration de la campagne : les dates, qui évalue qui, l'import du personnel      | compl. 0271/0274, rév. 0227/0233/0289       |
 | [0223](0223-statut-et-puces-de-la-periode.md)         | Le statut en toutes lettres, et les puces de la période aux textes de l'APIX            | acceptée, rév. par 0236, 0237, 0245, 0298   |
 | [0224](0224-en-tete-de-l-agent.md)                    | L'en-tête de l'agent : direction en entier, email pro, supérieur hiérarchique accordé   | acceptée, complétée par 0248 et 0264        |
@@ -304,4 +304,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0296](0296-reprise-de-l-auto-evaluation.md)          | L'agent reprend son auto-évaluation transmise, tant que le N+1 n'a rien saisi           | acceptée                                    |
 | [0297](0297-competences-dans-l-auto-evaluation.md)    | L'agent évalue aussi ses compétences dans son auto-évaluation, à la première personne   | acceptée                                    |
 | [0298](0298-puce-des-objectifs-de-l-annee-ecoulee.md) | La puce des objectifs à évaluer : l'année écoulée, au lieu de l'année en cours          | acceptée                                    |
-| [0299](0299-courriels-d-etape-de-la-campagne.md)      | Un courriel à chaque étape de la campagne, à qui doit agir ensuite                      | acceptée                                    |
+| [0299](0299-courriels-d-etape-de-la-campagne.md)      | Un courriel à chaque étape de la campagne, à qui doit agir ensuite                      | acceptée, complétée par 0300                |
+| [0300](0300-recapitulatif-quotidien-de-la-dch.md)     | Chaque jour ouvré à 16 h, la DCH reçoit le nombre de fiches transmises                  | acceptée                                    |

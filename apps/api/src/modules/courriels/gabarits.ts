@@ -51,7 +51,24 @@ export type Gabarit =
   | { nom: 'code_connexion'; prenom: string; organisation: string; code: string }
   | ({ nom: 'accuse_candidature' } & AuCandidat)
   | ({ nom: 'refus_candidature' } & AuCandidat)
-  | EtapeDeLaCampagne;
+  | EtapeDeLaCampagne
+  | RecapitulatifDeLaDCH;
+
+/**
+ * Le récapitulatif du jour à la DCH (ADR-0300) : les fiches qui lui ont été
+ * transmises aujourd'hui, et où en est la campagne.
+ */
+export interface RecapitulatifDeLaDCH {
+  nom: 'recapitulatif_dch';
+  prenom: string;
+  organisation: string;
+  annee: number;
+  /** Les fiches transmises aujourd'hui : une au moins. */
+  fiches: number;
+  /** Depuis le début de la campagne : les fiches transmises, sur celles à évaluer. */
+  transmises: number;
+  aEvaluer: number;
+}
 
 /**
  * Une étape de la campagne d'évaluation, annoncée à qui doit agir ensuite
@@ -148,6 +165,7 @@ const SURTITRES: Record<Gabarit['nom'], string> = {
   fiche_au_n2: 'Évaluation annuelle',
   evaluation_validee: 'Évaluation annuelle',
   commentaires_du_n2: 'Évaluation annuelle',
+  recapitulatif_dch: 'Évaluation annuelle',
 };
 
 const echapper = (v: string) =>
@@ -198,12 +216,25 @@ const CAMPAGNE = '/evaluation-annuelle';
 /** La DCH, une fois la fiche validée par l'agent et commentée par le N+2 s'il y a lieu. */
 const VERS_LA_DCH = 'Vous pouvez maintenant transmettre la fiche à la DCH.';
 
+/** « 3 fiches », « 1 fiche » : un nombre et son nom, accordé. */
+const fiches = (n: number) => `${n} fiche${n > 1 ? 's' : ''}`;
+
+/** Où en est la campagne, dans le récapitulatif de la DCH. */
+function ouEnEst(g: RecapitulatifDeLaDCH): string {
+  if (g.transmises >= g.aEvaluer) {
+    return 'Toutes les fiches de la campagne ont maintenant été transmises.';
+  }
+  return `Depuis le début de la campagne, ${fiches(g.transmises)} sur ${g.aEvaluer} ${
+    g.transmises > 1 ? 'ont été transmises' : 'a été transmise'
+  }.`;
+}
+
 /**
  * Ce que dit le courriel d'une étape de la campagne : l'objet, la phrase,
  * le bouton et la page où il mène. Rien de l'évaluation elle-même : elle se
  * lit sur la plateforme.
  */
-function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
+function etapeDeLaCampagne(g: EtapeDeLaCampagne | RecapitulatifDeLaDCH): {
   objet: string;
   titre: string;
   texte: string;
@@ -269,11 +300,27 @@ function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
         chemin: `${CAMPAGNE}/equipe/${g.agentId}`,
         apres: [],
       };
+    case 'recapitulatif_dch': {
+      const transmise = g.fiches > 1 ? 'transmises' : 'transmise';
+      return {
+        objet: `${fiches(g.fiches)} d’évaluation ${transmise} aujourd’hui`,
+        titre: `${fiches(g.fiches)} ${transmise} aujourd’hui`,
+        texte: `Aujourd’hui, ${fiches(g.fiches)} d’évaluation ${
+          g.fiches > 1 ? 'ont' : 'a'
+        } été ${transmise} à la DCH. ${ouEnEst(g)}`,
+        bouton: 'Voir le suivi des évaluations',
+        chemin: `${CAMPAGNE}/dch`,
+        apres: [],
+      };
+    }
   }
 }
 
 /** Le courriel d'une étape de la campagne : la phrase, puis le bouton qui mène à la page. */
-function courrielDeLEtape(g: EtapeDeLaCampagne, rendu: Rendu): ContenuCourriel {
+function courrielDeLEtape(
+  g: EtapeDeLaCampagne | RecapitulatifDeLaDCH,
+  rendu: Rendu,
+): ContenuCourriel {
   const e = etapeDeLaCampagne(g);
   const lien = `${rendu.portail.replace(/\/$/, '')}${e.chemin}`;
   const bonjour = `Bonjour ${g.prenom},`;
