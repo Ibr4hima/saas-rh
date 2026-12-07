@@ -9,20 +9,8 @@ import {
   type FicheSuivie,
   type SuiviDeLaDCH,
 } from '@teranga/contracts';
-import {
-  Badge,
-  Card,
-  EmptyState,
-  Select,
-  Table,
-  TBody,
-  Td,
-  Th,
-  THead,
-  Tr,
-  type BadgeTone,
-} from '@teranga/ui';
-import { jourCourt, RetourALAccueil } from '../../../../components/campagne/fiche';
+import { Badge, Card, EmptyState, Select, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
+import { RetourALAccueil } from '../../../../components/campagne/fiche';
 import { Repere } from '../../../../components/fiche';
 import { BandeauDePage, TitreDeSection } from '../../../../components/campagne/charte';
 import { CartePleine, CorpsDefilant } from '../../../../components/gabarit';
@@ -33,25 +21,28 @@ import { CLE_CAMPAGNE, ficheDeLaDCH } from '../../../../lib/campagne';
 
 /* ────────────────────────────────────────────────────────────────
    Le suivi des évaluations (ADR-0221, ADR-0256) : chaque agent à évaluer
-   cette année, et où en est sa fiche, de l'auto-évaluation à sa
-   transmission à la DCH. En tête, les grands nombres ; dessous, la liste,
-   qu'on cherche par nom ou matricule et qu'on filtre par étape. Une fiche
-   transmise s'ouvre en entier. La page demande l'habilitation « Tableau de
-   bord » ; elle s'ouvre depuis le bouton « Suivi des évaluations » de la
-   barre du haut.
+   cette année, et où en est sa fiche. En tête, les grands nombres ;
+   dessous, la liste, qu'on cherche par nom ou matricule. Pour chaque agent,
+   son évaluateur, et deux réponses, Oui ou Non : l'auto-évaluation est-elle
+   faite, l'évaluation transmise à la DCH ? Le filtre montre qui n'a pas
+   fait l'une ou l'autre (ADR-0307). Une fiche transmise s'ouvre en entier.
+   La page demande l'habilitation « Tableau de bord » ; elle s'ouvre depuis
+   le bouton « Suivi des évaluations » de la barre du haut.
    ──────────────────────────────────────────────────────────────── */
 
-/** L'auto-évaluation n'a que deux états : faite, ou non faite, en rouge (ADR-0226). */
-const ETAPES: Record<EtapeDeLaFiche, { libelle: string; ton: BadgeTone }> = {
-  auto_non_faite: { libelle: 'Auto-évaluation non faite', ton: 'rouge' },
-  chez_le_n1: { libelle: 'Chez le N+1', ton: 'bleu' },
-  chez_l_agent: { libelle: 'Chez l’agent', ton: 'teal' },
-  chez_le_n2: { libelle: 'Chez le N+2', ton: 'teal' },
-  a_transmettre: { libelle: 'À transmettre par le N+1', ton: 'orange' },
-  transmise: { libelle: 'Transmise à la DCH', ton: 'vert' },
-};
+/** L'auto-évaluation est faite : transmise au N+1 (ADR-0226). */
+const autoFaite = (f: FicheSuivie) => f.etape !== 'auto_non_faite';
 
-const ORDRE = Object.keys(ETAPES) as EtapeDeLaFiche[];
+/** L'évaluation est faite : la fiche est transmise à la DCH. */
+const evaluationFaite = (f: FicheSuivie) => f.etape === 'transmise';
+
+/** Ce que le filtre montre : toutes les fiches, ou celles où il manque l'une ou l'autre. */
+type Filtre = 'toutes' | 'sans_auto' | 'sans_evaluation';
+const FILTRES: Record<Filtre, { libelle: string; garde: (f: FicheSuivie) => boolean }> = {
+  toutes: { libelle: 'Toutes les fiches', garde: () => true },
+  sans_auto: { libelle: 'Auto-évaluation non faite', garde: (f) => !autoFaite(f) },
+  sans_evaluation: { libelle: 'Évaluation non faite', garde: (f) => !evaluationFaite(f) },
+};
 
 /** Un nom ou un matricule, sans accents ni capitales, pour la recherche. */
 const plat = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -63,7 +54,7 @@ export default function SuiviDeLaDCHPage() {
     retry: false,
   });
   const [recherche, setRecherche] = useState('');
-  const [etape, setEtape] = useState<EtapeDeLaFiche | 'toutes'>('toutes');
+  const [filtre, setFiltre] = useState<Filtre>('toutes');
   const v = suivi.data;
 
   if (suivi.error) {
@@ -91,7 +82,7 @@ export default function SuiviDeLaDCHPage() {
   const cherche = plat(recherche.trim());
   const visibles = fiches.filter(
     (f) =>
-      (etape === 'toutes' || f.etape === etape) &&
+      FILTRES[filtre].garde(f) &&
       (!cherche ||
         plat(`${f.prenom} ${f.nom}`).includes(cherche) ||
         plat(f.matricule).includes(cherche)),
@@ -142,15 +133,14 @@ export default function SuiviDeLaDCHPage() {
                 libelle="Rechercher un agent"
               />
               <Select
-                aria-label="Étape"
-                value={etape}
-                onChange={(e) => setEtape(e.target.value as EtapeDeLaFiche | 'toutes')}
+                aria-label="Filtrer les fiches"
+                value={filtre}
+                onChange={(e) => setFiltre(e.target.value as Filtre)}
                 className="h-8 w-auto text-[12.5px]"
               >
-                <option value="toutes">Toutes les étapes</option>
-                {ORDRE.map((e) => (
-                  <option key={e} value={e}>
-                    {ETAPES[e].libelle}
+                {(Object.keys(FILTRES) as Filtre[]).map((cle) => (
+                  <option key={cle} value={cle}>
+                    {FILTRES[cle].libelle}
                   </option>
                 ))}
               </Select>
@@ -177,9 +167,9 @@ export default function SuiviDeLaDCHPage() {
                 <tr>
                   <Th>Agent</Th>
                   <Th className="max-md:hidden">Direction</Th>
-                  <Th className="max-lg:hidden">N+1</Th>
-                  <Th className="max-sm:hidden">Étape</Th>
-                  <Th className="max-sm:hidden">Transmise le</Th>
+                  <Th className="max-lg:hidden">Évaluateur</Th>
+                  <Th className="max-sm:hidden">Auto-évaluation</Th>
+                  <Th className="max-sm:hidden">Évaluation</Th>
                   <Th>
                     <span className="sr-only">Fiche</span>
                   </Th>
@@ -198,9 +188,19 @@ export default function SuiviDeLaDCHPage() {
   );
 }
 
-/** Un agent du suivi : son nom et son matricule, sa direction, son N+1, l'étape de sa fiche. */
+/** Oui en vert, ce qui est fait ; Non en orange, ce qui reste à faire. */
+function OuiNon({ fait, libelle }: { fait: boolean; libelle?: string }) {
+  const reponse = fait ? 'Oui' : 'Non';
+  return (
+    <Badge tone={fait ? 'vert' : 'orange'}>{libelle ? `${libelle} : ${reponse}` : reponse}</Badge>
+  );
+}
+
+/**
+ * Un agent du suivi : son nom et son matricule, sa direction, son
+ * évaluateur, son auto-évaluation et son évaluation, faites ou non.
+ */
 function Ligne({ fiche: f }: { fiche: FicheSuivie }) {
-  const etape = ETAPES[f.etape];
   // Transmise, la fiche s'ouvre ; sa propre fiche, non (ADR-0289).
   const transmise = f.ouvrable;
   const nom = `${f.prenom} ${f.nom}`;
@@ -218,18 +218,19 @@ function Ligne({ fiche: f }: { fiche: FicheSuivie }) {
           <span className="block font-semibold text-ink-strong">{nom}</span>
         )}
         <span className="font-mono text-[11px] tracking-tight text-ink-muted">{f.matricule}</span>
-        {/* Sur un téléphone, la colonne « Étape » n'a pas la place : l'étape passe sous le nom. */}
-        <div className="mt-2 sm:hidden">
-          <Badge tone={etape.ton}>{etape.libelle}</Badge>
+        {/* Sur un téléphone, les deux colonnes n'ont pas la place : elles passent sous le nom. */}
+        <div className="mt-2 flex flex-wrap gap-1.5 sm:hidden">
+          <OuiNon fait={autoFaite(f)} libelle="Auto-évaluation" />
+          <OuiNon fait={evaluationFaite(f)} libelle="Évaluation" />
         </div>
       </Td>
       <Td className="max-md:hidden">{f.direction}</Td>
       <Td className="max-lg:hidden">{f.n1 ? `${f.n1.prenom} ${f.n1.nom}` : null}</Td>
       <Td className="max-sm:hidden">
-        <Badge tone={etape.ton}>{etape.libelle}</Badge>
+        <OuiNon fait={autoFaite(f)} />
       </Td>
-      <Td className="text-ink-muted tabular-nums max-sm:hidden">
-        {f.transmiseLe ? jourCourt(f.transmiseLe) : null}
+      <Td className="max-sm:hidden">
+        <OuiNon fait={evaluationFaite(f)} />
       </Td>
       <Td className="w-12 text-right">
         {transmise ? (

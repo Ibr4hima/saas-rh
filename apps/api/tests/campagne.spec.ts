@@ -1662,8 +1662,9 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       ['Sall', 'auto_non_faite'],
       ['Sarr', 'transmise'],
     ]);
+    // La direction en toutes lettres (ADR-0307).
     expect(suivi.fiches[2]).toMatchObject({
-      direction: 'DCH',
+      direction: 'Direction du Capital Humain',
       n1: { prenom: 'Awa', nom: 'Diop' },
       transmiseLe: AUJOURD_HUI,
     });

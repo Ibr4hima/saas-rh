@@ -2276,7 +2276,7 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
   }>(sql`
     SELECT e.id, p.given_name AS prenom, p.family_name AS nom, e.employee_number AS matricule,
            a.position_title AS poste,
-           ${directionDeLUnite(sql`a.org_unit_id`, 'short_name')} AS direction,
+           ${directionDeLUnite(sql`a.org_unit_id`, 'name')} AS direction,
            f.auto_transmise_le IS NOT NULL AS auto_transmise,
            f.evaluation IS NOT NULL AS evaluation_commencee,
            f.evaluation_transmise_le IS NOT NULL AS evaluation_transmise,
