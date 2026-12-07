@@ -87,8 +87,10 @@ const contexteDuCorps = (tenantId: string, id: string) => `${tenantId}:outbound_
  * le lien « mot de passe oublié » a servi, expiré ou cédé la place à un
  * autre ; le code de connexion a expiré, ou un autre code a servi ; la notification a été lue, rangée, remplacée par une plus récente
  * ou effacée, ou l'accès de son destinataire a été coupé ; la candidature
- * a été supprimée (ou rouverte, pour un refus). Vérifié au moment
- * d'envoyer, quel que soit le chemin qui y a mené.
+ * a été supprimée (ou rouverte, pour un refus) ; l'étape de la campagne
+ * qu'il annonce ne tient plus (une auto-évaluation reprise, une fiche remise
+ * à zéro, ADR-0299). Vérifié au moment d'envoyer, quel que soit le chemin
+ * qui y a mené.
  */
 async function annulerCeQuiNaPlusLieu(tx: Tx): Promise<void> {
   await tx.execute(sql`
@@ -120,6 +122,27 @@ async function annulerCeQuiNaPlusLieu(tx: Tx): Promise<void> {
                 WHERE a.id = o.subject_id AND a.stage = 'rejected')
              WHEN 'candidature_recue' THEN NOT EXISTS (
                SELECT 1 FROM applications a WHERE a.id = o.subject_id)
+             -- Les étapes de la campagne (ADR-0299) : l'étape tient toujours.
+             WHEN 'auto_transmise' THEN NOT EXISTS (
+               SELECT 1 FROM fiches_entretien f
+                WHERE f.id = o.subject_id AND f.auto_transmise_le IS NOT NULL)
+             WHEN 'evaluation_a_valider' THEN NOT EXISTS (
+               SELECT 1 FROM fiches_entretien f
+                WHERE f.id = o.subject_id AND f.evaluation_transmise_le IS NOT NULL
+                  AND f.validee_le IS NULL)
+             WHEN 'fiche_au_n2' THEN NOT EXISTS (
+               SELECT 1 FROM fiches_entretien f
+                WHERE f.id = o.subject_id AND f.envoyee_n2_le IS NOT NULL
+                  AND f.commentaires_n2_transmis_le IS NULL AND f.reprise_n2_le IS NULL
+                  AND f.transmise_dch_le IS NULL)
+             WHEN 'evaluation_validee' THEN NOT EXISTS (
+               SELECT 1 FROM fiches_entretien f
+                WHERE f.id = o.subject_id AND f.validee_le IS NOT NULL
+                  AND f.transmise_dch_le IS NULL)
+             WHEN 'commentaires_du_n2' THEN NOT EXISTS (
+               SELECT 1 FROM fiches_entretien f
+                WHERE f.id = o.subject_id AND f.commentaires_n2_transmis_le IS NOT NULL
+                  AND f.transmise_dch_le IS NULL)
              ELSE FALSE
            END`);
 }

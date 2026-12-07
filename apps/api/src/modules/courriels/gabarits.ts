@@ -50,7 +50,31 @@ export type Gabarit =
   | { nom: 'reinitialisation'; prenom: string; organisation: string; lien: string }
   | { nom: 'code_connexion'; prenom: string; organisation: string; code: string }
   | ({ nom: 'accuse_candidature' } & AuCandidat)
-  | ({ nom: 'refus_candidature' } & AuCandidat);
+  | ({ nom: 'refus_candidature' } & AuCandidat)
+  | EtapeDeLaCampagne;
+
+/**
+ * Une étape de la campagne d'évaluation, annoncée à qui doit agir ensuite
+ * (ADR-0299) : `prenom` est celui du destinataire. Les noms sont ceux du
+ * jour de l'étape ; le lien se compose au départ, sur l'adresse du site.
+ */
+export type EtapeDeLaCampagne = { prenom: string; organisation: string; annee: number } & (
+  | { nom: 'auto_transmise'; agent: string; agentId: string; aNouveau: boolean }
+  | {
+      nom: 'evaluation_a_valider';
+      n1: string;
+      /** AAAA-MM-JJ : la fin de la période. */ jusquau: string;
+    }
+  | { nom: 'fiche_au_n2'; n1: string; agent: string; agentId: string }
+  | { nom: 'evaluation_validee'; agent: string; agentId: string; transmissible: boolean }
+  | {
+      nom: 'commentaires_du_n2';
+      n2: string;
+      agent: string;
+      agentId: string;
+      transmissible: boolean;
+    }
+);
 
 /** Ce que disent les courriels au candidat : l'accusé de réception, le refus. */
 interface AuCandidat {
@@ -119,6 +143,11 @@ const SURTITRES: Record<Gabarit['nom'], string> = {
   notification: 'Notification',
   accuse_candidature: 'Recrutement',
   refus_candidature: 'Recrutement',
+  auto_transmise: 'Évaluation annuelle',
+  evaluation_a_valider: 'Évaluation annuelle',
+  fiche_au_n2: 'Évaluation annuelle',
+  evaluation_validee: 'Évaluation annuelle',
+  commentaires_du_n2: 'Évaluation annuelle',
 };
 
 const echapper = (v: string) =>
@@ -159,7 +188,116 @@ export function objetDe(g: Gabarit): string {
   if (g.nom === 'accuse_candidature') {
     return `Nous avons bien reçu votre candidature ${auPoste(g.poste)}`;
   }
-  return g.titre;
+  if (g.nom === 'notification') return g.titre;
+  return etapeDeLaCampagne(g).objet;
+}
+
+/** Les pages de la campagne sur le site (apps/web/lib/campagne.ts). */
+const CAMPAGNE = '/evaluation-annuelle';
+
+/** La DCH, une fois la fiche validée par l'agent et commentée par le N+2 s'il y a lieu. */
+const VERS_LA_DCH = 'Vous pouvez maintenant transmettre la fiche à la DCH.';
+
+/**
+ * Ce que dit le courriel d'une étape de la campagne : l'objet, la phrase,
+ * le bouton et la page où il mène. Rien de l'évaluation elle-même : elle se
+ * lit sur la plateforme.
+ */
+function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
+  objet: string;
+  titre: string;
+  texte: string;
+  bouton: string;
+  chemin: string;
+  apres: string[];
+} {
+  switch (g.nom) {
+    case 'auto_transmise':
+      return {
+        objet: g.aNouveau
+          ? `${g.agent} vous a transmis à nouveau son auto-évaluation`
+          : `${g.agent} vous a transmis son auto-évaluation`,
+        titre: 'Auto-évaluation transmise',
+        texte: g.aNouveau
+          ? `${g.agent} a modifié son auto-évaluation et vous l’a transmise à nouveau.`
+          : `${g.agent} vous a transmis son auto-évaluation. Vous pouvez la consulter dès maintenant, avant l’entretien d’évaluation.`,
+        bouton: 'Consulter l’auto-évaluation',
+        chemin: `${CAMPAGNE}/equipe/${g.agentId}`,
+        apres: [],
+      };
+    case 'evaluation_a_valider':
+      return {
+        objet: 'Votre évaluation est à valider',
+        titre: 'Évaluation à valider',
+        texte: `${g.n1} vous a transmis votre évaluation. Prenez-en connaissance, puis validez-la.`,
+        bouton: 'Voir mon évaluation',
+        chemin: `${CAMPAGNE}/mon-evaluation`,
+        apres: [`Vous pouvez la valider jusqu’au ${dateLongue(g.jusquau)}.`],
+      };
+    case 'fiche_au_n2':
+      return {
+        objet: `Fiche d’évaluation de ${g.agent} à commenter`,
+        titre: 'Fiche transmise pour commentaire',
+        texte: `${g.n1} vous a transmis la fiche d’évaluation de ${g.agent} pour commentaire.`,
+        bouton: 'Voir la fiche',
+        chemin: `${CAMPAGNE}/n2/${g.agentId}`,
+        apres: [],
+      };
+    case 'evaluation_validee':
+      return {
+        objet: `${g.agent} a validé son évaluation`,
+        titre: 'Évaluation validée',
+        texte: `${g.agent} a validé son évaluation. ${
+          g.transmissible
+            ? VERS_LA_DCH
+            : 'Vous pourrez transmettre la fiche à la DCH après les commentaires du N+2.'
+        }`,
+        bouton: 'Voir la fiche',
+        chemin: `${CAMPAGNE}/equipe/${g.agentId}`,
+        apres: [],
+      };
+    case 'commentaires_du_n2':
+      return {
+        objet: `Commentaires de ${g.n2} sur la fiche de ${g.agent}`,
+        titre: 'Commentaires du N+2',
+        texte: `${g.n2} a transmis ses commentaires sur la fiche d’évaluation de ${g.agent}. ${
+          g.transmissible
+            ? VERS_LA_DCH
+            : 'Vous pourrez transmettre la fiche à la DCH une fois l’évaluation validée par l’agent.'
+        }`,
+        bouton: 'Voir la fiche',
+        chemin: `${CAMPAGNE}/equipe/${g.agentId}`,
+        apres: [],
+      };
+  }
+}
+
+/** Le courriel d'une étape de la campagne : la phrase, puis le bouton qui mène à la page. */
+function courrielDeLEtape(g: EtapeDeLaCampagne, rendu: Rendu): ContenuCourriel {
+  const e = etapeDeLaCampagne(g);
+  const lien = `${rendu.portail.replace(/\/$/, '')}${e.chemin}`;
+  const bonjour = `Bonjour ${g.prenom},`;
+  return {
+    subject: e.objet,
+    text: [
+      bonjour,
+      '',
+      e.texte,
+      '',
+      `${e.bouton} : ${lien}`,
+      ...e.apres.flatMap((l) => ['', l]),
+    ].join('\n'),
+    html: page(rendu, {
+      organisation: g.organisation,
+      apercu: e.texte,
+      surtitre: `${SURTITRES[g.nom]} ${g.annee}`,
+      salutation: bonjour,
+      titre: e.titre,
+      texte: e.texte,
+      bouton: { libelle: e.bouton, lien },
+      apres: e.apres,
+    }),
+  };
 }
 
 /**
@@ -331,6 +469,7 @@ function corps(g: Gabarit, rendu: Rendu): ContenuCourriel {
       }),
     };
   }
+  if (g.nom !== 'notification' && g.nom !== 'reinitialisation') return courrielDeLEtape(g, rendu);
   if (g.nom === 'reinitialisation') {
     return {
       subject,

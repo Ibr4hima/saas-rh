@@ -20,7 +20,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0012](0012-arbitrages-direction-capital-humain.md)   | Arbitrages de la Direction du Capital Humain (APIX)                                     | acceptée, précisée par 0040, 0042, 0085     |
 | [0013](0013-coherence-organigramme.md)                | Règles de cohérence de l'organigramme                                                   | acceptée, précisée par 0034 et 0036         |
 | [0014](0014-corrections-informations-personnelles.md) | Corrections des informations personnelles par l'employé                                 | acceptée, précisée par 0080                 |
-| [0015](0015-courriels-sortants.md)                    | Courriels sortants : file dédiée, Mailpit en développement, Microsoft 365 en production | acceptée                                    |
+| [0015](0015-courriels-sortants.md)                    | Courriels sortants : file dédiée, Mailpit en développement, Microsoft 365 en production | acceptée, complétée par 0299                |
 | [0016](0016-compte-d-un-agent-parti.md)               | Compte d’un agent parti : mot de passe effacé après trente jours, retour par invitation | acceptée                                    |
 | [0017](0017-invitations-au-portail.md)                | Invitations au portail : d’office au retour, groupées, suivies sur une page             | acceptée, page déléguable depuis 0025       |
 | [0018](0018-contrat-a-venir.md)                       | Contrat à venir : hors contrat entre deux contrats, place appliquée le jour venu        | acceptée                                    |
@@ -304,3 +304,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0296](0296-reprise-de-l-auto-evaluation.md)          | L'agent reprend son auto-évaluation transmise, tant que le N+1 n'a rien saisi           | acceptée                                    |
 | [0297](0297-competences-dans-l-auto-evaluation.md)    | L'agent évalue aussi ses compétences dans son auto-évaluation, à la première personne   | acceptée                                    |
 | [0298](0298-puce-des-objectifs-de-l-annee-ecoulee.md) | La puce des objectifs à évaluer : l'année écoulée, au lieu de l'année en cours          | acceptée                                    |
+| [0299](0299-courriels-d-etape-de-la-campagne.md)      | Un courriel à chaque étape de la campagne, à qui doit agir ensuite                      | acceptée                                    |

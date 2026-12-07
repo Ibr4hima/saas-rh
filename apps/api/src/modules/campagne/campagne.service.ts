@@ -83,6 +83,9 @@ import {
 } from '../entretiens/fiche-pdf';
 import { evaluable } from '../evaluations/circuit';
 import { avancementDeLaFiche, ficheCommencee, REMISE_A_ZERO } from './remise-a-zero';
+import { EVALUATEUR } from './evaluateur';
+import { annoncerLEtape } from './courriels';
+import { ExpediteurCourriels } from '../courriels/expediteur';
 import { unitesDe } from '../evaluations/unites';
 import { directionDeLUnite } from '../people/chaine';
 
@@ -135,15 +138,6 @@ import { directionDeLUnite } from '../people/chaine';
    période, rien ne les annonce.
    ──────────────────────────────────────────────────────────────── */
 
-/**
- * L'évaluateur de la campagne, sur un agent `e` et sa fiche de l'année `f`.
- * Transmise à la DCH, la fiche reste au N+1 qui l'a transmise : un
- * changement d'organigramme ne la fait plus passer à quelqu'un d'autre
- * (ADR-0222, ADR-0289).
- */
-const EVALUATEUR = sql`CASE WHEN f.transmise_dch_le IS NOT NULL THEN f.transmise_dch_par
-  ELSE COALESCE(f.evaluateur_employee_id, e.manager_employee_id) END`;
-
 /** L'état d'une auto-évaluation : transmise, commencée, ou encore à faire. */
 const autoDe = (commencee: boolean, transmiseLe: string | null): AutoDeLAgent => ({
   etat: transmiseLe ? 'transmise' : commencee ? 'en_cours' : 'a_faire',
@@ -152,7 +146,10 @@ const autoDe = (commencee: boolean, transmiseLe: string | null): AutoDeLAgent =>
 
 @Injectable()
 export class CampagneService {
-  constructor(@Inject(TenantDb) private readonly db: TenantDb) {}
+  constructor(
+    @Inject(TenantDb) private readonly db: TenantDb,
+    @Inject(ExpediteurCourriels) private readonly expediteur?: ExpediteurCourriels,
+  ) {}
 
   /** Ce que l'accueil montre à la personne connectée. */
   async accueil(user: SessionUser): Promise<AccueilDeLaCampagne> {
@@ -270,7 +267,13 @@ export class CampagneService {
     ecriture: TransmissionDeLEvaluation,
   ): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await ecrireEvaluation(tx, user, employeeId, ecriture, true, ecriture.envoyerAuN2 ?? false);
+      const envoyerAuN2 = ecriture.envoyerAuN2 ?? false;
+      const ficheId = await ecrireEvaluation(tx, user, employeeId, ecriture, true, envoyerAuN2);
+      // L'agent valide ; le N+2 commente, quand la fiche part aussi au N+2 (ADR-0299).
+      await annoncerLEtape(tx, this.expediteur, user.tenantId, 'evaluation_a_valider', ficheId);
+      if (envoyerAuN2) {
+        await annoncerLEtape(tx, this.expediteur, user.tenantId, 'fiche_au_n2', ficheId);
+      }
       return agentDans(tx, user, employeeId);
     });
   }
@@ -301,7 +304,8 @@ export class CampagneService {
     commentaires: string,
   ): Promise<FichePourLeN2> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await ecrireCommentaires(tx, user, employeeId, commentaires, true);
+      const ficheId = await ecrireCommentaires(tx, user, employeeId, commentaires, true);
+      await annoncerLEtape(tx, this.expediteur, user.tenantId, 'commentaires_du_n2', ficheId);
       return ficheDuN2Dans(tx, user, employeeId);
     });
   }
@@ -481,7 +485,8 @@ export class CampagneService {
     commentaires: CommentairesDeLAgent,
   ): Promise<MonEvaluation> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await validerMonEvaluationDans(tx, user, commentaires);
+      const ficheId = await validerMonEvaluationDans(tx, user, commentaires);
+      await annoncerLEtape(tx, this.expediteur, user.tenantId, 'evaluation_validee', ficheId);
       return monEvaluationDans(tx, user);
     });
   }
@@ -595,7 +600,8 @@ export class CampagneService {
    */
   async transmettreMonAuto(user: SessionUser, auto: AutoEvaluation): Promise<MonAutoEvaluation> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await ecrireMonAuto(tx, user, auto, true);
+      const ficheId = await ecrireMonAuto(tx, user, auto, true);
+      await annoncerLEtape(tx, this.expediteur, user.tenantId, 'auto_transmise', ficheId);
       return monAutoDans(tx, user);
     });
   }
@@ -771,7 +777,7 @@ async function ecrireEvaluation(
   { evaluation, reservee }: EcritureDeLEvaluation,
   transmettre: boolean,
   envoyerAuN2 = false,
-): Promise<void> {
+): Promise<string> {
   const { annee, moi, agent, autoTransmiseLe, annuelle } = await evaluationEcrivable(
     tx,
     user,
@@ -811,7 +817,7 @@ async function ecrireEvaluation(
   // revérifie tout ce qui précède sous le verrou de la ligne : transmise
   // entre-temps, remise à zéro, ou passée à un autre évaluateur, la fiche
   // ne prend pas ce texte, et la réponse le dit (ADR-0289).
-  const { rows } = await tx.execute(sql`
+  const { rows } = await tx.execute<{ id: string }>(sql`
     UPDATE fiches_entretien f
        SET evaluation = ${JSON.stringify(propre)}::jsonb,
            reservee = ${JSON.stringify(reservee)}::jsonb,
@@ -827,10 +833,11 @@ async function ecrireEvaluation(
        AND f.evaluation_transmise_le IS NULL AND f.validee_le IS NULL
        AND ${EVALUATEUR} = ${moi}
     RETURNING f.id`);
-  if (rows.length === 0) {
+  if (!rows[0]) {
     await evaluationEcrivable(tx, user, employeeId);
     ficheModifiee();
   }
+  return rows[0].id;
 }
 
 /**
@@ -974,7 +981,7 @@ async function ecrireMonAuto(
   user: SessionUser,
   auto: AutoEvaluation,
   transmettre: boolean,
-): Promise<void> {
+): Promise<string> {
   const { annee, id } = await autoEcrivable(tx, user);
   const { objectifs } = await ficheDeLAnnee(tx, id, annee);
   // La grille des compétences suit l'équipe d'aujourd'hui (ADR-0295, ADR-0297).
@@ -996,7 +1003,7 @@ async function ecrireMonAuto(
   // La ligne de l'année se crée au premier enregistrement. Transmise, elle
   // ne se réécrit plus, même par deux envois qui se croisent : le second
   // reçoit le refus du premier (ADR-0289).
-  const { rows } = await tx.execute(sql`
+  const { rows } = await tx.execute<{ id: string }>(sql`
     INSERT INTO fiches_entretien (id, tenant_id, employee_id, annee, auto, auto_transmise_le,
                                   auto_premiere_transmission_le)
     VALUES (${uuidv7()}, ${user.tenantId}, ${id}, ${annee}, ${JSON.stringify(ecrite)}::jsonb,
@@ -1011,7 +1018,9 @@ async function ecrireMonAuto(
            updated_at = now()
      WHERE fiches_entretien.auto_transmise_le IS NULL
     RETURNING id`);
-  if (rows.length === 0) autoDejaTransmise();
+  const ligne = rows[0];
+  if (!ligne) return autoDejaTransmise();
+  return ligne.id;
 }
 
 const autoDejaTransmise = (): never =>
@@ -1416,7 +1425,7 @@ async function validerMonEvaluationDans(
   tx: Tx,
   user: SessionUser,
   commentaires: CommentairesDeLAgent,
-): Promise<void> {
+): Promise<string> {
   // L'état d'abord : déjà validée ou hors période, la réponse ne change rien.
   const { annee } = await aValider(tx, user);
   await ficheNonVerrouillee(tx, annee);
@@ -1429,7 +1438,7 @@ async function validerMonEvaluationDans(
       `À compléter : ${manque.join(', ')}.`,
     );
   }
-  await ecrireMesCommentaires(tx, user, commentairesValides(commentaires), true);
+  return ecrireMesCommentaires(tx, user, commentairesValides(commentaires), true);
 }
 
 /**
@@ -1442,20 +1451,21 @@ async function ecrireMesCommentaires(
   user: SessionUser,
   commentaires: CommentairesDeLAgent,
   valider: boolean,
-): Promise<void> {
+): Promise<string> {
   const { id, annee } = await aValider(tx, user);
   await ficheNonVerrouillee(tx, annee);
-  const { rows } = await tx.execute(sql`
+  const { rows } = await tx.execute<{ id: string }>(sql`
     UPDATE fiches_entretien
        SET commentaires_agent = ${JSON.stringify(commentaires)}::jsonb,
            validee_le = ${valider ? sql`now()` : sql`NULL`}, updated_at = now()
      WHERE employee_id = ${id} AND annee = ${annee}
        AND evaluation_transmise_le IS NOT NULL AND validee_le IS NULL
     RETURNING id`);
-  if (rows.length === 0) {
+  if (!rows[0]) {
     await aValider(tx, user);
     ficheModifiee();
   }
+  return rows[0].id;
 }
 
 /** L'année de la campagne : celle du mode campagne, sinon l'année en cours. */
@@ -1840,11 +1850,11 @@ async function ecrireCommentaires(
   employeeId: string,
   commentaires: string,
   transmettre: boolean,
-): Promise<void> {
+): Promise<string> {
   const { moi, annee } = await commentairesEcrivables(tx, user, employeeId);
   // Revérifié sous le verrou de la ligne : reprise ou transmise entre-temps,
   // la fiche ne prend pas ces commentaires, et la réponse dit pourquoi.
-  const { rows } = await tx.execute(sql`
+  const { rows } = await tx.execute<{ id: string }>(sql`
     UPDATE fiches_entretien
        SET commentaires_n2 = ${commentaires}, commentaires_n2_par = ${moi},
            commentaires_n2_transmis_le = ${transmettre ? sql`now()` : sql`NULL`},
@@ -1854,10 +1864,11 @@ async function ecrireCommentaires(
        AND commentaires_n2_transmis_le IS NULL AND reprise_n2_le IS NULL
        AND transmise_dch_le IS NULL
     RETURNING id`);
-  if (rows.length === 0) {
+  if (!rows[0]) {
     await commentairesEcrivables(tx, user, employeeId);
     ficheModifiee();
   }
+  return rows[0].id;
 }
 
 /**
