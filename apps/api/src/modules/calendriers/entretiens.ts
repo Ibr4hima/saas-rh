@@ -60,7 +60,7 @@ export class CalendriersDesEntretiens {
     private readonly portail: string,
   ) {}
 
-  /** Les calendriers Microsoft 365 sont branchés : Teams se propose (ADR-0302). */
+  /** Les calendriers Microsoft 365 branchés : l'entretien va dans le calendrier du N+1. */
   get actif(): boolean {
     return this.calendriers !== null;
   }

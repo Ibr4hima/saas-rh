@@ -164,8 +164,8 @@ export class CampagneService {
 
   private readonly logger = new Logger('Campagne');
 
-  /** Les calendriers Microsoft 365 branchés : l'entretien peut se tenir sur Teams (ADR-0302). */
-  private get teamsDisponible(): boolean {
+  /** Les calendriers Microsoft 365 branchés : la réunion Teams se crée avec son lien (ADR-0302). */
+  private get calendriersBranches(): boolean {
     return this.calendriers?.actif ?? false;
   }
 
@@ -220,7 +220,7 @@ export class CampagneService {
    */
   async agentDeLEquipe(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
-      agentDans(tx, user, employeeId, this.teamsDisponible),
+      agentDans(tx, user, employeeId, this.calendriersBranches),
     );
   }
 
@@ -278,7 +278,7 @@ export class CampagneService {
   ): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await ecrireEvaluation(tx, user, employeeId, ecriture, false);
-      return agentDans(tx, user, employeeId, this.teamsDisponible);
+      return agentDans(tx, user, employeeId, this.calendriersBranches);
     });
   }
 
@@ -299,7 +299,7 @@ export class CampagneService {
       if (envoyerAuN2) {
         await annoncerLEtape(tx, this.expediteur, user.tenantId, 'fiche_au_n2', ficheId);
       }
-      return agentDans(tx, user, employeeId, this.teamsDisponible);
+      return agentDans(tx, user, employeeId, this.calendriersBranches);
     });
   }
 
@@ -339,7 +339,7 @@ export class CampagneService {
   async transmettreALaDCH(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await transmettreALaDCHDans(tx, user, employeeId);
-      return agentDans(tx, user, employeeId, this.teamsDisponible);
+      return agentDans(tx, user, employeeId, this.calendriersBranches);
     });
   }
 
@@ -347,7 +347,7 @@ export class CampagneService {
   async reprendreAuN2(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await reprendreAuN2Dans(tx, user, employeeId);
-      return agentDans(tx, user, employeeId, this.teamsDisponible);
+      return agentDans(tx, user, employeeId, this.calendriersBranches);
     });
   }
 
@@ -363,13 +363,13 @@ export class CampagneService {
   ): Promise<EvaluationDeLAgent> {
     const session = { tenantId: user.tenantId, userId: user.userId };
     const fait = await this.db.withTenant(session, async (tx) => {
-      const f = await planifierDans(tx, user, employeeId, p, this.teamsDisponible);
+      const f = await planifierDans(tx, user, employeeId, p);
       if (f) await this.annoncerLEntretien(tx, user.tenantId, f.id, f.changement);
       return f;
     });
     if (fait) await this.mettreDansOutlook(user.tenantId, fait.id);
     return this.db.withTenant(session, (tx) =>
-      agentDans(tx, user, employeeId, this.teamsDisponible),
+      agentDans(tx, user, employeeId, this.calendriersBranches),
     );
   }
 
@@ -383,7 +383,7 @@ export class CampagneService {
     });
     await this.mettreDansOutlook(user.tenantId, id);
     return this.db.withTenant(session, (tx) =>
-      agentDans(tx, user, employeeId, this.teamsDisponible),
+      agentDans(tx, user, employeeId, this.calendriersBranches),
     );
   }
 
@@ -770,7 +770,7 @@ async function agentDans(
   tx: Tx,
   user: SessionUser,
   employeeId: string,
-  teamsDisponible = false,
+  calendriersBranches = false,
 ): Promise<EvaluationDeLAgent> {
   const annee = await anneeDeLaCampagne(tx);
   const moi = await employeDuCompte(tx, user.userId);
@@ -814,9 +814,8 @@ async function agentDans(
       etatDeLEvaluation !== 'validee',
     ...(await (async () => {
       const { entretien, horsOutlook } = await ligneDeLAgent(tx, employeeId, annee);
-      return { entretien, entretienHorsOutlook: teamsDisponible && horsOutlook };
+      return { entretien, entretienHorsOutlook: calendriersBranches && horsOutlook };
     })()),
-    teamsDisponible,
   };
 }
 
@@ -984,21 +983,8 @@ async function planifierDans(
   user: SessionUser,
   employeeId: string,
   p: PlanificationDeLEntretien,
-  teamsDisponible: boolean,
 ): Promise<{ id: string; changement: ChangementDEntretien } | null> {
   const { ficheId, moi, periode } = await ficheDeLEntretien(tx, user, employeeId);
-  const lieu = p.mode === 'presentiel' ? p.lieu.trim() : null;
-  if (p.mode === 'teams' && !teamsDisponible) {
-    problem(
-      422,
-      'campagne.teams_indisponible',
-      'Microsoft Teams n’est pas disponible',
-      'L’entretien peut se tenir en présentiel.',
-    );
-  }
-  if (p.mode === 'presentiel' && !lieu) {
-    problem(422, 'campagne.entretien_incomplet', 'Entretien incomplet', 'À compléter : le lieu.');
-  }
   const { rows: quand } = await tx.execute<{ passe: boolean }>(sql`
     SELECT (${p.date}::date + ${p.heure}::time) AT TIME ZONE ${FUSEAU_HORAIRE} <= now() AS passe`);
   if (quand[0]?.passe) {
@@ -1025,7 +1011,6 @@ async function planifierDans(
     avant.heure === p.heure &&
     avant.duree === p.duree &&
     avant.mode === p.mode &&
-    avant.lieu === lieu &&
     avant.par_employee_id === moi
   ) {
     return null;
@@ -1034,7 +1019,7 @@ async function planifierDans(
     INSERT INTO entretiens (id, tenant_id, fiche_id, debut, duree, mode, lieu, par_employee_id)
     VALUES (${uuidv7()}, ${user.tenantId}, ${ficheId},
             (${p.date}::date + ${p.heure}::time) AT TIME ZONE ${FUSEAU_HORAIRE},
-            ${p.duree}, ${p.mode}, ${lieu}, ${moi})
+            ${p.duree}, ${p.mode}, NULL, ${moi})
     ON CONFLICT (fiche_id) DO UPDATE
        SET debut = EXCLUDED.debut, duree = EXCLUDED.duree, mode = EXCLUDED.mode,
            lieu = EXCLUDED.lieu, par_employee_id = EXCLUDED.par_employee_id,

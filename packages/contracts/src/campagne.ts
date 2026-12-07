@@ -283,8 +283,6 @@ export interface EvaluationDeLAgent {
   modifiable: boolean;
   /** L'entretien fixé avec l'agent ; `null` tant qu'il ne l'est pas (ADR-0301). */
   entretien: EntretienPlanifie | null;
-  /** L'entretien peut se tenir sur Microsoft Teams : les calendriers sont branchés (ADR-0302). */
-  teamsDisponible: boolean;
   /**
    * Le calendrier Microsoft 365 du N+1 n'a pas pu être mis à jour pour le
    * dernier changement : l'invitation est partie par courriel (ADR-0302).
@@ -316,12 +314,12 @@ export type TransmissionDeLEvaluation = EcritureDeLEvaluation & { envoyerAuN2?: 
 export const DUREES_DE_L_ENTRETIEN = [30, 45, 60, 90, 120] as const;
 export type DureeDeLEntretien = (typeof DUREES_DE_L_ENTRETIEN)[number];
 
-/** Où se tient l'entretien : en présentiel, ou sur Microsoft Teams (ADR-0302). */
+/**
+ * Le lieu de l'entretien : en présentiel, ou en réunion sur Microsoft Teams.
+ * Le N+1 choisit l'un ou l'autre, sans rien à saisir (ADR-0305).
+ */
 export const MODES_DE_L_ENTRETIEN = ['presentiel', 'teams'] as const;
 export type ModeDeLEntretien = (typeof MODES_DE_L_ENTRETIEN)[number];
-
-/** Le lieu d'un entretien en présentiel : 200 caractères au plus. */
-export const LIEU_MAX = 200;
 
 /** L'entretien que le N+1 fixe avec l'agent : le jour, l'heure, la durée, le lieu. */
 export const planificationDeLEntretienSchema = z.object({
@@ -331,8 +329,6 @@ export const planificationDeLEntretienSchema = z.object({
   heure: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   duree: z.literal(DUREES_DE_L_ENTRETIEN),
   mode: z.enum(MODES_DE_L_ENTRETIEN),
-  /** Le lieu, en présentiel ; ignoré sur Teams. */
-  lieu: z.string().max(LIEU_MAX).default(''),
 });
 export type PlanificationDeLEntretien = z.infer<typeof planificationDeLEntretienSchema>;
 
@@ -344,7 +340,7 @@ export interface EntretienPlanifie {
   heure: string;
   duree: DureeDeLEntretien;
   mode: ModeDeLEntretien;
-  /** Le lieu, en présentiel ; `null` sur Teams. */
+  /** Le lieu saisi en présentiel avant l'ADR-0305 ; `null` depuis. */
   lieu: string | null;
   /** Le lien de la réunion Teams, une fois créée dans le calendrier du N+1 (ADR-0302). */
   lienTeams: string | null;

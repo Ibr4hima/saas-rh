@@ -6,7 +6,6 @@ import {
   DUREES_DE_L_ENTRETIEN,
   HEURE_DEBUT_JOURNEE,
   HEURE_FIN_JOURNEE,
-  LIEU_MAX,
   dureeDeLEntretien,
   heureEnLettres,
   minutesEntre,
@@ -27,9 +26,10 @@ import { Modal } from '../modal';
 /* ────────────────────────────────────────────────────────────────
    L'entretien d'évaluation (ADR-0301). Le N+1 le fixe sur la page de
    l'agent, une fois l'auto-évaluation transmise : le jour, l'heure, la
-   durée, le lieu ; puis le modifie ou l'annule tant que l'évaluation n'est
-   pas transmise. À chaque fois, l'agent et le N+1 reçoivent l'invitation
-   pour leur calendrier. L'agent le lit sur son accueil.
+   durée, le lieu, en présentiel ou en réunion Teams (ADR-0305) ; puis le
+   modifie ou l'annule tant que l'évaluation n'est pas transmise. À chaque
+   fois, l'agent et le N+1 reçoivent l'invitation pour leur calendrier.
+   L'agent le lit sur son accueil.
    ──────────────────────────────────────────────────────────────── */
 
 /** Les heures de début, de quart d'heure en quart d'heure, dans la journée de travail. */
@@ -65,9 +65,16 @@ export function jourDeLEntretien(date: string): string {
 export const heuresDeLEntretien = (e: EntretienPlanifie) =>
   `${heureEnLettres(e.heure)} – ${heureEnLettres(heureDeFin(e))}`;
 
-/** « En présentiel · Bureau 204 », « Sur Microsoft Teams ». */
+/**
+ * « En présentiel », « Sur Microsoft Teams ». Un entretien fixé avant
+ * l'ADR-0305 garde le lieu saisi : « En présentiel · Bureau 204 ».
+ */
 export const lieuDeLEntretien = (e: EntretienPlanifie) =>
-  e.mode === 'teams' ? 'Sur Microsoft Teams' : `En présentiel · ${e.lieu ?? ''}`;
+  e.mode === 'teams'
+    ? 'Sur Microsoft Teams'
+    : e.lieu
+      ? `En présentiel · ${e.lieu}`
+      : 'En présentiel';
 
 /**
  * L'entretien sur la page de l'agent, pour son N+1 : fixé, il se lit, se
@@ -157,17 +164,15 @@ function FenetreDeLEntretien({
   const [date, setDate] = useState(e?.date ?? '');
   const [heure, setHeure] = useState(e?.heure ?? '');
   const [duree, setDuree] = useState<DureeDeLEntretien>(e?.duree ?? 60);
-  const [mode, setMode] = useState<ModeDeLEntretien>(
-    e?.mode === 'teams' && v.teamsDisponible ? 'teams' : 'presentiel',
-  );
-  const [lieu, setLieu] = useState(e?.lieu ?? '');
+  // Le lieu se choisit, comme Oui ou Non : rien n'est coché d'avance (ADR-0305).
+  const [mode, setMode] = useState<ModeDeLEntretien | null>(e?.mode ?? null);
   const apres = useApresLEntretien(v, onClose);
-  const complet = Boolean(date && heure && (mode === 'teams' || lieu.trim()));
+  const complet = Boolean(date && heure && mode);
   const fixer = useMutation({
     mutationFn: () =>
       api<EvaluationDeLAgent>(`/campagne/equipe/${v.agent.employeeId}/entretien`, {
         method: 'PUT',
-        body: { date, heure, duree, mode, lieu: mode === 'presentiel' ? lieu : '' },
+        body: { date, heure, duree, mode },
       }),
     onSuccess: apres,
   });
@@ -230,44 +235,32 @@ function FenetreDeLEntretien({
             </Select>
           </Field>
         </div>
-        {v.teamsDisponible ? (
-          <Field label="Où" required>
-            <ModeDeLEntretien mode={mode} onChoisir={setMode} />
-          </Field>
-        ) : null}
-        {mode === 'presentiel' ? (
-          <Field label="Lieu" htmlFor="lieu-de-l-entretien" required>
-            <Input
-              id="lieu-de-l-entretien"
-              value={lieu}
-              maxLength={LIEU_MAX}
-              onChange={(x) => setLieu(x.target.value)}
-            />
-          </Field>
-        ) : null}
+        <Field label="Lieu" required>
+          <ModeDeLEntretien mode={mode} onChoisir={setMode} />
+        </Field>
       </div>
     </Modal>
   );
 }
 
-/** En présentiel ou sur Microsoft Teams, à la mesure des onglets, comme Oui ou Non. */
+/** Présentiel ou réunion Teams, à la mesure des onglets, comme Oui ou Non (ADR-0305). */
 function ModeDeLEntretien({
   mode,
   onChoisir,
 }: {
-  mode: ModeDeLEntretien;
+  mode: ModeDeLEntretien | null;
   onChoisir: (m: ModeDeLEntretien) => void;
 }) {
   return (
     <div
       role="radiogroup"
-      aria-label="Où se tient l’entretien"
+      aria-label="Lieu de l’entretien"
       className="flex gap-1 rounded-groupe border border-line-soft bg-bg p-[3px]"
     >
       {(
         [
-          ['presentiel', 'En présentiel'],
-          ['teams', 'Sur Microsoft Teams'],
+          ['presentiel', 'Présentiel'],
+          ['teams', 'Réunion Teams'],
         ] as const
       ).map(([m, libelle]) => (
         <button

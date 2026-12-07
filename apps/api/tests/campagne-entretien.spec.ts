@@ -17,6 +17,7 @@ import {
   autoEvaluationVide,
   competencesDe,
   evaluationDuN1Vide,
+  planificationDeLEntretienSchema,
   premierDuMois,
   type AutoEvaluation,
   type PlanificationDeLEntretien,
@@ -103,7 +104,6 @@ const PRESENTIEL: PlanificationDeLEntretien = {
   heure: '10:00',
   duree: 60,
   mode: 'presentiel',
-  lieu: 'Bureau 204, 2e étage',
 };
 
 const competencesB = () =>
@@ -227,7 +227,7 @@ describe('fixer l’entretien (ADR-0301)', () => {
     ).rejects.toMatchObject({ problem: { status: 404, code: 'campagne.agent_hors_equipe' } });
   });
 
-  it('un moment à venir, dans la période, un lieu en présentiel, et pas encore Teams', async () => {
+  it('un moment à venir, dans la période ; le lieu se choisit, sans rien à saisir (ADR-0305)', async () => {
     const refus = (p: Partial<PlanificationDeLEntretien>) =>
       campagne.planifierLEntretien(session('awa'), agents.moussa, { ...PRESENTIEL, ...p }).then(
         () => null,
@@ -241,15 +241,12 @@ describe('fixer l’entretien (ADR-0301)', () => {
       status: 422,
       code: 'campagne.entretien_hors_periode',
     });
-    expect(await refus({ lieu: '   ' })).toMatchObject({
-      status: 422,
-      code: 'campagne.entretien_incomplet',
-      detail: 'À compléter : le lieu.',
-    });
-    expect(await refus({ mode: 'teams', lieu: '' })).toMatchObject({
-      status: 422,
-      code: 'campagne.teams_indisponible',
-    });
+    // Sans le choix du lieu, l'entretien ne se fixe pas ; un lieu écrit ne compte plus.
+    const { mode: _, ...sansLieu } = PRESENTIEL;
+    expect(planificationDeLEntretienSchema.safeParse(sansLieu).success).toBe(false);
+    expect(planificationDeLEntretienSchema.parse({ ...PRESENTIEL, lieu: 'Bureau 204' })).toEqual(
+      PRESENTIEL,
+    );
     expect(await envoyer()).toEqual([]);
   });
 
@@ -260,10 +257,9 @@ describe('fixer l’entretien (ADR-0301)', () => {
       heure: '10:00',
       duree: 60,
       mode: 'presentiel',
-      lieu: 'Bureau 204, 2e étage',
+      lieu: null,
       lienTeams: null,
     });
-    expect(v.teamsDisponible).toBe(false);
     const envoyes = await envoyer();
     const quand = `${jourCourt(jour(2))} à 10 h`;
     expect(objets(envoyes)).toEqual([
@@ -272,7 +268,7 @@ describe('fixer l’entretien (ADR-0301)', () => {
     ]);
     const [aLAgent, auN1] = envoyes;
     expect(aLAgent!.text).toContain('Awa Diop a fixé votre entretien d’évaluation au');
-    expect(aLAgent!.text).toContain('de 10 h à 11 h, en présentiel : Bureau 204, 2e étage.');
+    expect(aLAgent!.text).toContain('de 10 h à 11 h, en présentiel.');
     expect(aLAgent!.text).toContain(
       `Relire mon auto-évaluation : ${PORTAIL}/evaluation-annuelle/auto-evaluation`,
     );
@@ -284,7 +280,7 @@ describe('fixer l’entretien (ADR-0301)', () => {
     expect(ligneDe(ics.contenu, 'SEQUENCE')).toBe('SEQUENCE:0');
     expect(ligneDe(ics.contenu, 'DTSTART')).toBe(`DTSTART:${jour(2).replace(/-/g, '')}T100000Z`);
     expect(ligneDe(ics.contenu, 'DTEND')).toBe(`DTEND:${jour(2).replace(/-/g, '')}T110000Z`);
-    expect(ligneDe(ics.contenu, 'LOCATION')).toBe('LOCATION:Bureau 204\\, 2e étage');
+    expect(ligneDe(ics.contenu, 'LOCATION')).toBeUndefined();
     expect(ligneDe(ics.contenu, 'ORGANIZER')).toBe(
       'ORGANIZER;CN="Capital Humain":mailto:rh@apix.test',
     );
@@ -348,6 +344,22 @@ describe('fixer l’entretien (ADR-0301)', () => {
       `Votre entretien d’évaluation, ${jourCourt(jour(2))} à 10 h`,
       `Entretien d’évaluation de Moussa Sarr, ${jourCourt(jour(2))} à 10 h`,
     ]);
+  });
+
+  it('en réunion Teams, sans Microsoft 365 : l’invitation part par courriel, sans lien (ADR-0305)', async () => {
+    const v = await campagne.planifierLEntretien(session('awa'), agents.ibou, {
+      ...PRESENTIEL,
+      mode: 'teams',
+    });
+    expect(v.entretien).toMatchObject({ mode: 'teams', lieu: null, lienTeams: null });
+    const envoyes = await envoyer();
+    expect(envoyes.map((c) => c.to)).toEqual([adresse('ibou'), adresse('awa')]);
+    expect(envoyes[0]!.text).toContain('sur Microsoft Teams.');
+    expect(ligneDe(envoyes[0]!.invitation!.contenu, 'LOCATION')).toBe('LOCATION:Microsoft Teams');
+    // L'agent le lit sur son accueil.
+    expect((await campagne.accueil(session('ibou'))).monEntretien).toMatchObject({ mode: 'teams' });
+    await campagne.annulerLEntretien(session('awa'), agents.ibou);
+    expect((await envoyer()).map((c) => c.invitation?.methode)).toEqual(['CANCEL', 'CANCEL']);
   });
 
   it('fixé puis annulé avant tout envoi : rien ne part', async () => {

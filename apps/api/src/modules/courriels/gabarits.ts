@@ -288,7 +288,13 @@ function annonceDeLEntretien(g: EntretienAnnonce): {
   const fin = new Date(debut.getTime() + g.duree * 60_000);
   const quand = `${jourDe(debut)}, de ${heureEnLettres(heureDe(debut))} à ${heureEnLettres(heureDe(fin))}`;
   const quandCourt = `${jourDe(debut, false)} à ${heureEnLettres(heureDe(debut))}`;
-  const ou = g.mode === 'teams' ? 'sur Microsoft Teams' : `en présentiel : ${g.lieu ?? ''}`;
+  // Un entretien fixé avant l'ADR-0305 garde le lieu saisi.
+  const ou =
+    g.mode === 'teams'
+      ? 'sur Microsoft Teams'
+      : g.lieu
+        ? `en présentiel : ${g.lieu}`
+        : 'en présentiel';
   const annule = g.nom === 'entretien_annule';
   const deplace = g.nom === 'entretien_deplace';
   const pieceJointe = annule

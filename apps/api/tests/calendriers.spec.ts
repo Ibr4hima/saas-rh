@@ -1,14 +1,14 @@
 /**
  * L'entretien dans le calendrier Microsoft 365 du N+1 (ADR-0302).
  *
- * Ce qui compte : les calendriers branchés, Teams se propose ; l'entretien
- * fixé se crée dans le calendrier du N+1, l'agent invité, sans invitation
- * par courriel ; un déplacement met la réunion à jour, un passage de Teams
- * au présentiel la recrée, une annulation l'annule ; le lien Teams se lit
- * chez le N+1 et chez l'agent ; si Microsoft 365 refuse, l'invitation part
- * par courriel, la page du N+1 le dit, et l'entretien continue par courriel
- * jusqu'à son annulation ; un entretien resté à faire se rattrape. Le client
- * Graph appelle les bonnes adresses, avec un seul jeton.
+ * Ce qui compte : les calendriers branchés, l'entretien fixé se crée dans
+ * le calendrier du N+1, l'agent invité, sans invitation par courriel ; un
+ * déplacement met la réunion à jour, un passage de Teams au présentiel la
+ * recrée, une annulation l'annule ; le lien Teams se lit chez le N+1 et
+ * chez l'agent ; si Microsoft 365 refuse, l'invitation part par courriel,
+ * la page du N+1 le dit, et l'entretien continue par courriel jusqu'à son
+ * annulation ; un entretien resté à faire se rattrape. Le client Graph
+ * appelle les bonnes adresses, avec un seul jeton.
  */
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
@@ -100,7 +100,6 @@ const TEAMS: PlanificationDeLEntretien = {
   heure: '10:00',
   duree: 60,
   mode: 'teams',
-  lieu: '',
 };
 
 const AUTO: AutoEvaluation = {
@@ -205,7 +204,6 @@ afterAll(async () => {
 describe('les calendriers Microsoft 365 (ADR-0302)', () => {
   it('sur Teams : la réunion se crée dans le calendrier du N+1, l’agent invité, sans courriel', async () => {
     const v = await campagne.planifierLEntretien(session('awa'), agents.moussa, TEAMS);
-    expect(v.teamsDisponible).toBe(true);
     expect(calendrier.appels).toHaveLength(1);
     const [c] = calendrier.appels;
     expect(c).toMatchObject({ quoi: 'creer', organisateur: adresse('awa') });
@@ -236,13 +234,12 @@ describe('les calendriers Microsoft 365 (ADR-0302)', () => {
     const v = await campagne.planifierLEntretien(session('awa'), agents.moussa, {
       ...TEAMS,
       mode: 'presentiel',
-      lieu: 'Bureau 204',
     });
     expect(calendrier.appels.map((a) => [a.quoi, a.id ?? null])).toEqual([
       ['annuler', 'evenement-1'],
       ['creer', null],
     ]);
-    expect(calendrier.appels[1]!.reunion).toMatchObject({ teams: false, lieu: 'Bureau 204' });
+    expect(calendrier.appels[1]!.reunion).toMatchObject({ teams: false, lieu: null });
     expect(v.entretien).toMatchObject({ mode: 'presentiel', lienTeams: null });
     expect(await envoyer()).toEqual([]);
   });
@@ -262,7 +259,6 @@ describe('les calendriers Microsoft 365 (ADR-0302)', () => {
     const v = await campagne.planifierLEntretien(session('awa'), agents.moussa, {
       ...TEAMS,
       mode: 'presentiel',
-      lieu: 'Bureau 204',
     });
     expect(v.entretien).toMatchObject({ mode: 'presentiel' });
     expect(v.entretienHorsOutlook).toBe(true);
@@ -278,7 +274,7 @@ describe('les calendriers Microsoft 365 (ADR-0302)', () => {
     const v = await campagne.planifierLEntretien(session('awa'), agents.moussa, {
       ...TEAMS,
       mode: 'presentiel',
-      lieu: 'Bureau 205',
+      heure: '14:00',
     });
     expect(v.entretienHorsOutlook).toBe(true);
     let envoyes = await envoyer();
