@@ -4,11 +4,11 @@
  * Ce qui compte : l'évaluateur de l'agent, et personne d'autre, fixe l'entretien, une fois
  * l'auto-évaluation transmise et tant que l'évaluation ne l'est pas, à un
  * moment à venir et au plus tard le dernier jour de la période ; l'agent et
- * le N+1 reçoivent l'invitation pour leur calendrier, une seule fois
- * par changement ; la dernière invitation remplace les précédentes (même
- * identifiant, séquence qui croît) ; une invitation pas encore partie ne
- * part plus quand l'entretien change ; l'annulation ne part qu'à qui avait
- * l'invitation ; la remise à zéro annule l'entretien.
+ * le N+1 reçoivent un courriel, une seule fois par changement ; fixé ou
+ * déplacé, il porte « Ajouter au calendrier », l'entretien prérempli dans
+ * Outlook (ADR-0306) ; un courriel pas encore parti ne part plus quand
+ * l'entretien change ; l'annulation ne part qu'à qui avait reçu l'entretien ;
+ * la remise à zéro annule l'entretien.
  */
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
@@ -92,12 +92,11 @@ const jourCourt = (date: string) =>
     }),
   );
 
-/** Une ligne de l'invitation, sans les replis de ligne. */
-const ligneDe = (ics: string, nom: string) =>
-  ics
-    .replace(/\r\n /g, '')
-    .split('\r\n')
-    .find((l) => l.startsWith(nom));
+/** Le lien « Ajouter au calendrier » d'un courriel ; `null` sans lui. */
+const calendrier = (c: Courriel) => {
+  const lien = /Ajouter au calendrier : (\S+)/.exec(c.text)?.[1];
+  return lien ? new URL(lien) : null;
+};
 
 const PRESENTIEL: PlanificationDeLEntretien = {
   date: jour(2),
@@ -231,16 +230,21 @@ describe('fixer l’entretien (ADR-0301)', () => {
     const refus = (p: Partial<PlanificationDeLEntretien>) =>
       campagne.planifierLEntretien(session('awa'), agents.moussa, { ...PRESENTIEL, ...p }).then(
         () => null,
-        (e: { problem: { status: number; code: string; detail?: string } }) => e.problem,
+        (e: { problem: { status: number; code: string; title: string; detail?: string } }) =>
+          e.problem,
       );
-    expect(await refus({ date: jour(-1) })).toMatchObject({
+    // Le refus se dit en une phrase (ADR-0306).
+    const passe = await refus({ date: jour(-1) });
+    expect(passe).toMatchObject({
       status: 422,
       code: 'campagne.entretien_passe',
+      title: 'Choisissez un jour et une heure à venir.',
     });
-    expect(await refus({ date: jour(11) })).toMatchObject({
-      status: 422,
-      code: 'campagne.entretien_hors_periode',
-    });
+    expect(passe?.detail).toBeUndefined();
+    const apres = await refus({ date: jour(11) });
+    expect(apres).toMatchObject({ status: 422, code: 'campagne.entretien_hors_periode' });
+    expect(apres?.title).toMatch(/^L’entretien a lieu au plus tard le /);
+    expect(apres?.detail).toBeUndefined();
     // Sans le choix du lieu, l'entretien ne se fixe pas ; un lieu écrit ne compte plus.
     const { mode: _, ...sansLieu } = PRESENTIEL;
     expect(planificationDeLEntretienSchema.safeParse(sansLieu).success).toBe(false);
@@ -250,7 +254,7 @@ describe('fixer l’entretien (ADR-0301)', () => {
     expect(await envoyer()).toEqual([]);
   });
 
-  it('fixé : l’agent et le N+1 reçoivent l’invitation, une fois', async () => {
+  it('fixé : l’agent et le N+1 reçoivent le courriel, une fois, avec « Ajouter au calendrier »', async () => {
     const v = await campagne.planifierLEntretien(session('awa'), agents.moussa, PRESENTIEL);
     expect(v.entretien).toEqual({
       date: jour(2),
@@ -269,26 +273,31 @@ describe('fixer l’entretien (ADR-0301)', () => {
     const [aLAgent, auN1] = envoyes;
     expect(aLAgent!.text).toContain('Awa Diop a fixé votre entretien d’évaluation au');
     expect(aLAgent!.text).toContain('de 10 h à 11 h, en présentiel.');
-    expect(aLAgent!.text).toContain(
-      `Relire mon auto-évaluation : ${PORTAIL}/evaluation-annuelle/auto-evaluation`,
-    );
     expect(auN1!.text).toContain('Moussa Sarr a reçu l’invitation.');
-    // L'invitation pour le calendrier : la même pour les deux, en heure UTC.
-    const ics = aLAgent!.invitation!;
-    expect(ics.methode).toBe('REQUEST');
-    expect(ligneDe(ics.contenu, 'METHOD')).toBe('METHOD:REQUEST');
-    expect(ligneDe(ics.contenu, 'SEQUENCE')).toBe('SEQUENCE:0');
-    expect(ligneDe(ics.contenu, 'DTSTART')).toBe(`DTSTART:${jour(2).replace(/-/g, '')}T100000Z`);
-    expect(ligneDe(ics.contenu, 'DTEND')).toBe(`DTEND:${jour(2).replace(/-/g, '')}T110000Z`);
-    expect(ligneDe(ics.contenu, 'LOCATION')).toBeUndefined();
-    expect(ligneDe(ics.contenu, 'ORGANIZER')).toBe(
-      'ORGANIZER;CN="Capital Humain":mailto:rh@apix.test',
+    // « Ajouter au calendrier » : l'entretien prérempli dans Outlook, en heure UTC.
+    const lien = calendrier(aLAgent!)!;
+    expect(`${lien.origin}${lien.pathname}`).toBe(
+      'https://outlook.office.com/calendar/action/compose',
     );
-    expect(ics.contenu).toContain(`mailto:${adresse('moussa')}`);
-    expect(ics.contenu).toContain(`mailto:${adresse('awa')}`);
-    expect(ligneDe(auN1!.invitation!.contenu, 'UID')).toBe(ligneDe(ics.contenu, 'UID'));
-    // Chaque ligne tient en 75 octets.
-    for (const l of ics.contenu.split('\r\n')) expect(Buffer.byteLength(l)).toBeLessThanOrEqual(75);
+    expect(Object.fromEntries(lien.searchParams)).toEqual({
+      rru: 'addevent',
+      startdt: `${jour(2)}T10:00:00Z`,
+      enddt: `${jour(2)}T11:00:00Z`,
+      subject: `Entretien d’évaluation ${ANNEE} avec Awa Diop`,
+      body: `Entretien annuel d’évaluation ${ANNEE}, entre Moussa Sarr et Awa Diop (N+1). Fiche : ${PORTAIL}/evaluation-annuelle/auto-evaluation`,
+      allday: 'false',
+    });
+    expect(calendrier(auN1!)!.searchParams.get('subject')).toBe(
+      `Entretien d’évaluation ${ANNEE} de Moussa Sarr`,
+    );
+    expect(calendrier(auN1!)!.searchParams.get('body')).toContain(
+      `${PORTAIL}/evaluation-annuelle/equipe/${agents.moussa}`,
+    );
+    // Plus de pièce jointe, ni de phrase sur elle, ni de lien à recopier.
+    expect(aLAgent!.text).not.toContain('Relire mon auto-évaluation');
+    expect(aLAgent!.text).not.toContain('jointe');
+    expect(aLAgent!.html).toContain('Ajouter au calendrier');
+    expect(aLAgent!.html).not.toContain('Le bouton ne fonctionne pas');
 
     // Le même entretien, envoyé à nouveau : rien ne change, rien ne part.
     await campagne.planifierLEntretien(session('awa'), agents.moussa, PRESENTIEL);
@@ -297,7 +306,7 @@ describe('fixer l’entretien (ADR-0301)', () => {
     expect((await campagne.accueil(session('moussa'))).monEntretien).toEqual(v.entretien);
   });
 
-  it('déplacé : la nouvelle invitation remplace l’ancienne ; deux déplacements avant l’envoi, une seule part', async () => {
+  it('déplacé : le nouveau courriel remplace l’ancien ; deux déplacements avant l’envoi, un seul part', async () => {
     await campagne.planifierLEntretien(session('awa'), agents.moussa, {
       ...PRESENTIEL,
       heure: '14:30',
@@ -314,10 +323,14 @@ describe('fixer l’entretien (ADR-0301)', () => {
       [adresse('awa'), `Entretien d’évaluation de Moussa Sarr déplacé au ${quand}`],
     ]);
     expect(envoyes[0]!.text).toContain('de 15 h à 16 h 30');
-    expect(ligneDe(envoyes[0]!.invitation!.contenu, 'SEQUENCE')).toBe('SEQUENCE:2');
+    expect(calendrier(envoyes[0]!)!.searchParams.get('startdt')).toBe(`${jour(2)}T15:00:00Z`);
+    expect(calendrier(envoyes[0]!)!.searchParams.get('enddt')).toBe(`${jour(2)}T16:30:00Z`);
+    expect(envoyes[0]!.text).toContain(
+      'Si l’entretien est déjà dans votre calendrier, retirez l’ancien rendez-vous.',
+    );
   });
 
-  it('annulé : l’annulation part à qui avait l’invitation ; une deuxième annulation est refusée', async () => {
+  it('annulé : l’annulation part à qui avait reçu l’entretien ; une deuxième annulation est refusée', async () => {
     await campagne.annulerLEntretien(session('awa'), agents.moussa);
     const envoyes = await envoyer();
     expect(objets(envoyes)).toEqual([
@@ -327,9 +340,10 @@ describe('fixer l’entretien (ADR-0301)', () => {
       ],
       [adresse('awa'), 'Entretien d’évaluation de Moussa Sarr annulé'],
     ]);
-    expect(envoyes[0]!.invitation!.methode).toBe('CANCEL');
-    expect(ligneDe(envoyes[0]!.invitation!.contenu, 'STATUS')).toBe('STATUS:CANCELLED');
-    expect(ligneDe(envoyes[0]!.invitation!.contenu, 'SEQUENCE')).toBe('SEQUENCE:3');
+    // Rien à ajouter au calendrier : le bouton mène à la plateforme.
+    expect(calendrier(envoyes[0]!)).toBeNull();
+    expect(envoyes[0]!.text).toContain(`Voir sur la plateforme : ${PORTAIL}/evaluation-annuelle`);
+    expect(envoyes[0]!.text).toContain('Si l’entretien est dans votre calendrier, retirez-le.');
     expect((await campagne.agentDeLEquipe(session('awa'), agents.moussa)).entretien).toBeNull();
     expect((await campagne.accueil(session('moussa'))).monEntretien).toBeNull();
     await expect(campagne.annulerLEntretien(session('awa'), agents.moussa)).rejects.toMatchObject({
@@ -337,7 +351,7 @@ describe('fixer l’entretien (ADR-0301)', () => {
     });
   });
 
-  it('fixé à nouveau après une annulation : une nouvelle invitation, pas un déplacement', async () => {
+  it('fixé à nouveau après une annulation : un nouvel entretien, pas un déplacement', async () => {
     await campagne.planifierLEntretien(session('awa'), agents.moussa, PRESENTIEL);
     const envoyes = await envoyer();
     expect(envoyes.map((c) => c.subject)).toEqual([
@@ -346,7 +360,7 @@ describe('fixer l’entretien (ADR-0301)', () => {
     ]);
   });
 
-  it('en réunion Teams, sans Microsoft 365 : l’invitation part par courriel, sans lien (ADR-0305)', async () => {
+  it('en réunion Teams, sans Microsoft 365 : le courriel part, sans lien Teams (ADR-0305)', async () => {
     const v = await campagne.planifierLEntretien(session('awa'), agents.ibou, {
       ...PRESENTIEL,
       mode: 'teams',
@@ -355,11 +369,14 @@ describe('fixer l’entretien (ADR-0301)', () => {
     const envoyes = await envoyer();
     expect(envoyes.map((c) => c.to)).toEqual([adresse('ibou'), adresse('awa')]);
     expect(envoyes[0]!.text).toContain('sur Microsoft Teams.');
-    expect(ligneDe(envoyes[0]!.invitation!.contenu, 'LOCATION')).toBe('LOCATION:Microsoft Teams');
+    expect(calendrier(envoyes[0]!)!.searchParams.get('location')).toBe('Microsoft Teams');
     // L'agent le lit sur son accueil.
     expect((await campagne.accueil(session('ibou'))).monEntretien).toMatchObject({ mode: 'teams' });
     await campagne.annulerLEntretien(session('awa'), agents.ibou);
-    expect((await envoyer()).map((c) => c.invitation?.methode)).toEqual(['CANCEL', 'CANCEL']);
+    expect((await envoyer()).map((c) => [c.to, c.subject.endsWith('annulé')])).toEqual([
+      [adresse('ibou'), true],
+      [adresse('awa'), true],
+    ]);
   });
 
   it('fixé puis annulé avant tout envoi : rien ne part', async () => {
@@ -368,7 +385,7 @@ describe('fixer l’entretien (ADR-0301)', () => {
     expect(await envoyer()).toEqual([]);
   });
 
-  it('la remise à zéro annule l’entretien ; son invitation qui attend ne part plus', async () => {
+  it('la remise à zéro annule l’entretien ; son courriel qui attend ne part plus', async () => {
     await campagne.planifierLEntretien(session('awa'), agents.ibou, PRESENTIEL);
     await campagne.remettreAZero(session('admin'), agents.ibou);
     expect(await envoyer()).toEqual([]);

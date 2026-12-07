@@ -264,7 +264,7 @@ describe('les calendriers Microsoft 365 (ADR-0302)', () => {
     expect(v.entretienHorsOutlook).toBe(true);
     const envoyes = await envoyer();
     expect(envoyes.map((c) => c.to)).toEqual([adresse('moussa'), adresse('awa')]);
-    expect(envoyes[0]!.invitation?.methode).toBe('REQUEST');
+    expect(envoyes[0]!.text).toContain('Ajouter au calendrier');
   });
 
   it('l’invitation partie par courriel, l’entretien continue par courriel jusqu’à son annulation', async () => {
@@ -278,18 +278,15 @@ describe('les calendriers Microsoft 365 (ADR-0302)', () => {
     });
     expect(v.entretienHorsOutlook).toBe(true);
     let envoyes = await envoyer();
-    expect(envoyes.map((c) => [c.to, c.invitation?.methode])).toEqual([
-      [adresse('moussa'), 'REQUEST'],
-      [adresse('awa'), 'REQUEST'],
-    ]);
+    expect(envoyes.map((c) => c.to)).toEqual([adresse('moussa'), adresse('awa')]);
     expect(envoyes[0]!.subject).toContain('déplacé');
     // Annulé : l'annulation part par courriel, et l'entretien quitte le courriel.
     const w = await campagne.annulerLEntretien(session('awa'), agents.moussa);
     expect(w.entretienHorsOutlook).toBe(false);
     envoyes = await envoyer();
-    expect(envoyes.map((c) => [c.to, c.invitation?.methode])).toEqual([
-      [adresse('moussa'), 'CANCEL'],
-      [adresse('awa'), 'CANCEL'],
+    expect(envoyes.map((c) => [c.to, c.subject.endsWith('annulé')])).toEqual([
+      [adresse('moussa'), true],
+      [adresse('awa'), true],
     ]);
     expect(calendrier.appels).toEqual([]);
     // Fixé à nouveau : il repasse par le calendrier du N+1.

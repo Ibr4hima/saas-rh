@@ -1,5 +1,4 @@
 import { deElide, dureeDeLEntretien, heureEnLettres, premierDuMois } from '@teranga/contracts';
-import { invitationCalendrier, type Invitation } from './invitation-calendrier';
 import { MARGE_DU_LOGO, type LogoCourriel } from './logo';
 
 /* ────────────────────────────────────────────────────────────────
@@ -33,8 +32,6 @@ export interface ContenuCourriel {
   subject: string;
   text: string;
   html: string;
-  /** L'invitation pour le calendrier, jointe au courriel (ADR-0301). */
-  invitation?: Invitation;
 }
 
 /** Ce qu'un courriel dit, gardé tel quel jusqu'à son départ. */
@@ -60,7 +57,8 @@ export type Gabarit =
 
 /**
  * L'entretien fixé, déplacé ou annulé par le N+1 (ADR-0301), annoncé à
- * l'agent et au N+1, avec l'invitation pour le calendrier.
+ * l'agent et au N+1 ; fixé ou déplacé, avec « Ajouter au calendrier »
+ * (ADR-0306).
  */
 export interface EntretienAnnonce {
   nom: 'entretien_fixe' | 'entretien_deplace' | 'entretien_annule';
@@ -79,12 +77,6 @@ export interface EntretienAnnonce {
   duree: number;
   mode: 'presentiel' | 'teams';
   lieu: string | null;
-  invitation: {
-    uid: string;
-    sequence: number;
-    organisateur: { nom: string; email: string };
-    participants: { nom: string; email: string }[];
-  };
 }
 
 /**
@@ -274,14 +266,15 @@ const jourDe = (d: Date, avecAnnee = true) =>
 
 /**
  * Ce que dit l'annonce de l'entretien, à l'agent ou au N+1 : l'objet, la
- * phrase, le bouton, et l'invitation pour le calendrier.
+ * phrase, et, annulé, le bouton vers la plateforme. Fixé ou déplacé, le
+ * bouton ajoute l'entretien au calendrier (ADR-0306).
  */
 function annonceDeLEntretien(g: EntretienAnnonce): {
   objet: string;
   titre: string;
   texte: string;
-  bouton: string;
-  chemin: string;
+  /** Annulé : le bouton vers la plateforme ; sinon « Ajouter au calendrier ». */
+  plateforme: { bouton: string; chemin: string } | null;
   apres: string[];
 } {
   const debut = new Date(g.debut);
@@ -297,11 +290,12 @@ function annonceDeLEntretien(g: EntretienAnnonce): {
         : 'en présentiel';
   const annule = g.nom === 'entretien_annule';
   const deplace = g.nom === 'entretien_deplace';
-  const pieceJointe = annule
-    ? 'L’annulation est jointe à ce message : ouvrez-la pour retirer l’entretien de votre calendrier.'
+  // L'entretien ajouté au calendrier n'en part pas seul : on le dit.
+  const apres = annule
+    ? ['Si l’entretien est dans votre calendrier, retirez-le.']
     : deplace
-      ? 'L’invitation jointe à ce message remplace la précédente dans votre calendrier.'
-      : 'L’invitation est jointe à ce message : ouvrez-la pour ajouter l’entretien à votre calendrier.';
+      ? ['Si l’entretien est déjà dans votre calendrier, retirez l’ancien rendez-vous.']
+      : [];
   if (g.pour === 'agent') {
     return {
       objet: annule
@@ -313,9 +307,8 @@ function annonceDeLEntretien(g: EntretienAnnonce): {
       texte: annule
         ? `${g.n1} a annulé votre entretien d’évaluation du ${jourDe(debut)} à ${heureEnLettres(heureDe(debut))}.`
         : `${g.n1} a ${deplace ? 'déplacé' : 'fixé'} votre entretien d’évaluation au ${quand}, ${ou}.`,
-      bouton: annule ? 'Voir sur la plateforme' : 'Relire mon auto-évaluation',
-      chemin: annule ? CAMPAGNE : `${CAMPAGNE}/auto-evaluation`,
-      apres: [pieceJointe],
+      plateforme: annule ? { bouton: 'Voir sur la plateforme', chemin: CAMPAGNE } : null,
+      apres,
     };
   }
   const recu = !g.agentPrevenu
@@ -333,34 +326,65 @@ function annonceDeLEntretien(g: EntretienAnnonce): {
     texte: annule
       ? `Votre entretien d’évaluation avec ${g.agent} du ${jourDe(debut)} à ${heureEnLettres(heureDe(debut))} est annulé.${recu}`
       : `Votre entretien d’évaluation avec ${g.agent} est ${deplace ? 'déplacé' : 'fixé'} au ${quand}, ${ou}.${recu}`,
-    bouton: 'Voir la fiche',
-    chemin: `${CAMPAGNE}/equipe/${g.agentId}`,
-    apres: [pieceJointe],
+    plateforme: annule
+      ? { bouton: 'Voir la fiche', chemin: `${CAMPAGNE}/equipe/${g.agentId}` }
+      : null,
+    apres,
   };
 }
 
-/** Le courriel de l'entretien : l'annonce, et l'invitation jointe pour le calendrier. */
+/**
+ * « Ajouter au calendrier » : l'entretien prérempli dans le calendrier
+ * Outlook de Microsoft 365, qu'« Enregistrer » y ajoute (ADR-0306). Les
+ * heures en UTC ; Outlook les montre à l'heure de la personne.
+ */
+export function lienOutlook(o: {
+  titre: string;
+  debut: Date;
+  fin: Date;
+  lieu: string | null;
+  description: string;
+}): string {
+  const utc = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const parametres: [string, string][] = [
+    ['rru', 'addevent'],
+    ['startdt', utc(o.debut)],
+    ['enddt', utc(o.fin)],
+    ['subject', o.titre],
+    ['body', o.description],
+    ...(o.lieu ? ([['location', o.lieu]] as [string, string][]) : []),
+    ['allday', 'false'],
+  ];
+  const requete = parametres.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  return `https://outlook.office.com/calendar/action/compose?${requete}`;
+}
+
+/**
+ * Le courriel de l'entretien : l'annonce, et « Ajouter au calendrier » quand
+ * l'entretien est fixé ou déplacé (ADR-0306). Ce lien-là ne se recopie pas :
+ * sans le bouton, le jour et l'heure sont dans le texte.
+ */
 function courrielDeLEntretien(g: EntretienAnnonce, rendu: Rendu): ContenuCourriel {
   const e = annonceDeLEntretien(g);
   const portail = rendu.portail.replace(/\/$/, '');
-  const lien = `${portail}${e.chemin}`;
   const bonjour = `Bonjour ${g.prenom},`;
   const debut = new Date(g.debut);
-  const invitation = invitationCalendrier({
-    methode: g.nom === 'entretien_annule' ? 'CANCEL' : 'REQUEST',
-    uid: g.invitation.uid,
-    sequence: g.invitation.sequence,
-    debut,
-    fin: new Date(debut.getTime() + g.duree * 60_000),
-    titre:
-      g.pour === 'agent'
-        ? `Entretien d’évaluation ${g.annee} avec ${g.n1}`
-        : `Entretien d’évaluation ${g.annee} de ${g.agent}`,
-    lieu: g.mode === 'teams' ? 'Microsoft Teams' : g.lieu,
-    description: `Entretien annuel d’évaluation ${g.annee}, entre ${g.agent} et ${g.n1} (N+1).\nFiche : ${portail}${g.pour === 'agent' ? `${CAMPAGNE}/auto-evaluation` : `${CAMPAGNE}/equipe/${g.agentId}`}`,
-    organisateur: g.invitation.organisateur,
-    participants: g.invitation.participants,
-  });
+  const fiche = `${portail}${g.pour === 'agent' ? `${CAMPAGNE}/auto-evaluation` : `${CAMPAGNE}/equipe/${g.agentId}`}`;
+  const bouton = e.plateforme
+    ? { libelle: e.plateforme.bouton, lien: `${portail}${e.plateforme.chemin}` }
+    : {
+        libelle: 'Ajouter au calendrier',
+        lien: lienOutlook({
+          titre:
+            g.pour === 'agent'
+              ? `Entretien d’évaluation ${g.annee} avec ${g.n1}`
+              : `Entretien d’évaluation ${g.annee} de ${g.agent}`,
+          debut,
+          fin: new Date(debut.getTime() + g.duree * 60_000),
+          lieu: g.mode === 'teams' ? 'Microsoft Teams' : g.lieu,
+          description: `Entretien annuel d’évaluation ${g.annee}, entre ${g.agent} et ${g.n1} (N+1). Fiche : ${fiche}`,
+        }),
+      };
   return {
     subject: e.objet,
     text: [
@@ -368,7 +392,7 @@ function courrielDeLEntretien(g: EntretienAnnonce, rendu: Rendu): ContenuCourrie
       '',
       e.texte,
       '',
-      `${e.bouton} : ${lien}`,
+      `${bouton.libelle} : ${bouton.lien}`,
       ...e.apres.flatMap((l) => ['', l]),
     ].join('\n'),
     html: page(rendu, {
@@ -378,10 +402,10 @@ function courrielDeLEntretien(g: EntretienAnnonce, rendu: Rendu): ContenuCourrie
       salutation: bonjour,
       titre: e.titre,
       texte: e.texte,
-      bouton: { libelle: e.bouton, lien },
+      bouton,
       apres: e.apres,
+      secours: e.plateforme !== null,
     }),
-    invitation,
   };
 }
 
@@ -765,6 +789,11 @@ interface Page {
   /** Un code à recopier, en grand, qu'un clic sélectionne en entier. */
   code?: string;
   apres: string[];
+  /**
+   * « Le bouton ne fonctionne pas ? Copiez ce lien. » sous le bouton ; sans
+   * lui quand le lien ne sert qu'au bouton, comme celui du calendrier.
+   */
+  secours?: boolean;
   /** Le lien vers ses réglages, dans le pied : une notification se règle. */
   reglages?: boolean;
 }
@@ -851,11 +880,12 @@ function page(rendu: Rendu, o: Page): string {
     : '';
 
   // Pour qui ne peut pas cliquer sur le bouton : le même lien, à copier.
-  const secours = o.bouton
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${espace(30)}<tr><td style="border-top:1px solid ${FILET};padding-top:18px;${enRaleway(12.5, ARDOISE, '20px')}">
+  const secours =
+    o.bouton && o.secours !== false
+      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${espace(30)}<tr><td style="border-top:1px solid ${FILET};padding-top:18px;${enRaleway(12.5, ARDOISE, '20px')}">
 ${enClair('Le bouton ne fonctionne pas ? Copiez ce')} <a href="${lien}" target="_blank" style="color:${BLEU};font-weight:700;text-decoration:none">lien</a>.
 </td></tr></table>`
-    : '';
+      : '';
 
   const html = `<!doctype html>
 <html lang="fr" dir="ltr" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">

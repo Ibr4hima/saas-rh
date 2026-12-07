@@ -988,18 +988,12 @@ async function planifierDans(
   const { rows: quand } = await tx.execute<{ passe: boolean }>(sql`
     SELECT (${p.date}::date + ${p.heure}::time) AT TIME ZONE ${FUSEAU_HORAIRE} <= now() AS passe`);
   if (quand[0]?.passe) {
-    problem(
-      422,
-      'campagne.entretien_passe',
-      'Ce moment est passé',
-      'Choisissez un jour et une heure à venir.',
-    );
+    problem(422, 'campagne.entretien_passe', 'Choisissez un jour et une heure à venir.');
   }
   if (periode && p.date > periode.au) {
     problem(
       422,
       'campagne.entretien_hors_periode',
-      'Après la fin de l’évaluation',
       `L’entretien a lieu au plus tard le ${dateEnLettres(periode.au)}.`,
     );
   }

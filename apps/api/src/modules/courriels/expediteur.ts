@@ -219,11 +219,6 @@ export class ExpediteurCourriels implements OnModuleInit, OnModuleDestroy {
     return this.transport !== null;
   }
 
-  /** L'adresse qui envoie (« Capital Humain <rh@apix.sn> ») : l'organisateur d'une invitation. */
-  get adresseDEnvoi(): string {
-    return this.expediteur;
-  }
-
   onModuleInit(): void {
     if (!this.transport) return;
     this.logger.log(`Envoi des courriels par ${this.transport.nom}`);
@@ -403,7 +398,6 @@ export class ExpediteurCourriels implements OnModuleInit, OnModuleDestroy {
         subject: corps.subject,
         text: corps.text,
         html: corps.html,
-        ...(corps.invitation ? { invitation: corps.invitation } : {}),
       });
       return { ok: true };
     } catch (e) {

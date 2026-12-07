@@ -1,7 +1,6 @@
 import { createTransport } from 'nodemailer';
 import { JetonDApplication } from '../../common/microsoft-graph';
 import type { Env } from '../../config/env';
-import type { Invitation } from './invitation-calendrier';
 
 /* ────────────────────────────────────────────────────────────────
    Comment un courriel quitte la plateforme.
@@ -21,12 +20,7 @@ export interface Courriel {
   subject: string;
   text: string;
   html: string;
-  /** Une invitation pour le calendrier (ADR-0301), jointe en invitation.ics. */
-  invitation?: Invitation;
 }
-
-/** Le nom du fichier de l'invitation, tel que la messagerie l'affiche. */
-const FICHIER_DE_L_INVITATION = 'invitation.ics';
 
 /**
  * Aucune réponse automatique à un courriel de la plateforme : ni absence du
@@ -76,17 +70,6 @@ export class TransportSmtp implements Transport {
       text: c.text,
       html: c.html,
       headers: SANS_REPONSE_AUTOMATIQUE,
-      // Une vraie invitation (text/calendar), que la messagerie propose
-      // d'ajouter au calendrier, et aussi en pièce jointe.
-      ...(c.invitation
-        ? {
-            icalEvent: {
-              method: c.invitation.methode,
-              filename: FICHIER_DE_L_INVITATION,
-              content: c.invitation.contenu,
-            },
-          }
-        : {}),
     });
   }
 }
@@ -121,19 +104,6 @@ export class TransportGraph implements Transport {
             subject: c.subject,
             body: { contentType: 'HTML', content: c.html },
             toRecipients: [{ emailAddress: { address: c.to } }],
-            // L'invitation en pièce jointe : Outlook l'ouvre et l'ajoute au calendrier.
-            ...(c.invitation
-              ? {
-                  attachments: [
-                    {
-                      '@odata.type': '#microsoft.graph.fileAttachment',
-                      name: FICHIER_DE_L_INVITATION,
-                      contentType: `text/calendar; method=${c.invitation.methode}; charset=utf-8`,
-                      contentBytes: Buffer.from(c.invitation.contenu, 'utf8').toString('base64'),
-                    },
-                  ],
-                }
-              : {}),
             // Graph n'accepte que les en-têtes « X- ».
             internetMessageHeaders: [
               {
@@ -159,11 +129,6 @@ export class TransportGraph implements Transport {
 /** L'adresse d'un expéditeur écrit « Nom <adresse> », ou l'adresse seule. */
 export function adresseDe(expediteur: string): string {
   return /<([^>]+)>/.exec(expediteur)?.[1]?.trim() ?? expediteur.trim();
-}
-
-/** Le nom d'un expéditeur écrit « Nom <adresse> » ; à défaut, son adresse. */
-export function nomDeLExpediteur(expediteur: string): string {
-  return /^\s*"?([^"<]*?)"?\s*</.exec(expediteur)?.[1]?.trim() || adresseDe(expediteur);
 }
 
 /**

@@ -3,19 +3,16 @@ import type { EntretienPlanifie, ModeDeLEntretien, DureeDeLEntretien } from '@te
 import { FUSEAU_HORAIRE, type Tx } from '../../db/tenant-db';
 import type { ExpediteurCourriels } from '../courriels/expediteur';
 import type { EntretienAnnonce } from '../courriels/gabarits';
-import { adresseDe, nomDeLExpediteur } from '../courriels/transports';
 import { enActivite } from '../people/en-activite';
 
 /* ────────────────────────────────────────────────────────────────
    L'entretien d'évaluation, fixé par le N+1 avec l'agent (ADR-0301).
 
    Un par fiche, dans `entretiens` : le N+1 le fixe, le déplace, l'annule.
-   À chaque changement, l'agent reçoit un courriel avec l'invitation pour son
-   calendrier, et le N+1 aussi, pour le sien : l'invitation porte le même
-   identifiant d'un envoi à l'autre et le numéro du changement, la dernière
-   remplace les précédentes. Une invitation pas encore partie quand
-   l'entretien change ne part plus : la nouvelle la remplace ; une
-   annulation ne part qu'à qui avait reçu l'invitation.
+   À chaque changement, l'agent et le N+1 reçoivent un courriel ; fixé ou
+   déplacé, il porte « Ajouter au calendrier » (ADR-0306). Un courriel pas
+   encore parti quand l'entretien change ne part plus : le nouveau le
+   remplace ; une annulation ne part qu'à qui avait reçu l'entretien.
    ──────────────────────────────────────────────────────────────── */
 
 /** L'entretien tel qu'il est en base, à l'heure de l'organisation. */
@@ -89,7 +86,7 @@ export async function ligneDeLAgent(
 /** Ce qu'un changement a fait de l'entretien : fixé (ou fixé à nouveau), déplacé, annulé. */
 export type ChangementDEntretien = 'fixe' | 'deplace' | 'annule';
 
-/** Ce que l'invitation et le courriel disent de l'entretien et de ses deux personnes. */
+/** Ce que le courriel dit de l'entretien et de ses deux personnes. */
 type Annonce = {
   annee: number;
   organisation: string;
@@ -97,7 +94,6 @@ type Annonce = {
   duree: number;
   mode: ModeDeLEntretien;
   lieu: string | null;
-  version: number;
   agent_id: string;
   agent_prenom: string;
   agent_nom: string;
@@ -129,7 +125,6 @@ export async function annoncerLEntretien(
   if (!expediteur?.actif) return;
   const { rows } = await tx.execute<Annonce>(sql`
     SELECT f.annee, o.name AS organisation, e.debut::text AS debut, e.duree, e.mode, e.lieu,
-           e.version,
            a.id AS agent_id, pa.given_name AS agent_prenom, pa.family_name AS agent_nom,
            a.work_email AS agent_email, COALESCE(${enActivite(sql`a.id`)}, false) AS agent_actif,
            p1.given_name AS n1_prenom, p1.family_name AS n1_nom, n1.work_email AS n1_email,
@@ -149,24 +144,18 @@ export async function annoncerLEntretien(
   const aLAgent = x.agent_email && x.agent_actif ? x.agent_email : null;
   const auN1 = x.n1_email && x.n1_actif ? x.n1_email : null;
 
-  // L'invitation qui attend encore n'a plus lieu de partir : celle-ci la remplace.
+  // Le courriel qui attend encore n'a plus lieu de partir : le nouveau le remplace.
   await tx.execute(sql`
     UPDATE outbound_emails SET status = 'cancelled', body_encrypted = NULL
      WHERE subject_id = ${entretienId} AND status = 'pending'
        AND kind IN ('entretien_fixe', 'entretien_deplace', 'entretien_annule')`);
 
-  const participants = [
-    ...(aLAgent ? [{ nom: agent, email: aLAgent }] : []),
-    ...(auN1 ? [{ nom: n1, email: auN1 }] : []),
-  ];
-  const de = expediteur.adresseDEnvoi;
-  const organisateur = { nom: nomDeLExpediteur(de), email: adresseDe(de) };
   for (const [pour, prenom, email] of [
     ['agent', x.agent_prenom, aLAgent],
     ['n1', x.n1_prenom, auN1],
   ] as const) {
     if (!email) continue;
-    // L'invitation est-elle en cours chez ce destinataire ? Le dernier courriel parti le dit.
+    // L'entretien est-il annoncé à ce destinataire ? Le dernier courriel parti le dit.
     const { rows: dernier } = await tx.execute<{ kind: string }>(sql`
       SELECT kind FROM outbound_emails
        WHERE subject_id = ${entretienId} AND recipient = ${email} AND status = 'sent'
@@ -197,7 +186,6 @@ export async function annoncerLEntretien(
       duree: x.duree,
       mode: x.mode,
       lieu: x.lieu,
-      invitation: { uid: entretienId, sequence: x.version, organisateur, participants },
     };
     await expediteur.mettreEnFile(tx, {
       tenantId,
