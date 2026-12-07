@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { Checkbox, cn, Input, Skeleton, Td, Th } from '@teranga/ui';
+import { createPortal } from 'react-dom';
+import { Checkbox, cn, Input, positionSous, Skeleton, Td, Th, type Position } from '@teranga/ui';
 import { accorde, compte } from '../lib/mots';
 import { Icon } from './icons';
 
@@ -20,9 +21,9 @@ import { Icon } from './icons';
    Ce n'est pas un moteur de tableau. Les cellules de ce produit portent des
    liens, des badges, des délais colorés, des infobulles : une API de
    colonnes aurait enfermé ce JSX dans des objets, et l'écran serait devenu
-   illisible pour économiser des balises. Ce sont donc des PIÈCES — la
-   colonne de cases, l'en-tête qui trie, la barre de sélection, l'attente —
-   que les écrans assemblent en gardant leur JSX explicite.
+   illisible pour économiser des balises. Ce sont donc des PIÈCES, que les
+   écrans assemblent en gardant leur JSX explicite : la colonne de cases,
+   l'en-tête qui trie, celui qui filtre, la barre de sélection, l'attente.
    ———————————————————————————————————————————————————————————————— */
 
 /* ——————————————————————— La sélection ——————————————————————— */
@@ -329,6 +330,205 @@ export function useTriLocal<T, C extends string>(
       setSens(premierSens?.[c] ?? 'asc');
     },
   };
+}
+
+/* ─────────────────────── Le filtre ─────────────────────── */
+
+/** Une réponse proposée par un en-tête qui filtre. */
+export interface ChoixDuFiltre<V extends string> {
+  valeur: V;
+  libelle: string;
+}
+
+/**
+ * Un en-tête qui filtre (ADR-0309).
+ *
+ * L'intitulé porte un chevron : un clic ouvre les réponses de la colonne, et
+ * la première, « Tout », retire le filtre. Un filtre posé se voit comme un
+ * tri : l'intitulé passe en bleu. Le bouton remplit toute la cellule, comme
+ * celui du tri.
+ *
+ * Le menu part dans un portail : le tableau défile en largeur, et son
+ * débordement couperait la liste. Ouvert, il prend le focus ; les flèches
+ * passent d'une réponse à l'autre, Échap et la tabulation le referment.
+ */
+export function ThFiltre<V extends string>({
+  label,
+  valeur,
+  choix,
+  onChoisir,
+  className,
+}: {
+  label: string;
+  valeur: V;
+  /** Les réponses, dans l'ordre du menu ; la première ne filtre rien. */
+  choix: readonly ChoixDuFiltre<V>[];
+  onChoisir: (valeur: V) => void;
+  className?: string;
+}) {
+  const id = React.useId();
+  const bouton = React.useRef<HTMLButtonElement>(null);
+  const menu = React.useRef<HTMLDivElement>(null);
+  const [ouvert, setOuvert] = React.useState(false);
+  const [position, setPosition] = React.useState<Position | null>(null);
+  const courant = choix.find((c) => c.valeur === valeur);
+  const actif = valeur !== choix[0]?.valeur;
+
+  const placer = React.useCallback(() => {
+    const b = bouton.current?.getBoundingClientRect();
+    if (b) setPosition(positionSous(b));
+  }, []);
+  const ouvrir = () => {
+    placer();
+    setOuvert(true);
+  };
+  const fermer = () => {
+    setOuvert(false);
+    bouton.current?.focus();
+  };
+
+  // Ouvert, le menu prend le focus, sur la réponse retenue.
+  React.useEffect(() => {
+    if (ouvert) menu.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+  }, [ouvert]);
+
+  // Le menu suit son en-tête quand la page défile ; un clic ailleurs le ferme.
+  React.useEffect(() => {
+    if (!ouvert) return;
+    const dehors = (e: MouseEvent) => {
+      const cible = e.target as Node;
+      if (menu.current?.contains(cible) || bouton.current?.contains(cible)) return;
+      setOuvert(false);
+    };
+    window.addEventListener('scroll', placer, true);
+    window.addEventListener('resize', placer);
+    document.addEventListener('mousedown', dehors);
+    return () => {
+      window.removeEventListener('scroll', placer, true);
+      window.removeEventListener('resize', placer);
+      document.removeEventListener('mousedown', dehors);
+    };
+  }, [ouvert, placer]);
+
+  const auClavier = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const reponses = Array.from(
+      menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? [],
+    );
+    const ici = reponses.indexOf(document.activeElement as HTMLElement);
+    const aller = (i: number) => {
+      e.preventDefault();
+      reponses[(i + reponses.length) % reponses.length]?.focus();
+    };
+    if (e.key === 'ArrowDown') aller(ici + 1);
+    else if (e.key === 'ArrowUp') aller(ici - 1);
+    else if (e.key === 'Home') aller(0);
+    else if (e.key === 'End') aller(reponses.length - 1);
+    else if (e.key === 'Escape' || e.key === 'Tab') {
+      e.preventDefault();
+      fermer();
+    }
+  };
+
+  return (
+    <Th className={cn('p-0', className)}>
+      <button
+        ref={bouton}
+        id={`${id}-entete`}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={ouvert}
+        aria-controls={ouvert ? `${id}-menu` : undefined}
+        onClick={() => (ouvert ? setOuvert(false) : ouvrir())}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            ouvrir();
+          }
+        }}
+        className={cn(
+          'flex w-full items-center gap-1 px-4 py-3 text-left tracking-[0.12em] uppercase transition-colors',
+          'focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none',
+          actif ? 'text-primary' : 'text-ink-muted hover:text-ink',
+        )}
+      >
+        {label}
+        {actif && courant ? <span className="sr-only"> (filtre : {courant.libelle})</span> : null}
+        <svg
+          aria-hidden
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={cn(
+            'size-3.5 shrink-0 transition-transform duration-200',
+            ouvert && '-rotate-180',
+          )}
+        >
+          <path d="M4 6.5 8 10.5 12 6.5" />
+        </svg>
+      </button>
+
+      {ouvert && position
+        ? createPortal(
+            <div
+              ref={menu}
+              id={`${id}-menu`}
+              role="menu"
+              aria-labelledby={`${id}-entete`}
+              onKeyDown={auClavier}
+              className="tg-menu fixed z-[70] rounded-bloc border border-line bg-surface p-1.5 shadow-lg"
+              style={{
+                left: position.left,
+                top: position.top,
+                bottom: position.bottom,
+                minWidth: Math.max(position.width, 144),
+                maxWidth: position.maxWidth,
+              }}
+            >
+              {choix.map((c) => {
+                const retenue = c.valeur === valeur;
+                return (
+                  <button
+                    key={c.valeur}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={retenue}
+                    onClick={() => {
+                      onChoisir(c.valeur);
+                      fermer();
+                    }}
+                    className={cn(
+                      'flex w-full items-center gap-2 rounded-controle-sm px-3 py-[7px] text-left text-[13px] leading-snug transition-colors duration-150',
+                      'hover:bg-hover focus:bg-hover focus:outline-none',
+                      retenue ? 'font-semibold text-primary' : 'text-ink',
+                    )}
+                  >
+                    <span className="flex-1">{c.libelle}</span>
+                    {retenue ? (
+                      <svg
+                        aria-hidden
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="size-4 shrink-0"
+                      >
+                        <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                      </svg>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>,
+            document.body,
+          )
+        : null}
+    </Th>
+  );
 }
 
 /* ——————————————————————— Le chargement ——————————————————————— */

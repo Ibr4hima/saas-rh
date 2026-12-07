@@ -9,13 +9,18 @@ import {
   type FicheSuivie,
   type SuiviDeLaDCH,
 } from '@teranga/contracts';
-import { Badge, Card, EmptyState, Select, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
+import { Card, EmptyState, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
 import { RetourALAccueil } from '../../../../components/campagne/fiche';
 import { Repere } from '../../../../components/fiche';
 import { BandeauDePage, TitreDeSection } from '../../../../components/campagne/charte';
 import { CartePleine, CorpsDefilant } from '../../../../components/gabarit';
 import { Icon } from '../../../../components/icons';
-import { RechercheDuTableau, SqueletteTableau } from '../../../../components/tableau';
+import {
+  RechercheDuTableau,
+  SqueletteTableau,
+  ThFiltre,
+  type ChoixDuFiltre,
+} from '../../../../components/tableau';
 import { api, ApiError } from '../../../../lib/api';
 import { CLE_CAMPAGNE, ficheDeLaDCH } from '../../../../lib/campagne';
 
@@ -23,11 +28,12 @@ import { CLE_CAMPAGNE, ficheDeLaDCH } from '../../../../lib/campagne';
    Le suivi des évaluations (ADR-0221, ADR-0256) : chaque agent à évaluer
    cette année, et où en est sa fiche. En tête, les grands nombres ;
    dessous, la liste, qu'on cherche par nom ou matricule. Pour chaque agent,
-   son évaluateur, et deux réponses, Oui ou Non : l'auto-évaluation est-elle
-   faite, l'évaluation transmise à la DCH ? Le filtre montre qui n'a pas
-   fait l'une ou l'autre (ADR-0307). Une fiche transmise s'ouvre en entier.
-   La page demande l'habilitation « Tableau de bord » ; elle s'ouvre depuis
-   le bouton « Suivi des évaluations » de la barre du haut.
+   son matricule, sa direction, son évaluateur, et deux réponses, OUI ou
+   NON : l'auto-évaluation est-elle faite, l'évaluation transmise à la DCH
+   (ADR-0307) ? Le chevron de ces deux colonnes les filtre (ADR-0309). Une
+   fiche transmise s'ouvre en entier. La page demande l'habilitation
+   « Tableau de bord » ; elle s'ouvre depuis le bouton « Suivi des
+   évaluations » de la barre du haut.
    ──────────────────────────────────────────────────────────────── */
 
 /** L'auto-évaluation est faite : transmise au N+1 (ADR-0226). */
@@ -36,13 +42,14 @@ const autoFaite = (f: FicheSuivie) => f.etape !== 'auto_non_faite';
 /** L'évaluation est faite : la fiche est transmise à la DCH. */
 const evaluationFaite = (f: FicheSuivie) => f.etape === 'transmise';
 
-/** Ce que le filtre montre : toutes les fiches, ou celles où il manque l'une ou l'autre. */
-type Filtre = 'toutes' | 'sans_auto' | 'sans_evaluation';
-const FILTRES: Record<Filtre, { libelle: string; garde: (f: FicheSuivie) => boolean }> = {
-  toutes: { libelle: 'Toutes les fiches', garde: () => true },
-  sans_auto: { libelle: 'Auto-évaluation non faite', garde: (f) => !autoFaite(f) },
-  sans_evaluation: { libelle: 'Évaluation non faite', garde: (f) => !evaluationFaite(f) },
-};
+/** Le filtre d'une colonne Oui ou Non : tout, les Oui ou les Non (ADR-0309). */
+type Reponse = 'tout' | 'oui' | 'non';
+const REPONSES: readonly ChoixDuFiltre<Reponse>[] = [
+  { valeur: 'tout', libelle: 'Tout' },
+  { valeur: 'oui', libelle: 'Oui' },
+  { valeur: 'non', libelle: 'Non' },
+];
+const garde = (filtre: Reponse, fait: boolean) => filtre === 'tout' || fait === (filtre === 'oui');
 
 /** Un nom ou un matricule, sans accents ni capitales, pour la recherche. */
 const plat = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -54,7 +61,8 @@ export default function SuiviDeLaDCHPage() {
     retry: false,
   });
   const [recherche, setRecherche] = useState('');
-  const [filtre, setFiltre] = useState<Filtre>('toutes');
+  const [filtreAuto, setFiltreAuto] = useState<Reponse>('tout');
+  const [filtreEvaluation, setFiltreEvaluation] = useState<Reponse>('tout');
   const v = suivi.data;
 
   if (suivi.error) {
@@ -82,7 +90,8 @@ export default function SuiviDeLaDCHPage() {
   const cherche = plat(recherche.trim());
   const visibles = fiches.filter(
     (f) =>
-      FILTRES[filtre].garde(f) &&
+      garde(filtreAuto, autoFaite(f)) &&
+      garde(filtreEvaluation, evaluationFaite(f)) &&
       (!cherche ||
         plat(`${f.prenom} ${f.nom}`).includes(cherche) ||
         plat(f.matricule).includes(cherche)),
@@ -119,32 +128,18 @@ export default function SuiviDeLaDCHPage() {
         }
       />
 
-      {/* Les fiches de l'année : le titre en Anton, la recherche et le filtre
-          à sa droite, le tableau dans la carte (ADR-0233). */}
+      {/* Les fiches de l'année : le titre en Anton, la recherche à sa
+          droite, le tableau dans la carte (ADR-0233). */}
       <section aria-labelledby="fiches-de-l-annee" className="mt-5 flex flex-col gap-4">
         <TitreDeSection
           id="fiches-de-l-annee"
           droite={
-            <>
-              <RechercheDuTableau
-                valeur={recherche}
-                onChange={setRecherche}
-                placeholder="Nom ou matricule…"
-                libelle="Rechercher un agent"
-              />
-              <Select
-                aria-label="Filtrer les fiches"
-                value={filtre}
-                onChange={(e) => setFiltre(e.target.value as Filtre)}
-                className="h-8 w-auto text-[12.5px]"
-              >
-                {(Object.keys(FILTRES) as Filtre[]).map((cle) => (
-                  <option key={cle} value={cle}>
-                    {FILTRES[cle].libelle}
-                  </option>
-                ))}
-              </Select>
-            </>
+            <RechercheDuTableau
+              valeur={recherche}
+              onChange={setRecherche}
+              placeholder="Nom ou matricule…"
+              libelle="Rechercher un agent"
+            />
           }
         >
           Fiches de l’année
@@ -154,31 +149,54 @@ export default function SuiviDeLaDCHPage() {
             <CorpsDefilant>
               <SqueletteTableau />
             </CorpsDefilant>
-          ) : visibles.length === 0 ? (
+          ) : fiches.length === 0 ? (
             <CorpsDefilant className="grid place-items-center py-10">
               <EmptyState
                 icon={<Icon name="rate_review" size={22} />}
-                title={fiches.length === 0 ? 'Aucun agent à évaluer' : 'Aucun résultat'}
+                title="Aucun agent à évaluer"
               />
             </CorpsDefilant>
           ) : (
             <Table>
               <THead>
                 <tr>
+                  <Th>Matricule</Th>
                   <Th>Agent</Th>
                   <Th className="max-md:hidden">Direction</Th>
                   <Th className="max-lg:hidden">Évaluateur</Th>
-                  <Th className="max-sm:hidden">Auto-évaluation</Th>
-                  <Th className="max-sm:hidden">Évaluation</Th>
+                  <ThFiltre
+                    label="Auto-évaluation"
+                    valeur={filtreAuto}
+                    choix={REPONSES}
+                    onChoisir={setFiltreAuto}
+                  />
+                  <ThFiltre
+                    label="Évaluation"
+                    valeur={filtreEvaluation}
+                    choix={REPONSES}
+                    onChoisir={setFiltreEvaluation}
+                  />
                   <Th>
                     <span className="sr-only">Fiche</span>
                   </Th>
                 </tr>
               </THead>
               <TBody>
-                {visibles.map((f) => (
-                  <Ligne key={f.employeeId} fiche={f} />
-                ))}
+                {/* Rien ne correspond : les en-têtes restent, c'est là qu'on
+                    retire le filtre. */}
+                {visibles.length === 0 ? (
+                  <tr>
+                    <td colSpan={7}>
+                      <EmptyState
+                        className="py-10"
+                        icon={<Icon name="rate_review" size={22} />}
+                        title="Aucun résultat"
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  visibles.map((f) => <Ligne key={f.employeeId} fiche={f} />)
+                )}
               </TBody>
             </Table>
           )}
@@ -188,16 +206,17 @@ export default function SuiviDeLaDCHPage() {
   );
 }
 
-/** Oui en vert, ce qui est fait ; Non en orange, ce qui reste à faire. */
-function OuiNon({ fait, libelle }: { fait: boolean; libelle?: string }) {
-  const reponse = fait ? 'Oui' : 'Non';
+/** OUI ou NON, en texte simple, au style des noms de colonnes (ADR-0309). */
+function OuiNon({ fait }: { fait: boolean }) {
   return (
-    <Badge tone={fait ? 'vert' : 'orange'}>{libelle ? `${libelle} : ${reponse}` : reponse}</Badge>
+    <span className="text-[9.5px] font-extrabold tracking-[0.12em] text-ink-muted uppercase">
+      {fait ? 'Oui' : 'Non'}
+    </span>
   );
 }
 
 /**
- * Un agent du suivi : son nom et son matricule, sa direction, son
+ * Un agent du suivi : son matricule et son nom, sa direction, son
  * évaluateur, son auto-évaluation et son évaluation, faites ou non.
  */
 function Ligne({ fiche: f }: { fiche: FicheSuivie }) {
@@ -206,30 +225,28 @@ function Ligne({ fiche: f }: { fiche: FicheSuivie }) {
   const nom = `${f.prenom} ${f.nom}`;
   return (
     <Tr>
+      <Td className="font-mono text-xs whitespace-nowrap text-ink-muted">{f.matricule}</Td>
       <Td>
         {transmise ? (
           <Link
             href={ficheDeLaDCH(f.employeeId)}
-            className="block font-semibold text-ink-strong hover:text-primary"
+            className="font-semibold text-ink-strong hover:text-primary"
           >
             {nom}
           </Link>
         ) : (
-          <span className="block font-semibold text-ink-strong">{nom}</span>
+          <span className="font-semibold text-ink-strong">{nom}</span>
         )}
-        <span className="font-mono text-[11px] tracking-tight text-ink-muted">{f.matricule}</span>
-        {/* Sur un téléphone, les deux colonnes n'ont pas la place : elles passent sous le nom. */}
-        <div className="mt-2 flex flex-wrap gap-1.5 sm:hidden">
-          <OuiNon fait={autoFaite(f)} libelle="Auto-évaluation" />
-          <OuiNon fait={evaluationFaite(f)} libelle="Évaluation" />
-        </div>
       </Td>
-      <Td className="max-md:hidden">{f.direction}</Td>
+      {/* L'abrégé, comme au personnel ; le nom entier en infobulle (ADR-0309). */}
+      <Td className="max-md:hidden" title={f.directionNom ?? undefined}>
+        {f.direction ?? f.directionNom}
+      </Td>
       <Td className="max-lg:hidden">{f.n1 ? `${f.n1.prenom} ${f.n1.nom}` : null}</Td>
-      <Td className="max-sm:hidden">
+      <Td>
         <OuiNon fait={autoFaite(f)} />
       </Td>
-      <Td className="max-sm:hidden">
+      <Td>
         <OuiNon fait={evaluationFaite(f)} />
       </Td>
       <Td className="w-12 text-right">

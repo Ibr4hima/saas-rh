@@ -494,8 +494,10 @@ export interface FicheSuivie {
   nom: string;
   matricule: string;
   poste: string | null;
-  /** La direction, en toutes lettres (« Direction du Capital Humain ») (ADR-0307). */
+  /** L'abrégé de la direction (« DCH »), celui du tableau (ADR-0309). */
   direction: string | null;
+  /** La direction en toutes lettres (« Direction du Capital Humain »), pour l'infobulle. */
+  directionNom: string | null;
   /** Son N+1, l'évaluateur de la campagne. */
   n1: PersonneDeLaCampagne | null;
   etape: EtapeDeLaFiche;

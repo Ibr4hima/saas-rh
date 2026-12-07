@@ -312,5 +312,6 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0304](0304-apercu-plus-large.md)                     | L'aperçu de l'auto-évaluation, dans une fenêtre un peu plus large                       | acceptée                                    |
 | [0305](0305-lieu-de-l-entretien-au-choix.md)          | Le lieu de l'entretien : présentiel ou réunion Teams, au choix, sans rien à saisir      | acceptée                                    |
 | [0306](0306-ajouter-au-calendrier.md)                 | Courriels de l'entretien : « Ajouter au calendrier » vers Outlook, sans pièce jointe    | acceptée                                    |
-| [0307](0307-suivi-oui-ou-non.md)                      | Le suivi des évaluations : Oui ou Non pour l'auto-évaluation et l'évaluation            | acceptée                                    |
+| [0307](0307-suivi-oui-ou-non.md)                      | Le suivi des évaluations : Oui ou Non pour l'auto-évaluation et l'évaluation            | acceptée, révisée par 0309                  |
 | [0308](0308-recapitulatif-sans-campagne.md)           | Pas de récapitulatif de la DCH pour une organisation sans fiche d'évaluation            | acceptée                                    |
+| [0309](0309-suivi-filtre-dans-l-en-tete.md)           | Le suivi : le matricule en colonne, OUI ou NON en texte, le filtre dans l'en-tête       | acceptée                                    |

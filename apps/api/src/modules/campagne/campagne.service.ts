@@ -2262,6 +2262,7 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
     matricule: string;
     poste: string | null;
     direction: string | null;
+    direction_nom: string | null;
     auto_transmise: boolean;
     evaluation_commencee: boolean;
     evaluation_transmise: boolean;
@@ -2276,7 +2277,8 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
   }>(sql`
     SELECT e.id, p.given_name AS prenom, p.family_name AS nom, e.employee_number AS matricule,
            a.position_title AS poste,
-           ${directionDeLUnite(sql`a.org_unit_id`, 'name')} AS direction,
+           ${directionDeLUnite(sql`a.org_unit_id`, 'short_name')} AS direction,
+           ${directionDeLUnite(sql`a.org_unit_id`, 'name')} AS direction_nom,
            f.auto_transmise_le IS NOT NULL AS auto_transmise,
            f.evaluation IS NOT NULL AS evaluation_commencee,
            f.evaluation_transmise_le IS NOT NULL AS evaluation_transmise,
@@ -2306,6 +2308,7 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
       matricule: r.matricule,
       poste: r.poste,
       direction: r.direction,
+      directionNom: r.direction_nom,
       n1: r.n1_nom ? { prenom: r.n1_prenom!, nom: r.n1_nom, poste: r.n1_poste } : null,
       etape: etapeDe(r),
       transmiseLe: r.transmise_le,
