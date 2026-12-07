@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ceQuiManqueALAutoEvaluation,
   dateEnLettres,
+  nomDeLAutoEvaluation,
   reponsesObligatoiresDeLAuto,
   type AccueilDeLaCampagne,
   type AutoEvaluation,
@@ -29,7 +30,7 @@ import {
   superieurHierarchique,
 } from '../../../../components/campagne/fiche';
 import { Repere } from '../../../../components/fiche';
-import { ApercuEnPdf } from '../../../../components/campagne/apercu';
+import { ApercuEnPdf, TelechargerApresApercu } from '../../../../components/campagne/apercu';
 import { BandeauDePage } from '../../../../components/campagne/charte';
 import { Confirmation, messageDe } from '../../../../components/grille-evaluation';
 import { Icon } from '../../../../components/icons';
@@ -49,8 +50,10 @@ import { ACCUEIL_DE_LA_CAMPAGNE, CLE_CAMPAGNE } from '../../../../lib/campagne';
    montre la fiche de l'agent en PDF, comme un document généré ;
    « Modifier » rouvre la saisie. Transmise, l'auto-évaluation se lit ;
    « Modifier » la reprend en brouillon, pendant la période d'auto-évaluation
-   et tant que le N+1 n'a rien saisi (ADR-0296). Sans auto-évaluation à faire
-   (au sommet de l'organigramme, en stage), la page renvoie à l'accueil.
+   et tant que le N+1 n'a rien saisi (ADR-0296). « Télécharger », en haut, à
+   gauche de la date, l'ouvre en PDF dans une fenêtre, d'où elle s'enregistre
+   (ADR-0303). Sans auto-évaluation à faire (au sommet de l'organigramme, en
+   stage), la page renvoie à l'accueil.
    ──────────────────────────────────────────────────────────────── */
 
 const CHEMIN = '/campagne/auto-evaluation';
@@ -170,6 +173,13 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {transmise ? (
+        <TelechargerApresApercu
+          chemin={`${CHEMIN}/pdf`}
+          nom={nomDeLAutoEvaluation(vue.annee, vue.matricule)}
+          titre={`Mon auto-évaluation ${vue.annee}`}
+        />
+      ) : null}
       <RetourALAccueil libelle="Accueil" />
       <BandeauDePage
         titre="Mon auto-évaluation"

@@ -925,6 +925,11 @@ export function nomDeLaFiche(annee: number, matricule: string | null, complete =
   return `fiche-entretien-${annee}${net ? `-${net}` : ''}${complete ? '-complete' : ''}.pdf`;
 }
 
+/** Le nom du PDF de l'auto-évaluation : « auto-evaluation-2026-EMP-002.pdf » (ADR-0303). */
+export function nomDeLAutoEvaluation(annee: number, matricule: string | null): string {
+  return nomDeLaFiche(annee, matricule).replace(/^fiche-entretien-/, 'auto-evaluation-');
+}
+
 // ──────────────────────────────────────────────── le relevé des notes (ADR-0275)
 
 /** La moyenne des notes du N+1, sur les objectifs de la fiche. */

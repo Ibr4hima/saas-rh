@@ -361,6 +361,8 @@ export function dureeDeLEntretien(minutes: number): string {
 /** Son auto-évaluation, telle que son formulaire la lit (ADR-0215). */
 export interface MonAutoEvaluation {
   annee: number;
+  /** Son matricule : le nom du PDF qu'enregistre « Télécharger » (ADR-0303). */
+  matricule: string;
   periode: PeriodeDeLaCampagne | null;
   phase: PhaseDeLaCampagne;
   /** Les objectifs fixés pour l'année, dans l'ordre de la fiche. */

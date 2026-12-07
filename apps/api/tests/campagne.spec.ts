@@ -463,6 +463,10 @@ describe('l’auto-évaluation (ADR-0215)', () => {
     expect(filename).toBe(`fiche-entretien-${ANNEE}-CAMP-IBOU.pdf`);
     // Rien ne s'enregistre : le brouillon reste celui d'avant.
     expect((await campagne.monAuto(session('ibou'))).auto.avenir).toBe('');
+    // « Télécharger » attend la transmission (ADR-0303).
+    await expect(campagne.pdfDeMonAuto(session('ibou'))).rejects.toMatchObject({
+      problem: { status: 409, code: 'campagne.auto_non_transmise' },
+    });
   });
 
   it('écrite avant les choix oui ou non, une réponse se relit en oui ou en non (ADR-0238)', () => {
@@ -509,6 +513,11 @@ describe('l’auto-évaluation (ADR-0215)', () => {
     await expect(campagne.apercuDeMonAuto(session('ibou'), complete)).rejects.toMatchObject({
       problem: { status: 409, code: 'campagne.auto_transmise' },
     });
+    // Elle se télécharge, telle qu'elle est partie (ADR-0303).
+    const { filename, pdf } = await campagne.pdfDeMonAuto(session('ibou'));
+    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    expect(filename).toBe(`auto-evaluation-${ANNEE}-CAMP-IBOU.pdf`);
+    expect(v.matricule).toBe('CAMP-IBOU');
   });
 
   /** Un brouillon du N+1 : une compétence notée suffit à commencer l'évaluation. */
@@ -1786,6 +1795,22 @@ describe('le téléchargement de son évaluation (ADR-0268)', () => {
       expect(complete).toContain(reserve);
       expect(agent).not.toContain(reserve);
     }
+  });
+
+  it('donne à l’agent son auto-évaluation transmise en PDF, sa partie seulement (ADR-0303)', async () => {
+    const auto = await textesDuPdf(() => campagne.pdfDeMonAuto(session('ibou')));
+    expect(auto).toContain('L’accueil des agents');
+    expect(auto).toContain('La rédaction');
+    for (const reserve of [
+      'PARTIE STRICTEMENT RÉSERVÉE À LA HIÉRARCHIE',
+      'Commentaires du N+2',
+      'VALIDATION ET SUIVI',
+    ]) {
+      expect(auto).not.toContain(reserve);
+    }
+    await expect(campagne.pdfDeMonAuto(session('dg'))).rejects.toMatchObject({
+      problem: { status: 404, code: 'campagne.sans_auto_evaluation' },
+    });
   });
 
   it('attend la validation par l’agent, et n’existe pas sans évaluation (ADR-0269)', async () => {

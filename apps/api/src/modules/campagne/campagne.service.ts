@@ -18,6 +18,7 @@ import {
   dateEnLettres,
   evaluationDuN1Schema,
   evaluationDuN1Vide,
+  nomDeLAutoEvaluation,
   nomDeLaFiche,
   objectifAVenirSchema,
   objectifEvalueSchema,
@@ -650,36 +651,33 @@ export class CampagneService {
       { tenantId: user.tenantId, userId: user.userId },
       async (tx) => {
         const { annee, id } = await autoEcrivable(tx, user);
-        const agent = await ficheDe(tx, id, annee);
-        const annuelle = await ficheDeLAnnee(tx, id, annee);
-        const { objectifs } = annuelle;
-        const { posteDepuis, aujourdhui } = await prisePoste(tx, id);
-        const encadre = await encadreUneEquipeDe(tx, id, annee, annuelle);
-        const donnees: DonneesDeLaFiche = {
-          annee,
-          personnel: personnelDeLaFiche(agent.personnel),
-          encadreUneEquipe: encadre,
-          agent: agentDuPdf(agent, posteDepuis, aujourdhui),
-          n1: agent.evaluateur
-            ? {
-                prenom: agent.evaluateur.prenom,
-                nom: agent.evaluateur.nom,
-                fonction: agent.evaluateur.poste,
-              }
-            : null,
-          dateDeLEntretien: null,
-          objectifs,
-          auto: autoSurLaFiche(auto, objectifs, encadre),
-          evaluation: evaluationDuN1Vide(),
-          reservee: null,
-          validations: { n1: null, agent: null },
-          commentairesDeLAgent: null,
-          n2: null,
-        };
-        return donnees;
+        return partieDeLAgent(tx, id, annee, auto);
       },
     );
     return { filename: nomDeLaFiche(d.annee, d.agent.matricule), pdf: await ficheDeLAgentPdf(d) };
+  }
+
+  /**
+   * Son auto-évaluation transmise, en PDF : la partie de l'agent de sa
+   * fiche, comme « Valider » la montrait avant la transmission (ADR-0241).
+   * L'agent la consulte en aperçu, puis l'enregistre au besoin (ADR-0303).
+   */
+  async pdfDeMonAuto(user: SessionUser): Promise<{ filename: string; pdf: Buffer }> {
+    const d = await this.db.withTenant(
+      { tenantId: user.tenantId, userId: user.userId },
+      async (tx) => {
+        const annee = await anneeDeLaCampagne(tx);
+        const { id, auto } = await monDossierEvalue(tx, user, annee);
+        if (auto.etat !== 'transmise') {
+          problem(409, 'campagne.auto_non_transmise', 'Votre auto-évaluation n’est pas transmise');
+        }
+        return partieDeLAgent(tx, id, annee, null);
+      },
+    );
+    return {
+      filename: nomDeLAutoEvaluation(d.annee, d.agent.matricule),
+      pdf: await ficheDeLAgentPdf(d),
+    };
   }
 
   /**
@@ -1112,6 +1110,7 @@ async function monAutoDans(tx: Tx, user: SessionUser): Promise<MonAutoEvaluation
   const annuelle = await ficheDeLAnnee(tx, id, annee);
   return {
     annee,
+    matricule: fiche.matricule,
     periode,
     phase,
     objectifs: annuelle.objectifs,
@@ -1244,6 +1243,45 @@ async function autoEcrivable(tx: Tx, user: SessionUser): Promise<{ annee: number
   }
   if (auto.etat === 'transmise') autoDejaTransmise();
   return { annee, id };
+}
+
+/**
+ * La partie de l'agent de sa fiche de l'année, pour le PDF : l'auto-évaluation
+ * `auto` telle que le formulaire la porte, ou, sans elle, celle qui est
+ * enregistrée (ADR-0241, ADR-0303).
+ */
+async function partieDeLAgent(
+  tx: Tx,
+  id: string,
+  annee: number,
+  auto: AutoEvaluation | null,
+): Promise<DonneesDeLaFiche> {
+  const agent = await ficheDe(tx, id, annee);
+  const annuelle = await ficheDeLAnnee(tx, id, annee);
+  const { objectifs } = annuelle;
+  const { posteDepuis, aujourdhui } = await prisePoste(tx, id);
+  const encadre = await encadreUneEquipeDe(tx, id, annee, annuelle);
+  return {
+    annee,
+    personnel: personnelDeLaFiche(agent.personnel),
+    encadreUneEquipe: encadre,
+    agent: agentDuPdf(agent, posteDepuis, aujourdhui),
+    n1: agent.evaluateur
+      ? {
+          prenom: agent.evaluateur.prenom,
+          nom: agent.evaluateur.nom,
+          fonction: agent.evaluateur.poste,
+        }
+      : null,
+    dateDeLEntretien: null,
+    objectifs,
+    auto: autoSurLaFiche(auto ?? annuelle.auto ?? autoEvaluationVide(), objectifs, encadre),
+    evaluation: evaluationDuN1Vide(),
+    reservee: null,
+    validations: { n1: null, agent: null },
+    commentairesDeLAgent: null,
+    n2: null,
+  };
 }
 
 /**

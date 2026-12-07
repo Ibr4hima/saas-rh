@@ -246,7 +246,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0238](0238-reponses-oui-non-et-puces.md)             | Les réponses par oui ou non et en puces de l'auto-évaluation, souhaits obligatoires     | acceptée, complétée par 0251, 0259, 0261    |
 | [0239](0239-trois-a-cinq-objectifs-a-venir.md)        | De trois à cinq objectifs pour l'année à venir, fixés par le N+1                        | compl. 0262, rempl. 0272, reprise 0274      |
 | [0240](0240-titres-de-section-plus-petits.md)         | Les titres de section de la campagne, un peu plus petits                                | acceptée                                    |
-| [0241](0241-valider-l-auto-evaluation.md)             | Valider son auto-évaluation, la fiche en PDF, et la barre au bas de la page             | rév. : 0242, 0254, 0289, 0297 ; compl. 0260 |
+| [0241](0241-valider-l-auto-evaluation.md)             | Valider son auto-évaluation, la fiche en PDF, et la barre au bas de la page             | rév. 0242/0254/0289/0297, compl. 0260/0303  |
 | [0242](0242-bandeau-de-l-auto-evaluation.md)          | Le bandeau de l'auto-évaluation, sans icône, Modifier à droite                          | acceptée                                    |
 | [0243](0243-date-de-la-campagne-dans-un-cadre.md)     | La date de la barre de la campagne, dans un cadre                                       | acceptée                                    |
 | [0244](0244-fiche-sans-objectif-sans-echelle.md)      | La fiche sans objectif, la mention seule, sans l'échelle                                | acceptée, complétée par 0275                |
@@ -290,7 +290,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0282](0282-polices-et-theme-sans-saut.md)            | Les polices et le thème justes dès le premier affichage, déconnexion comprise           | acceptée                                    |
 | [0283](0283-case-de-l-entretien-et-section-8-4.md)    | La case de l'entretien ne parle plus des objectifs, et la section 8.4 disparaît         | acceptée                                    |
 | [0284](0284-transmission-pour-signature.md)           | Transmettre pour signature, à l'agent comme au N+2                                      | acceptée                                    |
-| [0285](0285-valider-mon-evaluation-en-haut.md)        | Valider mon évaluation monte en haut, à gauche de la date, sans la mention de la fiche  | acceptée, révisée par 0294                  |
+| [0285](0285-valider-mon-evaluation-en-haut.md)        | Valider mon évaluation monte en haut, à gauche de la date, sans la mention de la fiche  | acceptée, rév. 0294, compl. 0303            |
 | [0286](0286-fiches-pour-avis-et-commentaire.md)       | Fiche transmise pour avis et commentaire : section du N+2, sans l'état sur les cartes   | acceptée, révisée par 0287                  |
 | [0287](0287-fiche-transmise-pour-commentaire.md)      | Fiche transmise pour commentaire : la section du N+2, sans pour avis                    | acceptée                                    |
 | [0288](0288-connexion-et-infrastructure-durcies.md)   | La connexion et l'infrastructure durcies après l'audit                                  | acceptée                                    |
@@ -308,3 +308,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0300](0300-recapitulatif-quotidien-de-la-dch.md)     | Chaque jour ouvré à 16 h, la DCH reçoit le nombre de fiches transmises                  | acceptée                                    |
 | [0301](0301-entretien-fixe-par-le-n1.md)              | Le N+1 fixe l'entretien d'évaluation, et l'invitation part aux deux calendriers         | acceptée, complétée par 0302                |
 | [0302](0302-entretien-dans-le-calendrier-du-n1.md)    | L'entretien dans le calendrier Microsoft 365 du N+1, et sur Teams                       | acceptée                                    |
+| [0303](0303-telecharger-l-auto-evaluation.md)         | « Télécharger » sur l'auto-évaluation transmise : l'aperçu du PDF, puis le fichier      | acceptée                                    |

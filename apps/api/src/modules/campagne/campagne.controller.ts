@@ -393,6 +393,19 @@ export class CampagneController {
     res.end(pdf);
   }
 
+  /**
+   * Son auto-évaluation transmise, en PDF : l'agent la consulte en aperçu,
+   * puis l'enregistre au besoin (ADR-0303).
+   */
+  @Get('auto-evaluation/pdf')
+  async pdfDeMonAuto(@Req() req: AuthenticatedRequest, @Res() res: Response) {
+    const { filename, pdf } = await this.campagne.pdfDeMonAuto(req.sessionUser);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', contentDisposition('inline', filename));
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(pdf);
+  }
+
   /** Son auto-évaluation, complète, transmise au N+1. */
   @Post('auto-evaluation/transmission')
   @HttpCode(200)
