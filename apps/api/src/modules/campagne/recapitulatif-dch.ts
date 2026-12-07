@@ -76,6 +76,10 @@ export async function recapitulerPourLaDCH(
     sql`SELECT 1 FROM recapitulatifs_dch WHERE jour = ${date} LIMIT 1`,
   );
   if (fait.length > 0) return null;
+  // Sans fiche d'évaluation, l'organisation n'a pas de campagne : rien à
+  // récapituler, rien à inscrire (ADR-0308).
+  const { rows: fiches } = await tx.execute(sql`SELECT 1 FROM fiches_entretien LIMIT 1`);
+  if (fiches.length === 0) return null;
   // Depuis le précédent ; le premier part du jour ouvré d'avant.
   const veille = sql`(${date} - ${semaine === 1 ? 3 : 1}::int)`;
   const id = uuidv7();

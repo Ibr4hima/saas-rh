@@ -153,6 +153,15 @@ afterAll(async () => {
 });
 
 describe('le récapitulatif de la DCH (ADR-0300)', () => {
+  it('sans fiche d’évaluation, pas de campagne : rien ne s’inscrit (ADR-0308)', async () => {
+    expect(await recapituler('2026-12-07T16:00:00Z')).toEqual({ fiches: null, envoyes: [] });
+    const { rows } = await raw(
+      `SELECT count(*)::int AS n FROM recapitulatifs_dch WHERE tenant_id = $1`,
+      [tenantId],
+    );
+    expect(rows[0].n).toBe(0);
+  });
+
   it('rien le week-end, ni avant 16 h', async () => {
     await transmise('moussa', '2026-12-08T17:00:00Z');
     await transmise('ousmane', '2026-12-09T10:00:00Z');
