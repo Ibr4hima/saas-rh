@@ -308,4 +308,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0300](0300-recapitulatif-quotidien-de-la-dch.md)     | Chaque jour ouvré à 16 h, la DCH reçoit le nombre de fiches transmises                  | acceptée                                    |
 | [0301](0301-entretien-fixe-par-le-n1.md)              | Le N+1 fixe l'entretien d'évaluation, et l'invitation part aux deux calendriers         | acceptée, complétée par 0302                |
 | [0302](0302-entretien-dans-le-calendrier-du-n1.md)    | L'entretien dans le calendrier Microsoft 365 du N+1, et sur Teams                       | acceptée                                    |
-| [0303](0303-telecharger-l-auto-evaluation.md)         | « Télécharger » sur l'auto-évaluation transmise : l'aperçu du PDF, puis le fichier      | acceptée                                    |
+| [0303](0303-telecharger-l-auto-evaluation.md)         | « Télécharger » sur l'auto-évaluation transmise : l'aperçu du PDF, puis le fichier      | acceptée, complétée par 0304                |
+| [0304](0304-apercu-plus-large.md)                     | L'aperçu de l'auto-évaluation, dans une fenêtre un peu plus large                       | acceptée                                    |

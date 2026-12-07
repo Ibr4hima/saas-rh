@@ -45,7 +45,8 @@ export function ApercuEnPdf({
 
 /**
  * « Télécharger », en haut, à gauche de la date (ADR-0303) : la fiche
- * s'ouvre d'abord en aperçu, dans une fenêtre, à sa largeur ; le
+ * s'ouvre d'abord en aperçu, dans une fenêtre un peu plus large que celle
+ * d'un formulaire, pour que la fiche se lise sans effort (ADR-0304) ; le
  * « Télécharger » du pied de la fenêtre l'enregistre sur le poste. Le PDF se
  * relit à chaque ouverture : il suit la fiche telle qu'elle est.
  */
@@ -105,6 +106,7 @@ function FenetreDApercu({
       open
       onClose={onClose}
       title={titre}
+      maxWidth="max-w-4xl"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
