@@ -261,6 +261,7 @@ describe('fixer l’entretien (ADR-0301)', () => {
       duree: 60,
       mode: 'presentiel',
       lieu: 'Bureau 204, 2e étage',
+      lienTeams: null,
     });
     expect(v.teamsDisponible).toBe(false);
     const envoyes = await envoyer();

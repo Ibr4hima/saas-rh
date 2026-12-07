@@ -99,6 +99,15 @@ export function CarteDeLEntretien({ vue: v }: { vue: EvaluationDeLAgent }) {
             <p className="mt-1 text-[13px] leading-snug break-words text-ink-muted">
               {lieuDeLEntretien(e)}
             </p>
+            {e.lienTeams ? <LienTeams lien={e.lienTeams} /> : null}
+            {v.entretienHorsOutlook ? (
+              <p className="mt-2 flex items-start gap-1.5 text-[12.5px] leading-snug text-ink-muted">
+                <Icon name="info_i" size={16} className="mt-px shrink-0" />
+                {e.mode === 'teams' && !e.lienTeams
+                  ? 'Le calendrier Outlook n’a pas pu être mis à jour : l’invitation est partie par courriel, sans lien Teams.'
+                  : 'Le calendrier Outlook n’a pas pu être mis à jour : l’invitation est partie par courriel.'}
+              </p>
+            ) : null}
           </>
         ) : (
           <p className="mt-1.5 text-[13px] leading-tight font-semibold text-ink-muted">À fixer</p>
@@ -340,7 +349,27 @@ export function EntretienDeLAgent({ entretien: e }: { entretien: EntretienPlanif
         <p className="mt-0.5 text-[12.5px] leading-snug break-words text-ink-muted">
           {lieuDeLEntretien(e)}
         </p>
+        {e.lienTeams ? <LienTeams lien={e.lienTeams} /> : null}
       </div>
     </div>
+  );
+}
+
+/** Le lien de la réunion Teams, dans un nouvel onglet (ADR-0302). */
+function LienTeams({ lien }: { lien: string }) {
+  return (
+    <a
+      href={lien}
+      target="_blank"
+      rel="noreferrer"
+      className="group mt-2 -ml-0.5 inline-flex items-center gap-1 rounded-controle px-0.5 text-[13px] font-semibold text-primary transition-colors duration-150 hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+    >
+      Rejoindre la réunion Teams
+      <Icon
+        name="arrow_forward"
+        size={16}
+        className="transition-transform duration-200 group-hover:translate-x-0.5"
+      />
+    </a>
   );
 }

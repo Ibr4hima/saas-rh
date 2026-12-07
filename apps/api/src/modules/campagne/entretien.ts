@@ -28,11 +28,13 @@ type Ligne = {
   lieu: string | null;
   par_employee_id: string;
   annule: boolean;
+  lien_teams: string | null;
+  calendrier: 'a_faire' | 'fait' | 'echec' | null;
 };
 
 const COLONNES = sql`e.id, to_char(e.debut AT TIME ZONE ${FUSEAU_HORAIRE}, 'YYYY-MM-DD') AS date,
   to_char(e.debut AT TIME ZONE ${FUSEAU_HORAIRE}, 'HH24:MI') AS heure, e.duree, e.mode, e.lieu,
-  e.par_employee_id, e.annule_le IS NOT NULL AS annule`;
+  e.par_employee_id, e.annule_le IS NOT NULL AS annule, e.lien_teams, e.calendrier`;
 
 const planifie = (l: Ligne): EntretienPlanifie => ({
   date: l.date,
@@ -40,6 +42,7 @@ const planifie = (l: Ligne): EntretienPlanifie => ({
   duree: l.duree as DureeDeLEntretien,
   mode: l.mode,
   lieu: l.lieu,
+  lienTeams: l.lien_teams,
 });
 
 /** L'entretien de la fiche `ficheId`, annulé ou non ; verrouillé avec `pourEcrire`. */
@@ -60,11 +63,27 @@ export async function entretienDeLAgent(
   employeeId: string,
   annee: number,
 ): Promise<EntretienPlanifie | null> {
+  return (await ligneDeLAgent(tx, employeeId, annee)).entretien;
+}
+
+/**
+ * L'entretien de l'agent, et si le calendrier Microsoft 365 du N+1 a manqué
+ * son dernier changement (ADR-0302) : annulé ou non.
+ */
+export async function ligneDeLAgent(
+  tx: Tx,
+  employeeId: string,
+  annee: number,
+): Promise<{ entretien: EntretienPlanifie | null; horsOutlook: boolean }> {
   const { rows } = await tx.execute<Ligne>(sql`
     SELECT ${COLONNES}
       FROM entretiens e JOIN fiches_entretien f ON f.id = e.fiche_id
-     WHERE f.employee_id = ${employeeId} AND f.annee = ${annee} AND e.annule_le IS NULL`);
-  return rows[0] ? planifie(rows[0]) : null;
+     WHERE f.employee_id = ${employeeId} AND f.annee = ${annee}`);
+  const l = rows[0];
+  return {
+    entretien: l && !l.annule ? planifie(l) : null,
+    horsOutlook: l?.calendrier === 'echec',
+  };
 }
 
 /** Ce qu'un changement a fait de l'entretien : fixé (ou fixé à nouveau), déplacé, annulé. */
@@ -101,6 +120,11 @@ export async function annoncerLEntretien(
   tenantId: string,
   entretienId: string,
   changement: ChangementDEntretien,
+  /**
+   * L'annonce part telle quelle, sans tenir compte des courriels déjà
+   * partis : le calendrier Microsoft 365 a manqué ce changement (ADR-0302).
+   */
+  o: { forcer?: boolean } = {},
 ): Promise<void> {
   if (!expediteur?.actif) return;
   const { rows } = await tx.execute<Annonce>(sql`
@@ -150,7 +174,9 @@ export async function annoncerLEntretien(
        ORDER BY created_at DESC, id DESC LIMIT 1`);
     const enCours = dernier[0] !== undefined && dernier[0].kind !== 'entretien_annule';
     let nom: EntretienAnnonce['nom'];
-    if (changement === 'annule') {
+    if (o.forcer) {
+      nom = `entretien_${changement}`;
+    } else if (changement === 'annule') {
       // Rien à retirer d'un calendrier qui ne l'a jamais reçu.
       if (!enCours) continue;
       nom = 'entretien_annule';

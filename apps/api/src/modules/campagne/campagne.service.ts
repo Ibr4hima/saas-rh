@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import {
   ancienneteEnLettres,
@@ -74,7 +74,7 @@ import {
   type TransmissionDeLEvaluation,
 } from '@teranga/contracts';
 import { v7 as uuidv7 } from 'uuid';
-import { problem } from '../../common/problem';
+import { pourLeJournal, problem } from '../../common/problem';
 import { loadEnv } from '../../config/env';
 import { FUSEAU_HORAIRE, TenantDb, type Tx } from '../../db/tenant-db';
 import {
@@ -90,8 +90,10 @@ import {
   annoncerLEntretien,
   entretienDe,
   entretienDeLAgent,
+  ligneDeLAgent,
   type ChangementDEntretien,
 } from './entretien';
+import { CalendriersDesEntretiens } from '../calendriers/entretiens';
 import { ExpediteurCourriels } from '../courriels/expediteur';
 import { unitesDe } from '../evaluations/unites';
 import { directionDeLUnite } from '../people/chaine';
@@ -156,7 +158,15 @@ export class CampagneService {
   constructor(
     @Inject(TenantDb) private readonly db: TenantDb,
     @Inject(ExpediteurCourriels) private readonly expediteur?: ExpediteurCourriels,
+    @Inject(CalendriersDesEntretiens) private readonly calendriers?: CalendriersDesEntretiens,
   ) {}
+
+  private readonly logger = new Logger('Campagne');
+
+  /** Les calendriers Microsoft 365 branchés : l'entretien peut se tenir sur Teams (ADR-0302). */
+  private get teamsDisponible(): boolean {
+    return this.calendriers?.actif ?? false;
+  }
 
   /** Ce que l'accueil montre à la personne connectée. */
   async accueil(user: SessionUser): Promise<AccueilDeLaCampagne> {
@@ -209,7 +219,7 @@ export class CampagneService {
    */
   async agentDeLEquipe(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
-      agentDans(tx, user, employeeId),
+      agentDans(tx, user, employeeId, this.teamsDisponible),
     );
   }
 
@@ -267,7 +277,7 @@ export class CampagneService {
   ): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await ecrireEvaluation(tx, user, employeeId, ecriture, false);
-      return agentDans(tx, user, employeeId);
+      return agentDans(tx, user, employeeId, this.teamsDisponible);
     });
   }
 
@@ -288,7 +298,7 @@ export class CampagneService {
       if (envoyerAuN2) {
         await annoncerLEtape(tx, this.expediteur, user.tenantId, 'fiche_au_n2', ficheId);
       }
-      return agentDans(tx, user, employeeId);
+      return agentDans(tx, user, employeeId, this.teamsDisponible);
     });
   }
 
@@ -328,7 +338,7 @@ export class CampagneService {
   async transmettreALaDCH(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await transmettreALaDCHDans(tx, user, employeeId);
-      return agentDans(tx, user, employeeId);
+      return agentDans(tx, user, employeeId, this.teamsDisponible);
     });
   }
 
@@ -336,7 +346,7 @@ export class CampagneService {
   async reprendreAuN2(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await reprendreAuN2Dans(tx, user, employeeId);
-      return agentDans(tx, user, employeeId);
+      return agentDans(tx, user, employeeId, this.teamsDisponible);
     });
   }
 
@@ -350,22 +360,58 @@ export class CampagneService {
     employeeId: string,
     p: PlanificationDeLEntretien,
   ): Promise<EvaluationDeLAgent> {
-    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      const fait = await planifierDans(tx, user, employeeId, p, false);
-      if (fait) {
-        await annoncerLEntretien(tx, this.expediteur, user.tenantId, fait.id, fait.changement);
-      }
-      return agentDans(tx, user, employeeId);
+    const session = { tenantId: user.tenantId, userId: user.userId };
+    const fait = await this.db.withTenant(session, async (tx) => {
+      const f = await planifierDans(tx, user, employeeId, p, this.teamsDisponible);
+      if (f) await this.annoncerLEntretien(tx, user.tenantId, f.id, f.changement);
+      return f;
     });
+    if (fait) await this.mettreDansOutlook(user.tenantId, fait.id);
+    return this.db.withTenant(session, (tx) =>
+      agentDans(tx, user, employeeId, this.teamsDisponible),
+    );
   }
 
   /** Le N+1 annule l'entretien fixé (ADR-0301) : l'annulation part à qui avait l'invitation. */
   async annulerLEntretien(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
-    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      const id = await annulerDans(tx, user, employeeId);
-      await annoncerLEntretien(tx, this.expediteur, user.tenantId, id, 'annule');
-      return agentDans(tx, user, employeeId);
+    const session = { tenantId: user.tenantId, userId: user.userId };
+    const id = await this.db.withTenant(session, async (tx) => {
+      const annule = await annulerDans(tx, user, employeeId);
+      await this.annoncerLEntretien(tx, user.tenantId, annule, 'annule');
+      return annule;
     });
+    await this.mettreDansOutlook(user.tenantId, id);
+    return this.db.withTenant(session, (tx) =>
+      agentDans(tx, user, employeeId, this.teamsDisponible),
+    );
+  }
+
+  /**
+   * Le changement de l'entretien, dans la transaction du geste : noté pour
+   * le calendrier du N+1 quand les calendriers sont branchés (ADR-0302),
+   * sinon annoncé par courriel avec l'invitation (ADR-0301).
+   */
+  private async annoncerLEntretien(
+    tx: Tx,
+    tenantId: string,
+    entretienId: string,
+    changement: ChangementDEntretien,
+  ): Promise<void> {
+    if (this.calendriers?.actif) {
+      await this.calendriers.noter(tx, tenantId, entretienId, changement);
+    } else {
+      await annoncerLEntretien(tx, this.expediteur, tenantId, entretienId, changement);
+    }
+  }
+
+  /** Le geste validé, le calendrier du N+1 se met à jour ; manqué, la veille le rattrape. */
+  private async mettreDansOutlook(tenantId: string, entretienId: string): Promise<void> {
+    if (!this.calendriers?.actif) return;
+    try {
+      await this.calendriers.synchroniser(tenantId, entretienId);
+    } catch (e) {
+      this.logger.error(`Entretien ${entretienId} : calendrier`, pourLeJournal(e));
+    }
   }
 
   /** Le suivi de la DCH : chaque agent à évaluer cette année, et où en est sa fiche. */
@@ -726,6 +772,7 @@ async function agentDans(
   tx: Tx,
   user: SessionUser,
   employeeId: string,
+  teamsDisponible = false,
 ): Promise<EvaluationDeLAgent> {
   const annee = await anneeDeLaCampagne(tx);
   const moi = await employeDuCompte(tx, user.userId);
@@ -767,8 +814,11 @@ async function agentDans(
       evaluationOuverte(phase) &&
       etatDeLEvaluation !== 'transmise' &&
       etatDeLEvaluation !== 'validee',
-    entretien: await entretienDeLAgent(tx, employeeId, annee),
-    teamsDisponible: false,
+    ...(await (async () => {
+      const { entretien, horsOutlook } = await ligneDeLAgent(tx, employeeId, annee);
+      return { entretien, entretienHorsOutlook: teamsDisponible && horsOutlook };
+    })()),
+    teamsDisponible,
   };
 }
 
@@ -2591,8 +2641,13 @@ async function remettreAZeroDans(tx: Tx, user: SessionUser, employeeId: string):
      WHERE f.employee_id = ${employeeId} AND f.annee = ${annee}
        AND ${sql.raw(ficheCommencee('f'))}`);
   // L'entretien fixé s'annule avec la fiche ; son invitation qui attend ne part plus.
+  // La réunion du calendrier Outlook, s'il y en a une, s'annule à la veille (ADR-0302).
   await tx.execute(sql`
-    UPDATE entretiens e SET annule_le = now(), version = e.version + 1, updated_at = now()
+    UPDATE entretiens e
+       SET annule_le = now(), version = e.version + 1, updated_at = now(),
+           calendrier = CASE WHEN e.evenement_id IS NOT NULL THEN 'a_faire' ELSE e.calendrier END,
+           calendrier_changement = CASE WHEN e.evenement_id IS NOT NULL THEN 'annule'
+                                        ELSE e.calendrier_changement END
       FROM fiches_entretien f
      WHERE e.fiche_id = f.id AND f.employee_id = ${employeeId} AND f.annee = ${annee}
        AND e.annule_le IS NULL`);

@@ -285,6 +285,11 @@ export interface EvaluationDeLAgent {
   entretien: EntretienPlanifie | null;
   /** L'entretien peut se tenir sur Microsoft Teams : les calendriers sont branchés (ADR-0302). */
   teamsDisponible: boolean;
+  /**
+   * Le calendrier Microsoft 365 du N+1 n'a pas pu être mis à jour pour le
+   * dernier changement : l'invitation est partie par courriel (ADR-0302).
+   */
+  entretienHorsOutlook: boolean;
 }
 
 /** L'écriture de l'évaluation du N+1 : le brouillon, ou la version transmise. */
@@ -341,6 +346,8 @@ export interface EntretienPlanifie {
   mode: ModeDeLEntretien;
   /** Le lieu, en présentiel ; `null` sur Teams. */
   lieu: string | null;
+  /** Le lien de la réunion Teams, une fois créée dans le calendrier du N+1 (ADR-0302). */
+  lienTeams: string | null;
 }
 
 /** « 1 h », « 1 h 30 », « 45 min » : la durée d'un entretien. */

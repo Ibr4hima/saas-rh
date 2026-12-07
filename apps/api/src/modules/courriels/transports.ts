@@ -1,4 +1,5 @@
 import { createTransport } from 'nodemailer';
+import { JetonDApplication } from '../../common/microsoft-graph';
 import type { Env } from '../../config/env';
 import type { Invitation } from './invitation-calendrier';
 
@@ -92,7 +93,7 @@ export class TransportSmtp implements Transport {
 
 export class TransportGraph implements Transport {
   readonly nom = 'graph';
-  private jeton: { valeur: string; expire: number } | null = null;
+  private readonly jeton: JetonDApplication;
 
   constructor(
     private readonly o: {
@@ -102,28 +103,8 @@ export class TransportGraph implements Transport {
       sender: string;
     },
     private readonly appeler: typeof fetch = fetch,
-  ) {}
-
-  /** Un jeton d'application, gardé jusqu'à une minute de son expiration. */
-  private async jetonValide(): Promise<string> {
-    if (this.jeton && this.jeton.expire > Date.now() + 60_000) return this.jeton.valeur;
-    const r = await this.appeler(
-      `https://login.microsoftonline.com/${encodeURIComponent(this.o.tenantId)}/oauth2/v2.0/token`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          client_id: this.o.clientId,
-          client_secret: this.o.clientSecret,
-          scope: 'https://graph.microsoft.com/.default',
-          grant_type: 'client_credentials',
-        }).toString(),
-      },
-    );
-    if (!r.ok) throw new Error(`Microsoft Entra : jeton refusé (${r.status})`);
-    const j = (await r.json()) as { access_token: string; expires_in: number };
-    this.jeton = { valeur: j.access_token, expire: Date.now() + j.expires_in * 1000 };
-    return j.access_token;
+  ) {
+    this.jeton = new JetonDApplication(o, appeler);
   }
 
   async envoyer(c: Courriel): Promise<void> {
@@ -132,7 +113,7 @@ export class TransportGraph implements Transport {
       {
         method: 'POST',
         headers: {
-          authorization: `Bearer ${await this.jetonValide()}`,
+          authorization: `Bearer ${await this.jeton.valeur()}`,
           'content-type': 'application/json',
         },
         body: JSON.stringify({
@@ -165,7 +146,7 @@ export class TransportGraph implements Transport {
         }),
       },
     );
-    if (r.status === 401) this.jeton = null;
+    if (r.status === 401) this.jeton.oublier();
     if (r.status !== 202) {
       const detail = await r.text().catch(() => '');
       throw new Error(

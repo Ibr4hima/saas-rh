@@ -171,6 +171,19 @@ export const envSchema = z
     GRAPH_CLIENT_SECRET: z.string().min(1).optional(),
     /** La boîte qui envoie (rh@apix.sn) ; par défaut, l'adresse de MAIL_FROM. */
     GRAPH_SENDER: z.string().min(3).optional(),
+    /**
+     * Les calendriers (ADR-0302). 'graph' : l'entretien fixé par le N+1 se
+     * crée dans son calendrier Microsoft 365, l'agent invité, et peut se
+     * tenir sur Teams ; il faut à l'application la permission Calendars.ReadWrite.
+     * 'aucun' (par défaut) : l'invitation part par courriel (ADR-0301).
+     */
+    CALENDRIERS: z.enum(['aucun', 'graph']).default('aucun'),
+    /**
+     * Une application à part pour les calendriers, dans le même tenant ;
+     * par défaut, celle des courriels (GRAPH_CLIENT_ID).
+     */
+    GRAPH_CALENDRIERS_CLIENT_ID: z.string().min(1).optional(),
+    GRAPH_CALENDRIERS_CLIENT_SECRET: z.string().min(1).optional(),
   })
   .refine((e) => e.NODE_ENV !== 'production' || e.TRUST_PROXY !== undefined, {
     message:
@@ -185,6 +198,21 @@ export const envSchema = z
       message:
         'MAIL_TRANSPORT=graph : GRAPH_TENANT_ID, GRAPH_CLIENT_ID et GRAPH_CLIENT_SECRET sont requis',
       path: ['MAIL_TRANSPORT'],
+    },
+  )
+  .refine(
+    (e) =>
+      e.CALENDRIERS !== 'graph' ||
+      Boolean(
+        e.GRAPH_TENANT_ID &&
+        (e.GRAPH_CALENDRIERS_CLIENT_ID
+          ? e.GRAPH_CALENDRIERS_CLIENT_SECRET
+          : e.GRAPH_CLIENT_ID && e.GRAPH_CLIENT_SECRET),
+      ),
+    {
+      message:
+        'CALENDRIERS=graph : GRAPH_TENANT_ID, et GRAPH_CALENDRIERS_CLIENT_ID et _SECRET (ou GRAPH_CLIENT_ID et _SECRET) sont requis',
+      path: ['CALENDRIERS'],
     },
   )
   // La clé publiée ne chiffre que des données d'essai : refusée en

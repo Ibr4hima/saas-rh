@@ -11,6 +11,7 @@ import { parLeSysteme } from '../../db/systeme';
 import { TenantDb, type Tx } from '../../db/tenant-db';
 import { NotificationsService } from '../notifications/notifications.service';
 import { recapitulerPourLaDCH } from '../campagne/recapitulatif-dch';
+import { CalendriersDesEntretiens } from '../calendriers/entretiens';
 import { ExpediteurCourriels } from '../courriels/expediteur';
 import { annoncerLOuverture } from '../evaluations/circuit';
 import { inactiverLesContratsEchus } from '../people/activite';
@@ -46,6 +47,7 @@ export class Veille implements OnModuleInit, OnModuleDestroy {
     @Inject(TenantDb) private readonly db: TenantDb,
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
     @Inject(ExpediteurCourriels) private readonly expediteur?: ExpediteurCourriels,
+    @Inject(CalendriersDesEntretiens) private readonly calendriers?: CalendriersDesEntretiens,
   ) {}
 
   onModuleInit(): void {
@@ -104,6 +106,8 @@ export class Veille implements OnModuleInit, OnModuleDestroy {
       ['évaluation', (tx) => annoncerLOuverture(tx, tenantId)],
       // Du lundi au vendredi, à 16 h (ADR-0300).
       ['récapitulatif de la DCH', (tx) => recapitulerPourLaDCH(tx, tenantId, this.expediteur)],
+      // Les entretiens que le calendrier Microsoft 365 attend encore (ADR-0302).
+      ['calendriers', async (tx) => this.calendriers?.rattraper(tx, tenantId)],
     ];
   }
 }

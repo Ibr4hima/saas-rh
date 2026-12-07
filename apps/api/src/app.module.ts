@@ -23,6 +23,8 @@ import { ExpediteurCourriels } from './modules/courriels/expediteur';
 import { PassageDeMinuit } from './modules/people/passage-de-minuit';
 import { Veille } from './modules/veille/veille';
 import { transportDepuisEnv } from './modules/courriels/transports';
+import { CalendriersDesEntretiens } from './modules/calendriers/entretiens';
+import { calendriersDepuisEnv } from './modules/calendriers/graph';
 import { NotificationsReglagesService } from './modules/notifications/reglages.service';
 import { AuthController } from './modules/auth/auth.controller';
 import { ConnexionParCodeController } from './modules/auth/connexion-par-code.controller';
@@ -103,6 +105,19 @@ import { AbsencesService } from './modules/time/absences.service';
         return new ExpediteurCourriels(db, enc, transportDepuisEnv(env), env.MAIL_FROM);
       },
       inject: [TenantDb, EncryptionService],
+    },
+    {
+      provide: CalendriersDesEntretiens,
+      useFactory: (db: TenantDb, expediteur: ExpediteurCourriels) => {
+        const env = loadEnv();
+        return new CalendriersDesEntretiens(
+          db,
+          calendriersDepuisEnv(env),
+          expediteur,
+          env.PUBLIC_WEB_URL,
+        );
+      },
+      inject: [TenantDb, ExpediteurCourriels],
     },
     NotificationsReglagesService,
     AuthService,
