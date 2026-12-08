@@ -314,12 +314,13 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0306](0306-ajouter-au-calendrier.md)                 | Courriels de l'entretien : « Ajouter au calendrier » vers Outlook, sans pièce jointe    | acceptée                                    |
 | [0307](0307-suivi-oui-ou-non.md)                      | Le suivi des évaluations : Oui ou Non pour l'auto-évaluation et l'évaluation            | acceptée, révisée par 0309                  |
 | [0308](0308-recapitulatif-sans-campagne.md)           | Pas de récapitulatif de la DCH pour une organisation sans fiche d'évaluation            | acceptée                                    |
-| [0309](0309-suivi-filtre-dans-l-en-tete.md)           | Le suivi : le matricule en colonne, OUI ou NON en texte, le filtre dans l'en-tête       | acceptée                                    |
+| [0309](0309-suivi-filtre-dans-l-en-tete.md)           | Le suivi : le matricule en colonne, OUI ou NON en texte, le filtre dans l'en-tête       | acceptée, complétée par 0318                |
 | [0310](0310-definir-comme-n1.md)                      | Qui évalue qui : « Définir comme N+1 » construit l'organigramme                         | acceptée                                    |
 | [0311](0311-la-direction-de-la-dch-lit-sa-fiche.md)   | La personne qui dirige la DCH lit sa propre fiche, partie réservée comprise             | acceptée                                    |
 | [0312](0312-plateforme-complete-en-local.md)          | La plateforme complète à côté de la campagne, en local : pnpm dev:complet               | acceptée                                    |
 | [0313](0313-fiches-d-evaluation-au-dossier.md)        | Le dossier de l'agent montre ses fiches d'évaluation annuelle, plus les grilles         | acceptée, complétée par 0314 et 0317        |
-| [0314](0314-identite-figee-a-la-transmission.md)      | La fiche fige l'identité de l'agent le jour de sa transmission à la DCH                 | acceptée                                    |
+| [0314](0314-identite-figee-a-la-transmission.md)      | La fiche fige l'identité de l'agent le jour de sa transmission à la DCH                 | acceptée, complétée par 0318                |
 | [0315](0315-evaluation-dans-la-plateforme.md)         | L'évaluation annuelle dans la plateforme : les écrans de la campagne, avec le menu      | acceptée                                    |
 | [0316](0316-ancien-modele-d-evaluation-retire.md)     | L'ancien modèle d'évaluation retiré : ses grilles, son API, son éditeur, ses polices    | acceptée                                    |
 | [0317](0317-fiches-des-annees-passees.md)             | L'agent et la DCH relisent les fiches des années passées, le N+1 non                    | acceptée                                    |
+| [0318](0318-suivi-fige-a-la-transmission.md)          | Le suivi lit la direction et l'évaluateur figés, même unité renommée ou supprimée       | acceptée                                    |

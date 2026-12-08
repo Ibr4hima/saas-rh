@@ -2399,6 +2399,7 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
     n1_prenom: string | null;
     n1_nom: string | null;
     n1_poste: string | null;
+    identite_figee: unknown;
   }>(sql`
     SELECT e.id, p.given_name AS prenom, p.family_name AS nom, e.employee_number AS matricule,
            a.position_title AS poste,
@@ -2412,7 +2413,8 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
            f.reprise_n2_le IS NOT NULL AS reprise,
            f.envoyee_n2_le IS NOT NULL AS envoyee_n2,
            f.transmise_dch_le::date::text AS transmise_le,
-           p1.given_name AS n1_prenom, p1.family_name AS n1_nom, a1.position_title AS n1_poste
+           p1.given_name AS n1_prenom, p1.family_name AS n1_nom, a1.position_title AS n1_poste,
+           f.identite_figee
       FROM employees e
       JOIN persons p ON p.id = e.person_id
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
@@ -2426,21 +2428,35 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
     annee,
     periode,
     phase,
-    fiches: rows.map((r) => ({
-      employeeId: r.id,
-      prenom: r.prenom,
-      nom: r.nom,
-      matricule: r.matricule,
-      poste: r.poste,
-      direction: r.direction,
-      directionNom: r.direction_nom,
-      n1: r.n1_nom ? { prenom: r.n1_prenom!, nom: r.n1_nom, poste: r.n1_poste } : null,
-      etape: etapeDe(r),
-      transmiseLe: r.transmise_le,
-      // Sa propre fiche ne s'ouvre pas depuis le suivi (ADR-0289), sauf pour
-      // la personne qui dirige la DCH (ADR-0311).
-      ouvrable: r.transmise_le !== null && (r.id !== moi || dirige),
-    })),
+    fiches: rows.map((r) => {
+      // Transmise, la fiche garde le poste, la direction et l'évaluateur du
+      // jour de sa transmission, même si l'unité change de nom ou disparaît
+      // ensuite (ADR-0314, ADR-0318). Avant, la ligne suit l'organigramme du
+      // jour.
+      const lue =
+        r.transmise_le && r.identite_figee ? identiteFigeeSchema.safeParse(r.identite_figee) : null;
+      const figee = lue?.success ? lue.data.agent : null;
+      const n1 = figee
+        ? figee.evaluateur
+        : r.n1_nom
+          ? { prenom: r.n1_prenom!, nom: r.n1_nom, poste: r.n1_poste }
+          : null;
+      return {
+        employeeId: r.id,
+        prenom: r.prenom,
+        nom: r.nom,
+        matricule: r.matricule,
+        poste: figee ? figee.poste : r.poste,
+        direction: figee ? figee.directionAbregee : r.direction,
+        directionNom: figee ? figee.direction : r.direction_nom,
+        n1: n1 ? { prenom: n1.prenom, nom: n1.nom, poste: n1.poste } : null,
+        etape: etapeDe(r),
+        transmiseLe: r.transmise_le,
+        // Sa propre fiche ne s'ouvre pas depuis le suivi (ADR-0289), sauf pour
+        // la personne qui dirige la DCH (ADR-0311).
+        ouvrable: r.transmise_le !== null && (r.id !== moi || dirige),
+      };
+    }),
   };
 }
 

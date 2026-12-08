@@ -1879,6 +1879,84 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       );
     }
   });
+
+  it('la fiche transmise garde ses unités et son évaluateur, même renommés ou supprimés, au suivi comme à la lecture (ADR-0318)', async () => {
+    const dch = { ...session('fatou'), capacites: ['pilotage'] } as SessionUser;
+    const ligne = async () =>
+      (await campagne.suiviDeLaDCH(dch)).fiches.find((f) => f.employeeId === agents.ibou)!;
+    /** Les textes d'un PDF. */
+    const textes = async (generer: () => Promise<unknown>): Promise<string> => {
+      const espion = vi.spyOn(PDFDocument.prototype, 'text');
+      try {
+        await generer();
+        return espion.mock.calls.map((appel) => String(appel[0])).join('\n');
+      } finally {
+        espion.mockRestore();
+      }
+    };
+    const avant = (await campagne.ficheDeLaDCH(dch, agents.ibou)).agent;
+    const suivi = await ligne();
+    expect([suivi.direction, suivi.directionNom]).toEqual(['DCH', 'Direction du Capital Humain']);
+    expect(suivi.n1?.nom).toBe(avant.evaluateur?.nom);
+    const sesUnites = [unites.dch, unites.developpement, unites.administration];
+    const { rows: noms } = await raw(
+      `SELECT id, name, short_name FROM org_units WHERE id = ANY($1::uuid[])`,
+      [sesUnites],
+    );
+    const {
+      rows: [poste],
+    } = await raw(
+      `SELECT id, position_title FROM assignments
+        WHERE employee_id = $1 AND validity @> CURRENT_DATE`,
+      [agents.awa],
+    );
+    try {
+      // Sa direction, son département et son service renommés, son
+      // évaluateur à un autre poste : la ligne du suivi et la fiche ne
+      // bougent pas.
+      await raw(
+        `UPDATE org_units SET name = name || ' (renommé)',
+                short_name = CASE WHEN short_name IS NULL THEN NULL ELSE short_name || 'X' END
+          WHERE id = ANY($1::uuid[])`,
+        [sesUnites],
+      );
+      await raw(`UPDATE assignments SET position_title = 'Conseil technique' WHERE id = $1`, [
+        poste.id,
+      ]);
+      const renomme = await ligne();
+      expect([renomme.direction, renomme.directionNom, renomme.n1]).toEqual([
+        suivi.direction,
+        suivi.directionNom,
+        suivi.n1,
+      ]);
+      const lue = (await campagne.ficheDeLaDCH(dch, agents.ibou)).agent;
+      expect([lue.direction, lue.departement, lue.service]).toEqual([
+        avant.direction,
+        avant.departement,
+        avant.service,
+      ]);
+      // Supprimées : pas davantage, ni au suivi, ni à la lecture, ni en PDF.
+      await raw(`UPDATE org_units SET deleted_at = now() WHERE id = ANY($1::uuid[])`, [sesUnites]);
+      expect((await ligne()).directionNom).toBe(suivi.directionNom);
+      expect((await campagne.ficheDeLaDCH(dch, agents.ibou)).agent.service).toBe(avant.service);
+      const imprime = await textes(() => campagne.pdfDeLaDCH(dch, agents.ibou));
+      for (const nom of [avant.direction!, avant.departement!, avant.service!]) {
+        expect(imprime).toContain(nom);
+      }
+      expect(imprime).not.toContain('(renommé)');
+    } finally {
+      for (const u of noms) {
+        await raw(
+          `UPDATE org_units SET name = $2, short_name = $3, deleted_at = NULL WHERE id = $1`,
+          [u.id, u.name, u.short_name],
+        );
+      }
+      await raw(`UPDATE assignments SET position_title = $2 WHERE id = $1`, [
+        poste.id,
+        poste.position_title,
+      ]);
+    }
+  });
 });
 
 describe('le PDF de la fiche, pour le N+1 et le N+2 (ADR-0279)', () => {
