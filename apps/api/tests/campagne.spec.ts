@@ -1731,6 +1731,67 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       espion.mockRestore();
     }
   });
+
+  it('le dossier de l’agent garde ses fiches transmises à la DCH, chaque année (ADR-0313)', async () => {
+    await expect(campagne.fichesAuDossier(session('awa'), agents.ibou)).rejects.toMatchObject({
+      problem: { status: 403 },
+    });
+    const dch = { ...session('fatou'), capacites: ['pilotage'] } as SessionUser;
+    // Pas encore transmise : rien au dossier.
+    expect(await campagne.fichesAuDossier(dch, agents.awa)).toEqual([]);
+    // La fiche de l'année d'avant, transmise elle aussi : la copie de celle de
+    // cette année, avec sa propre synthèse et son propre jour.
+    await raw(
+      `INSERT INTO fiches_entretien
+       SELECT (jsonb_populate_record(NULL::fiches_entretien, to_jsonb(f) || jsonb_build_object(
+                 'id', gen_random_uuid(), 'annee', $2::int, 'reservee', $3::jsonb,
+                 'transmise_dch_le', $4::timestamptz))).*
+         FROM fiches_entretien f WHERE f.employee_id = $1 AND f.annee = $5`,
+      [
+        agents.ibou,
+        ANNEE - 1,
+        JSON.stringify({ comprehension: 'A', tenue: 'C', observations: '' }),
+        `${ANNEE - 1}-12-29T10:00:00Z`,
+        ANNEE,
+      ],
+    );
+    try {
+      const dossier = await campagne.fichesAuDossier(dch, agents.ibou);
+      expect(dossier.map((f) => [f.annee, f.transmiseLe, f.comprehension])).toEqual([
+        [ANNEE, AUJOURD_HUI, 'B'],
+        [ANNEE - 1, `${ANNEE - 1}-12-29`, 'A'],
+      ]);
+      expect(dossier[1]!.tenue).toBe('C');
+      // Chaque année se relit, et son PDF complet se télécharge.
+      const avant = await campagne.ficheDeLaDCH(dch, agents.ibou, ANNEE - 1);
+      expect([avant.annee, avant.fiche.reservee.comprehension]).toEqual([ANNEE - 1, 'A']);
+      const { filename, pdf } = await campagne.pdfDeLaDCH(dch, agents.ibou, ANNEE - 1);
+      expect(filename).toBe(`fiche-entretien-${ANNEE - 1}-CAMP-IBOU-complete.pdf`);
+      expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+      // Une année sans fiche transmise : rien à lire.
+      await expect(campagne.pdfDeLaDCH(dch, agents.ibou, ANNEE - 2)).rejects.toMatchObject({
+        problem: { status: 409, code: 'campagne.fiche_non_transmise' },
+      });
+      // Sa propre fiche n'est pas à son dossier, sauf pour la personne qui
+      // dirige la DCH (ADR-0311).
+      const ibouDCH = { ...session('ibou'), capacites: ['pilotage'] } as SessionUser;
+      expect(await campagne.fichesAuDossier(ibouDCH, agents.ibou)).toEqual([]);
+      await raw(
+        `UPDATE org_units SET direction_du_personnel = true, manager_employee_id = $1 WHERE id = $2`,
+        [agents.ibou, unites.dch],
+      );
+      expect((await campagne.fichesAuDossier(ibouDCH, agents.ibou)).length).toBe(2);
+    } finally {
+      await raw(
+        `UPDATE org_units SET direction_du_personnel = false, manager_employee_id = NULL WHERE id = $1`,
+        [unites.dch],
+      );
+      await raw(`DELETE FROM fiches_entretien WHERE employee_id = $1 AND annee = $2`, [
+        agents.ibou,
+        ANNEE - 1,
+      ]);
+    }
+  });
 });
 
 describe('le PDF de la fiche, pour le N+1 et le N+2 (ADR-0279)', () => {

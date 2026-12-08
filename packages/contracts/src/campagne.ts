@@ -519,6 +519,19 @@ export interface SuiviDeLaDCH {
   fiches: FicheSuivie[];
 }
 
+/**
+ * Une fiche d'évaluation annuelle au dossier de l'agent, une fois transmise
+ * à la DCH (ADR-0313) : l'année, le jour de la transmission, et les deux
+ * notes de la synthèse générale du N+1.
+ */
+export interface FicheAuDossier {
+  annee: number;
+  /** AAAA-MM-JJ : le jour où la fiche a été transmise à la DCH. */
+  transmiseLe: string;
+  comprehension: PartieReservee['comprehension'];
+  tenue: PartieReservee['tenue'];
+}
+
 /** La fiche d'un agent, telle que la DCH la lit une fois transmise : en entier. */
 export interface FichePourLaDCH {
   annee: number;

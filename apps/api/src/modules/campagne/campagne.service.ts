@@ -53,6 +53,7 @@ import {
   type EvaluationDuN1,
   type EvaluationRecue,
   type FicheComplete,
+  type FicheAuDossier,
   type FichePourLaDCH,
   type FichePourLeN2,
   type MonAutoEvaluation,
@@ -424,11 +425,18 @@ export class CampagneService {
     );
   }
 
-  /** La fiche d'un agent, transmise à la DCH, en entier. */
-  async ficheDeLaDCH(user: SessionUser, employeeId: string): Promise<FichePourLaDCH> {
+  /**
+   * La fiche d'un agent, transmise à la DCH, en entier : celle de l'année
+   * de la campagne, ou d'une autre année, depuis son dossier (ADR-0313).
+   */
+  async ficheDeLaDCH(
+    user: SessionUser,
+    employeeId: string,
+    annee?: number,
+  ): Promise<FichePourLaDCH> {
     const { fiche } = await this.db.withTenant(
       { tenantId: user.tenantId, userId: user.userId },
-      (tx) => ficheDeLaDCHDans(tx, user, employeeId),
+      (tx) => ficheDeLaDCHDans(tx, user, employeeId, annee),
     );
     return fiche;
   }
@@ -489,14 +497,46 @@ export class CampagneService {
   async pdfDeLaDCH(
     user: SessionUser,
     employeeId: string,
+    annee?: number,
   ): Promise<{ filename: string; pdf: Buffer }> {
     const lue = await this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
-      ficheDeLaDCHDans(tx, user, employeeId),
+      ficheDeLaDCHDans(tx, user, employeeId, annee),
     );
     return {
       filename: nomDeLaFiche(lue.fiche.annee, lue.fiche.agent.matricule, true),
       pdf: await ficheDEntretienPdf(donneesDuPdf(lue)),
     };
+  }
+
+  /**
+   * Les fiches d'un agent transmises à la DCH, toutes les années, la plus
+   * récente d'abord : ses évaluations annuelles, à son dossier (ADR-0313).
+   * Les règles du suivi : qui pilote, et pas sa propre fiche, sauf la
+   * personne qui dirige la DCH (ADR-0311).
+   */
+  async fichesAuDossier(user: SessionUser, employeeId: string): Promise<FicheAuDossier[]> {
+    reserveALaDCH(user);
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      const moi = await employeDuCompte(tx, user.userId);
+      if (moi === employeeId && !(await dirigeLaDCH(tx, moi))) return [];
+      const { rows } = await tx.execute<{ annee: number; transmise_le: string; reservee: unknown }>(
+        sql`
+          SELECT f.annee, f.transmise_dch_le::date::text AS transmise_le, f.reservee
+            FROM fiches_entretien f
+           WHERE f.employee_id = ${employeeId} AND f.transmise_dch_le IS NOT NULL
+           ORDER BY f.annee DESC`,
+      );
+      return rows.map((r) => {
+        const lue = r.reservee ? partieReserveeSchema.partial().safeParse(r.reservee) : null;
+        const reservee = lue?.success ? lue.data : {};
+        return {
+          annee: r.annee,
+          transmiseLe: r.transmise_le,
+          comprehension: reservee.comprehension ?? null,
+          tenue: reservee.tenue ?? null,
+        };
+      });
+    });
   }
 
   /** L'administration de la campagne : les dates, et qui évalue qui (ADR-0222). */
@@ -2402,15 +2442,17 @@ async function dirigeLaDCH(tx: Tx, moi: string | null): Promise<boolean> {
  * lit pas. Sa propre fiche non plus : la partie réservée à la hiérarchie et
  * les commentaires du N+2 ne sont pas pour l'agent, membre de la DCH ou non
  * (ADR-0268, ADR-0289). Seule exception, la personne qui dirige la DCH
- * (ADR-0311).
+ * (ADR-0311). L'année de la campagne, ou celle que le dossier de l'agent
+ * demande (ADR-0313).
  */
 async function ficheDeLaDCHDans(
   tx: Tx,
   user: SessionUser,
   employeeId: string,
+  anneeVoulue?: number,
 ): Promise<FicheLueParLaDCH> {
   reserveALaDCH(user);
-  const annee = await anneeDeLaCampagne(tx);
+  const annee = anneeVoulue ?? (await anneeDeLaCampagne(tx));
   const moi = await employeDuCompte(tx, user.userId);
   if (moi === employeeId && !(await dirigeLaDCH(tx, moi))) {
     problem(403, 'campagne.sa_propre_fiche', 'Votre propre fiche ne s’ouvre pas depuis le suivi');

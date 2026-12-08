@@ -9,12 +9,14 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
+  anneeDEvaluationSchema,
   choixDeLEvaluateurSchema,
   commentairesDeLAgentSchema,
   datesDeLaCampagneSchema,
@@ -25,6 +27,7 @@ import {
   ecritureDesObjectifsSchema,
   planificationDeLEntretienSchema,
   transmissionDeLEvaluationSchema,
+  type AnneeDEvaluation,
   type ChoixDeLEvaluateur,
   type CommentairesDeLAgent,
   type DatesDeLaCampagne,
@@ -260,27 +263,48 @@ export class CampagneController {
     return this.campagne.suiviDeLaDCH(req.sessionUser);
   }
 
-  /** La fiche d'un agent, une fois transmise à la DCH, en entier. */
+  /**
+   * La fiche d'un agent, une fois transmise à la DCH, en entier ; « ?annee=2026 »
+   * pour une autre année que celle de la campagne (ADR-0313).
+   */
   @Get('dch/:employeeId')
   ficheDeLaDCH(
     @Req() req: AuthenticatedRequest,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
+    @Query(new ZodValidationPipe(anneeDEvaluationSchema)) q: AnneeDEvaluation,
   ) {
-    return this.campagne.ficheDeLaDCH(req.sessionUser, employeeId);
+    return this.campagne.ficheDeLaDCH(req.sessionUser, employeeId, q.annee);
   }
 
-  /** Son PDF, la version complète, à verser au dossier de l'agent. */
+  /**
+   * Son PDF, la version complète, à verser au dossier de l'agent ;
+   * « inline » l'ouvre dans la visionneuse du navigateur.
+   */
   @Get('dch/:employeeId/pdf')
   async pdfDeLaDCH(
     @Req() req: AuthenticatedRequest,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
+    @Query(new ZodValidationPipe(anneeDEvaluationSchema)) q: AnneeDEvaluation,
+    @Query('disposition') disposition: string | undefined,
     @Res() res: Response,
   ) {
-    const { filename, pdf } = await this.campagne.pdfDeLaDCH(req.sessionUser, employeeId);
+    const { filename, pdf } = await this.campagne.pdfDeLaDCH(req.sessionUser, employeeId, q.annee);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', contentDisposition('attachment', filename));
+    res.setHeader(
+      'Content-Disposition',
+      contentDisposition(disposition === 'inline' ? 'inline' : 'attachment', filename),
+    );
     res.setHeader('Cache-Control', 'no-store');
     res.end(pdf);
+  }
+
+  /** Les fiches d'un agent transmises à la DCH, toutes les années : son dossier (ADR-0313). */
+  @Get('dossiers/:employeeId')
+  fichesAuDossier(
+    @Req() req: AuthenticatedRequest,
+    @Param('employeeId', ParseUUIDPipe) employeeId: string,
+  ) {
+    return this.campagne.fichesAuDossier(req.sessionUser, employeeId);
   }
 
   /** La fiche d'un agent dont on est le N+2 : la page ne s'ouvre qu'au N+2. */

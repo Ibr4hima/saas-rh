@@ -156,7 +156,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0148](0148-un-seul-n-plus-un.md)                     | Un seul N+1, comme avant : abandon de l'ADR-0147                                        | acceptée                                    |
 | [0149](0149-evaluation-sur-la-grille-de-l-apix.md)    | L'évaluation annuelle sur la grille de l'APIX, sans objectifs fixés dans l'application  | modifiée (0150, 0151, 0153-0156, 0205)      |
 | [0150](0150-grille-en-texte-mis-en-forme.md)          | La grille en texte mis en forme ; échéances et formations de l'APIX Academy             | acceptée, en partie remplacée : 0153        |
-| [0151](0151-paraphes-et-notes-au-dossier.md)          | Les paraphes des signataires de la grille, et ses deux notes au dossier de l'agent      | acceptée, révisée pour la fiche : 0205      |
+| [0151](0151-paraphes-et-notes-au-dossier.md)          | Les paraphes des signataires de la grille, et ses deux notes au dossier de l'agent      | acceptée, révisée par 0205 (fiche) et 0313  |
 | [0152](0152-mises-a-jour-hors-de-la-fiche.md)         | Les mises à jour d'informations se décident dans leur file, plus sur la fiche           | acceptée                                    |
 | [0153](0153-grille-a-la-taille-du-texte.md)           | La grille à la taille de ce qui s'y écrit : objectifs et besoins en nombre libre        | acceptée                                    |
 | [0154](0154-le-n2-rend-la-grille-au-n1.md)            | Le N+2 rend la grille au N+1, qui seul l'envoie à la DCH                                | acceptée, en partie remplacée : 0156        |
@@ -318,3 +318,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0310](0310-definir-comme-n1.md)                      | Qui évalue qui : « Définir comme N+1 » construit l'organigramme                         | acceptée                                    |
 | [0311](0311-la-direction-de-la-dch-lit-sa-fiche.md)   | La personne qui dirige la DCH lit sa propre fiche, partie réservée comprise             | acceptée                                    |
 | [0312](0312-plateforme-complete-en-local.md)          | La plateforme complète à côté de la campagne, en local : pnpm dev:complet               | acceptée                                    |
+| [0313](0313-fiches-d-evaluation-au-dossier.md)        | Le dossier de l'agent montre ses fiches d'évaluation annuelle, plus les grilles         | acceptée                                    |

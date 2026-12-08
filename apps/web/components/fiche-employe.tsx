@@ -44,7 +44,7 @@ import {
 import { api, ApiError } from '../lib/api';
 import { compte, majuscule } from '../lib/mots';
 import { CarteCertificatsAgent } from './academy-certificat';
-import { CarteDesGrilles } from './grille-evaluation';
+import { CarteDesEvaluationsAnnuelles } from './evaluations-au-dossier';
 import { EmployeeDocumentsCard } from './employee-documents-card';
 import { EmployeeEditModal } from './employee-edit-modal';
 import { Telephone } from './telephone';
@@ -601,10 +601,10 @@ export function FicheEmploye({ id, soi = false }: { id: string; soi?: boolean })
 
           <CarteRemuneration e={e} />
 
-          {/* Les grilles d'évaluation transmises à la DCH : l'original au
-              dossier, pour qui suit l'évaluation (ADR-0149). */}
+          {/* Les fiches d'évaluation annuelle transmises à la DCH : l'original
+              au dossier, pour qui suit l'évaluation (ADR-0313). */}
           {!soi && peut(me.data, 'pilotage') ? (
-            <CarteDesGrilles
+            <CarteDesEvaluationsAnnuelles
               employeeId={e.id}
               nom={`${e.person.givenName} ${e.person.familyName}`}
               matricule={e.employeeNumber}

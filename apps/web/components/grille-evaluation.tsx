@@ -40,7 +40,6 @@ import {
   type FormeDuChamp,
   type FormationDemandee,
   type FormationProposable,
-  type GrilleAuDossier,
   type Niveau,
   type Note,
   type ObjectifAVenir,
@@ -53,14 +52,11 @@ import {
   Badge,
   Button,
   Card,
-  CardContent,
-  CardHeader,
   CardTitle,
   Checkbox,
   cn,
   EmptyState,
   Field,
-  Skeleton,
   Table,
   TBody,
   Td,
@@ -70,12 +66,11 @@ import {
   Tr,
   type BadgeTone,
 } from '@teranga/ui';
-import { api, ApiError, apiUrl } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { enregistrerFichier, lireFichier } from '../lib/fichiers';
 import { majuscule } from '../lib/mots';
 import { BoutonAjouter } from './bouton-ajouter';
 import { ActionDeLEntete } from './entete';
-import { FenetreDocument } from './fenetre-document';
 import { Donnee } from './fiche';
 import { Icon, type IconName } from './icons';
 import { Modal } from './modal';
@@ -1766,122 +1761,4 @@ export function useMessageBref(duree = 2500) {
     return () => clearTimeout(t);
   }, [message, duree]);
   return [message, setMessage] as const;
-}
-
-// ──────────────────────────────────────────────── au dossier de l'agent
-
-/** Une note de la synthèse du N+1, au dossier : ce qu'elle veut dire, en toutes lettres. */
-function NoteDeSynthese({
-  niveau,
-  libelles,
-}: {
-  niveau: Niveau | null;
-  libelles: Record<Niveau, string>;
-}) {
-  return niveau ? <>{libelles[niveau]}</> : <NonRenseigne />;
-}
-
-/** Les libellés des deux notes de la synthèse, dans l'ordre de la grille. */
-const [COMPREHENSION, TENUE] = SYNTHESE_DU_N1;
-
-/**
- * Les grilles transmises à la DCH, au dossier de l'agent : l'année, les
- * deux notes de la synthèse du N+1, la date de la transmission, et le PDF,
- * l'original de la DCH (ADR-0151).
- */
-export function CarteDesGrilles({
-  employeeId,
-  nom,
-  matricule,
-}: {
-  employeeId: string;
-  nom: string;
-  matricule: string | null;
-}) {
-  const grilles = useQuery({
-    queryKey: [...CLE_EVALUATIONS, 'dossier', employeeId],
-    queryFn: () => api<GrilleAuDossier[]>(`/evaluations/dossiers/${employeeId}`),
-  });
-  const [ouverte, setOuverte] = useState<number | null>(null);
-  const liste = grilles.data ?? [];
-  const chemin = (annee: number) => `/evaluations/grilles/${employeeId}/${annee}/pdf`;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Évaluations annuelles</CardTitle>
-      </CardHeader>
-      {grilles.isPending ? (
-        <CardContent>
-          <Skeleton className="h-16 w-full" />
-        </CardContent>
-      ) : liste.length === 0 ? (
-        <CardContent>
-          <p className="rounded-bloc border border-dashed border-line bg-surface-raised px-4 py-5 text-center text-[12.5px] text-ink-muted">
-            Aucune grille transmise à la DCH
-          </p>
-        </CardContent>
-      ) : (
-        <Table>
-          <THead>
-            <tr>
-              <Th>Année</Th>
-              {/* Sur un téléphone, « du poste » se sous-entend : les deux notes
-                  et le PDF tiennent dans la largeur. */}
-              <Th>
-                Compréhension<span className="max-sm:hidden"> du poste</span>
-              </Th>
-              <Th>
-                Tenue<span className="max-sm:hidden"> du poste</span>
-              </Th>
-              <Th className="max-md:hidden">Transmise le</Th>
-              <Th>
-                <span className="sr-only">PDF</span>
-              </Th>
-            </tr>
-          </THead>
-          <TBody>
-            {liste.map((g) => (
-              <Tr key={g.annee}>
-                <Td className="font-semibold text-ink-strong tabular-nums">{g.annee}</Td>
-                <Td>
-                  <NoteDeSynthese niveau={g.comprehension} libelles={COMPREHENSION!.niveaux} />
-                </Td>
-                <Td>
-                  <NoteDeSynthese niveau={g.tenue} libelles={TENUE!.niveaux} />
-                </Td>
-                <Td className="whitespace-nowrap tabular-nums max-md:hidden">
-                  {leEnLettres(g.termineeLe)}
-                </Td>
-                <Td className="w-12 text-right">
-                  <button
-                    type="button"
-                    onClick={() => setOuverte(g.annee)}
-                    aria-label={`Grille d’évaluation ${g.annee}`}
-                    title="Voir la grille"
-                    className="inline-flex size-8 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-primary/[0.08] hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
-                  >
-                    <Icon name="picture_as_pdf" size={18} />
-                  </button>
-                </Td>
-              </Tr>
-            ))}
-          </TBody>
-        </Table>
-      )}
-      <FenetreDocument
-        doc={
-          ouverte === null
-            ? null
-            : {
-                url: apiUrl(`${chemin(ouverte)}?disposition=inline`),
-                filename: nomDeLaGrille(ouverte, matricule),
-                contentType: 'application/pdf',
-                titre: `Grille d’évaluation ${ouverte} de ${nom}`,
-              }
-        }
-        telechargement={ouverte === null ? undefined : apiUrl(chemin(ouverte))}
-        onClose={() => setOuverte(null)}
-      />
-    </Card>
-  );
 }
