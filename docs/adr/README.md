@@ -216,7 +216,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0208](0208-fiche-d-entretien-vierge.md)              | La fiche d'entretien vierge, toutes ses sections à remplir à la main                    | acceptée, révisée 7 fois, de 0209 à 0297    |
 | [0209](0209-paraphes-sur-la-fiche-d-entretien.md)     | Les paraphes sur la fiche d'entretien, et les lignes de la section 8.4                  | acceptée, révisée par 0283                  |
 | [0210](0210-connexion-de-l-administration.md)         | La page de connexion de l'administration, à l'adresse et au mot de passe                | acceptée, complétée par 0211 et 0222        |
-| [0211](0211-mode-campagne-et-accueil.md)              | Le mode campagne et l'accueil de l'évaluation annuelle, sans menu                       | révisée 10 fois, de 0212 à 0290             |
+| [0211](0211-mode-campagne-et-accueil.md)              | Le mode campagne et l'accueil de l'évaluation annuelle, sans menu                       | révisée 10 fois (0212 à 0290), compl. 0312  |
 | [0212](0212-barre-de-la-campagne.md)                  | La barre de la campagne, son titre en grand ; la connexion des agents par code          | acceptée, complétée (0219), révisée (0231)  |
 | [0213](0213-fond-clair-fafafa.md)                     | Le fond clair de l'application revient à #FAFAFA                                        | acceptée                                    |
 | [0214](0214-bouton-m-auto-evaluer.md)                 | Le bouton M'auto-évaluer et la coche bleue de l'auto-évaluation faite                   | complétée 0217, révisée 0220, 0226, 0227    |
@@ -317,3 +317,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0309](0309-suivi-filtre-dans-l-en-tete.md)           | Le suivi : le matricule en colonne, OUI ou NON en texte, le filtre dans l'en-tête       | acceptée                                    |
 | [0310](0310-definir-comme-n1.md)                      | Qui évalue qui : « Définir comme N+1 » construit l'organigramme                         | acceptée                                    |
 | [0311](0311-la-direction-de-la-dch-lit-sa-fiche.md)   | La personne qui dirige la DCH lit sa propre fiche, partie réservée comprise             | acceptée                                    |
+| [0312](0312-plateforme-complete-en-local.md)          | La plateforme complète à côté de la campagne, en local : pnpm dev:complet               | acceptée                                    |

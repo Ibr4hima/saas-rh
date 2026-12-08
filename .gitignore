@@ -2,6 +2,8 @@ node_modules/
 dist/
 .next/
 .next-dev/
+# Celui de `pnpm dev:complet`, la plateforme complète à côté de la campagne (ADR-0312).
+.next-complet/
 # Fichier ENGENDRÉ par Next à chaque `dev` et à chaque `build`, et qui porte
 # le nom du répertoire de sortie du dernier lancement — donc `.next` après une
 # compilation, `.next-dev` après un serveur de développement (cf. distDir dans

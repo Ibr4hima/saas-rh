@@ -29,7 +29,11 @@ import type { NextConfig } from 'next';
  * ceux du développement n'ont personne pour les rafraîchir.
  */
 const nextConfig: NextConfig = {
-  distDir: process.env.NODE_ENV === 'development' ? '.next-dev' : '.next',
+  // `pnpm dev:complet` lance un second serveur de développement, celui de la
+  // plateforme complète, à côté de celui de la campagne : chacun son dossier
+  // (ADR-0312).
+  distDir:
+    process.env.NODE_ENV === 'development' ? (process.env.WEB_DIST_DIR ?? '.next-dev') : '.next',
   reactStrictMode: true,
   transpilePackages: ['@teranga/ui'],
   // Pas d'indicateur de développement (le rond « N ») : il s'anime pendant que
