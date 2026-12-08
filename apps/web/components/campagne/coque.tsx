@@ -15,6 +15,7 @@ import { isUnauthorized } from '../../lib/api';
 import { useMe } from '../../lib/hooks';
 import { majuscule } from '../../lib/mots';
 import { BrandMark } from '../brand-mark';
+import { ANCRE_ACTIONS } from '../entete';
 import { Icon } from '../icons';
 import { MenuCompte } from '../menu-compte';
 import { ServeurInjoignable } from '../serveur-injoignable';
@@ -160,7 +161,8 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
  * Le geste de la page, en haut, à gauche de la date (ADR-0285) : dans la
  * barre sur un grand écran, en tête de la page en dessous. Comme les gestes
  * de l'en-tête de la plateforme (cf. entete.tsx), la page l'écrit par un
- * portail dans la place que la coque lui réserve.
+ * portail dans la place que la coque lui réserve. Hors campagne, dans la
+ * plateforme, c'est l'en-tête de l'écran qui le porte (ADR-0315).
  */
 export function ActionDeLaBarre({ children }: { children: React.ReactNode }) {
   const places = useContext(PlacesDuGeste);
@@ -170,7 +172,11 @@ export function ActionDeLaBarre({ children }: { children: React.ReactNode }) {
     compter(1);
     return () => compter(-1);
   }, [compter]);
-  if (!places) return null;
+  const [entete, setEntete] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!places) setEntete(document.getElementById(ANCRE_ACTIONS));
+  }, [places]);
+  if (!places) return entete ? createPortal(children, entete) : null;
   return (
     <>
       {places.barre ? createPortal(children, places.barre) : null}

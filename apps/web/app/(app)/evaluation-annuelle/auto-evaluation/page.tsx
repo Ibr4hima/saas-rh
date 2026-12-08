@@ -77,7 +77,7 @@ export default function AutoEvaluationPage() {
   if (requete.error && !sansAuto) {
     return (
       <div className="flex flex-col gap-4">
-        <RetourALAccueil libelle="Accueil" />
+        <RetourALAccueil libelle="Accueil" horsCampagne={{ libelle: 'Mon évaluation' }} />
         <Card>
           <EmptyState
             className="py-12"
@@ -93,7 +93,7 @@ export default function AutoEvaluationPage() {
   if (!requete.data || !requete.isFetchedAfterMount) {
     return (
       <div className="flex flex-col gap-4">
-        <RetourALAccueil libelle="Accueil" />
+        <RetourALAccueil libelle="Accueil" horsCampagne={{ libelle: 'Mon évaluation' }} />
         <Skeleton className="h-[212px] w-full rounded-barre" />
         <Skeleton className="mt-5 h-72 w-full rounded-bloc" />
       </div>
@@ -180,7 +180,7 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
           titre={`Mon auto-évaluation ${vue.annee}`}
         />
       ) : null}
-      <RetourALAccueil libelle="Accueil" />
+      <RetourALAccueil libelle="Accueil" horsCampagne={{ libelle: 'Mon évaluation' }} />
       <BandeauDePage
         titre="Mon auto-évaluation"
         marque={transmise ? <AutoFaite le={vue.transmiseLe} /> : null}

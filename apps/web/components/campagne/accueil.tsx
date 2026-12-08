@@ -13,29 +13,19 @@ import {
   type PeriodeDeLaCampagne,
 } from '@teranga/contracts';
 import { Card, cn, EmptyState, Skeleton } from '@teranga/ui';
-import {
-  BandeauDeLAgent,
-  BandeauDeLaCampagne,
-  TitreDeSection,
-  TuileDePilotage,
-} from '../../../components/campagne/charte';
-import {
-  BoutonMAutoEvaluer,
-  BoutonValiderMonEvaluation,
-  jourCourt,
-  statutDeLAgent,
-} from '../../../components/campagne/fiche';
-import { TableauDesObjectifs } from '../../../components/campagne/objectifs';
-import { CarteDeLaPeriode } from '../../../components/campagne/periode';
-import { Icon } from '../../../components/icons';
-import { ApiError } from '../../../lib/api';
+import { BandeauDeLAgent, BandeauDeLaCampagne, TitreDeSection, TuileDePilotage } from './charte';
+import { BoutonMAutoEvaluer, BoutonValiderMonEvaluation, jourCourt, statutDeLAgent } from './fiche';
+import { TableauDesObjectifs } from './objectifs';
+import { CarteDeLaPeriode } from './periode';
+import { Icon } from '../icons';
+import { ApiError } from '../../lib/api';
 import {
   ACCUEIL_DE_LA_CAMPAGNE,
   ADMINISTRATION_DE_LA_CAMPAGNE,
   ficheDuN2,
   objectifsDeLAgent,
   useAccueilDeLaCampagne,
-} from '../../../lib/campagne';
+} from '../../lib/campagne';
 
 /* ────────────────────────────────────────────────────────────────
    L'accueil de la campagne d'évaluation annuelle (ADR-0211), à la charte
@@ -72,9 +62,14 @@ import {
    l'organigramme, une carte par agent, qui ouvre la page où le N+1 fixe
    ses objectifs. Avant, rien ne les annonce.
    Les blocs montent l'un après l'autre à l'arrivée sur la page.
+
+   Dans la plateforme complète, hors campagne, la même page est « Mon
+   évaluation », avec le menu ; « Mon équipe › Évaluations » n'en garde que
+   l'équipe : les objectifs à fixer, les agents à évaluer, les fiches à
+   commenter (ADR-0315).
    ──────────────────────────────────────────────────────────────── */
 
-export default function AccueilDeLaCampagnePage() {
+export function AccueilDeLaCampagne({ vue = 'accueil' }: { vue?: 'accueil' | 'equipe' }) {
   const accueil = useAccueilDeLaCampagne();
   const v = accueil.data;
 
@@ -94,6 +89,36 @@ export default function AccueilDeLaCampagnePage() {
     );
   }
   if (!v) return <Squelette />;
+
+  if (vue === 'equipe') {
+    const sections = [
+      v.objectifs && v.objectifs.equipe.length > 0 ? (
+        <ObjectifsDeLEquipe key="objectifs" objectifs={v.objectifs} />
+      ) : null,
+      v.equipe.length > 0 ? <Equipe key="equipe" equipe={v.equipe} /> : null,
+      v.aCommenter.length > 0 ? <ACommenter key="n2" agents={v.aCommenter} /> : null,
+    ].filter((x) => x !== null);
+    if (sections.length === 0) {
+      return (
+        <Card>
+          <EmptyState
+            className="py-12"
+            icon={<Icon name="groups" size={22} />}
+            title="Aucun agent à évaluer"
+          />
+        </Card>
+      );
+    }
+    return (
+      <div className="flex flex-col gap-8 sm:gap-10">
+        {sections.map((section, rang) => (
+          <Bloc key={section.key} rang={rang}>
+            {section}
+          </Bloc>
+        ))}
+      </div>
+    );
+  }
 
   if (!v.moi) {
     // Un compte sans dossier d'agent, l'administration : la campagne, ses

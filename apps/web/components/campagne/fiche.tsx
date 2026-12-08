@@ -12,8 +12,10 @@ import {
 } from '@teranga/contracts';
 import { Card, cn, type BadgeTone } from '@teranga/ui';
 import { ACCUEIL_DE_LA_CAMPAGNE, AUTO_EVALUATION, MON_EVALUATION } from '../../lib/campagne';
+import { useMe } from '../../lib/hooks';
 import { sansLeType } from '../../lib/mots';
 import { Courriel } from '../courriel';
+import { RetourDeLEcran } from '../entete';
 import { Repere } from '../fiche';
 import { Icon } from '../icons';
 import { Sceau } from '../sceau';
@@ -323,21 +325,36 @@ export function Etapes({ nombre, children }: { nombre: number; children: React.R
   );
 }
 
-/** Le retour à l'accueil de la campagne, au-dessus de la page, ou à la page d'où l'on vient. */
+/**
+ * Le retour à l'accueil de la campagne, au-dessus de la page, ou à la page
+ * d'où l'on vient. Hors campagne, dans la plateforme, c'est le chevron à
+ * gauche du titre de l'écran, comme sur les autres pages ; `horsCampagne`
+ * dit où il mène, et `null`, qu'il n'y en a pas : le menu y suffit
+ * (ADR-0315).
+ */
 export function RetourALAccueil({
   libelle,
   href = ACCUEIL_DE_LA_CAMPAGNE,
+  horsCampagne,
 }: {
   libelle: string;
   href?: string;
+  horsCampagne?: { libelle?: string; href?: string } | null;
 }) {
+  const enCampagne = Boolean(useMe().data?.campagne);
+  if (!enCampagne && horsCampagne === null) return null;
+  const vers =
+    enCampagne || !horsCampagne
+      ? { libelle, href }
+      : { libelle: horsCampagne.libelle ?? libelle, href: horsCampagne.href ?? href };
+  if (!enCampagne) return <RetourDeLEcran href={vers.href} libelle={vers.libelle} />;
   return (
     <Link
-      href={href}
+      href={vers.href}
       className="-ml-1.5 inline-flex items-center gap-0.5 self-start rounded-controle py-1 pr-2 text-[12.5px] font-semibold text-ink-muted transition-colors duration-200 hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
     >
       <Icon name="chevron_backward" size={18} />
-      {libelle}
+      {vers.libelle}
     </Link>
   );
 }

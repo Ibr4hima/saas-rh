@@ -132,6 +132,17 @@ describe('la règle SQL dit la même chose que celle des contrats', () => {
     '/moi/dch#demande',
     '/moi/delegations',
     '/moindre',
+    '/evaluation-annuelle',
+    '/evaluation-annuelle?annee=2026',
+    '/evaluation-annuelle/mon-evaluation',
+    '/evaluation-annuelle/equipe',
+    '/evaluation-annuelle/equipe/abc',
+    '/evaluation-annuelle/n2/abc',
+    '/evaluation-annuelle/dch',
+    '/evaluation-annuelle/dch/abc',
+    '/evaluation-annuelle/dchx',
+    '/evaluation-annuelle/administration',
+    '/evaluation-annuellex',
     '/documents',
     '/documents?statut=en_attente',
     '/demandes/informations',
@@ -187,6 +198,9 @@ describe('la règle SQL dit la même chose que celle des contrats', () => {
     // Mon espace : ce qui arrive à l'agent lui-même, ce qu'il vise pour son équipe.
     expect(ou('conge_a_viser', '/moi/conges')).toBe('agent');
     expect(ou('conge_a_viser', '/moi/equipe')).toBe('agent');
+    // L'évaluation annuelle : la sienne et celles de son équipe ; le suivi, à la gestion (ADR-0315).
+    expect(ou('rappel', '/evaluation-annuelle/equipe/abc')).toBe('agent');
+    expect(ou('rappel', '/evaluation-annuelle/dch')).toBe('gestion');
     expect(ou('document_reviewed', '/moi/documents')).toBe('agent');
     expect(ou('rappel', '/academy/certificats')).toBe('agent');
     expect(ou('rappel', '/reglementations/code-du-travail')).toBe('agent');

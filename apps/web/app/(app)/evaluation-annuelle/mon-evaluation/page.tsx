@@ -71,7 +71,7 @@ export default function MonEvaluationPage() {
   if (requete.error && !sansEvaluation) {
     return (
       <div className="flex flex-col gap-4">
-        <RetourALAccueil libelle="Accueil" />
+        <RetourALAccueil libelle="Accueil" horsCampagne={{ libelle: 'Mon évaluation' }} />
         <Card>
           <EmptyState
             className="py-12"
@@ -85,7 +85,7 @@ export default function MonEvaluationPage() {
   if (!requete.data) {
     return (
       <div className="flex flex-col gap-4">
-        <RetourALAccueil libelle="Accueil" />
+        <RetourALAccueil libelle="Accueil" horsCampagne={{ libelle: 'Mon évaluation' }} />
         <Skeleton className="h-[212px] w-full rounded-barre" />
         <Skeleton className="mt-5 h-72 w-full rounded-bloc" />
       </div>
@@ -101,7 +101,7 @@ function Evaluation({ vue: v }: { vue: MonEvaluation }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <RetourALAccueil libelle="Accueil" />
+      <RetourALAccueil libelle="Accueil" horsCampagne={{ libelle: 'Mon évaluation' }} />
       <BandeauDePage
         icone="task_alt"
         titre="Mon évaluation"

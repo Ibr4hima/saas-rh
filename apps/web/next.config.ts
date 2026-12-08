@@ -81,6 +81,25 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Les adresses des écrans de l'ancienne évaluation mènent à ceux de la
+  // fiche de la campagne (ADR-0315) : un lien gardé ou un ancien courriel
+  // n'aboutit pas sur une page vide.
+  async redirects() {
+    return [
+      { source: '/moi/evaluation', destination: '/evaluation-annuelle', permanent: false },
+      {
+        source: '/moi/equipe/evaluations',
+        destination: '/evaluation-annuelle/equipe',
+        permanent: false,
+      },
+      {
+        source: '/moi/equipe/evaluations/:agent',
+        destination: '/evaluation-annuelle/equipe/:agent',
+        permanent: false,
+      },
+      { source: '/evaluation', destination: '/evaluation-annuelle/dch', permanent: false },
+    ];
+  },
   // Le serveur ne dit pas ce qu'il est.
   poweredByHeader: false,
 };

@@ -40,7 +40,14 @@ import {
 import { ANCRE_ONGLETS } from '../../components/onglets';
 import { RechercheAcademy } from '../../components/recherche-academy';
 import { api, isUnauthorized } from '../../lib/api';
-import { ACCUEIL_DE_LA_CAMPAGNE, enCampagne as estEnCampagne } from '../../lib/campagne';
+import {
+  ACCUEIL_DE_LA_CAMPAGNE,
+  ADMINISTRATION_DE_LA_CAMPAGNE,
+  enCampagne as estEnCampagne,
+  EQUIPE_DE_LA_CAMPAGNE,
+  SUIVI_DE_LA_DCH,
+} from '../../lib/campagne';
+import { CoqueDeLaCampagne } from '../../components/campagne/coque';
 import { useMe } from '../../lib/hooks';
 
 interface NavChild {
@@ -163,7 +170,7 @@ const NAV_ITEMS: NavItem[] = [
     groupe: 'croissance',
   },
   {
-    href: '/evaluation',
+    href: SUIVI_DE_LA_DCH,
     label: 'Évaluation annuelle',
     short: 'Évaluation',
     icon: 'rule',
@@ -210,15 +217,19 @@ const PAGE_TITLES: Record<string, string> = {
   '/academy/gerer': 'Gérer le catalogue',
   '/academy/certificats': 'Mes certificats',
   '/notifications': 'Notifications',
-  '/evaluation': 'Évaluation annuelle',
   '/organisation': 'Organigramme',
   '/reglementations/code-du-travail': 'Code du travail',
   '/reglementations/reglement-interieur': 'Règlement intérieur',
   '/moi/conges': 'Poser une demande',
   '/moi/conges/historique': 'Historique',
   '/moi/equipe': 'Demandes à viser',
-  '/moi/equipe/evaluations': 'Évaluations',
-  '/moi/evaluation': 'Mon évaluation',
+  // L'évaluation annuelle, dans la plateforme (ADR-0315).
+  [ACCUEIL_DE_LA_CAMPAGNE]: 'Mon évaluation',
+  [`${ACCUEIL_DE_LA_CAMPAGNE}/auto-evaluation`]: 'Mon auto-évaluation',
+  [`${ACCUEIL_DE_LA_CAMPAGNE}/mon-evaluation`]: 'Mon évaluation',
+  [EQUIPE_DE_LA_CAMPAGNE]: 'Évaluations',
+  [SUIVI_DE_LA_DCH]: 'Suivi des évaluations',
+  [ADMINISTRATION_DE_LA_CAMPAGNE]: 'Administration de la campagne',
   '/moi/dch': 'Absences & Congés',
   '/moi/documents': 'Demander un document',
   '/moi/documents/suivi': 'Suivi de mes demandes',
@@ -256,7 +267,9 @@ function pageTitle(pathname: string, givenName: string): string {
   }
   if (pathname.startsWith('/recrutement/')) return 'Offre de recrutement';
   if (pathname.startsWith('/academy/gerer/')) return 'Gérer le catalogue';
-  if (pathname.startsWith('/moi/equipe/evaluations/')) return 'Évaluations';
+  // Une fiche de l'évaluation annuelle garde le titre de sa liste (ADR-0315).
+  if (pathname.startsWith(`${SUIVI_DE_LA_DCH}/`)) return 'Suivi des évaluations';
+  if (entreeDeLEvaluation(pathname) === EQUIPE_DE_LA_CAMPAGNE) return 'Évaluations';
   if (pathname.startsWith('/academy/')) return 'APIX Academy';
   if (pathname.endsWith('/deposer')) return 'Dépôt du texte';
   // Un troisième texte — convention collective, accord d'entreprise — entrera
@@ -542,8 +555,22 @@ function navigationGestion(
         if (children.length > 0) items.push({ ...i, children });
         break;
       }
-      case '/evaluation':
-        if (peut(user, 'pilotage')) items.push(i);
+      case SUIVI_DE_LA_DCH:
+        // L'évaluation annuelle (ADR-0315) : le suivi des fiches pour qui
+        // pilote ; l'administration de la campagne en plus, pour le compte
+        // d'administration.
+        if (!peut(user, 'pilotage')) break;
+        items.push(
+          user.role === 'admin'
+            ? {
+                ...i,
+                children: [
+                  { href: SUIVI_DE_LA_DCH, label: 'Suivi des évaluations' },
+                  { href: ADMINISTRATION_DE_LA_CAMPAGNE, label: 'Administration' },
+                ],
+              }
+            : i,
+        );
         break;
       case '/academy':
         // Apprendre se fait dans « Mon espace » ; ici, on gère le catalogue.
@@ -594,7 +621,7 @@ const TEXTES_DANS_MON_ESPACE = false;
  *
  * Chacun a « Mon évaluation », sauf le directeur général, que personne
  * n'évalue (ADR-0149). Qui encadre a « Mon équipe » : les demandes à viser,
- * et les grilles d'évaluation de ses directs.
+ * et les évaluations de ses agents (ADR-0315).
  */
 function personalNav(aUneEquipe: boolean, estDG: boolean): NavItem[] {
   return [
@@ -617,13 +644,13 @@ function personalNav(aUneEquipe: boolean, estDG: boolean): NavItem[] {
       icon: 'badge',
       groupe: 'pilotage',
     },
-    // La grille d'évaluation de l'année, une fois que le N+1 l'a envoyée
-    // (ADR-0149). Personne n'évalue le DG.
+    // Son évaluation annuelle, sur la fiche de la campagne (ADR-0315).
+    // Personne n'évalue le DG.
     ...(estDG
       ? []
       : [
           {
-            href: '/moi/evaluation',
+            href: ACCUEIL_DE_LA_CAMPAGNE,
             label: 'Mon évaluation',
             short: 'Évaluation',
             icon: 'rate_review' as const,
@@ -657,9 +684,10 @@ function personalNav(aUneEquipe: boolean, estDG: boolean): NavItem[] {
         { href: '/moi/documents/suivi', label: 'Suivi de mes demandes' },
       ],
     },
-    // Le seul endroit où un agent décide pour un autre : son équipe — les
-    // demandes visées en premier, et la grille d'évaluation de chaque agent
-    // (ADR-0149), le DG compris pour ses directs.
+    // Le seul endroit où un agent décide pour une autre personne : son
+    // équipe. Les demandes visées en premier, puis l'évaluation de chaque
+    // agent, sur la fiche de la campagne (ADR-0315), le DG compris pour ses
+    // directs.
     ...(aUneEquipe
       ? [
           {
@@ -671,7 +699,7 @@ function personalNav(aUneEquipe: boolean, estDG: boolean): NavItem[] {
             groupe: 'croissance' as const,
             children: [
               { href: '/moi/equipe', label: 'Demandes à viser' },
-              { href: '/moi/equipe/evaluations', label: 'Évaluations' },
+              { href: EQUIPE_DE_LA_CAMPAGNE, label: 'Évaluations' },
             ],
           },
         ]
@@ -714,12 +742,28 @@ function personalNav(aUneEquipe: boolean, estDG: boolean): NavItem[] {
 }
 
 /**
+ * L'entrée du menu qui porte une page de l'évaluation annuelle (ADR-0315) :
+ * la page d'un agent de son équipe, une fiche à commenter, des objectifs à
+ * fixer, sous « Mon équipe › Évaluations » ; le suivi et l'administration,
+ * sous « Évaluation annuelle » ; le reste, sous « Mon évaluation ». `null`
+ * hors de l'évaluation.
+ */
+function entreeDeLEvaluation(pathname: string): string | null {
+  const sous = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
+  if (!sous(ACCUEIL_DE_LA_CAMPAGNE)) return null;
+  if (sous(ADMINISTRATION_DE_LA_CAMPAGNE)) return ADMINISTRATION_DE_LA_CAMPAGNE;
+  if (sous(SUIVI_DE_LA_DCH)) return SUIVI_DE_LA_DCH;
+  const equipe = ['equipe', 'n2', 'objectifs'].some((p) => sous(`${ACCUEIL_DE_LA_CAMPAGNE}/${p}`));
+  return equipe ? EQUIPE_DE_LA_CAMPAGNE : ACCUEIL_DE_LA_CAMPAGNE;
+}
+
+/**
  * Ce qui se ferme à qui n'est plus en activité, pendant le mois où son
  * portail reste ouvert : visible dans le menu, grisé. « Poser une demande »
  * est la page même des congés ; l'historique, lui, reste ouvert. De
  * l'Academy, il garde « Mes certificats » : il les emporte.
  */
-const FERMEES_AUX_INACTIFS = ['/moi/evaluation', '/moi/equipe', '/academy', '/organisation'];
+const FERMEES_AUX_INACTIFS = [ACCUEIL_DE_LA_CAMPAGNE, '/moi/equipe', '/academy', '/organisation'];
 const fermeeAuxInactifs = (chemin: string) =>
   chemin === '/moi/conges' ||
   (FERMEES_AUX_INACTIFS.some((p) => chemin === p || chemin.startsWith(`${p}/`)) &&
@@ -1092,6 +1136,16 @@ function useFonduEnBas() {
 }
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const me = useMe();
+  // L'évaluation annuelle garde sa coque, sans menu, en mode campagne
+  // (ADR-0211) ; hors campagne, elle prend place dans la plateforme, avec
+  // son menu (ADR-0315).
+  if (entreeDeLEvaluation(pathname)) {
+    if (me.data?.campagne) return <CoqueDeLaCampagne>{children}</CoqueDeLaCampagne>;
+    // Le mode se lit avec la session : jusque-là, le fond seul.
+    if (!me.data && !me.isError) return <div className="min-h-dvh bg-bg" />;
+  }
   return (
     <PageTitleProvider>
       <AppShell>{children}</AppShell>
@@ -1227,11 +1281,14 @@ function AppShell({ children }: { children: React.ReactNode }) {
     }
     if (commence('/moi/delegations')) return u.dirigeLaDCH || u.role === 'admin';
     if (commence('/generer')) return genereQuelqueChose(u);
-    // L'évaluation : la sienne pour chaque agent, sauf le DG ; celles de son
-    // équipe pour qui en a une.
     if (commence('/moi/tableau-de-bord')) return u.estDG;
-    if (commence('/moi/evaluation')) return u.estAgent && !u.estDG;
-    if (commence('/moi/equipe/evaluations')) return !validations.data || aUneEquipe;
+    // L'évaluation annuelle, sur la fiche de la campagne (ADR-0315) : le
+    // suivi pour qui pilote, l'administration pour le compte
+    // d'administration ; le reste, chaque page montre à la personne ce qui
+    // la concerne.
+    if (commence(ADMINISTRATION_DE_LA_CAMPAGNE)) return u.role === 'admin';
+    if (commence(SUIVI_DE_LA_DCH)) return peut(u, 'pilotage');
+    if (commence(ACCUEIL_DE_LA_CAMPAGNE)) return true;
     if (commence('/moi') || commence('/calendrier') || commence('/notifications')) return true;
     // L'organigramme est un annuaire interne ; les textes de référence, le
     // cadre de tous ; l'Academy est faite pour les agents.
@@ -1247,9 +1304,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
     if (commence('/academy/certificats')) return u.estAgent || Boolean(u.finDAcces);
     if (commence('/academy/ma-liste')) return u.estAgent;
     if (commence('/academy')) return true;
-    if (commence('/dashboard') || commence('/evaluation')) {
-      return peut(u, 'pilotage');
-    }
+    if (commence('/dashboard')) return peut(u, 'pilotage');
     if (commence('/employees/new') || path.endsWith('/modifier')) {
       return peut(u, 'personnel.gerer');
     }
@@ -1332,10 +1387,23 @@ function AppShell({ children }: { children: React.ReactNode }) {
   // suit, au lieu de se centrer sur la largeur des autres pages.
   const canevas = pathname === '/organisation';
   const cheminMenu = pathname;
-  const isActive = (href: string) =>
-    href === '/moi' ? cheminMenu === '/moi' : cheminMenu.startsWith(href);
+  // Une page de l'évaluation annuelle allume l'entrée qui la porte : la
+  // rubrique « Mon équipe » pour ses évaluations, « Évaluation annuelle »
+  // pour le suivi et l'administration (ADR-0315).
+  const evaluation = entreeDeLEvaluation(pathname);
+  const isActive = (href: string) => {
+    if (evaluation) {
+      if (href === '/moi/equipe') return evaluation === EQUIPE_DE_LA_CAMPAGNE;
+      if (href === SUIVI_DE_LA_DCH) {
+        return evaluation === SUIVI_DE_LA_DCH || evaluation === ADMINISTRATION_DE_LA_CAMPAGNE;
+      }
+      return href === evaluation;
+    }
+    return href === '/moi' ? cheminMenu === '/moi' : cheminMenu.startsWith(href);
+  };
   /** Une sous-page couvre son chemin et ce qui en descend. */
-  const isChildActive = (href: string) => cheminMenu === href || cheminMenu.startsWith(`${href}/`);
+  const isChildActive = (href: string) =>
+    evaluation ? href === evaluation : cheminMenu === href || cheminMenu.startsWith(`${href}/`);
   // Sur téléphone, l'onglet d'une rubrique mène à sa première sous-page : les
   // autres se choisissent en tête de page — sans quoi « Historique » ou
   // « Joindre un document » n'auraient aucun chemin. La plus précise

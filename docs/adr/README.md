@@ -154,7 +154,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0146](0146-entree-courante-bleu-pale.md)             | L'entrée courante du menu revient au bleu pâle de la charte                             | acceptée                                    |
 | [0147](0147-deux-n-plus-un.md)                        | Deux N+1 : le hiérarchique suit l'organigramme, le fonctionnel se choisit               | remplacée par ADR-0148                      |
 | [0148](0148-un-seul-n-plus-un.md)                     | Un seul N+1, comme avant : abandon de l'ADR-0147                                        | acceptée                                    |
-| [0149](0149-evaluation-sur-la-grille-de-l-apix.md)    | L'évaluation annuelle sur la grille de l'APIX, sans objectifs fixés dans l'application  | modifiée (0150, 0151, 0153-0156, 0205)      |
+| [0149](0149-evaluation-sur-la-grille-de-l-apix.md)    | L'évaluation annuelle sur la grille de l'APIX, sans objectifs fixés dans l'application  | remplacée par 0315 (fiche de la campagne)   |
 | [0150](0150-grille-en-texte-mis-en-forme.md)          | La grille en texte mis en forme ; échéances et formations de l'APIX Academy             | acceptée, en partie remplacée : 0153        |
 | [0151](0151-paraphes-et-notes-au-dossier.md)          | Les paraphes des signataires de la grille, et ses deux notes au dossier de l'agent      | acceptée, révisée par 0205 (fiche) et 0313  |
 | [0152](0152-mises-a-jour-hors-de-la-fiche.md)         | Les mises à jour d'informations se décident dans leur file, plus sur la fiche           | acceptée                                    |
@@ -216,7 +216,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0208](0208-fiche-d-entretien-vierge.md)              | La fiche d'entretien vierge, toutes ses sections à remplir à la main                    | acceptée, révisée 7 fois, de 0209 à 0297    |
 | [0209](0209-paraphes-sur-la-fiche-d-entretien.md)     | Les paraphes sur la fiche d'entretien, et les lignes de la section 8.4                  | acceptée, révisée par 0283                  |
 | [0210](0210-connexion-de-l-administration.md)         | La page de connexion de l'administration, à l'adresse et au mot de passe                | acceptée, complétée par 0211 et 0222        |
-| [0211](0211-mode-campagne-et-accueil.md)              | Le mode campagne et l'accueil de l'évaluation annuelle, sans menu                       | révisée 10 fois (0212 à 0290), compl. 0312  |
+| [0211](0211-mode-campagne-et-accueil.md)              | Le mode campagne et l'accueil de l'évaluation annuelle, sans menu                       | rév. 10 fois (0212-0290), compl. 0312/0315  |
 | [0212](0212-barre-de-la-campagne.md)                  | La barre de la campagne, son titre en grand ; la connexion des agents par code          | acceptée, complétée (0219), révisée (0231)  |
 | [0213](0213-fond-clair-fafafa.md)                     | Le fond clair de l'application revient à #FAFAFA                                        | acceptée                                    |
 | [0214](0214-bouton-m-auto-evaluer.md)                 | Le bouton M'auto-évaluer et la coche bleue de l'auto-évaluation faite                   | complétée 0217, révisée 0220, 0226, 0227    |
@@ -320,3 +320,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0312](0312-plateforme-complete-en-local.md)          | La plateforme complète à côté de la campagne, en local : pnpm dev:complet               | acceptée                                    |
 | [0313](0313-fiches-d-evaluation-au-dossier.md)        | Le dossier de l'agent montre ses fiches d'évaluation annuelle, plus les grilles         | acceptée, complétée par 0314                |
 | [0314](0314-identite-figee-a-la-transmission.md)      | La fiche fige l'identité de l'agent le jour de sa transmission à la DCH                 | acceptée                                    |
+| [0315](0315-evaluation-dans-la-plateforme.md)         | L'évaluation annuelle dans la plateforme : les écrans de la campagne, avec le menu      | acceptée                                    |

@@ -629,6 +629,12 @@ export function espaceDuChemin(chemin: string): Espace | null {
   const sous = (p: string) => path === p || path.startsWith(`${p}/`);
   // Traiter pour la DCH, confier : de la gestion, même rangé sous /moi.
   if (sous('/moi/dch') || sous('/moi/delegations')) return 'gestion';
+  // L'évaluation annuelle (ADR-0315) : le suivi et l'administration sont de
+  // la gestion ; la sienne et celles de son équipe, de Mon espace.
+  if (sous('/evaluation-annuelle/dch') || sous('/evaluation-annuelle/administration')) {
+    return 'gestion';
+  }
+  if (sous('/evaluation-annuelle')) return 'agent';
   if (sous('/moi')) return 'agent';
   if (sous('/academy/gerer')) return 'gestion';
   // Apprendre, ses certificats : Mon espace seulement (décision APIX).

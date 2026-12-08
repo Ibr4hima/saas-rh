@@ -19,6 +19,9 @@ export const ficheDuN2 = (employeeId: string) => `${ACCUEIL_DE_LA_CAMPAGNE}/n2/$
 /** Le suivi des évaluations : toutes les fiches de l'année (ADR-0221, ADR-0256). */
 export const SUIVI_DE_LA_DCH = `${ACCUEIL_DE_LA_CAMPAGNE}/dch`;
 
+/** « Mon équipe › Évaluations », dans la plateforme complète (ADR-0315). */
+export const EQUIPE_DE_LA_CAMPAGNE = `${ACCUEIL_DE_LA_CAMPAGNE}/equipe`;
+
 /** La fiche d'un agent, transmise à la DCH. */
 export const ficheDeLaDCH = (employeeId: string) => `${SUIVI_DE_LA_DCH}/${employeeId}`;
 

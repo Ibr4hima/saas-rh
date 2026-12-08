@@ -68,7 +68,7 @@ export default function SuiviDeLaDCHPage() {
   if (suivi.error) {
     return (
       <div className="flex flex-col gap-4">
-        <RetourALAccueil libelle="Accueil" />
+        <RetourALAccueil libelle="Accueil" horsCampagne={null} />
         <Card>
           <EmptyState
             className="py-12"
@@ -99,7 +99,7 @@ export default function SuiviDeLaDCHPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <RetourALAccueil libelle="Accueil" />
+      <RetourALAccueil libelle="Accueil" horsCampagne={null} />
       <BandeauDePage
         icone="folder_managed"
         titre="Suivi des évaluations"

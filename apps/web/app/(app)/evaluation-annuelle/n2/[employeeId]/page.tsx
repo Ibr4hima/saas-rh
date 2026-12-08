@@ -34,7 +34,7 @@ import { TelechargerLaFiche } from '../../../../../components/campagne/telecharg
 import { Confirmation, messageDe, ZoneDeTexte } from '../../../../../components/grille-evaluation';
 import { Icon } from '../../../../../components/icons';
 import { api, ApiError } from '../../../../../lib/api';
-import { CLE_CAMPAGNE } from '../../../../../lib/campagne';
+import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';
 
 /* ────────────────────────────────────────────────────────────────
    La fiche d'un agent, ouverte par son N+2 depuis l'accueil (ADR-0218) :
@@ -66,7 +66,10 @@ export default function FicheDuN2Page() {
 
   return (
     <div className="flex flex-col gap-4">
-      <RetourALAccueil libelle="Accueil" />
+      <RetourALAccueil
+        libelle="Accueil"
+        horsCampagne={{ libelle: 'Mon équipe', href: EQUIPE_DE_LA_CAMPAGNE }}
+      />
       {vue.error ? (
         <Card>
           <EmptyState

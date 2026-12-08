@@ -101,7 +101,7 @@ export default function AdministrationDeLaCampagnePage() {
   if (vue.error) {
     return (
       <div className="flex flex-col gap-4">
-        <RetourALAccueil libelle="Accueil" />
+        <RetourALAccueil libelle="Accueil" horsCampagne={null} />
         <Card>
           <EmptyState
             className="py-12"
@@ -120,7 +120,7 @@ export default function AdministrationDeLaCampagnePage() {
   const agents = v?.agents ?? [];
   return (
     <div className="flex flex-col gap-4">
-      <RetourALAccueil libelle="Accueil" />
+      <RetourALAccueil libelle="Accueil" horsCampagne={null} />
       <BandeauDePage
         icone="settings"
         titre="Administration de la campagne"

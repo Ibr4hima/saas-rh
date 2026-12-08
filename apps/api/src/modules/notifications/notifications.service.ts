@@ -89,6 +89,8 @@ export const espaceDeLaNotificationSql = (
 ) => sql`(CASE
   WHEN ${lien} ~ '^/moi/(dch|delegations)([/?#]|$)' THEN 'gestion'
   WHEN ${lien} ~ '^/moi([/?#]|$)' THEN 'agent'
+  WHEN ${lien} ~ '^/evaluation-annuelle/(dch|administration)([/?#]|$)' THEN 'gestion'
+  WHEN ${lien} ~ '^/evaluation-annuelle([/?#]|$)' THEN 'agent'
   WHEN ${lien} ~ '^/academy/gerer([/?#]|$)' THEN 'gestion'
   WHEN ${lien} ~ '^/academy([/?#]|$)' THEN 'agent'
   WHEN ${lien} ~ '^/reglementations/([^?#]*/)?deposer([?#]|$)' THEN 'gestion'

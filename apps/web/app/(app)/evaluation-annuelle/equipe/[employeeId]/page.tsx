@@ -39,7 +39,7 @@ import { TelechargerLaFiche } from '../../../../../components/campagne/telecharg
 import { Confirmation, messageDe } from '../../../../../components/grille-evaluation';
 import { Icon } from '../../../../../components/icons';
 import { api, ApiError } from '../../../../../lib/api';
-import { CLE_CAMPAGNE } from '../../../../../lib/campagne';
+import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';
 import { aujourdhui } from '../../../../../lib/temps';
 
 /* ────────────────────────────────────────────────────────────────
@@ -81,7 +81,7 @@ export default function AgentDeLEquipePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <RetourALAccueil libelle="Mon équipe" />
+      <RetourALAccueil libelle="Mon équipe" horsCampagne={{ href: EQUIPE_DE_LA_CAMPAGNE }} />
       {vue.error ? (
         <Card>
           <EmptyState
