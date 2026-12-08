@@ -381,13 +381,23 @@ export class CampagneController {
 
   /**
    * Son évaluation validée, en PDF, sans la partie réservée à la hiérarchie :
-   * ce qu'enregistre « Télécharger » (ADR-0268, ADR-0269).
+   * ce qu'enregistre « Télécharger » (ADR-0268, ADR-0269). « ?annee=2026 » :
+   * celle d'une année passée, transmise à la DCH (ADR-0317) ;
+   * « disposition=inline » l'affiche dans la page.
    */
   @Get('mon-evaluation/pdf')
-  async pdfDeMonEvaluation(@Req() req: AuthenticatedRequest, @Res() res: Response) {
-    const { filename, pdf } = await this.campagne.pdfDeMonEvaluation(req.sessionUser);
+  async pdfDeMonEvaluation(
+    @Req() req: AuthenticatedRequest,
+    @Query(new ZodValidationPipe(anneeDEvaluationSchema)) q: AnneeDEvaluation,
+    @Query('disposition') disposition: string | undefined,
+    @Res() res: Response,
+  ) {
+    const { filename, pdf } = await this.campagne.pdfDeMonEvaluation(req.sessionUser, q.annee);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', contentDisposition('attachment', filename));
+    res.setHeader(
+      'Content-Disposition',
+      contentDisposition(disposition === 'inline' ? 'inline' : 'attachment', filename),
+    );
     res.setHeader('Cache-Control', 'no-store');
     res.end(pdf);
   }

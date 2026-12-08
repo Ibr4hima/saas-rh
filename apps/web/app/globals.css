@@ -410,9 +410,12 @@ body {
 }
 
 /* L'accueil de la campagne (ADR-0227) entre de la même façon : ses blocs
-   montent de quelques pixels, l'un après l'autre (--retard). */
+   montent de quelques pixels, l'un après l'autre (--retard). La montée
+   finie, le bloc ne garde aucune transformation (`backwards`) : une fenêtre
+   ouverte depuis un bloc, l'aperçu d'une fiche passée, couvre tout l'écran
+   au lieu de s'enfermer dans le bloc (ADR-0317). */
 .bloc-monte {
-  animation: login-monte 0.45s ease both;
+  animation: login-monte 0.45s ease backwards;
   animation-delay: var(--retard, 0s);
 }
 

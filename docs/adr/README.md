@@ -273,7 +273,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0265](0265-entretien-confirme-et-date.md)            | Le N+1 confirme l'entretien avec l'agent et en donne la date                            | acceptée, révisée par 0283, compl. 0301     |
 | [0266](0266-confirmation-du-n1.md)                    | Votre évaluation sera transmise à … : la confirmation du N+1                            | acceptée, révisée par 0267 et 0284          |
 | [0267](0267-validation-sans-renvoi.md)                | L'agent valide son évaluation, sans pouvoir la renvoyer au N+1                          | acceptée, révisée par 0285                  |
-| [0268](0268-telechargement-par-l-agent.md)            | Télécharger : l'agent enregistre son évaluation en PDF, sans la partie réservée         | acceptée, rév. 0269, compl. 0279            |
+| [0268](0268-telechargement-par-l-agent.md)            | Télécharger : l'agent enregistre son évaluation en PDF, sans la partie réservée         | acceptée, rév. 0269, compl. 0279 et 0317    |
 | [0269](0269-telechargement-apres-validation.md)       | Télécharger n'apparaît qu'une fois l'évaluation validée                                 | acceptée                                    |
 | [0270](0270-remise-a-zero-de-la-campagne.md)          | Remettre à zéro les fiches de la campagne après des essais                              | acceptée, complétée par 0271                |
 | [0271](0271-remise-a-zero-dans-l-administration.md)   | Remettre à zéro : l'administration remet la fiche d'un agent à zéro                     | acceptée                                    |
@@ -318,7 +318,8 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0310](0310-definir-comme-n1.md)                      | Qui évalue qui : « Définir comme N+1 » construit l'organigramme                         | acceptée                                    |
 | [0311](0311-la-direction-de-la-dch-lit-sa-fiche.md)   | La personne qui dirige la DCH lit sa propre fiche, partie réservée comprise             | acceptée                                    |
 | [0312](0312-plateforme-complete-en-local.md)          | La plateforme complète à côté de la campagne, en local : pnpm dev:complet               | acceptée                                    |
-| [0313](0313-fiches-d-evaluation-au-dossier.md)        | Le dossier de l'agent montre ses fiches d'évaluation annuelle, plus les grilles         | acceptée, complétée par 0314                |
+| [0313](0313-fiches-d-evaluation-au-dossier.md)        | Le dossier de l'agent montre ses fiches d'évaluation annuelle, plus les grilles         | acceptée, complétée par 0314 et 0317        |
 | [0314](0314-identite-figee-a-la-transmission.md)      | La fiche fige l'identité de l'agent le jour de sa transmission à la DCH                 | acceptée                                    |
 | [0315](0315-evaluation-dans-la-plateforme.md)         | L'évaluation annuelle dans la plateforme : les écrans de la campagne, avec le menu      | acceptée                                    |
 | [0316](0316-ancien-modele-d-evaluation-retire.md)     | L'ancien modèle d'évaluation retiré : ses grilles, son API, son éditeur, ses polices    | acceptée                                    |
+| [0317](0317-fiches-des-annees-passees.md)             | L'agent et la DCH relisent les fiches des années passées, le N+1 non                    | acceptée                                    |

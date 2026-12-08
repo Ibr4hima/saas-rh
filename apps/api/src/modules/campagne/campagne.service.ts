@@ -54,6 +54,7 @@ import {
   type EvaluationRecue,
   type FicheComplete,
   type FicheAuDossier,
+  type FichePassee,
   type FichePourLaDCH,
   type FichePourLeN2,
   type MonAutoEvaluation,
@@ -193,6 +194,7 @@ export class CampagneService {
           dch,
           administration: user.role === 'admin',
           objectifs: await objectifsDeLAccueil(tx, null),
+          mesFichesPassees: [],
         };
       }
       const fiche = await ficheDe(tx, moi, annee);
@@ -213,6 +215,7 @@ export class CampagneService {
         dch,
         administration: user.role === 'admin',
         objectifs: await objectifsDeLAccueil(tx, moi),
+        mesFichesPassees: await fichesPasseesDe(tx, moi, annee),
       };
     });
   }
@@ -635,25 +638,24 @@ export class CampagneService {
   }
 
   /**
-   * Son évaluation de l'année, en PDF, une fois validée (ADR-0269) : la
-   * version de l'agent, sans la partie réservée à la hiérarchie ni les
-   * commentaires du N+2, qui en font partie (ADR-0268).
+   * Son évaluation, en PDF : la version de l'agent, sans la partie réservée
+   * à la hiérarchie ni les commentaires du N+2, qui en font partie
+   * (ADR-0268). Celle de l'année, une fois validée (ADR-0269) ; celle d'une
+   * année passée, une fois transmise à la DCH (ADR-0317).
    */
-  async pdfDeMonEvaluation(user: SessionUser): Promise<{ filename: string; pdf: Buffer }> {
+  async pdfDeMonEvaluation(
+    user: SessionUser,
+    anneeVoulue?: number,
+  ): Promise<{ filename: string; pdf: Buffer }> {
     const d = await this.db.withTenant(
       { tenantId: user.tenantId, userId: user.userId },
       async (tx): Promise<DonneesDeLaFiche> => {
-        const annee = await anneeDeLaCampagne(tx);
-        const { id } = await monDossierEvalue(tx, user, annee);
-        const annuelle = await ficheDeLAnnee(tx, id, annee);
-        // Validée, elle est forcément transmise.
-        if (!annuelle.valideeLe || !annuelle.evaluationTransmiseLe || !annuelle.evaluation) {
-          problem(
-            409,
-            'campagne.evaluation_non_validee',
-            'Votre évaluation n’est pas encore validée',
-          );
-        }
+        const courante = await anneeDeLaCampagne(tx);
+        const annee = anneeVoulue ?? courante;
+        const { id, annuelle } =
+          annee === courante
+            ? await maFicheValidee(tx, user, annee)
+            : await maFichePassee(tx, user, annee);
         const { agent, posteDepuis, aujourdhui } = await identiteDeLaFiche(tx, id, annee, annuelle);
         const n1 = annuelle.signataireN1 ?? agent.evaluateur;
         return {
@@ -1134,6 +1136,67 @@ async function monDossierEvalue(
     problem(404, 'campagne.sans_auto_evaluation', 'Aucune auto-évaluation pour ce compte');
   }
   return { id, fiche, auto: fiche.auto };
+}
+
+/** Une fiche dont l'évaluation du N+1 est écrite. */
+type FicheEvaluee = FicheDeLAnnee & { evaluation: EvaluationDuN1 };
+
+/** Sa fiche de l'année, une fois validée (ADR-0269) : validée, elle est forcément transmise. */
+async function maFicheValidee(
+  tx: Tx,
+  user: SessionUser,
+  annee: number,
+): Promise<{ id: string; annuelle: FicheEvaluee }> {
+  const { id } = await monDossierEvalue(tx, user, annee);
+  const annuelle = await ficheDeLAnnee(tx, id, annee);
+  const { evaluation } = annuelle;
+  if (!annuelle.valideeLe || !annuelle.evaluationTransmiseLe || !evaluation) {
+    problem(409, 'campagne.evaluation_non_validee', 'Votre évaluation n’est pas encore validée');
+  }
+  return { id, annuelle: { ...annuelle, evaluation } };
+}
+
+/**
+ * Sa fiche d'une autre année, une fois transmise à la DCH (ADR-0317). Sans
+ * dossier, sans fiche ou sans transmission, une seule réponse : rien à
+ * relire.
+ */
+async function maFichePassee(
+  tx: Tx,
+  user: SessionUser,
+  annee: number,
+): Promise<{ id: string; annuelle: FicheEvaluee }> {
+  const id = await employeDuCompte(tx, user.userId);
+  const annuelle = id ? await ficheDeLAnnee(tx, id, annee) : null;
+  const evaluation = annuelle?.evaluation;
+  if (!id || !annuelle?.transmiseALaDCHLe || !evaluation) {
+    problem(404, 'campagne.fiche_introuvable', 'Aucune fiche à relire pour cette année');
+  }
+  return { id, annuelle: { ...annuelle, evaluation } };
+}
+
+/**
+ * Les fiches des années passées d'un agent, transmises à la DCH, la plus
+ * récente d'abord (ADR-0317). L'année de la campagne n'en fait pas partie :
+ * elle se lit sur ses propres écrans.
+ */
+async function fichesPasseesDe(tx: Tx, employeeId: string, annee: number): Promise<FichePassee[]> {
+  const { rows } = await tx.execute<{
+    annee: number;
+    validee_le: string | null;
+    transmise_le: string;
+  }>(sql`
+    SELECT f.annee, f.validee_le::date::text AS validee_le,
+           f.transmise_dch_le::date::text AS transmise_le
+      FROM fiches_entretien f
+     WHERE f.employee_id = ${employeeId} AND f.annee < ${annee}
+       AND f.transmise_dch_le IS NOT NULL
+     ORDER BY f.annee DESC`);
+  return rows.map((r) => ({
+    annee: r.annee,
+    valideeLe: r.validee_le,
+    transmiseLe: r.transmise_le,
+  }));
 }
 
 async function monAutoDans(tx: Tx, user: SessionUser): Promise<MonAutoEvaluation> {

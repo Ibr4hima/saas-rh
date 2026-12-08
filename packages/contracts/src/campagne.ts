@@ -223,6 +223,12 @@ export interface AccueilDeLaCampagne {
    * l'annonce (ADR-0274).
    */
   objectifs: ObjectifsDeLAccueil | null;
+  /**
+   * Ses fiches des années passées, transmises à la DCH, la plus récente
+   * d'abord : elles se relisent en PDF, sans la partie réservée (ADR-0317).
+   * Vide s'il n'y en a pas.
+   */
+  mesFichesPassees: FichePassee[];
 }
 
 /** Un agent de l'équipe, tel que son évaluateur l'ouvre depuis sa carte. */
@@ -530,6 +536,19 @@ export interface FicheAuDossier {
   transmiseLe: string;
   comprehension: PartieReservee['comprehension'];
   tenue: PartieReservee['tenue'];
+}
+
+/**
+ * Une fiche d'une année passée, telle que l'agent la retrouve sur son
+ * accueil (ADR-0317) : l'année, et les jours de sa validation et de sa
+ * transmission à la DCH.
+ */
+export interface FichePassee {
+  annee: number;
+  /** AAAA-MM-JJ : le jour où l'agent a validé son évaluation. */
+  valideeLe: string | null;
+  /** AAAA-MM-JJ : le jour où la fiche a été transmise à la DCH. */
+  transmiseLe: string;
 }
 
 /** La fiche d'un agent, telle que la DCH la lit une fois transmise : en entier. */

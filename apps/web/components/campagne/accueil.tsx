@@ -16,6 +16,7 @@ import { Card, cn, EmptyState, Skeleton } from '@teranga/ui';
 import { BandeauDeLAgent, BandeauDeLaCampagne, TitreDeSection, TuileDePilotage } from './charte';
 import { BoutonMAutoEvaluer, BoutonValiderMonEvaluation, jourCourt, statutDeLAgent } from './fiche';
 import { TableauDesObjectifs } from './objectifs';
+import { MesEvaluationsPassees } from './fiches-passees';
 import { CarteDeLaPeriode } from './periode';
 import { Icon } from '../icons';
 import { ApiError } from '../../lib/api';
@@ -190,6 +191,11 @@ export function AccueilDeLaCampagne({ vue = 'accueil' }: { vue?: 'accueil' | 'eq
             recue={recue}
             entretien={v.monEntretien}
           />
+        </Bloc>
+      ) : null}
+      {v.mesFichesPassees.length > 0 ? (
+        <Bloc rang={rang++}>
+          <MesEvaluationsPassees fiches={v.mesFichesPassees} matricule={v.moi.matricule} />
         </Bloc>
       ) : null}
       {v.equipe.length > 0 ? (

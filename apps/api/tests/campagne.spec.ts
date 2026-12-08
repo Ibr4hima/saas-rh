@@ -1989,6 +1989,71 @@ describe('le téléchargement de son évaluation (ADR-0268)', () => {
       problem: { status: 404, code: 'campagne.sans_auto_evaluation' },
     });
   });
+
+  it('rend à l’agent ses fiches des années passées, transmises à la DCH ; pas au N+1 (ADR-0317)', async () => {
+    const ibou = session('ibou');
+    // L'année de la campagne n'est pas une année passée.
+    expect((await campagne.accueil(ibou)).mesFichesPassees).toEqual([]);
+    // Deux années passées, copies de celle-ci, avec leur propre partie
+    // réservée : l'une transmise à la DCH, l'autre non.
+    const copier = (annee: number, transmiseLe: string | null) =>
+      raw(
+        `INSERT INTO fiches_entretien
+         SELECT (jsonb_populate_record(NULL::fiches_entretien, to_jsonb(f) || jsonb_build_object(
+                   'id', gen_random_uuid(), 'annee', $2::int, 'reservee', $3::jsonb,
+                   'transmise_dch_le', $4::timestamptz))).*
+           FROM fiches_entretien f WHERE f.employee_id = $1 AND f.annee = $5`,
+        [
+          agents.ibou,
+          annee,
+          JSON.stringify({ comprehension: 'A', tenue: 'C', observations: 'Une année à part.' }),
+          transmiseLe,
+          ANNEE,
+        ],
+      );
+    await copier(ANNEE - 1, `${ANNEE - 1}-12-29T10:00:00Z`);
+    await copier(ANNEE - 2, null);
+    try {
+      const passees = (await campagne.accueil(ibou)).mesFichesPassees;
+      expect(passees).toEqual([
+        { annee: ANNEE - 1, valideeLe: AUJOURD_HUI, transmiseLe: `${ANNEE - 1}-12-29` },
+      ]);
+      const { filename, pdf } = await campagne.pdfDeMonEvaluation(ibou, ANNEE - 1);
+      expect(filename).toBe(`fiche-entretien-${ANNEE - 1}-CAMP-IBOU.pdf`);
+      expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+      // La version de l'agent : sans la partie réservée ni les commentaires du N+2.
+      const textes = await textesDuPdf(() => campagne.pdfDeMonEvaluation(ibou, ANNEE - 1));
+      expect(textes).toContain('VALIDATION ET SUIVI');
+      for (const reserve of [
+        'PARTIE STRICTEMENT RÉSERVÉE À LA HIÉRARCHIE',
+        'Une année à part.',
+        'Commentaires du N+2',
+      ]) {
+        expect(textes).not.toContain(reserve);
+      }
+      // Pas transmise à la DCH, ou pas de fiche : rien à relire.
+      for (const annee of [ANNEE - 2, ANNEE - 3]) {
+        await expect(campagne.pdfDeMonEvaluation(ibou, annee)).rejects.toMatchObject({
+          problem: { status: 404, code: 'campagne.fiche_introuvable' },
+        });
+      }
+      // Chaque compte ne relit que ses propres fiches.
+      expect((await campagne.accueil(session('awa'))).mesFichesPassees).toEqual([]);
+      // Le N+1 reste sur l'année en cours : sa page et son PDF de l'agent
+      // ne remontent pas aux années passées.
+      const n1 = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
+      expect(n1.annee).toBe(ANNEE);
+      expect(JSON.stringify(n1)).not.toContain('Une année à part.');
+      expect((await campagne.pdfDeLEquipe(session('awa'), agents.ibou)).filename).toBe(
+        `fiche-entretien-${ANNEE}-CAMP-IBOU-complete.pdf`,
+      );
+    } finally {
+      await raw(`DELETE FROM fiches_entretien WHERE employee_id = $1 AND annee < $2`, [
+        agents.ibou,
+        ANNEE,
+      ]);
+    }
+  });
 });
 
 describe('l’administration de la campagne (ADR-0222)', () => {
