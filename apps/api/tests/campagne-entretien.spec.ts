@@ -385,6 +385,26 @@ describe('fixer l’entretien (ADR-0301)', () => {
     expect(await envoyer()).toEqual([]);
   });
 
+  it('un autre évaluateur : l’entretien à venir s’annule, l’annonce part à l’agent et à l’évaluateur d’avant (ADR-0310)', async () => {
+    await campagne.planifierLEntretien(session('awa'), agents.ibou, PRESENTIEL);
+    await envoyer();
+    // Le même évaluateur, choisi de nouveau : l'entretien reste.
+    await campagne.choisirLEvaluateur(session('admin'), agents.ibou, agents.awa);
+    expect((await campagne.accueil(session('ibou'))).monEntretien).not.toBeNull();
+    expect(await envoyer()).toEqual([]);
+
+    await campagne.choisirLEvaluateur(session('admin'), agents.ibou, agents.moussa);
+    expect(objets(await envoyer())).toEqual([
+      [adresse('ibou'), `Votre entretien d’évaluation du ${jourCourt(jour(2))} à 10 h est annulé`],
+      [adresse('awa'), 'Entretien d’évaluation de Ibou Ndiaye annulé'],
+    ]);
+    expect((await campagne.accueil(session('ibou'))).monEntretien).toBeNull();
+    // L'évaluateur choisi fixe le sien.
+    expect((await campagne.agentDeLEquipe(session('moussa'), agents.ibou)).entretien).toBeNull();
+    await campagne.choisirLEvaluateur(session('admin'), agents.ibou, null);
+    expect(await envoyer()).toEqual([]);
+  });
+
   it('la remise à zéro annule l’entretien ; son courriel qui attend ne part plus', async () => {
     await campagne.planifierLEntretien(session('awa'), agents.ibou, PRESENTIEL);
     await campagne.remettreAZero(session('admin'), agents.ibou);

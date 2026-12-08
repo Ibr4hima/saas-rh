@@ -227,7 +227,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0219](0219-date-dans-la-barre-de-la-campagne.md)     | La date du jour dans la barre de la campagne, sans le calendrier des jours fériés       | acceptée, révisée par 0243                  |
 | [0220](0220-periode-d-evaluation-sur-l-accueil.md)    | La période d'évaluation annuelle sur l'accueil, ses deux temps expliqués                | acceptée, révisée par 0223, 0227 et 0258    |
 | [0221](0221-transmission-a-la-dch.md)                 | La transmission de la fiche à la DCH par le N+1, et le suivi de la DCH                  | rév. 10 fois (0226-0307), compl. 0279/0300  |
-| [0222](0222-administration-de-la-campagne.md)         | L'administration de la campagne : les dates, qui évalue qui, l'import du personnel      | compl. 0271/0274, rév. 0227/0233/0289       |
+| [0222](0222-administration-de-la-campagne.md)         | L'administration de la campagne : les dates, qui évalue qui, l'import du personnel      | compl. 0271/0274, rév. 0227/0233/0289/0310  |
 | [0223](0223-statut-et-puces-de-la-periode.md)         | Le statut en toutes lettres, et les puces de la période aux textes de l'APIX            | acceptée, rév. par 0236, 0237, 0245, 0298   |
 | [0224](0224-en-tete-de-l-agent.md)                    | L'en-tête de l'agent : direction en entier, email pro, supérieur hiérarchique accordé   | acceptée, complétée par 0248 et 0264        |
 | [0225](0225-en-tete-sans-matricule.md)                | L'en-tête et les cartes des agents sans le matricule, le poste seul sous le nom         | acceptée                                    |
@@ -306,7 +306,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0298](0298-puce-des-objectifs-de-l-annee-ecoulee.md) | La puce des objectifs à évaluer : l'année écoulée, au lieu de l'année en cours          | acceptée                                    |
 | [0299](0299-courriels-d-etape-de-la-campagne.md)      | Un courriel à chaque étape de la campagne, à qui doit agir ensuite                      | acceptée, complétée par 0300 et 0301        |
 | [0300](0300-recapitulatif-quotidien-de-la-dch.md)     | Chaque jour ouvré à 16 h, la DCH reçoit le nombre de fiches transmises                  | acceptée, complétée par 0308                |
-| [0301](0301-entretien-fixe-par-le-n1.md)              | Le N+1 fixe l'entretien d'évaluation, et l'invitation part aux deux calendriers         | acceptée, compl. 0302, rév. 0305 et 0306    |
+| [0301](0301-entretien-fixe-par-le-n1.md)              | Le N+1 fixe l'entretien d'évaluation, et l'invitation part aux deux calendriers         | acceptée, compl. 0302/0310, rév. 0305/0306  |
 | [0302](0302-entretien-dans-le-calendrier-du-n1.md)    | L'entretien dans le calendrier Microsoft 365 du N+1, et sur Teams                       | acceptée, révisée par 0305                  |
 | [0303](0303-telecharger-l-auto-evaluation.md)         | « Télécharger » sur l'auto-évaluation transmise : l'aperçu du PDF, puis le fichier      | acceptée, complétée par 0304                |
 | [0304](0304-apercu-plus-large.md)                     | L'aperçu de l'auto-évaluation, dans une fenêtre un peu plus large                       | acceptée                                    |
@@ -315,3 +315,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0307](0307-suivi-oui-ou-non.md)                      | Le suivi des évaluations : Oui ou Non pour l'auto-évaluation et l'évaluation            | acceptée, révisée par 0309                  |
 | [0308](0308-recapitulatif-sans-campagne.md)           | Pas de récapitulatif de la DCH pour une organisation sans fiche d'évaluation            | acceptée                                    |
 | [0309](0309-suivi-filtre-dans-l-en-tete.md)           | Le suivi : le matricule en colonne, OUI ou NON en texte, le filtre dans l'en-tête       | acceptée                                    |
+| [0310](0310-definir-comme-n1.md)                      | Qui évalue qui : « Définir comme N+1 » construit l'organigramme                         | acceptée                                    |

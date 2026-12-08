@@ -226,14 +226,22 @@ export class CampagneController {
     return this.campagne.fixerLesDatesDesObjectifs(req.sessionUser, body);
   }
 
-  /** L'évaluateur d'un agent pour la campagne ; `null` : le N+1 de l'organigramme. */
+  /**
+   * L'évaluateur d'un agent pour la campagne ; `null` : le N+1 de
+   * l'organigramme. Avec `definirCommeN1`, l'évaluateur devient aussi son N+1 (ADR-0310).
+   */
   @Put('administration/evaluateurs/:employeeId')
   choisirLEvaluateur(
     @Req() req: AuthenticatedRequest,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body(new ZodValidationPipe(choixDeLEvaluateurSchema)) body: ChoixDeLEvaluateur,
   ) {
-    return this.campagne.choisirLEvaluateur(req.sessionUser, employeeId, body.evaluateurEmployeeId);
+    return this.campagne.choisirLEvaluateur(
+      req.sessionUser,
+      employeeId,
+      body.evaluateurEmployeeId,
+      body.definirCommeN1 ?? false,
+    );
   }
 
   /** La fiche de l'année d'un agent, remise à zéro par l'administration (ADR-0271). */

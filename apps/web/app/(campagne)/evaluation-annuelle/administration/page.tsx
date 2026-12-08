@@ -14,6 +14,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   DateInput,
   EmptyState,
   Field,
@@ -52,8 +53,9 @@ import { CLE_CAMPAGNE } from '../../../../lib/campagne';
    celles de la fixation des objectifs de l'année suivante (ADR-0274). Enfin,
    qui évalue qui : chaque agent à évaluer cette année, son N+1 dans
    l'organigramme, et son évaluateur pour la campagne, au choix de
-   l'administration, sans toucher à l'organigramme. Une fiche commencée se
-   remet à zéro depuis sa ligne (ADR-0271).
+   l'administration. « Définir comme N+1 » en fait aussi le N+1 de
+   l'organigramme, et l'agent passe dans son unité (ADR-0310). Une fiche
+   commencée se remet à zéro depuis sa ligne (ADR-0271).
    ──────────────────────────────────────────────────────────────── */
 
 const CLE = [...CLE_CAMPAGNE, 'administration'] as const;
@@ -528,7 +530,9 @@ function Ligne({
 
 /**
  * Le choix de l'évaluateur d'un agent : tout agent en activité. Revenir à
- * l'organigramme rend la fiche au N+1 de l'organigramme.
+ * l'organigramme rend la fiche au N+1 de l'organigramme. « Définir comme
+ * N+1 » fait aussi de l'évaluateur le N+1 de l'organigramme, et place
+ * l'agent dans son unité (ADR-0310).
  */
 function FenetreEvaluateur({
   agent: a,
@@ -542,19 +546,26 @@ function FenetreEvaluateur({
   const [choisi, setChoisi] = useState<AgentChoisi | null>(
     actuel ? { id: actuel.employeeId, nom: nomDe(actuel), matricule: actuel.matricule } : null,
   );
+  const [commeN1, setCommeN1] = useState(false);
+  // Le N+1 de l'organigramme l'est déjà : rien à définir.
+  const proposerN1 = choisi !== null && choisi.id !== a.organigramme?.employeeId;
+  const definirCommeN1 = commeN1 && proposerN1;
   const enregistrer = useMutation({
-    mutationFn: (evaluateurEmployeeId: string | null) =>
+    mutationFn: ({ id, n1 }: { id: string | null; n1: boolean }) =>
       api<AdministrationDeLaCampagne>(`/campagne/administration/evaluateurs/${a.employeeId}`, {
         method: 'PUT',
-        body: { evaluateurEmployeeId },
+        body: { evaluateurEmployeeId: id, ...(n1 ? { definirCommeN1: true } : {}) },
       }),
     onSuccess: async (nouvelle) => {
       qc.setQueryData(CLE, nouvelle);
-      await qc.invalidateQueries({ queryKey: CLE_CAMPAGNE, exact: true });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: CLE_CAMPAGNE, exact: true }),
+        qc.invalidateQueries({ queryKey: [...CLE_CAMPAGNE, 'dch'] }),
+      ]);
       onClose();
     },
   });
-  const enCours = (id: string | null) => enregistrer.isPending && enregistrer.variables === id;
+  const enCours = (id: string | null) => enregistrer.isPending && enregistrer.variables?.id === id;
 
   return (
     <Modal
@@ -569,7 +580,7 @@ function FenetreEvaluateur({
               variant="secondary"
               className="mr-auto"
               loading={enCours(null)}
-              onClick={() => enregistrer.mutate(null)}
+              onClick={() => enregistrer.mutate({ id: null, n1: false })}
             >
               Revenir à l’organigramme
             </Button>
@@ -578,9 +589,9 @@ function FenetreEvaluateur({
             Annuler
           </Button>
           <Button
-            disabled={!choisi || choisi.id === actuel?.employeeId}
+            disabled={!choisi || (choisi.id === actuel?.employeeId && !definirCommeN1)}
             loading={choisi ? enCours(choisi.id) : false}
-            onClick={() => choisi && enregistrer.mutate(choisi.id)}
+            onClick={() => choisi && enregistrer.mutate({ id: choisi.id, n1: definirCommeN1 })}
           >
             Enregistrer
           </Button>
@@ -604,13 +615,36 @@ function FenetreEvaluateur({
             onChoisir={setChoisi}
           />
         </Field>
-        {enregistrer.error ? (
-          <p role="alert" className="text-[12px] text-danger">
-            {messageDe(enregistrer.error)}
-          </p>
+        {proposerN1 ? (
+          <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-ink-strong">
+            <Checkbox checked={commeN1} onChange={(e) => setCommeN1(e.target.checked)} />
+            Définir comme N+1
+          </label>
         ) : null}
+        {enregistrer.error ? <ErreurDuChoix erreur={enregistrer.error} /> : null}
       </div>
     </Modal>
+  );
+}
+
+/**
+ * Le refus du choix, en clair : ce qui bloque, puis ce qu'il faut faire,
+ * sur deux lignes. Les règles de l'organigramme disent souvent les deux.
+ */
+function ErreurDuChoix({ erreur }: { erreur: Error }) {
+  if (!(erreur instanceof ApiError)) {
+    return (
+      <p role="alert" className="text-[12px] text-danger">
+        {messageDe(erreur)}
+      </p>
+    );
+  }
+  const { title, detail } = erreur.problem;
+  return (
+    <div role="alert" className="text-[12px] leading-relaxed text-danger">
+      <p className="font-semibold">{title}</p>
+      {detail && detail !== title ? <p>{detail}</p> : null}
+    </div>
   );
 }
 

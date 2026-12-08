@@ -618,8 +618,17 @@ export const datesDeLaCampagneSchema = z
   });
 export type DatesDeLaCampagne = z.infer<typeof datesDeLaCampagneSchema>;
 
-/** L'évaluateur d'un agent pour la campagne ; `null` : le N+1 de l'organigramme. */
-export const choixDeLEvaluateurSchema = z.object({ evaluateurEmployeeId: z.uuid().nullable() });
+/**
+ * L'évaluateur d'un agent pour la campagne ; `null` : le N+1 de
+ * l'organigramme. `definirCommeN1` : l'évaluateur devient aussi le N+1 de
+ * l'organigramme, et l'agent passe dans son unité (ADR-0310).
+ */
+export const choixDeLEvaluateurSchema = z
+  .object({ evaluateurEmployeeId: z.uuid().nullable(), definirCommeN1: z.boolean().optional() })
+  .refine((c) => !c.definirCommeN1 || c.evaluateurEmployeeId !== null, {
+    message: 'Choisissez l’évaluateur à définir comme N+1',
+    path: ['definirCommeN1'],
+  });
 export type ChoixDeLEvaluateur = z.infer<typeof choixDeLEvaluateurSchema>;
 
 // ──────────────────────────────────────────────── la fixation des objectifs (ADR-0274)

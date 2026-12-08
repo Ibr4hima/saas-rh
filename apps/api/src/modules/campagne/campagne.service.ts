@@ -86,6 +86,7 @@ import {
 import { evaluable } from '../evaluations/circuit';
 import { avancementDeLaFiche, ficheCommencee, REMISE_A_ZERO } from './remise-a-zero';
 import { EVALUATEUR } from './evaluateur';
+import { placerSousLeN1 } from './organigramme';
 import { annoncerLEtape } from './courriels';
 import {
   annoncerLEntretien,
@@ -526,16 +527,27 @@ export class CampagneService {
     });
   }
 
-  /** L'évaluateur d'un agent pour la campagne ; `null` : le N+1 de l'organigramme. */
+  /**
+   * L'évaluateur d'un agent pour la campagne ; `null` : le N+1 de
+   * l'organigramme. Avec `definirCommeN1`, l'évaluateur devient aussi son N+1,
+   * et l'agent passe dans son unité (ADR-0310). L'entretien fixé avec
+   * l'évaluateur d'avant s'annule : l'annonce part comme si le N+1 l'avait
+   * annulé.
+   */
   async choisirLEvaluateur(
     user: SessionUser,
     employeeId: string,
     evaluateurId: string | null,
+    definirCommeN1 = false,
   ): Promise<AdministrationDeLaCampagne> {
-    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await choisirLEvaluateurDans(tx, user, employeeId, evaluateurId);
-      return administrationDans(tx, user);
+    const session = { tenantId: user.tenantId, userId: user.userId };
+    const annule = await this.db.withTenant(session, async (tx) => {
+      const id = await choisirLEvaluateurDans(tx, user, employeeId, evaluateurId, definirCommeN1);
+      if (id) await this.annoncerLEntretien(tx, user.tenantId, id, 'annule');
+      return id;
     });
+    if (annule) await this.mettreDansOutlook(user.tenantId, annule);
+    return this.db.withTenant(session, (tx) => administrationDans(tx, user));
   }
 
   /**
@@ -2679,21 +2691,35 @@ async function remettreAZeroDans(tx: Tx, user: SessionUser, employeeId: string):
  * choix du N+1 de l'organigramme : la fiche suit l'organigramme. Après un
  * changement d'évaluateur, la fiche reprend où elle en est ; transmise à la
  * DCH, elle ne change plus d'évaluateur.
+ *
+ * « Définir comme N+1 » (ADR-0310) : l'évaluateur devient le N+1 de
+ * l'organigramme, et l'agent passe dans son unité, librement. Rend
+ * l'entretien annulé, s'il y en a un : fixé avec l'évaluateur d'avant, et
+ * pas encore passé.
  */
 async function choisirLEvaluateurDans(
   tx: Tx,
   user: SessionUser,
   employeeId: string,
   evaluateurId: string | null,
-): Promise<void> {
+  definirCommeN1: boolean,
+): Promise<string | null> {
   reserveALAdministration(user);
   const annee = await anneeDeLaCampagne(tx);
-  const { rows } = await tx.execute<{ manager: string | null; transmise: boolean }>(sql`
-    SELECT e.manager_employee_id AS manager, f.transmise_dch_le IS NOT NULL AS transmise
-      FROM employees e
-      LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
-     WHERE e.id = ${employeeId} AND ${evaluable(sql`e`)}`);
-  const agent = rows[0];
+  const lire = async () => {
+    const { rows } = await tx.execute<{
+      manager: string | null;
+      transmise: boolean;
+      evaluateur: string | null;
+    }>(sql`
+      SELECT e.manager_employee_id AS manager, f.transmise_dch_le IS NOT NULL AS transmise,
+             ${EVALUATEUR} AS evaluateur
+        FROM employees e
+        LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
+       WHERE e.id = ${employeeId} AND ${evaluable(sql`e`)}`);
+    return rows[0];
+  };
+  const agent = await lire();
   if (!agent) {
     problem(404, 'campagne.agent_introuvable', 'Agent introuvable parmi les agents de la campagne');
   }
@@ -2717,7 +2743,12 @@ async function choisirLEvaluateurDans(
       );
     }
   }
-  const choisi = evaluateurId && evaluateurId !== agent.manager ? evaluateurId : null;
+  // Déjà son N+1 : rien ne bouge dans l'organigramme.
+  if (definirCommeN1 && evaluateurId && evaluateurId !== agent.manager) {
+    await placerSousLeN1(tx, user.tenantId, employeeId, evaluateurId);
+  }
+  const manager = definirCommeN1 && evaluateurId ? evaluateurId : agent.manager;
+  const choisi = evaluateurId && evaluateurId !== manager ? evaluateurId : null;
   const { rows: ecrits } = await tx.execute(sql`
     INSERT INTO fiches_entretien (id, tenant_id, employee_id, annee, evaluateur_employee_id)
     VALUES (${uuidv7()}, ${user.tenantId}, ${employeeId}, ${annee}, ${choisi})
@@ -2727,6 +2758,20 @@ async function choisirLEvaluateurDans(
     RETURNING id`);
   // Transmise à la DCH pendant ce choix : elle garde son évaluateur.
   if (ecrits.length === 0) ficheTransmise();
+
+  // Un autre évaluateur : l'entretien fixé avec l'évaluateur d'avant, s'il
+  // est à venir, n'a plus lieu. L'évaluateur choisi fixe le sien.
+  const apres = (await lire())?.evaluateur ?? null;
+  if (apres === agent.evaluateur) return null;
+  const { rows: annules } = await tx.execute<{ id: string }>(sql`
+    UPDATE entretiens en
+       SET annule_le = now(), version = en.version + 1, updated_at = now()
+      FROM fiches_entretien f
+     WHERE en.fiche_id = f.id AND f.employee_id = ${employeeId} AND f.annee = ${annee}
+       AND en.annule_le IS NULL AND en.debut > now()
+       AND en.par_employee_id IS DISTINCT FROM ${apres}
+    RETURNING en.id`);
+  return annules[0]?.id ?? null;
 }
 
 // ──────────────────────────────────────────────── la fixation des objectifs (ADR-0274)
