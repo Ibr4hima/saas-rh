@@ -23,7 +23,7 @@ import {
 } from '@teranga/contracts';
 import { Card, Checkbox, cn, DateInput, Field } from '@teranga/ui';
 import { BoutonAjouter } from '../bouton-ajouter';
-import { ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from '../grille-evaluation';
+import { ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from './saisie';
 import { Icon } from '../icons';
 import {
   AppreciationDeLAgentEnLecture,

@@ -15,15 +15,12 @@
  *
  * Raleway, Anton et Exo sont celles de la charte graphique de l'APIX, que
  * suivent les documents de la DCH (ADR-0173) : le texte, les titres, le pied
- * de page. Arial (ADR-0090) et Times New Roman (ADR-0098) restent celles de
- * la déclaration de mouvement et des grilles d'évaluation. Aucune des deux ne
- * se redistribue : leur licence (Monotype, Microsoft) interdit de les
- * versionner. Arimo et Tinos en sont les équivalents libres, sous licence
- * OFL, dessinés aux MÊMES chasses : un mot y occupe la même largeur, une
- * ligne se coupe au même endroit. Gill Sans MT, celle des grilles
- * d'évaluation (ADR-0149), n'a pas d'équivalent aux mêmes chasses : Cabin, de
- * la même famille humaniste, en tient lieu. Allura, une écriture manuscrite,
- * trace les paraphes des signataires des grilles d'évaluation (ADR-0151).
+ * de page. Times New Roman reste celle de la déclaration de mouvement
+ * (ADR-0098). Elle ne se redistribue pas : sa licence (Monotype, Microsoft)
+ * interdit de la versionner. Tinos en est l'équivalent libre, sous licence
+ * OFL, dessiné aux MÊMES chasses : un mot y occupe la même largeur, une
+ * ligne se coupe au même endroit. Allura, une écriture manuscrite, trace les
+ * paraphes des signataires des fiches d'évaluation (ADR-0209).
  * Google Sans, la police du site, n'est plus dans aucun PDF depuis que le
  * certificat d'APIX Academy suit la charte (ADR-0185) : ses TTF restent pour
  * les sous-titres des vidéos de démonstration (`scripts/demo-academy`).
@@ -45,21 +42,11 @@ const UA = 'Mozilla/4.0';
 
 /**
  * Les familles, coupe par coupe, et leur licence : l'OFL veut qu'elle voyage
- * avec la police. Arimo pour Arial, Tinos pour Times New Roman, et Google
- * Sans. Une licence que Google Fonts ne publie pas avec la police se prend
- * dans le dépôt de la famille (`url`).
+ * avec la police. Tinos pour Times New Roman, et Google Sans. Une licence que
+ * Google Fonts ne publie pas avec la police se prend dans le dépôt de la
+ * famille (`url`).
  */
 const FAMILLES = [
-  {
-    css: 'Arimo:ital,wght@0,400;0,700;1,400;1,700',
-    licence: { source: 'ofl/arimo/OFL.txt', nom: 'arimo-OFL.txt' },
-    coupes: [
-      { nom: 'arimo-regular.ttf', style: 'normal', poids: '400' },
-      { nom: 'arimo-bold.ttf', style: 'normal', poids: '700' },
-      { nom: 'arimo-italic.ttf', style: 'italic', poids: '400' },
-      { nom: 'arimo-bold-italic.ttf', style: 'italic', poids: '700' },
-    ],
-  },
   {
     css: 'Tinos:ital,wght@0,400;0,700;1,400;1,700',
     licence: {
@@ -83,21 +70,8 @@ const FAMILLES = [
     ],
   },
   {
-    // Gill Sans MT, celle des grilles d'évaluation de l'APIX (ADR-0149), ne se
-    // redistribue pas plus qu'Arial : Cabin, humaniste comme elle, en tient
-    // lieu tant que l'exploitant n'a pas déposé la vraie.
-    css: 'Cabin:ital,wght@0,400;0,700;1,400;1,700',
-    licence: { source: 'ofl/cabin/OFL.txt', nom: 'cabin-OFL.txt' },
-    coupes: [
-      { nom: 'cabin-regular.ttf', style: 'normal', poids: '400' },
-      { nom: 'cabin-bold.ttf', style: 'normal', poids: '700' },
-      { nom: 'cabin-italic.ttf', style: 'italic', poids: '400' },
-      { nom: 'cabin-bold-italic.ttf', style: 'italic', poids: '700' },
-    ],
-  },
-  {
-    // Les paraphes des grilles d'évaluation : les initiales de qui a validé,
-    // comme à la main (ADR-0151).
+    // Les paraphes des fiches d'évaluation : les initiales de qui a validé,
+    // comme à la main (ADR-0209).
     css: 'Allura',
     licence: { source: 'ofl/allura/OFL.txt', nom: 'allura-OFL.txt' },
     coupes: [{ nom: 'allura-regular.ttf', style: 'normal', poids: '400' }],

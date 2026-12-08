@@ -53,7 +53,6 @@ interface DefinitionDeSujet {
 }
 
 const agent = (p: ProfilDeNotification) => p.estAgent;
-const agentEvalue = (p: ProfilDeNotification) => p.estAgent && !p.estDG;
 const auMoinsUne = (p: ProfilDeNotification, capacites: readonly Capacite[]) =>
   capacites.some((c) => peut(p, c));
 
@@ -88,12 +87,6 @@ export const SUJETS = {
     icone: 'how_to_reg',
     pour: agent,
   },
-  evaluation: {
-    groupe: 'moi',
-    libelle: 'Mon évaluation annuelle',
-    icone: 'rate_review',
-    pour: agentEvalue,
-  },
   academy: {
     groupe: 'moi',
     libelle: 'Mes formations et certificats',
@@ -110,12 +103,6 @@ export const SUJETS = {
     groupe: 'equipe',
     libelle: 'Congés de mon équipe',
     icone: 'groups',
-    pour: (p) => p.aUneEquipe,
-  },
-  'equipe.evaluations': {
-    groupe: 'equipe',
-    libelle: 'Évaluations de mon équipe',
-    icone: 'rule',
     pour: (p) => p.aUneEquipe,
   },
   'dch.conges': {

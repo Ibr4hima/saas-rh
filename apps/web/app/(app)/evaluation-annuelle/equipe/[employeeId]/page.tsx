@@ -36,7 +36,7 @@ import { CarteDeLEntretien } from '../../../../../components/campagne/entretien'
 import { CommentairesLus } from '../../../../../components/campagne/commentaires-de-l-agent';
 import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
 import { TelechargerLaFiche } from '../../../../../components/campagne/telecharger';
-import { Confirmation, messageDe } from '../../../../../components/grille-evaluation';
+import { Confirmation, messageDe } from '../../../../../components/campagne/saisie';
 import { Icon } from '../../../../../components/icons';
 import { api, ApiError } from '../../../../../lib/api';
 import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';

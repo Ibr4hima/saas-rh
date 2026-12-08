@@ -21,7 +21,7 @@ import {
 } from '../../../../../components/campagne/enregistrement';
 import { RetourALAccueil } from '../../../../../components/campagne/fiche';
 import { TableauDesObjectifs } from '../../../../../components/campagne/objectifs';
-import { Confirmation, messageDe } from '../../../../../components/grille-evaluation';
+import { Confirmation, messageDe } from '../../../../../components/campagne/saisie';
 import { Icon } from '../../../../../components/icons';
 import { api, ApiError } from '../../../../../lib/api';
 import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';

@@ -14,7 +14,6 @@ import { figerLesFichesTransmises } from '../campagne/campagne.service';
 import { recapitulerPourLaDCH } from '../campagne/recapitulatif-dch';
 import { CalendriersDesEntretiens } from '../calendriers/entretiens';
 import { ExpediteurCourriels } from '../courriels/expediteur';
-import { annoncerLOuverture } from '../evaluations/circuit';
 import { inactiverLesContratsEchus } from '../people/activite';
 import { reconcilierLeCircuit } from '../time/visas';
 
@@ -104,7 +103,6 @@ export class Veille implements OnModuleInit, OnModuleDestroy {
       ['contrats', (tx) => inactiverLesContratsEchus(tx, tenantId)],
       ['échéances', (tx) => this.notifications.genererLesEcheances(tx, tenantId)],
       ['circuit', (tx) => reconcilierLeCircuit(tx, tenantId)],
-      ['évaluation', (tx) => annoncerLOuverture(tx, tenantId)],
       // Du lundi au vendredi, à 16 h (ADR-0300).
       ['récapitulatif de la DCH', (tx) => recapitulerPourLaDCH(tx, tenantId, this.expediteur)],
       // Les entretiens que le calendrier Microsoft 365 attend encore (ADR-0302).

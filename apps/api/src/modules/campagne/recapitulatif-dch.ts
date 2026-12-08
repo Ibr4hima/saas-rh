@@ -3,7 +3,7 @@ import { v7 as uuidv7 } from 'uuid';
 import { FUSEAU_HORAIRE, type Tx } from '../../db/tenant-db';
 import { detenteursDe, directionDuPersonnel, estDeLaDCH } from '../acces/dch';
 import type { ExpediteurCourriels } from '../courriels/expediteur';
-import { evaluable } from '../evaluations/circuit';
+import { evaluable } from './evaluable';
 import { enActivite } from '../people/en-activite';
 
 /* ────────────────────────────────────────────────────────────────

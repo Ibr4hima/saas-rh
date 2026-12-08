@@ -32,6 +32,7 @@ import { runMigrations } from '../src/db/migrate';
 import { TenantDb } from '../src/db/tenant-db';
 import { AcademyController } from '../src/modules/academy/academy.controller';
 import { AccesGuard, FERME_AUX_INACTIFS_KEY } from '../src/modules/auth/acces.guard';
+import { CampagneController } from '../src/modules/campagne/campagne.controller';
 import { accesDuCompte } from '../src/modules/people/en-activite';
 import {
   agentDuCompte,
@@ -46,7 +47,6 @@ import { AuthService } from '../src/modules/auth/auth.service';
 import { DocumentRequestsService } from '../src/modules/docs/document-requests.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
 import { Veille } from '../src/modules/veille/veille';
-import { EvaluationsController } from '../src/modules/evaluations/evaluations.controller';
 import { inactiverLesContratsEchus } from '../src/modules/people/activite';
 import { delaiJusquAMinuit, PassageDeMinuit } from '../src/modules/people/passage-de-minuit';
 import { OrgUnitsService } from '../src/modules/people/org-units.service';
@@ -658,7 +658,7 @@ describe('trente jours pour récupérer ses documents', () => {
   it('ce qui se ferme ces trente jours : demandes d’absence, évaluation, Academy, organigramme', () => {
     const ferme = (cible: object) => Reflect.getMetadata(FERME_AUX_INACTIFS_KEY, cible) === true;
     expect(ferme(AcademyController)).toBe(true);
-    expect(ferme(EvaluationsController)).toBe(true);
+    expect(ferme(CampagneController)).toBe(true);
     expect(ferme(PeopleController.prototype.listOrgUnits)).toBe(true);
     expect(ferme(PeopleController.prototype.orgUnitMembers)).toBe(true);
     expect(ferme(AbsencesController.prototype.createRequest)).toBe(true);

@@ -194,14 +194,12 @@ describe('les sujets selon le profil', () => {
   it('un agent : ce qui le concerne, sans équipe ni gestion', () => {
     const s = sujetsDe(profil({}));
     expect(s).toContain('conges');
-    expect(s).toContain('evaluation');
+    expect(s).toContain('documents');
     expect(s.some((x) => x.startsWith('equipe.') || x.startsWith('dch.'))).toBe(false);
   });
 
-  it('un N+1 : les congés et les évaluations de son équipe', () => {
-    expect(sujetsDe(profil({ aUneEquipe: true }))).toEqual(
-      expect.arrayContaining(['equipe.conges', 'equipe.evaluations']),
-    );
+  it('un N+1 : les congés de son équipe', () => {
+    expect(sujetsDe(profil({ aUneEquipe: true }))).toContain('equipe.conges');
   });
 
   it('un membre de la DCH : ce que ses délégations lui confient, rien de plus', () => {
@@ -218,8 +216,10 @@ describe('les sujets selon le profil', () => {
     expect(s).not.toContain('conges');
   });
 
-  it('le DG n’a pas d’évaluation à recevoir : personne ne l’évalue', () => {
-    expect(sujetsDe(profil({ estDG: true }))).not.toContain('evaluation');
+  it('plus de sujet pour l’évaluation : ses grilles sont retirées (ADR-0316)', () => {
+    const s = sujetsDe(profil({ aUneEquipe: true }));
+    expect(s).not.toContain('evaluation');
+    expect(s).not.toContain('equipe.evaluations');
   });
 });
 

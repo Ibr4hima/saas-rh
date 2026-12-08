@@ -3,7 +3,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '@teranga/ui';
 import { enregistrerFichier, lireFichier } from '../../lib/fichiers';
-import { messageDe } from '../grille-evaluation';
+import { messageDe } from './saisie';
 import { Icon } from '../icons';
 import { BOUTON_DU_BANDEAU } from './fiche';
 

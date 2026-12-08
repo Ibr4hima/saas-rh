@@ -43,7 +43,6 @@ import {
   type Coupe,
   type Famille,
 } from '../documents/entete';
-import { initiales } from '../evaluations/feuille-de-grille';
 
 /* ────────────────────────────────────────────────────────────────
    La fiche d'entretien annuel d'évaluation, en PDF (ADR-0205 à ADR-0209).
@@ -72,6 +71,26 @@ import { initiales } from '../evaluations/feuille-de-grille';
    ──────────────────────────────────────────────────────────────── */
 
 type Doc = typeof PDFDocument.prototype;
+
+/**
+ * Les initiales d'un nom, comme on paraphe : « Mariama CISSÉ » donne
+ * « M.C. », « Jean-Pierre DIOP » donne « J.-P.D. ». Chaque prénom et chaque
+ * nom compte ; une particule en minuscules (« de », « du ») ne compte pas.
+ */
+export function initiales(nom: string): string {
+  return nom
+    .trim()
+    .split(/\s+/)
+    .filter((mot) => /^\p{Lu}/u.test(mot))
+    .map((mot) =>
+      mot
+        .split('-')
+        .filter(Boolean)
+        .map((partie) => `${[...partie][0]!.toLocaleUpperCase('fr')}.`)
+        .join('-'),
+    )
+    .join('');
+}
 
 export interface PersonneDeLaFiche {
   prenom: string;
@@ -741,8 +760,8 @@ class Composition {
 
   /**
    * Le paraphe de qui a validé en ligne : ses initiales à la main, en noir,
-   * un peu penchées, comme sur la grille (ADR-0151, ADR-0209). Allura n'a
-   * qu'une graisse : son contour, tracé à la même encre, l'épaissit.
+   * un peu penchées (ADR-0151, ADR-0209). Allura n'a qu'une graisse : son
+   * contour, tracé à la même encre, l'épaissit.
    */
   paraphe(nom: string, x: number, base: number, taille = 22): void {
     const texte = initiales(nom);

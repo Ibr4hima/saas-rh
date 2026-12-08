@@ -31,7 +31,7 @@ import {
 } from '../../../../../components/campagne/fiche';
 import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
 import { TelechargerLaFiche } from '../../../../../components/campagne/telecharger';
-import { Confirmation, messageDe, ZoneDeTexte } from '../../../../../components/grille-evaluation';
+import { Confirmation, messageDe, ZoneDeTexte } from '../../../../../components/campagne/saisie';
 import { Icon } from '../../../../../components/icons';
 import { api, ApiError } from '../../../../../lib/api';
 import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';

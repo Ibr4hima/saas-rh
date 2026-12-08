@@ -33,6 +33,7 @@ import {
   ficheDEntretienPdf,
   ficheDeLAgentPdf,
   ficheViergePdf,
+  initiales,
   typographie,
   type DonneesDeLaFiche,
 } from '../src/modules/entretiens/fiche-pdf';
@@ -342,6 +343,14 @@ describe('la fiche en PDF', () => {
       expect(sansValidation.textes).not.toContain(paraphe);
     }
     expect(policesDe(sansValidation.pdf)).not.toContain('Allura-Regular');
+  });
+
+  it('les initiales de chaque prénom et de chaque nom, sans les particules', () => {
+    expect(initiales('Mariama CISSÉ')).toBe('M.C.');
+    expect(initiales('Moussa Lamine SECK')).toBe('M.L.S.');
+    expect(initiales('Jean-Pierre DIOP')).toBe('J.-P.D.');
+    expect(initiales('Fatou de SOUZA')).toBe('F.S.');
+    expect(initiales('Élodie NDOYE')).toBe('É.N.');
   });
 
   it('les textes au plus long tiennent, sur autant de pages qu’il faut', async () => {

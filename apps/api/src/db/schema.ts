@@ -998,7 +998,7 @@ export const objectifsPeriodes = pgTable('objectifs_periodes', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** La période d'évaluation d'une année, fixée par qui dirige la DCH. */
+/** La période d'évaluation d'une année : la campagne y lit ses dates (ADR-0211). */
 export const evaluationPeriodes = pgTable('evaluation_periodes', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull(),
@@ -1007,6 +1007,7 @@ export const evaluationPeriodes = pgTable('evaluation_periodes', {
   au: date('au').notNull(),
   /** La fin de l'auto-évaluation, dans la période (0137, ADR-0211). */
   autoAu: date('auto_au'),
+  /** L'avis d'ouverture des grilles (0123) : plus écrit depuis l'ADR-0316. */
   ouvertureAnnonceeLe: timestamp('ouverture_annoncee_le', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -1064,7 +1065,10 @@ export const fichesEntretien = pgTable('fiches_entretien', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** La grille d'un agent pour une année, et son circuit. */
+/**
+ * La grille d'un agent pour une année (0123), inutilisée depuis l'ADR-0316 :
+ * la table part avec une migration destructive, à une version suivante.
+ */
 export const evaluationGrilles = pgTable('evaluation_grilles', {
   id: uuid('id').primaryKey(),
   tenantId: uuid('tenant_id').notNull(),

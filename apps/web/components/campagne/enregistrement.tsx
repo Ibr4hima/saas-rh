@@ -14,7 +14,7 @@ import {
   purgerLesCopies,
 } from '../../lib/copies';
 import { useMe } from '../../lib/hooks';
-import { messageDe, useGardeDeSaisie } from '../grille-evaluation';
+import { messageDe, useGardeDeSaisie } from './saisie';
 import { Icon } from '../icons';
 
 /* ────────────────────────────────────────────────────────────────

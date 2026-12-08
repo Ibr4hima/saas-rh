@@ -95,7 +95,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0087](0087-attestation-de-revenu.md)                 | L'attestation de revenu : le salaire saisi, le montant en chiffres et en lettres        | acceptée, précisée (0088, 0091, 0094, 0121) |
 | [0088](0088-apix-sa-et-montant-en-gras.md)            | Les attestations : « APIX-SA » partout, le montant en gras                              | acceptée                                    |
 | [0089](0089-attestation-de-stage.md)                  | L'attestation de stage : le dernier stage commencé, dossier en activité ou non          | acceptée, précisée (0132, 0176)             |
-| [0090](0090-arial-police-des-documents.md)            | Arial, police principale des documents de la DCH, prise là où la machine l'a            | précisée (0098), révisée (0173, 0185)       |
+| [0090](0090-arial-police-des-documents.md)            | Arial, police principale des documents de la DCH, prise là où la machine l'a            | préc. 0098, rév. 0173/0185, retirée : 0316  |
 | [0091](0091-certificat-de-travail.md)                 | Le certificat de travail : l'emploi d'un dossier inactif, la catégorie saisie           | acceptée, précisée (0092, 0176)             |
 | [0092](0092-attestation-de-conge.md)                  | L'attestation de congé : les dates saisies, la reprise au premier jour ouvré            | acceptée, précisée par 0093, 0104 et 0133   |
 | [0093](0093-attestation-de-depart-a-la-retraite.md)   | L'attestation de départ à la retraite : le jour du départ saisi                         | acceptée, précisée par 0130                 |
@@ -154,14 +154,14 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0146](0146-entree-courante-bleu-pale.md)             | L'entrée courante du menu revient au bleu pâle de la charte                             | acceptée                                    |
 | [0147](0147-deux-n-plus-un.md)                        | Deux N+1 : le hiérarchique suit l'organigramme, le fonctionnel se choisit               | remplacée par ADR-0148                      |
 | [0148](0148-un-seul-n-plus-un.md)                     | Un seul N+1, comme avant : abandon de l'ADR-0147                                        | acceptée                                    |
-| [0149](0149-evaluation-sur-la-grille-de-l-apix.md)    | L'évaluation annuelle sur la grille de l'APIX, sans objectifs fixés dans l'application  | remplacée par 0315 (fiche de la campagne)   |
-| [0150](0150-grille-en-texte-mis-en-forme.md)          | La grille en texte mis en forme ; échéances et formations de l'APIX Academy             | acceptée, en partie remplacée : 0153        |
-| [0151](0151-paraphes-et-notes-au-dossier.md)          | Les paraphes des signataires de la grille, et ses deux notes au dossier de l'agent      | acceptée, révisée par 0205 (fiche) et 0313  |
+| [0149](0149-evaluation-sur-la-grille-de-l-apix.md)    | L'évaluation annuelle sur la grille de l'APIX, sans objectifs fixés dans l'application  | remplacée par 0315, retirée par 0316        |
+| [0150](0150-grille-en-texte-mis-en-forme.md)          | La grille en texte mis en forme ; échéances et formations de l'APIX Academy             | retirée par 0316                            |
+| [0151](0151-paraphes-et-notes-au-dossier.md)          | Les paraphes des signataires de la grille, et ses deux notes au dossier de l'agent      | rév. 0205/0313, grilles retirées : 0316     |
 | [0152](0152-mises-a-jour-hors-de-la-fiche.md)         | Les mises à jour d'informations se décident dans leur file, plus sur la fiche           | acceptée                                    |
-| [0153](0153-grille-a-la-taille-du-texte.md)           | La grille à la taille de ce qui s'y écrit : objectifs et besoins en nombre libre        | acceptée                                    |
-| [0154](0154-le-n2-rend-la-grille-au-n1.md)            | Le N+2 rend la grille au N+1, qui seul l'envoie à la DCH                                | acceptée, en partie remplacée : 0156        |
-| [0155](0155-grille-du-personnel-non-cadre.md)         | La grille du personnel non cadre : huit critères notés sur 10, un relevé sur 170        | acceptée, remplacée pour 2026 : 0205        |
-| [0156](0156-reprise-de-la-grille-au-n2.md)            | Chez le N+2, le N+1 attend l'avis ou reprend la grille avant de l'envoyer à la DCH      | acceptée                                    |
+| [0153](0153-grille-a-la-taille-du-texte.md)           | La grille à la taille de ce qui s'y écrit : objectifs et besoins en nombre libre        | retirée par 0316                            |
+| [0154](0154-le-n2-rend-la-grille-au-n1.md)            | Le N+2 rend la grille au N+1, qui seul l'envoie à la DCH                                | retirée par 0316                            |
+| [0155](0155-grille-du-personnel-non-cadre.md)         | La grille du personnel non cadre : huit critères notés sur 10, un relevé sur 170        | retirée par 0316                            |
+| [0156](0156-reprise-de-la-grille-au-n2.md)            | Chez le N+2, le N+1 attend l'avis ou reprend la grille avant de l'envoyer à la DCH      | retirée par 0316                            |
 | [0157](0157-cadre-ou-non-cadre-sur-soi.md)            | Cadre ou non cadre, la seule chose qu'on règle sur son propre dossier                   | acceptée                                    |
 | [0158](0158-la-fiche-recoit-le-fichier-de-la-dch.md)  | La fiche reçoit tout ce que la DCH tient sur chaque agent, la rémunération à part       | acceptée, précisée par 0163, 0201 et 0202   |
 | [0159](0159-l-import-lit-le-fichier-de-la-dch.md)     | L'import lit le fichier de la DCH : corrections, réimport, postes et N+1 par leur nom   | précisée par 0162 à 0164, 0178, 0179, 0181  |
@@ -321,3 +321,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0313](0313-fiches-d-evaluation-au-dossier.md)        | Le dossier de l'agent montre ses fiches d'évaluation annuelle, plus les grilles         | acceptée, complétée par 0314                |
 | [0314](0314-identite-figee-a-la-transmission.md)      | La fiche fige l'identité de l'agent le jour de sa transmission à la DCH                 | acceptée                                    |
 | [0315](0315-evaluation-dans-la-plateforme.md)         | L'évaluation annuelle dans la plateforme : les écrans de la campagne, avec le menu      | acceptée                                    |
+| [0316](0316-ancien-modele-d-evaluation-retire.md)     | L'ancien modèle d'évaluation retiré : ses grilles, son API, son éditeur, ses polices    | acceptée                                    |

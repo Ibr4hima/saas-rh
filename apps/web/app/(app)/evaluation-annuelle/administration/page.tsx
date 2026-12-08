@@ -37,7 +37,7 @@ import {
 import { ChoixDUnAgent, type AgentChoisi } from '../../../../components/complements-fiche';
 import { Repere } from '../../../../components/fiche';
 import { CartePleine, CorpsDefilant } from '../../../../components/gabarit';
-import { messageDe } from '../../../../components/grille-evaluation';
+import { messageDe } from '../../../../components/campagne/saisie';
 import { Icon } from '../../../../components/icons';
 import { FenetreImportEmployes } from '../../../../components/import-employes';
 import { Modal, ModalSection } from '../../../../components/modal';

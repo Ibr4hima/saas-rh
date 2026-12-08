@@ -40,7 +40,6 @@ function iconOf(type: string): IconName {
   if (type.startsWith('profile_change')) return 'person';
   if (type === 'contract_deadline') return 'schedule';
   if (type === 'holiday_reminder') return 'flag';
-  if (type === 'evaluation') return 'rate_review';
   if (type.startsWith('delegation') || type === 'dch_vacante') return 'group';
   return 'notifications';
 }

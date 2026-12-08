@@ -19,7 +19,7 @@ import { Button, Card, cn, Field, Input, Select } from '@teranga/ui';
 import { api } from '../../lib/api';
 import { CLE_CAMPAGNE } from '../../lib/campagne';
 import { aujourdhui } from '../../lib/temps';
-import { Erreur, messageDe } from '../grille-evaluation';
+import { Erreur, messageDe } from './saisie';
 import { Icon } from '../icons';
 import { Modal } from '../modal';
 

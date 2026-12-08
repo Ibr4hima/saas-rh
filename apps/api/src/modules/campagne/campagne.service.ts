@@ -84,11 +84,12 @@ import {
   ficheDeLAgentPdf,
   type DonneesDeLaFiche,
 } from '../entretiens/fiche-pdf';
-import { evaluable } from '../evaluations/circuit';
+import { evaluable } from './evaluable';
 import { avancementDeLaFiche, ficheCommencee, REMISE_A_ZERO } from './remise-a-zero';
 import { EVALUATEUR } from './evaluateur';
 import { identiteFigeeSchema, type IdentiteFigee } from './identite-figee';
 import { placerSousLeN1 } from './organigramme';
+import { unitesDe } from './unites';
 import { annoncerLEtape } from './courriels';
 import {
   annoncerLEntretien,
@@ -99,7 +100,6 @@ import {
 } from './entretien';
 import { CalendriersDesEntretiens } from '../calendriers/entretiens';
 import { ExpediteurCourriels } from '../courriels/expediteur';
-import { unitesDe } from '../evaluations/unites';
 import { directionDuPersonnel } from '../acces/dch';
 import { directionDeLUnite } from '../people/chaine';
 

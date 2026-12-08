@@ -30,7 +30,7 @@ import {
 import { Repere } from '../../../../components/fiche';
 import { BandeauDePage } from '../../../../components/campagne/charte';
 import { TelechargerLaFiche } from '../../../../components/campagne/telecharger';
-import { Confirmation, messageDe } from '../../../../components/grille-evaluation';
+import { Confirmation, messageDe } from '../../../../components/campagne/saisie';
 import { Icon } from '../../../../components/icons';
 import { api, ApiError } from '../../../../lib/api';
 import { ACCUEIL_DE_LA_CAMPAGNE, CLE_CAMPAGNE } from '../../../../lib/campagne';

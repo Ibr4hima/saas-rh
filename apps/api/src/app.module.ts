@@ -11,8 +11,6 @@ import {
 import { AcademySuiviService } from './modules/academy/academy-suivi.service';
 import { CampagneController } from './modules/campagne/campagne.controller';
 import { CampagneService } from './modules/campagne/campagne.service';
-import { EvaluationsController } from './modules/evaluations/evaluations.controller';
-import { EvaluationsService } from './modules/evaluations/evaluations.service';
 import { AcademyEvaluationService } from './modules/academy/academy-evaluation.service';
 import { AcademyService } from './modules/academy/academy.service';
 import { StockageVideoLocal } from './modules/academy/stockage-local';
@@ -91,7 +89,6 @@ import { AbsencesService } from './modules/time/absences.service';
     AcademyController,
     AcademyMediaController,
     PublicCertificatsController,
-    EvaluationsController,
     CampagneController,
   ],
   providers: [
@@ -146,7 +143,6 @@ import { AbsencesService } from './modules/time/absences.service';
     AcademyService,
     AcademyEvaluationService,
     AcademySuiviService,
-    EvaluationsService,
     CampagneService,
     PassageDeMinuit,
     Veille,

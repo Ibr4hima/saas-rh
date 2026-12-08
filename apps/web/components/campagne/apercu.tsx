@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQuery, type QueryKey } from '@tanstack/react-query';
 import { Button, Card, EmptyState } from '@teranga/ui';
 import { enregistrerFichier, lireFichier } from '../../lib/fichiers';
-import { messageDe } from '../grille-evaluation';
+import { messageDe } from './saisie';
 import { Icon } from '../icons';
 import { Modal } from '../modal';
 import { PdfEnLargeur } from '../pdf-viewer';

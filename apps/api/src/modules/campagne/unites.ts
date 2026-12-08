@@ -10,8 +10,8 @@ export interface Unites {
 
 /**
  * La direction, le département et le service d'une unité, en remontant
- * l'organigramme : la grille et la fiche d'entretien les impriment, et
- * l'accueil de la campagne les montre.
+ * l'organigramme : la fiche d'évaluation les imprime, et l'accueil de la
+ * campagne les montre.
  */
 export async function unitesDe(tx: Tx, uniteId: string | null): Promise<Unites> {
   const vide: Unites = { direction: null, departement: null, service: null };

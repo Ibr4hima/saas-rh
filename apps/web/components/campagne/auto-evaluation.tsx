@@ -19,7 +19,7 @@ import {
 } from '@teranga/contracts';
 import { Card, cn, Field } from '@teranga/ui';
 import { insecables } from '../../lib/mots';
-import { ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from '../grille-evaluation';
+import { ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from './saisie';
 import { type IconName } from '../icons';
 import { OuiNon } from '../saisie-de-fiche';
 import { TitreDeSection } from './charte';

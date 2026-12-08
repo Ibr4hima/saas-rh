@@ -111,11 +111,10 @@ export type Coupe = 'normal' | 'bold' | 'italic' | 'bold-italic';
  * Les familles des documents : Raleway, celle des documents de la DCH depuis
  * la charte de 2026, avec ses graisses intermédiaires pour le bloc de la
  * République, Anton pour les titres et Exo pour le pied de page (ADR-0173) ;
- * Arial (ADR-0090) et Times New Roman (ADR-0098),
- * celles de la déclaration de mouvement et des grilles d'évaluation ; Gill
- * Sans MT, celle des grilles (ADR-0149) ; et une écriture manuscrite, celle
- * des paraphes des signataires d'une grille (ADR-0151). Le certificat
- * d'APIX Academy suit lui aussi la charte (ADR-0185).
+ * Times New Roman, celle de la déclaration de mouvement (ADR-0098) ; et une
+ * écriture manuscrite, celle des paraphes des signataires d'une fiche
+ * d'évaluation (ADR-0209). Le certificat d'APIX Academy suit lui aussi la
+ * charte (ADR-0185).
  */
 export type Famille =
   | 'raleway'
@@ -124,13 +123,11 @@ export type Famille =
   | 'raleway-semibold'
   | 'anton'
   | 'exo'
-  | 'arial'
   | 'times'
-  | 'gill-sans'
   | 'signature';
 
 /**
- * Où les systèmes rangent Arial et Times New Roman, quand ils les ont :
+ * Où les systèmes rangent Times New Roman, quand ils l'ont :
  * Windows et macOS de série, Debian et Ubuntu avec le paquet officiel des
  * polices de Microsoft (`ttf-mscorefonts-installer`). `windows` : le nom du
  * fichier sous Windows, que reprend le paquet ; `macos` : celui de macOS.
@@ -144,13 +141,11 @@ const surLeSysteme = (windows: string, macos?: string) => [
 /**
  * Où trouver chaque coupe, par ordre de préférence, depuis `assets/`.
  *
- * Arial, Times New Roman et Gill Sans MT ne se versionnent pas : leur
- * licence l'interdit (ADR-0090). Le générateur prend celles que l'exploitant
- * dépose à la racine des ressources, sous leur nom Windows, puis celles du
- * serveur. Sans elles, leurs équivalents libres, versionnés dans
- * `fonts/`, prennent la place, aux mêmes chasses : la mise en page ne bouge
- * pas d'un caractère. Gill Sans MT n'en a pas aux mêmes chasses : Cabin, de
- * la même famille humaniste, la remplace, et une grille la place à sa mesure.
+ * Times New Roman ne se versionne pas : sa licence l'interdit (ADR-0090). Le
+ * générateur prend celle que l'exploitant dépose à la racine des
+ * ressources, sous son nom Windows, puis celle du serveur. Sans elle, Tinos,
+ * son équivalent libre, versionné dans `fonts/`, prend la place, aux mêmes
+ * chasses : la mise en page ne bouge pas d'un caractère.
  */
 const FICHIERS: Record<Famille, Partial<Record<Coupe, readonly string[]>>> = {
   raleway: {
@@ -164,20 +159,6 @@ const FICHIERS: Record<Famille, Partial<Record<Coupe, readonly string[]>>> = {
   'raleway-semibold': { normal: ['fonts/raleway-semibold.ttf'] },
   anton: { normal: ['fonts/anton-regular.ttf'] },
   exo: { normal: ['fonts/exo-regular.ttf'] },
-  arial: {
-    normal: ['arial.ttf', ...surLeSysteme('arial.ttf', 'Arial.ttf'), 'fonts/arimo-regular.ttf'],
-    bold: ['arialbd.ttf', ...surLeSysteme('arialbd.ttf', 'Arial Bold.ttf'), 'fonts/arimo-bold.ttf'],
-    italic: [
-      'ariali.ttf',
-      ...surLeSysteme('ariali.ttf', 'Arial Italic.ttf'),
-      'fonts/arimo-italic.ttf',
-    ],
-    'bold-italic': [
-      'arialbi.ttf',
-      ...surLeSysteme('arialbi.ttf', 'Arial Bold Italic.ttf'),
-      'fonts/arimo-bold-italic.ttf',
-    ],
-  },
   times: {
     normal: [
       'times.ttf',
@@ -199,12 +180,6 @@ const FICHIERS: Record<Famille, Partial<Record<Coupe, readonly string[]>>> = {
       ...surLeSysteme('timesbi.ttf', 'Times New Roman Bold Italic.ttf'),
       'fonts/tinos-bold-italic.ttf',
     ],
-  },
-  'gill-sans': {
-    normal: ['GIL_____.TTF', ...surLeSysteme('GIL_____.TTF'), 'fonts/cabin-regular.ttf'],
-    bold: ['GILB____.TTF', ...surLeSysteme('GILB____.TTF'), 'fonts/cabin-bold.ttf'],
-    italic: ['GILI____.TTF', ...surLeSysteme('GILI____.TTF'), 'fonts/cabin-italic.ttf'],
-    'bold-italic': ['GILBI___.TTF', ...surLeSysteme('GILBI___.TTF'), 'fonts/cabin-bold-italic.ttf'],
   },
   signature: {
     normal: ['fonts/allura-regular.ttf'],

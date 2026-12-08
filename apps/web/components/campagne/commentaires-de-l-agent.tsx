@@ -8,7 +8,7 @@ import {
 } from '@teranga/contracts';
 import { Field } from '@teranga/ui';
 import { insecables } from '../../lib/mots';
-import { ZoneDeTexte } from '../grille-evaluation';
+import { ZoneDeTexte } from './saisie';
 import { OuiNon } from '../saisie-de-fiche';
 import { CarteDeLaFiche, PAR_L_AGENT } from './auto-evaluation';
 

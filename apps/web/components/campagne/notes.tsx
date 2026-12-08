@@ -18,7 +18,7 @@ import {
   type ObjectifEvalue,
 } from '@teranga/contracts';
 import { Checkbox, cn, Field, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
-import { ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from '../grille-evaluation';
+import { ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from './saisie';
 
 /* ────────────────────────────────────────────────────────────────
    Les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276), à la place des
