@@ -294,7 +294,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0286](0286-fiches-pour-avis-et-commentaire.md)       | Fiche transmise pour avis et commentaire : section du N+2, sans l'état sur les cartes   | acceptée, révisée par 0287                  |
 | [0287](0287-fiche-transmise-pour-commentaire.md)      | Fiche transmise pour commentaire : la section du N+2, sans pour avis                    | acceptée                                    |
 | [0288](0288-connexion-et-infrastructure-durcies.md)   | La connexion et l'infrastructure durcies après l'audit                                  | acceptée                                    |
-| [0289](0289-n2-garde-et-gestes-reverifies.md)         | Campagne : le N+2 de l'envoi garde la fiche, l'évaluateur se fige, gestes revérifiés    | acceptée                                    |
+| [0289](0289-n2-garde-et-gestes-reverifies.md)         | Campagne : le N+2 de l'envoi garde la fiche, l'évaluateur se fige, gestes revérifiés    | acceptée, révisée par 0311                  |
 | [0290](0290-api-fermee-hors-campagne.md)              | Plateforme : l'API fermée hors campagne, et les abus bornés                             | acceptée                                    |
 | [0291](0291-client-web-saisies-et-session.md)         | Client web : saisies liées au compte, déconnexion sûre, retour vérifié                  | acceptée                                    |
 | [0292](0292-bilan-tire-des-competences.md)            | Fiche : points forts et faibles tirés des compétences, sans plan d'action               | acceptée, révisée par 0293 et 0295          |
@@ -316,3 +316,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0308](0308-recapitulatif-sans-campagne.md)           | Pas de récapitulatif de la DCH pour une organisation sans fiche d'évaluation            | acceptée                                    |
 | [0309](0309-suivi-filtre-dans-l-en-tete.md)           | Le suivi : le matricule en colonne, OUI ou NON en texte, le filtre dans l'en-tête       | acceptée                                    |
 | [0310](0310-definir-comme-n1.md)                      | Qui évalue qui : « Définir comme N+1 » construit l'organigramme                         | acceptée                                    |
+| [0311](0311-la-direction-de-la-dch-lit-sa-fiche.md)   | La personne qui dirige la DCH lit sa propre fiche, partie réservée comprise             | acceptée                                    |

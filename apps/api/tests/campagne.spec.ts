@@ -1676,7 +1676,8 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       problem: { status: 409, code: 'campagne.fiche_non_transmise' },
     });
     // Membre de la DCH ou non, sa propre fiche ne s'ouvre pas depuis le suivi :
-    // la partie réservée et les commentaires du N+2 ne sont pas pour l'agent (ADR-0289).
+    // la partie réservée et les commentaires du N+2 ne sont pas pour l'agent
+    // (ADR-0289). Sauf pour la personne qui dirige la DCH (ADR-0311).
     const ibouDCH = { ...session('ibou'), capacites: ['pilotage'] } as SessionUser;
     for (const geste of [
       () => campagne.ficheDeLaDCH(ibouDCH, agents.ibou),
@@ -1693,6 +1694,22 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       ['Sall', false],
       ['Sarr', true],
     ]);
+    // La personne qui dirige la DCH lit la sienne, partie réservée comprise (ADR-0311).
+    await raw(
+      `UPDATE org_units SET direction_du_personnel = true, manager_employee_id = $1 WHERE id = $2`,
+      [agents.ibou, unites.dch],
+    );
+    expect((await campagne.ficheDeLaDCH(ibouDCH, agents.ibou)).fiche.reservee.comprehension).toBe(
+      'B',
+    );
+    expect((await campagne.pdfDeLaDCH(ibouDCH, agents.ibou)).pdf.length).toBeGreaterThan(0);
+    expect(
+      (await campagne.suiviDeLaDCH(ibouDCH)).fiches.find((x) => x.nom === 'Ndiaye')?.ouvrable,
+    ).toBe(true);
+    await raw(
+      `UPDATE org_units SET direction_du_personnel = false, manager_employee_id = NULL WHERE id = $1`,
+      [unites.dch],
+    );
     const f = await campagne.ficheDeLaDCH(session('admin'), agents.ibou);
     expect(f.fiche.reservee.comprehension).toBe('B');
     expect(f.commentairesDuN2?.texte).toBe(

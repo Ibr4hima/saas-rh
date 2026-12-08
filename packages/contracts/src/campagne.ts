@@ -505,7 +505,7 @@ export interface FicheSuivie {
   transmiseLe: string | null;
   /**
    * La DCH peut l'ouvrir : transmise, et pas la fiche de qui consulte le
-   * suivi (ADR-0289).
+   * suivi (ADR-0289), sauf pour la personne qui dirige la DCH (ADR-0311).
    */
   ouvrable: boolean;
 }

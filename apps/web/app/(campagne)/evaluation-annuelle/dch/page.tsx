@@ -220,7 +220,8 @@ function OuiNon({ fait }: { fait: boolean }) {
  * évaluateur, son auto-évaluation et son évaluation, faites ou non.
  */
 function Ligne({ fiche: f }: { fiche: FicheSuivie }) {
-  // Transmise, la fiche s'ouvre ; sa propre fiche, non (ADR-0289).
+  // Transmise, la fiche s'ouvre ; sa propre fiche, non (ADR-0289), sauf pour
+  // la personne qui dirige la DCH (ADR-0311).
   const transmise = f.ouvrable;
   const nom = `${f.prenom} ${f.nom}`;
   return (

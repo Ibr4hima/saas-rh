@@ -98,6 +98,7 @@ import {
 import { CalendriersDesEntretiens } from '../calendriers/entretiens';
 import { ExpediteurCourriels } from '../courriels/expediteur';
 import { unitesDe } from '../evaluations/unites';
+import { directionDuPersonnel } from '../acces/dch';
 import { directionDeLUnite } from '../people/chaine';
 
 /* ────────────────────────────────────────────────────────────────
@@ -2267,6 +2268,7 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
   const annee = await anneeDeLaCampagne(tx);
   const { periode, phase } = await periodeDe(tx, annee);
   const moi = await employeDuCompte(tx, user.userId);
+  const dirige = await dirigeLaDCH(tx, moi);
   const { rows } = await tx.execute<{
     id: string;
     prenom: string;
@@ -2324,8 +2326,9 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
       n1: r.n1_nom ? { prenom: r.n1_prenom!, nom: r.n1_nom, poste: r.n1_poste } : null,
       etape: etapeDe(r),
       transmiseLe: r.transmise_le,
-      // Sa propre fiche ne s'ouvre pas depuis le suivi (ADR-0289).
-      ouvrable: r.transmise_le !== null && r.id !== moi,
+      // Sa propre fiche ne s'ouvre pas depuis le suivi (ADR-0289), sauf pour
+      // la personne qui dirige la DCH (ADR-0311).
+      ouvrable: r.transmise_le !== null && (r.id !== moi || dirige),
     })),
   };
 }
@@ -2386,10 +2389,20 @@ interface FicheDuPdfComplet {
 }
 
 /**
+ * La personne qui dirige la DCH lit sa propre fiche depuis le suivi, en
+ * entier, partie réservée comprise : le suivi relève de sa responsabilité
+ * (ADR-0311).
+ */
+async function dirigeLaDCH(tx: Tx, moi: string | null): Promise<boolean> {
+  return moi !== null && (await directionDuPersonnel(tx))?.directeurEmployeeId === moi;
+}
+
+/**
  * La fiche d'un agent, transmise à la DCH, en entier ; avant, la DCH ne la
  * lit pas. Sa propre fiche non plus : la partie réservée à la hiérarchie et
  * les commentaires du N+2 ne sont pas pour l'agent, membre de la DCH ou non
- * (ADR-0268, ADR-0289).
+ * (ADR-0268, ADR-0289). Seule exception, la personne qui dirige la DCH
+ * (ADR-0311).
  */
 async function ficheDeLaDCHDans(
   tx: Tx,
@@ -2398,7 +2411,8 @@ async function ficheDeLaDCHDans(
 ): Promise<FicheLueParLaDCH> {
   reserveALaDCH(user);
   const annee = await anneeDeLaCampagne(tx);
-  if ((await employeDuCompte(tx, user.userId)) === employeeId) {
+  const moi = await employeDuCompte(tx, user.userId);
+  if (moi === employeeId && !(await dirigeLaDCH(tx, moi))) {
     problem(403, 'campagne.sa_propre_fiche', 'Votre propre fiche ne s’ouvre pas depuis le suivi');
   }
   const annuelle = await ficheDeLAnnee(tx, employeeId, annee);
