@@ -31,6 +31,7 @@ export const COLONNES_DE_LA_CAMPAGNE = [
   'reprise_n2_le',
   'transmise_dch_le',
   'transmise_dch_par',
+  'identite_figee',
 ] as const;
 
 /** Vrai quand la campagne a écrit quelque chose sur la fiche `f`. */

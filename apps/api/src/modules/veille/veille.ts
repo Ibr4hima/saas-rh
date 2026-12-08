@@ -10,6 +10,7 @@ import { pourLeJournal } from '../../common/problem';
 import { parLeSysteme } from '../../db/systeme';
 import { TenantDb, type Tx } from '../../db/tenant-db';
 import { NotificationsService } from '../notifications/notifications.service';
+import { figerLesFichesTransmises } from '../campagne/campagne.service';
 import { recapitulerPourLaDCH } from '../campagne/recapitulatif-dch';
 import { CalendriersDesEntretiens } from '../calendriers/entretiens';
 import { ExpediteurCourriels } from '../courriels/expediteur';
@@ -108,6 +109,8 @@ export class Veille implements OnModuleInit, OnModuleDestroy {
       ['récapitulatif de la DCH', (tx) => recapitulerPourLaDCH(tx, tenantId, this.expediteur)],
       // Les entretiens que le calendrier Microsoft 365 attend encore (ADR-0302).
       ['calendriers', async (tx) => this.calendriers?.rattraper(tx, tenantId)],
+      // Les fiches transmises à la DCH avant que l'identité ne s'y fige (ADR-0314).
+      ['fiches à figer', (tx) => figerLesFichesTransmises(tx, tenantId)],
     ];
   }
 }

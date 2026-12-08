@@ -87,6 +87,7 @@ import {
 import { evaluable } from '../evaluations/circuit';
 import { avancementDeLaFiche, ficheCommencee, REMISE_A_ZERO } from './remise-a-zero';
 import { EVALUATEUR } from './evaluateur';
+import { identiteFigeeSchema, type IdentiteFigee } from './identite-figee';
 import { placerSousLeN1 } from './organigramme';
 import { annoncerLEtape } from './courriels';
 import {
@@ -643,7 +644,7 @@ export class CampagneService {
       { tenantId: user.tenantId, userId: user.userId },
       async (tx): Promise<DonneesDeLaFiche> => {
         const annee = await anneeDeLaCampagne(tx);
-        const { id, fiche: agent } = await monDossierEvalue(tx, user, annee);
+        const { id } = await monDossierEvalue(tx, user, annee);
         const annuelle = await ficheDeLAnnee(tx, id, annee);
         // Validée, elle est forcément transmise.
         if (!annuelle.valideeLe || !annuelle.evaluationTransmiseLe || !annuelle.evaluation) {
@@ -653,7 +654,7 @@ export class CampagneService {
             'Votre évaluation n’est pas encore validée',
           );
         }
-        const { posteDepuis, aujourdhui } = await prisePoste(tx, id);
+        const { agent, posteDepuis, aujourdhui } = await identiteDeLaFiche(tx, id, annee, annuelle);
         const n1 = annuelle.signataireN1 ?? agent.evaluateur;
         return {
           annee,
@@ -831,8 +832,8 @@ async function agentDans(
     problem(404, 'campagne.agent_hors_equipe', 'Agent introuvable dans votre équipe');
   }
   const { periode, phase } = await periodeDe(tx, annee);
-  const agent = await ficheDe(tx, employeeId, annee);
   const annuelle = await ficheDeLAnnee(tx, employeeId, annee);
+  const agent = await agentDeLaFiche(tx, employeeId, annee, annuelle);
   const autoTransmise = agent.auto?.etat === 'transmise';
   const etatDeLEvaluation = etatSurLaFiche(annuelle);
   return {
@@ -1288,10 +1289,9 @@ async function partieDeLAgent(
   annee: number,
   auto: AutoEvaluation | null,
 ): Promise<DonneesDeLaFiche> {
-  const agent = await ficheDe(tx, id, annee);
   const annuelle = await ficheDeLAnnee(tx, id, annee);
   const { objectifs } = annuelle;
-  const { posteDepuis, aujourdhui } = await prisePoste(tx, id);
+  const { agent, posteDepuis, aujourdhui } = await identiteDeLaFiche(tx, id, annee, annuelle);
   const encadre = await encadreUneEquipeDe(tx, id, annee, annuelle);
   return {
     annee,
@@ -1386,6 +1386,8 @@ interface FicheDeLAnnee {
   transmiseALaDCHLe: string | null;
   /** Le N+1 qui l'a transmise. */
   transmisePar: PersonneDeLaCampagne | null;
+  /** L'identité de l'agent, figée à la transmission à la DCH (ADR-0314) ; `null` avant. */
+  identiteFigee: IdentiteFigee | null;
 }
 
 /**
@@ -1423,6 +1425,7 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     t_prenom: string | null;
     t_nom: string | null;
     t_poste: string | null;
+    identite_figee: unknown;
   }>(sql`
     SELECT f.objectifs, f.auto, f.evaluation, f.reservee,
            COALESCE(f.auto_premiere_transmission_le, f.auto_transmise_le)::date::text
@@ -1440,7 +1443,8 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
            pc.given_name AS n2_prenom, pc.family_name AS n2_nom, ac.position_title AS n2_poste,
            f.reprise_n2_le::date::text AS reprise_n2_le,
            f.transmise_dch_le::date::text AS transmise_dch_le,
-           pt.given_name AS t_prenom, pt.family_name AS t_nom, atr.position_title AS t_poste
+           pt.given_name AS t_prenom, pt.family_name AS t_nom, atr.position_title AS t_poste,
+           f.identite_figee
       FROM fiches_entretien f
       -- Chaque signature avec le poste du jour de son geste : elle ne
       -- change plus quand la personne change de poste ou part.
@@ -1472,6 +1476,7 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
   const commentairesAgent = r?.commentaires_agent
     ? commentairesDeLAgentSchema.safeParse(r.commentaires_agent)
     : null;
+  const figee = r?.identite_figee ? identiteFigeeSchema.safeParse(r.identite_figee) : null;
   return {
     objectifs: objectifs.success ? objectifs.data : [],
     auto: auto?.success ? autoEvaluationRelue(auto.data) : null,
@@ -1500,6 +1505,7 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     repriseAuN2Le: r?.reprise_n2_le ?? null,
     transmiseALaDCHLe: r?.transmise_dch_le ?? null,
     transmisePar: r?.t_nom ? { prenom: r.t_prenom!, nom: r.t_nom, poste: r.t_poste } : null,
+    identiteFigee: figee?.success ? figee.data : null,
   };
 }
 
@@ -2091,8 +2097,8 @@ async function ficheDuN2Dans(
 ): Promise<FichePourLeN2> {
   const { annee } = await monN2(tx, user, employeeId);
   const { periode, phase } = await periodeDe(tx, annee);
-  const agent = await ficheDe(tx, employeeId, annee);
   const annuelle = await ficheDeLAnnee(tx, employeeId, annee);
+  const agent = await agentDeLaFiche(tx, employeeId, annee, annuelle);
   const etat = etatDesCommentaires(annuelle);
   return {
     annee,
@@ -2217,6 +2223,8 @@ async function transmettreALaDCHDans(tx: Tx, user: SessionUser, employeeId: stri
     await transmissibleALaDCH(tx, user, employeeId);
     ficheModifiee();
   }
+  // Partie à la DCH, la fiche fige l'identité de l'agent de ce jour (ADR-0314).
+  await figerLIdentite(tx, employeeId, annee);
 }
 
 /** La fiche, prête à partir à la DCH par la personne connectée ; sinon, le refus qui dit pourquoi. */
@@ -2461,8 +2469,12 @@ async function ficheDeLaDCHDans(
   if (!annuelle.transmiseALaDCHLe) {
     problem(409, 'campagne.fiche_non_transmise', 'La fiche n’est pas encore transmise à la DCH');
   }
-  const agent = await ficheDe(tx, employeeId, annee);
-  const { posteDepuis, aujourdhui } = await prisePoste(tx, employeeId);
+  const { agent, posteDepuis, aujourdhui } = await identiteDeLaFiche(
+    tx,
+    employeeId,
+    annee,
+    annuelle,
+  );
   return {
     fiche: {
       annee,
@@ -2495,6 +2507,84 @@ async function prisePoste(
              LIMIT 1) AS poste_depuis,
            CURRENT_DATE::text AS aujourdhui`);
   return { posteDepuis: rows[0]?.poste_depuis ?? null, aujourdhui: rows[0]!.aujourdhui };
+}
+
+// ──────────────────────────────────────────────── l'identité figée (ADR-0314)
+
+/**
+ * L'agent tel que sa fiche le présente : son identité figée le jour où la
+ * fiche est partie à la DCH ; avant, celle du jour.
+ */
+async function agentDeLaFiche(
+  tx: Tx,
+  employeeId: string,
+  annee: number,
+  annuelle: FicheDeLAnnee,
+): Promise<AgentDeLaCampagne> {
+  const agent = await ficheDe(tx, employeeId, annee);
+  return annuelle.identiteFigee ? { ...agent, ...annuelle.identiteFigee.agent } : agent;
+}
+
+/** L'agent, et le début de son poste et le jour qui arrêtent son ancienneté, sur sa fiche. */
+async function identiteDeLaFiche(
+  tx: Tx,
+  employeeId: string,
+  annee: number,
+  annuelle: FicheDeLAnnee,
+): Promise<{ agent: AgentDeLaCampagne; posteDepuis: string | null; aujourdhui: string }> {
+  const agent = await agentDeLaFiche(tx, employeeId, annee, annuelle);
+  const figee = annuelle.identiteFigee;
+  return {
+    agent,
+    ...(figee
+      ? { posteDepuis: figee.posteDepuis, aujourdhui: figee.aujourdhui }
+      : await prisePoste(tx, employeeId)),
+  };
+}
+
+/**
+ * Fige l'identité de l'agent sur sa fiche, telle que la fiche la présente
+ * ce jour : son nom, son poste, sa catégorie, sa direction, son N+1, son
+ * ancienneté. Une fiche déjà figée ne change plus.
+ */
+async function figerLIdentite(tx: Tx, employeeId: string, annee: number): Promise<void> {
+  const a = await ficheDe(tx, employeeId, annee);
+  const { posteDepuis, aujourdhui } = await prisePoste(tx, employeeId);
+  const figee: IdentiteFigee = {
+    agent: {
+      prenom: a.prenom,
+      nom: a.nom,
+      matricule: a.matricule,
+      poste: a.poste,
+      personnel: a.personnel,
+      direction: a.direction,
+      directionAbregee: a.directionAbregee,
+      departement: a.departement,
+      service: a.service,
+      email: a.email,
+      evaluateur: a.evaluateur,
+    },
+    posteDepuis,
+    aujourdhui,
+  };
+  await tx.execute(sql`
+    UPDATE fiches_entretien SET identite_figee = ${JSON.stringify(figee)}::jsonb
+     WHERE employee_id = ${employeeId} AND annee = ${annee} AND identite_figee IS NULL`);
+}
+
+/**
+ * Les fiches transmises à la DCH avant que l'identité ne se fige à la
+ * transmission : la veille les fige, avec les données du jour de son
+ * passage. Les suivantes se figent en partant à la DCH.
+ */
+export async function figerLesFichesTransmises(tx: Tx, tenantId: string): Promise<number> {
+  const { rows } = await tx.execute<{ employee_id: string; annee: number }>(sql`
+    SELECT employee_id, annee FROM fiches_entretien
+     WHERE tenant_id = ${tenantId} AND transmise_dch_le IS NOT NULL AND identite_figee IS NULL
+     ORDER BY transmise_dch_le
+     LIMIT 200`);
+  for (const r of rows) await figerLIdentite(tx, r.employee_id, r.annee);
+  return rows.length;
 }
 
 /** L'agent tel que le PDF de sa fiche le présente. */
@@ -2561,9 +2651,13 @@ async function pdfCompletDe(
   annee: number,
   annuelle: FicheDeLAnnee,
 ): Promise<DonneesDeLaFiche> {
-  const agent = await ficheDe(tx, employeeId, annee);
+  const { agent, posteDepuis, aujourdhui } = await identiteDeLaFiche(
+    tx,
+    employeeId,
+    annee,
+    annuelle,
+  );
   const n2 = await n2DeLaFiche(tx, employeeId, annee, annuelle);
-  const { posteDepuis, aujourdhui } = await prisePoste(tx, employeeId);
   return donneesDuPdf({
     fiche: {
       annee,

@@ -32,7 +32,10 @@ import {
 import { loadEnv } from '../src/config/env';
 import { runMigrations } from '../src/db/migrate';
 import { TenantDb } from '../src/db/tenant-db';
-import { CampagneService } from '../src/modules/campagne/campagne.service';
+import {
+  CampagneService,
+  figerLesFichesTransmises,
+} from '../src/modules/campagne/campagne.service';
 
 const env = loadEnv();
 const tenantId = randomUUID();
@@ -1792,6 +1795,90 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       ]);
     }
   });
+
+  it('la fiche transmise fige l’identité de l’agent au jour de la transmission (ADR-0314)', async () => {
+    const dch = { ...session('fatou'), capacites: ['pilotage'] } as SessionUser;
+    const lire = async () =>
+      (
+        await raw(
+          `SELECT identite_figee FROM fiches_entretien WHERE employee_id = $1 AND annee = $2`,
+          [agents.ibou, ANNEE],
+        )
+      ).rows[0]!.identite_figee;
+    /** Les textes d'un PDF. */
+    const textes = async (generer: () => Promise<unknown>): Promise<string> => {
+      const espion = vi.spyOn(PDFDocument.prototype, 'text');
+      try {
+        await generer();
+        return espion.mock.calls.map((appel) => String(appel[0])).join('\n');
+      } finally {
+        espion.mockRestore();
+      }
+    };
+    // Figée à la transmission, telle que la fiche la présentait ce jour.
+    const figee = await lire();
+    const avant = (await campagne.ficheDeLaDCH(dch, agents.ibou)).agent;
+    expect(figee).toMatchObject({
+      agent: {
+        nom: avant.nom,
+        poste: avant.poste,
+        direction: avant.direction,
+        evaluateur: { nom: avant.evaluateur!.nom },
+      },
+      aujourdhui: AUJOURD_HUI,
+    });
+    const {
+      rows: [a],
+    } = await raw(
+      `SELECT id, org_unit_id, position_title FROM assignments
+        WHERE employee_id = $1 AND validity @> CURRENT_DATE`,
+      [agents.ibou],
+    );
+    try {
+      // Muté après la transmission : sa fiche ne bouge pas, ni à l'écran ni en PDF.
+      await raw(
+        `UPDATE assignments SET position_title = 'Chef de projet', org_unit_id = $2 WHERE id = $1`,
+        [a.id, unites.generale],
+      );
+      const apres = (await campagne.ficheDeLaDCH(dch, agents.ibou)).agent;
+      expect([apres.poste, apres.direction, apres.departement]).toEqual([
+        avant.poste,
+        avant.direction,
+        avant.departement,
+      ]);
+      for (const pdf of [
+        () => campagne.pdfDeLaDCH(dch, agents.ibou),
+        () => campagne.pdfDeLEquipe(session('awa'), agents.ibou),
+        () => campagne.pdfDeMonEvaluation(session('ibou')),
+      ]) {
+        const imprime = await textes(pdf);
+        expect(imprime).toContain(avant.poste!);
+        expect(imprime).not.toContain('Chef de projet');
+      }
+      // Transmise avant que l'identité ne se fige : la fiche suit le poste du
+      // jour, jusqu'au passage de la veille, qui la fige.
+      await raw(
+        `UPDATE fiches_entretien SET identite_figee = NULL WHERE employee_id = $1 AND annee = $2`,
+        [agents.ibou, ANNEE],
+      );
+      expect((await campagne.ficheDeLaDCH(dch, agents.ibou)).agent.poste).toBe('Chef de projet');
+      const figer = () =>
+        db.withTenant({ tenantId }, (tx) => figerLesFichesTransmises(tx, tenantId));
+      expect(await figer()).toBeGreaterThanOrEqual(1);
+      expect(await figer()).toBe(0);
+      expect((await lire()).agent.poste).toBe('Chef de projet');
+    } finally {
+      await raw(`UPDATE assignments SET position_title = $2, org_unit_id = $3 WHERE id = $1`, [
+        a.id,
+        a.position_title,
+        a.org_unit_id,
+      ]);
+      await raw(
+        `UPDATE fiches_entretien SET identite_figee = $3::jsonb WHERE employee_id = $1 AND annee = $2`,
+        [agents.ibou, ANNEE, JSON.stringify(figee)],
+      );
+    }
+  });
 });
 
 describe('le PDF de la fiche, pour le N+1 et le N+2 (ADR-0279)', () => {
@@ -1996,16 +2083,18 @@ describe('l’administration de la campagne (ADR-0222)', () => {
     expect(avant.agents.find((a) => a.employeeId === agents.ibou)?.avancement).toBe(
       'transmise_a_la_dch',
     );
-    // La grille figée à la transmission repart aussi (ADR-0295).
+    // La grille figée à la transmission repart aussi (ADR-0295), comme
+    // l'identité figée à la transmission à la DCH (ADR-0314).
     const grille = () =>
-      raw(`SELECT encadre_une_equipe FROM fiches_entretien WHERE employee_id = $1 AND annee = $2`, [
-        agents.ibou,
-        ANNEE,
-      ]);
-    expect((await grille()).rows).toEqual([{ encadre_une_equipe: false }]);
+      raw(
+        `SELECT encadre_une_equipe, identite_figee IS NOT NULL AS figee
+           FROM fiches_entretien WHERE employee_id = $1 AND annee = $2`,
+        [agents.ibou, ANNEE],
+      );
+    expect((await grille()).rows).toEqual([{ encadre_une_equipe: false, figee: true }]);
 
     const apres = await campagne.remettreAZero(session('admin'), agents.ibou);
-    expect((await grille()).rows).toEqual([{ encadre_une_equipe: null }]);
+    expect((await grille()).rows).toEqual([{ encadre_une_equipe: null, figee: false }]);
     const ibou = apres.agents.find((a) => a.employeeId === agents.ibou)!;
     expect([ibou.avancement, ibou.transmise]).toEqual([null, false]);
     // La fiche repart de l'auto-évaluation, avec ses objectifs.
