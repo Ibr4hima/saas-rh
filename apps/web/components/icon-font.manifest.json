@@ -59,6 +59,7 @@
     "light_mode",
     "link",
     "lock",
+    "lock_open",
     "logout",
     "mail",
     "movie",
@@ -101,5 +102,5 @@
     "workspace_premium"
   ],
   "axes": "opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200",
-  "bytes": 96020
+  "bytes": 97852
 }

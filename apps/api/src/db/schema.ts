@@ -1000,6 +1000,20 @@ export const objectifsPeriodes = pgTable('objectifs_periodes', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * La période de l'évaluation des N+1 d'une année, à la minute près, que
+ * la personne qui dirige la DCH ouvre et ferme (0161, ADR-0326).
+ */
+export const evaluationDesN1Periodes = pgTable('evaluation_des_n1_periodes', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').notNull(),
+  annee: smallint('annee').notNull(),
+  ouverture: timestamp('ouverture', { withTimezone: true }).notNull(),
+  fermeture: timestamp('fermeture', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** La période d'évaluation d'une année : la campagne y lit ses dates (ADR-0211). */
 export const evaluationPeriodes = pgTable('evaluation_periodes', {
   id: uuid('id').primaryKey(),

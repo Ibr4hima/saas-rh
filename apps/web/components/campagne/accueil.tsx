@@ -14,15 +14,18 @@ import {
 } from '@teranga/contracts';
 import { Card, cn, EmptyState, Skeleton } from '@teranga/ui';
 import { BandeauDeLAgent, BandeauDeLaCampagne, TitreDeSection, TuileDePilotage } from './charte';
+import { ActionDeLaBarre, BoutonDeLaBarre } from './coque';
 import { BoutonMAutoEvaluer, BoutonValiderMonEvaluation, jourCourt, statutDeLAgent } from './fiche';
 import { TableauDesObjectifs } from './objectifs';
 import { MesEvaluationsPassees } from './fiches-passees';
 import { CarteDeLaPeriode } from './periode';
 import { Icon } from '../icons';
 import { ApiError } from '../../lib/api';
+import { useMe } from '../../lib/hooks';
 import {
   ACCUEIL_DE_LA_CAMPAGNE,
   ADMINISTRATION_DE_LA_CAMPAGNE,
+  EVALUER_MON_N1,
   ficheDuN2,
   objectifsDeLAgent,
   useAccueilDeLaCampagne,
@@ -72,6 +75,7 @@ import {
 
 export function AccueilDeLaCampagne({ vue = 'accueil' }: { vue?: 'accueil' | 'equipe' }) {
   const accueil = useAccueilDeLaCampagne();
+  const enCampagne = Boolean(useMe().data?.campagne);
   const v = accueil.data;
 
   if (accueil.error) {
@@ -164,6 +168,13 @@ export function AccueilDeLaCampagne({ vue = 'accueil' }: { vue?: 'accueil' | 'eq
   let rang = 0;
   return (
     <div className="flex flex-col gap-8 sm:gap-10">
+      {/* Dans la plateforme complète, sans la barre de la campagne, l'évaluation
+          de son N+1 s'ouvre depuis l'en-tête de cette page (ADR-0326). */}
+      {!enCampagne && v.evaluationDuN1 ? (
+        <ActionDeLaBarre>
+          <BoutonDeLaBarre href={EVALUER_MON_N1}>Évaluer mon N+1</BoutonDeLaBarre>
+        </ActionDeLaBarre>
+      ) : null}
       <Bloc rang={rang++}>
         <BandeauDeLAgent agent={v.moi} action={action} />
       </Bloc>

@@ -8,6 +8,7 @@ import { premierDuMois } from '@teranga/contracts';
 import { cn, Skeleton } from '@teranga/ui';
 import {
   ACCUEIL_DE_LA_CAMPAGNE,
+  EVALUER_MON_N1,
   SUIVI_DE_LA_DCH,
   useAccueilDeLaCampagne,
 } from '../../lib/campagne';
@@ -27,10 +28,11 @@ import { ServeurInjoignable } from '../serveur-injoignable';
    posée sur le fond comme celle de la plateforme, une barre avec le logo,
    « Évaluation annuelle 2026 » en grand, en Anton et en capitales,
    le bouton « Suivi des évaluations » pour qui suit les fiches de l'année
-   (ADR-0256), le geste de la page quand elle en a un, comme « Valider mon
-   évaluation » (ADR-0285), la date du jour et le menu du compte (le thème,
-   la sortie). Sur téléphone, le titre descend en tête de la page ; sous un
-   grand écran, le bouton du suivi et le geste de la page aussi, à droite.
+   (ADR-0256), « Évaluer mon N+1 » pendant l'évaluation des N+1 (ADR-0326),
+   le geste de la page quand elle en a un, comme « Valider mon évaluation »
+   (ADR-0285), la date du jour et le menu du compte (le thème, la sortie).
+   Sur téléphone, le titre descend en tête de la page ; sous un grand écran,
+   les boutons et le geste de la page aussi, à droite.
    Dessous, la page, plafonnée à la largeur des pages de la plateforme, la
    barre alignée sur elle.
    ──────────────────────────────────────────────────────────────── */
@@ -56,6 +58,7 @@ const TITRE = 'font-titre leading-[1.1] tracking-[0.015em] text-ink-strong upper
 
 export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const ici = usePathname();
   const me = useMe();
   const accueil = useAccueilDeLaCampagne();
 
@@ -87,11 +90,19 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
   const annee = accueil.data?.annee ?? me.data?.campagne ?? null;
   const titre = `Évaluation annuelle${annee ? ` ${annee}` : ''}`;
   // Le suivi des évaluations, pour qui a l'habilitation « Tableau de bord ».
-  const suivi = Boolean(me.data && accueil.data?.dch);
-  // Avec le suivi, le geste de la page ne tient dans la barre, à côté du
-  // titre entier, qu'à partir de 1 280 px ; en dessous, il reste en tête de
-  // la page.
-  const serre = suivi && gestes > 0;
+  // Sur sa propre page, il laisse la place à la synthèse (ADR-0326).
+  const suivi = Boolean(me.data && accueil.data?.dch) && ici !== SUIVI_DE_LA_DCH;
+  // L'évaluation de son N+1, pendant qu'elle est ouverte (ADR-0326).
+  const monN1 = Boolean(me.data && accueil.data?.evaluationDuN1) && ici !== EVALUER_MON_N1;
+  // Ce que porte la barre à gauche de la date, dans l'ordre : le suivi,
+  // l'évaluation de son N+1, le geste de la page. Sur un grand écran, le
+  // premier tient à côté du titre entier ; tous n'y tiennent qu'à partir de
+  // 1 280 px. En dessous, ils restent en tête de la page.
+  const rangDuN1 = Number(suivi);
+  const rangDuGeste = Number(suivi) + Number(monN1);
+  const nombre = rangDuGeste + (gestes > 0 ? 1 : 0);
+  const dansLaBarre = (rang: number) => (rang === 0 ? 'hidden lg:flex' : 'hidden xl:flex');
+  const enTete = (rang: number) => (rang === 0 ? 'flex lg:hidden' : 'flex xl:hidden');
 
   return (
     <PlacesDuGeste.Provider value={places}>
@@ -115,10 +126,19 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
             </Link>
             {me.data ? (
               <div className="ml-auto flex shrink-0 items-center gap-4">
-                {suivi ? <SuiviDesEvaluations className="hidden lg:flex" /> : null}
+                {suivi ? (
+                  <BoutonDeLaBarre href={SUIVI_DE_LA_DCH} className={dansLaBarre(0)}>
+                    Suivi des évaluations
+                  </BoutonDeLaBarre>
+                ) : null}
+                {monN1 ? (
+                  <BoutonDeLaBarre href={EVALUER_MON_N1} className={dansLaBarre(rangDuN1)}>
+                    Évaluer mon N+1
+                  </BoutonDeLaBarre>
+                ) : null}
                 <div
                   ref={setBarre}
-                  className={serre ? 'hidden xl:contents' : 'hidden lg:contents'}
+                  className={rangDuGeste === 0 ? 'hidden lg:contents' : 'hidden xl:contents'}
                 />
                 <DateDuJour />
                 <MenuCompte variante="entete" certificats={false} notifications={false} />
@@ -129,18 +149,26 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
 
         <main className="mx-auto flex w-full max-w-page flex-1 flex-col px-4 pt-2 pb-16 sm:px-6 sm:pt-4 sm:pb-12">
           {/* Ce que la barre n'a pas la place de porter : sur téléphone, le
-            titre ; sous un grand écran, le suivi des évaluations et le geste
-            de la page, à droite, sous la ligne du titre s'ils ne tiennent pas
-            à côté. */}
+            titre ; sous un grand écran, les boutons et le geste de la page,
+            à droite, sous la ligne du titre s'ils ne tiennent pas à côté. */}
           <div
             className={cn(
               'mb-4 flex flex-wrap items-center gap-x-4 gap-y-3',
-              serre ? 'xl:hidden' : suivi || gestes > 0 ? 'lg:hidden' : 'sm:hidden',
+              nombre >= 2 ? 'xl:hidden' : nombre === 1 ? 'lg:hidden' : 'sm:hidden',
             )}
           >
             <p className={cn(TITRE, 'text-[23px] sm:hidden')}>{titre}</p>
-            <div className="ml-auto flex items-center gap-4">
-              {suivi ? <SuiviDesEvaluations className="flex lg:hidden" /> : null}
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-3">
+              {suivi ? (
+                <BoutonDeLaBarre href={SUIVI_DE_LA_DCH} className={enTete(0)}>
+                  Suivi des évaluations
+                </BoutonDeLaBarre>
+              ) : null}
+              {monN1 ? (
+                <BoutonDeLaBarre href={EVALUER_MON_N1} className={enTete(rangDuN1)}>
+                  Évaluer mon N+1
+                </BoutonDeLaBarre>
+              ) : null}
               <div ref={setTete} className="contents" />
             </div>
           </div>
@@ -186,24 +214,32 @@ export function ActionDeLaBarre({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * « Suivi des évaluations », à gauche de la date, pour qui a l'habilitation
- * « Tableau de bord » : il ouvre le suivi des fiches de l'année (ADR-0256).
- * Le bleu de la charte le jour, le blanc la nuit, sans icône, à la hauteur
- * de la date. Sous un grand écran, la barre n'a pas la place de son libellé :
- * il descend en tête de la page.
+ * Un bouton de la barre, à gauche de la date : « Suivi des évaluations »
+ * pour qui a l'habilitation « Tableau de bord » (ADR-0256), « Évaluer mon
+ * N+1 » pendant l'évaluation des N+1, « Synthèse » sur le suivi, pour la
+ * personne qui dirige la DCH (ADR-0326). Le bleu de la charte le jour, le
+ * blanc la nuit, sans icône, à la hauteur de la date. Sous un grand écran,
+ * la barre n'a pas toujours la place de son libellé : il descend en tête de
+ * la page.
  */
-function SuiviDesEvaluations({ className }: { className: string }) {
-  const ici = usePathname() === SUIVI_DE_LA_DCH;
+export function BoutonDeLaBarre({
+  href,
+  className = 'flex',
+  children,
+}: {
+  href: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
     <Link
-      href={SUIVI_DE_LA_DCH}
-      aria-current={ici ? 'page' : undefined}
+      href={href}
       className={cn(
         'h-9 shrink-0 items-center rounded-controle bg-bouton-de-barre px-3.5 text-[12.5px] font-semibold whitespace-nowrap text-bouton-de-barre-ink shadow-bouton-borde transition-colors duration-150 hover:bg-bouton-de-barre-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         className,
       )}
     >
-      Suivi des évaluations
+      {children}
     </Link>
   );
 }

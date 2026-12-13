@@ -23,6 +23,7 @@ import {
   evaluationDuN1Schema,
   evaluationDuN1Vide,
   partieReserveeVide,
+  periodeDeLEvaluationDesN1Schema,
   type AutoEvaluation,
   type CommentairesDeLAgent,
   type EcritureDeLEvaluation,
@@ -2664,5 +2665,116 @@ describe('les notes des objectifs (ADR-0275)', () => {
     const { auto } = await campagne.monAuto(session('ibou'));
     expect(auto.objectifs[o1!]).toEqual({ note: 4, resultats: 'Fait.', commentaire: '' });
     expect(auto.objectifs[o2!]?.note).toBe(1);
+  });
+});
+
+describe('l’évaluation des N+1 (ADR-0326)', () => {
+  // Ibou Ndiaye dirige la DCH le temps de ces tests ; Awa Diop a seulement
+  // l'habilitation « Tableau de bord ».
+  const ibouDCH = () => ({ ...session('ibou'), capacites: ['pilotage'] }) as SessionUser;
+  const awaDCH = () => ({ ...session('awa'), capacites: ['pilotage'] }) as SessionUser;
+  const moment = (decalage: number, heure: string) => ({ date: jour(decalage), heure });
+  const ouverte = { ouverture: moment(-1, '08:00'), fermeture: moment(5, '18:00') };
+
+  beforeAll(async () => {
+    await raw(`DELETE FROM evaluation_des_n1_periodes WHERE tenant_id = $1`, [tenantId]);
+    await raw(
+      `UPDATE org_units SET direction_du_personnel = true, manager_employee_id = $1 WHERE id = $2`,
+      [agents.ibou, unites.dch],
+    );
+  });
+
+  afterAll(async () => {
+    await raw(
+      `UPDATE org_units SET direction_du_personnel = false, manager_employee_id = NULL WHERE id = $1`,
+      [unites.dch],
+    );
+    await raw(`DELETE FROM evaluation_des_n1_periodes WHERE tenant_id = $1`, [tenantId]);
+  });
+
+  it('s’ouvre et se ferme par la personne qui dirige la DCH, seulement', async () => {
+    expect((await campagne.suiviDeLaDCH(ibouDCH())).evaluationDesN1).toEqual({
+      annee: ANNEE,
+      etat: 'non_ouverte',
+      periode: null,
+    });
+    // Le suivi des autres membres de la DCH ne la montre pas.
+    expect((await campagne.suiviDeLaDCH(awaDCH())).evaluationDesN1).toBeNull();
+    for (const qui of [awaDCH(), session('admin'), session('moussa')]) {
+      await expect(campagne.fixerLEvaluationDesN1(qui, ouverte)).rejects.toMatchObject({
+        problem: { status: 403, code: 'campagne.evaluation_des_n1_reservee' },
+      });
+      await expect(campagne.fermerLEvaluationDesN1(qui)).rejects.toMatchObject({
+        problem: { status: 403, code: 'campagne.evaluation_des_n1_reservee' },
+      });
+    }
+  });
+
+  it('programmée, puis ouverte : chaque agent évalue son N+1 de l’organigramme, sauf le DG', async () => {
+    const plusTard = { ouverture: moment(1, '08:00'), fermeture: moment(5, '18:00') };
+    expect(await campagne.fixerLEvaluationDesN1(ibouDCH(), plusTard)).toEqual({
+      annee: ANNEE,
+      etat: 'programmee',
+      periode: plusTard,
+    });
+    expect((await campagne.accueil(session('moussa'))).evaluationDuN1).toBeNull();
+
+    expect((await campagne.fixerLEvaluationDesN1(ibouDCH(), ouverte)).etat).toBe('ouverte');
+    expect((await campagne.accueil(session('moussa'))).evaluationDuN1).toEqual({
+      n1: { prenom: 'Awa', nom: 'Diop', poste: 'Responsable du département' },
+      fermeture: moment(5, '18:00'),
+    });
+    // Le N+1 de l'organigramme, pas l'évaluateur de la campagne : Ibou Ndiaye
+    // évalue Cheikh Mbaye, Ousmane Fall évalue Awa Diop.
+    expect((await campagne.accueil(session('ibou'))).evaluationDuN1?.n1).toMatchObject({
+      prenom: 'Cheikh',
+      nom: 'Mbaye',
+    });
+    expect((await campagne.accueil(session('ousmane'))).evaluationDuN1?.n1).toMatchObject({
+      prenom: 'Awa',
+      nom: 'Diop',
+    });
+    // Le DG n'a pas de N+1 ; un stage n'est pas de la campagne ; un compte
+    // sans dossier n'a personne à évaluer.
+    for (const qui of [session('dg'), session('lamine'), session('admin')]) {
+      expect((await campagne.accueil(qui)).evaluationDuN1).toBeNull();
+    }
+  });
+
+  it('se ferme à tout moment, se rouvre, et refuse une fermeture déjà passée', async () => {
+    const fermee = await campagne.fermerLEvaluationDesN1(ibouDCH());
+    expect(fermee.etat).toBe('fermee');
+    expect(fermee.periode?.ouverture).toEqual(ouverte.ouverture);
+    expect((await campagne.accueil(session('moussa'))).evaluationDuN1).toBeNull();
+    await expect(campagne.fermerLEvaluationDesN1(ibouDCH())).rejects.toMatchObject({
+      problem: { status: 409, code: 'campagne.evaluation_des_n1_fermee' },
+    });
+    // Fermée, elle se rouvre.
+    expect((await campagne.fixerLEvaluationDesN1(ibouDCH(), ouverte)).etat).toBe('ouverte');
+    await expect(
+      campagne.fixerLEvaluationDesN1(ibouDCH(), {
+        ouverture: moment(-5, '08:00'),
+        fermeture: moment(-1, '18:00'),
+      }),
+    ).rejects.toMatchObject({ problem: { status: 422, code: 'campagne.fermeture_passee' } });
+    // La fermeture vient après l'ouverture.
+    expect(
+      periodeDeLEvaluationDesN1Schema.safeParse({
+        ouverture: moment(2, '08:00'),
+        fermeture: moment(2, '08:00'),
+      }).success,
+    ).toBe(false);
+  });
+
+  it('programmée, son ouverture s’annule', async () => {
+    await campagne.fixerLEvaluationDesN1(ibouDCH(), {
+      ouverture: moment(2, '08:00'),
+      fermeture: moment(4, '18:00'),
+    });
+    expect(await campagne.fermerLEvaluationDesN1(ibouDCH())).toEqual({
+      annee: ANNEE,
+      etat: 'non_ouverte',
+      periode: null,
+    });
   });
 });

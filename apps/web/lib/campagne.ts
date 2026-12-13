@@ -25,6 +25,12 @@ export const EQUIPE_DE_LA_CAMPAGNE = `${ACCUEIL_DE_LA_CAMPAGNE}/equipe`;
 /** La fiche d'un agent, transmise à la DCH. */
 export const ficheDeLaDCH = (employeeId: string) => `${SUIVI_DE_LA_DCH}/${employeeId}`;
 
+/** La synthèse des évaluations, pour la personne qui dirige la DCH (ADR-0326). */
+export const SYNTHESE_DES_EVALUATIONS = `${SUIVI_DE_LA_DCH}/synthese`;
+
+/** L'évaluation de son N+1, anonyme, pendant qu'elle est ouverte (ADR-0326). */
+export const EVALUER_MON_N1 = `${ACCUEIL_DE_LA_CAMPAGNE}/mon-n1`;
+
 /** Les objectifs d'un agent de son équipe, que fixe son N+1 (ADR-0274). */
 export const objectifsDeLAgent = (employeeId: string) =>
   `${ACCUEIL_DE_LA_CAMPAGNE}/objectifs/${employeeId}`;

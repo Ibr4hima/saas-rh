@@ -10,6 +10,8 @@ import {
   type SuiviDeLaDCH,
 } from '@teranga/contracts';
 import { Card, EmptyState, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
+import { ActionDeLaBarre, BoutonDeLaBarre } from '../../../../components/campagne/coque';
+import { BoutonDeLEvaluationDesN1 } from '../../../../components/campagne/evaluation-des-n1';
 import { RetourALAccueil } from '../../../../components/campagne/fiche';
 import { Repere } from '../../../../components/fiche';
 import { BandeauDePage, TitreDeSection } from '../../../../components/campagne/charte';
@@ -22,7 +24,8 @@ import {
   type ChoixDuFiltre,
 } from '../../../../components/tableau';
 import { api, ApiError } from '../../../../lib/api';
-import { CLE_CAMPAGNE, ficheDeLaDCH } from '../../../../lib/campagne';
+import { CLE_CAMPAGNE, ficheDeLaDCH, SYNTHESE_DES_EVALUATIONS } from '../../../../lib/campagne';
+import { useMe } from '../../../../lib/hooks';
 
 /* ────────────────────────────────────────────────────────────────
    Le suivi des évaluations (ADR-0221, ADR-0256) : chaque agent à évaluer
@@ -34,6 +37,9 @@ import { CLE_CAMPAGNE, ficheDeLaDCH } from '../../../../lib/campagne';
    fiche transmise s'ouvre en entier, avec celles des années passées
    (ADR-0319). La page demande l'habilitation « Tableau de bord » ; elle
    s'ouvre depuis le bouton « Suivi des évaluations » de la barre du haut.
+   Pour la personne qui dirige la DCH, ce bouton laisse ici la place à
+   « Synthèse », et le bandeau porte « Évaluation des N+1 », qui l'ouvre et
+   la ferme (ADR-0326).
    ──────────────────────────────────────────────────────────────── */
 
 /** L'auto-évaluation est faite : transmise au N+1 (ADR-0226). */
@@ -55,6 +61,7 @@ const garde = (filtre: Reponse, fait: boolean) => filtre === 'tout' || fait === 
 const plat = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export default function SuiviDeLaDCHPage() {
+  const me = useMe();
   const suivi = useQuery({
     queryKey: [...CLE_CAMPAGNE, 'dch'],
     queryFn: () => api<SuiviDeLaDCH>('/campagne/dch'),
@@ -99,11 +106,21 @@ export default function SuiviDeLaDCHPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      {me.data?.dirigeLaDCH ? (
+        <ActionDeLaBarre>
+          <BoutonDeLaBarre href={SYNTHESE_DES_EVALUATIONS}>Synthèse</BoutonDeLaBarre>
+        </ActionDeLaBarre>
+      ) : null}
       <RetourALAccueil libelle="Accueil" horsCampagne={null} />
       <BandeauDePage
         icone="folder_managed"
         titre="Suivi des évaluations"
         sousTitre={v ? `${TITRE_DE_LA_FICHE} ${v.annee}` : TITRE_DE_LA_FICHE}
+        action={
+          v?.evaluationDesN1 ? (
+            <BoutonDeLEvaluationDesN1 evaluation={v.evaluationDesN1} />
+          ) : undefined
+        }
         reperes={
           v
             ? [

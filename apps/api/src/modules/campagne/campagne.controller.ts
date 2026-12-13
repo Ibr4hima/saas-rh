@@ -25,6 +25,7 @@ import {
   ecritureDeLEvaluationSchema,
   ecritureDesCommentairesSchema,
   ecritureDesObjectifsSchema,
+  periodeDeLEvaluationDesN1Schema,
   planificationDeLEntretienSchema,
   transmissionDeLEvaluationSchema,
   type AnneeDEvaluation,
@@ -36,6 +37,7 @@ import {
   type EcritureDeLEvaluation,
   type EcritureDesCommentaires,
   type EcritureDesObjectifs,
+  type PeriodeDeLEvaluationDesN1,
   type PlanificationDeLEntretien,
   type TransmissionDeLEvaluation,
 } from '@teranga/contracts';
@@ -55,7 +57,8 @@ import { CampagneService } from './campagne.service';
  * transmises demandent l'habilitation « Tableau de bord » ; les dates de
  * l'évaluation et le choix des évaluateurs, un compte d'administration
  * (ADR-0222). Les objectifs de l'année, une fois leur fixation ouverte,
- * s'écrivent par le N+1 de l'organigramme seulement (ADR-0274).
+ * s'écrivent par le N+1 de l'organigramme seulement (ADR-0274). L'évaluation
+ * des N+1 s'ouvre et se ferme par la personne qui dirige la DCH (ADR-0326).
  */
 @Controller('campagne')
 @UseGuards(SessionGuard, AccesGuard)
@@ -261,6 +264,25 @@ export class CampagneController {
   @Get('dch')
   suiviDeLaDCH(@Req() req: AuthenticatedRequest) {
     return this.campagne.suiviDeLaDCH(req.sessionUser);
+  }
+
+  /**
+   * L'évaluation des N+1 de l'année : son ouverture et sa fermeture, au jour
+   * et à l'heure de l'organisation (ADR-0326).
+   */
+  @Put('dch/evaluation-des-n1')
+  fixerLEvaluationDesN1(
+    @Req() req: AuthenticatedRequest,
+    @Body(new ZodValidationPipe(periodeDeLEvaluationDesN1Schema)) body: PeriodeDeLEvaluationDesN1,
+  ) {
+    return this.campagne.fixerLEvaluationDesN1(req.sessionUser, body);
+  }
+
+  /** L'évaluation des N+1 fermée tout de suite, ou son ouverture programmée annulée. */
+  @Post('dch/evaluation-des-n1/fermeture')
+  @HttpCode(200)
+  fermerLEvaluationDesN1(@Req() req: AuthenticatedRequest) {
+    return this.campagne.fermerLEvaluationDesN1(req.sessionUser);
   }
 
   /**

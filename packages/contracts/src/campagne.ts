@@ -15,6 +15,7 @@ import {
   type PersonnelDeLaFiche,
 } from './entretien-annuel';
 import type { Gender } from './employees';
+import type { EvaluationDesN1, MonN1AEvaluer } from './evaluation-des-n1';
 
 /* ────────────────────────────────────────────────────────────────
    La campagne d'évaluation annuelle (ADR-0211) : ce que l'accueil montre
@@ -229,6 +230,12 @@ export interface AccueilDeLaCampagne {
    * Vide s'il n'y en a pas.
    */
   mesFichesPassees: FichePassee[];
+  /**
+   * Son N+1 à évaluer, pendant l'évaluation des N+1 (ADR-0326) ; `null` en
+   * dehors, ou sans N+1 dans l'organigramme. Non nul, la barre porte le
+   * bouton « Évaluer mon N+1 ».
+   */
+  evaluationDuN1: MonN1AEvaluer | null;
 }
 
 /** Un agent de l'équipe, tel que son évaluateur l'ouvre depuis sa carte. */
@@ -525,6 +532,11 @@ export interface SuiviDeLaDCH {
   phase: PhaseDeLaCampagne;
   /** Par ordre alphabétique. */
   fiches: FicheSuivie[];
+  /**
+   * L'évaluation des N+1, pour la personne qui dirige la DCH, qui l'ouvre et
+   * la ferme (ADR-0326) ; `null` pour les autres.
+   */
+  evaluationDesN1: EvaluationDesN1 | null;
 }
 
 /**

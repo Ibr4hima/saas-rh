@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import {
   ancienneteEnLettres,
   autoEvaluationSchema,
@@ -46,10 +46,12 @@ import {
   type EvaluateurDeLAgent,
   type EtatDeLaTransmission,
   type EtatDeLEvaluation,
+  type EtatDeLEvaluationDesN1,
   type EtatDeMonEvaluation,
   type EtatDesCommentaires,
   type EtatDesObjectifs,
   type EvaluationDeLAgent,
+  type EvaluationDesN1,
   type EvaluationDuN1,
   type EvaluationRecue,
   type FicheComplete,
@@ -59,12 +61,15 @@ import {
   type FichePourLeN2,
   type MonAutoEvaluation,
   type MonEvaluation,
+  type Moment,
+  type MonN1AEvaluer,
   type ObjectifDeLAnneeAVenir,
   type ObjectifEvalue,
   type ObjectifsDeLAccueil,
   type ObjectifsDeLAgent,
   type PartieReservee,
   type PeriodeDeLaCampagne,
+  type PeriodeDeLEvaluationDesN1,
   type PlanificationDeLEntretien,
   type PeriodeDesObjectifs,
   type PersonneDeLaCampagne,
@@ -195,6 +200,7 @@ export class CampagneService {
           administration: user.role === 'admin',
           objectifs: await objectifsDeLAccueil(tx, null),
           mesFichesPassees: [],
+          evaluationDuN1: null,
         };
       }
       const fiche = await ficheDe(tx, moi, annee);
@@ -216,6 +222,7 @@ export class CampagneService {
         administration: user.role === 'admin',
         objectifs: await objectifsDeLAccueil(tx, moi),
         mesFichesPassees: await fichesPasseesDe(tx, moi, annee),
+        evaluationDuN1: await monN1AEvaluer(tx, moi, annee),
       };
     });
   }
@@ -426,6 +433,28 @@ export class CampagneService {
   async suiviDeLaDCH(user: SessionUser): Promise<SuiviDeLaDCH> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
       suiviDans(tx, user),
+    );
+  }
+
+  /**
+   * L'évaluation des N+1 de l'année, programmée ou ouverte du jour et de
+   * l'heure de son ouverture à ceux de sa fermeture, par la personne qui
+   * dirige la DCH (ADR-0326). Ouverte, l'évaluation se modifie encore : sa
+   * fermeture avance ou recule.
+   */
+  async fixerLEvaluationDesN1(
+    user: SessionUser,
+    p: PeriodeDeLEvaluationDesN1,
+  ): Promise<EvaluationDesN1> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
+      fixerLEvaluationDesN1Dans(tx, user, p),
+    );
+  }
+
+  /** L'évaluation des N+1 fermée tout de suite, ou son ouverture programmée annulée. */
+  async fermerLEvaluationDesN1(user: SessionUser): Promise<EvaluationDesN1> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
+      fermerLEvaluationDesN1Dans(tx, user),
     );
   }
 
@@ -2463,6 +2492,7 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
         ouvrable: r.une_fiche_transmise && (r.id !== moi || dirige),
       };
     }),
+    evaluationDesN1: dirige ? await evaluationDesN1De(tx, annee) : null,
   };
 }
 
@@ -3315,4 +3345,121 @@ async function fixerLesDatesDesObjectifsDans(
     VALUES (${uuidv7()}, ${user.tenantId}, ${annee}, ${d.du}, ${d.au})
     ON CONFLICT (tenant_id, annee) DO UPDATE
        SET du = EXCLUDED.du, au = EXCLUDED.au, updated_at = now()`);
+}
+
+// ──────────────────────────────────────────────── l'évaluation des N+1 (ADR-0326)
+
+/** Un moment, à l'heure de l'organisation, en instant. */
+const instant = (m: Moment) =>
+  sql`((${m.date}::date + ${m.heure}::time) AT TIME ZONE ${FUSEAU_HORAIRE})`;
+
+/** Un instant, en moment à l'heure de l'organisation : le jour, puis l'heure. */
+const jourDe = (colonne: SQL) =>
+  sql`to_char(${colonne} AT TIME ZONE ${FUSEAU_HORAIRE}, 'YYYY-MM-DD')`;
+const heureDe = (colonne: SQL) =>
+  sql`to_char(${colonne} AT TIME ZONE ${FUSEAU_HORAIRE}, 'HH24:MI')`;
+
+/** L'évaluation des N+1 de l'année : son état à cet instant, et sa période. */
+async function evaluationDesN1De(tx: Tx, annee: number): Promise<EvaluationDesN1> {
+  const { rows } = await tx.execute<{
+    ouverture_jour: string;
+    ouverture_heure: string;
+    fermeture_jour: string;
+    fermeture_heure: string;
+    etat: EtatDeLEvaluationDesN1;
+  }>(sql`
+    SELECT ${jourDe(sql`ouverture`)} AS ouverture_jour, ${heureDe(sql`ouverture`)} AS ouverture_heure,
+           ${jourDe(sql`fermeture`)} AS fermeture_jour, ${heureDe(sql`fermeture`)} AS fermeture_heure,
+           CASE WHEN now() < ouverture THEN 'programmee'
+                WHEN now() < fermeture THEN 'ouverte'
+                ELSE 'fermee' END AS etat
+      FROM evaluation_des_n1_periodes WHERE annee = ${annee}`);
+  const r = rows[0];
+  if (!r) return { annee, etat: 'non_ouverte', periode: null };
+  return {
+    annee,
+    etat: r.etat,
+    periode: {
+      ouverture: { date: r.ouverture_jour, heure: r.ouverture_heure },
+      fermeture: { date: r.fermeture_jour, heure: r.fermeture_heure },
+    },
+  };
+}
+
+/** L'évaluation des N+1 s'ouvre et se ferme par la personne qui dirige la DCH. */
+async function reserveALaPersonneQuiDirigeLaDCH(tx: Tx, user: SessionUser): Promise<void> {
+  if (!(await dirigeLaDCH(tx, await employeDuCompte(tx, user.userId)))) {
+    problem(
+      403,
+      'campagne.evaluation_des_n1_reservee',
+      'L’évaluation des N+1 s’ouvre et se ferme par la personne qui dirige la DCH',
+    );
+  }
+}
+
+async function fixerLEvaluationDesN1Dans(
+  tx: Tx,
+  user: SessionUser,
+  p: PeriodeDeLEvaluationDesN1,
+): Promise<EvaluationDesN1> {
+  await reserveALaPersonneQuiDirigeLaDCH(tx, user);
+  const annee = await anneeDeLaCampagne(tx);
+  const { rows } = await tx.execute<{ passee: boolean }>(sql`
+    SELECT ${instant(p.fermeture)} <= now() AS passee`);
+  if (rows[0]?.passee) {
+    problem(
+      422,
+      'campagne.fermeture_passee',
+      'La fermeture de l’évaluation des N+1 doit être à venir',
+    );
+  }
+  await tx.execute(sql`
+    INSERT INTO evaluation_des_n1_periodes (id, tenant_id, annee, ouverture, fermeture)
+    VALUES (${uuidv7()}, ${user.tenantId}, ${annee}, ${instant(p.ouverture)}, ${instant(p.fermeture)})
+    ON CONFLICT (tenant_id, annee) DO UPDATE
+       SET ouverture = EXCLUDED.ouverture, fermeture = EXCLUDED.fermeture, updated_at = now()`);
+  return evaluationDesN1De(tx, annee);
+}
+
+async function fermerLEvaluationDesN1Dans(tx: Tx, user: SessionUser): Promise<EvaluationDesN1> {
+  await reserveALaPersonneQuiDirigeLaDCH(tx, user);
+  const annee = await anneeDeLaCampagne(tx);
+  const { etat } = await evaluationDesN1De(tx, annee);
+  if (etat === 'ouverte') {
+    // Fermée avant la fin : sa fermeture avance à cet instant.
+    await tx.execute(sql`
+      UPDATE evaluation_des_n1_periodes SET fermeture = now(), updated_at = now()
+       WHERE annee = ${annee}`);
+  } else if (etat === 'programmee') {
+    // Pas encore ouverte : son ouverture s'annule.
+    await tx.execute(sql`DELETE FROM evaluation_des_n1_periodes WHERE annee = ${annee}`);
+  } else {
+    problem(
+      409,
+      'campagne.evaluation_des_n1_fermee',
+      'L’évaluation des N+1 n’est ni ouverte ni programmée',
+    );
+  }
+  return evaluationDesN1De(tx, annee);
+}
+
+/**
+ * Le N+1 à évaluer, pendant l'évaluation des N+1 : le N+1 de l'organigramme,
+ * en activité, d'un agent de la campagne. Le DG n'en a pas.
+ */
+async function monN1AEvaluer(tx: Tx, moi: string, annee: number): Promise<MonN1AEvaluer | null> {
+  const { etat, periode } = await evaluationDesN1De(tx, annee);
+  if (etat !== 'ouverte' || !periode) return null;
+  const { rows } = await tx.execute<{ prenom: string; nom: string; poste: string | null }>(sql`
+    SELECT p.given_name AS prenom, p.family_name AS nom, a.position_title AS poste
+      FROM employees e
+      JOIN employees n1 ON n1.id = e.manager_employee_id AND n1.status = 'active'
+      JOIN persons p ON p.id = n1.person_id
+      LEFT JOIN assignments a ON a.employee_id = n1.id AND a.validity @> CURRENT_DATE
+     WHERE e.id = ${moi} AND ${evaluable(sql`e`)}
+     LIMIT 1`);
+  const n1 = rows[0];
+  return n1
+    ? { n1: { prenom: n1.prenom, nom: n1.nom, poste: n1.poste }, fermeture: periode.fermeture }
+    : null;
 }

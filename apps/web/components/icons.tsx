@@ -80,6 +80,7 @@ export const ICON_NAMES = [
   'light_mode',
   'link',
   'lock',
+  'lock_open',
   'logout',
   'mail',
   'movie',
