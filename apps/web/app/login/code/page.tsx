@@ -160,7 +160,7 @@ export default function CodePage() {
       note={{
         icone: 'mail',
         texte:
-          'Le code peut mettre quelques minutes à arriver. Regardez aussi dans vos courriers indésirables et, sur Outlook, dans l’onglet Autres.',
+          'Le code peut mettre quelques minutes à arriver. Regardez aussi dans vos courriers indésirables.',
       }}
     >
       <form method="post" onSubmit={valider} className="mt-6 flex flex-col gap-4" noValidate>

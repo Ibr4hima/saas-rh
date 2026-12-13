@@ -86,15 +86,13 @@ export function EcranMarque({
       </div>
 
       <p
-        className="login-monte mt-6 flex max-w-[27rem] items-start gap-1.5 text-[11.5px] leading-relaxed text-ink-muted court:mt-4"
+        className="login-monte mt-6 max-w-[27rem] text-center text-[11.5px] leading-relaxed text-balance text-ink-muted court:mt-4"
         style={{ '--retard': '0.2s' } as React.CSSProperties}
       >
-        <Icon name={note?.icone ?? 'lock'} size={13} className="mt-px shrink-0" />
-        {note ? (
-          <span>{note.texte}</span>
-        ) : (
-          <>Accès réservé aux agents de l’APIX disposant d’un compte professionnel</>
-        )}
+        {/* En tête de la première ligne : sur deux lignes, le texte reste
+            centré sous la carte, l'icône avec lui. */}
+        <Icon name={note?.icone ?? 'lock'} size={13} className="me-1.5 align-[-2px]" />
+        {note ? note.texte : 'Accès réservé aux agents disposant d’un compte professionnel'}
       </p>
     </SceneDeLaCharte>
   );

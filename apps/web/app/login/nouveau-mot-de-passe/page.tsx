@@ -108,12 +108,8 @@ export default function NouveauMotDePassePage() {
 
   return (
     <EcranMarque
-      titre={
-        valide.motDePasse === 'a_creer'
-          ? 'Créez votre mot de passe'
-          : 'Choisissez un nouveau mot de passe'
-      }
-      sousTitre="Choisissez un mot de passe que vous n’utilisez nulle part ailleurs."
+      titre={valide.motDePasse === 'a_creer' ? 'Créez votre mot de passe' : 'Nouveau mot de passe'}
+      sousTitre="Choisissez un mot de passe robuste."
       pied={PIED}
     >
       {/* En POST, comme la connexion : un envoi avant que la page ne soit

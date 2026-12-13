@@ -92,10 +92,7 @@ export default function ReinitialisationPage() {
   const discordance = conforme && confirm.length > 0 && password !== confirm;
 
   return (
-    <EcranMarque
-      titre="Nouveau mot de passe"
-      sousTitre="Choisissez un mot de passe que vous n’utilisez nulle part ailleurs."
-    >
+    <EcranMarque titre="Nouveau mot de passe" sousTitre="Choisissez un mot de passe robuste.">
       {/* En POST, comme la connexion : un envoi avant que la page ne soit
           prête n'écrit rien dans l'adresse. */}
       <form
