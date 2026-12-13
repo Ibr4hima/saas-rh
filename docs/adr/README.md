@@ -333,5 +333,6 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0325](0325-objectifs-sans-indicateur-de-reussite.md) | La fixation des objectifs sans indicateur de réussite : l'objectif dit sa mesure        | acceptée                                    |
 | [0326](0326-evaluation-des-n1-anonyme.md)             | L'évaluation des N+1, anonyme, ouverte par la DCH ; le bouton « Synthèse » du suivi     | acceptée, révisée par 0327 et 0328          |
 | [0327](0327-bouton-evaluation-des-n1-du-bandeau.md)   | Le bouton « Évaluation des N+1 » au style du bandeau ; « Synthèse des évaluations »     | acceptée                                    |
-| [0328](0328-questions-de-l-evaluation-des-n1.md)      | Évaluation des N+1 : sept compétences de A à D, des réponses comptées sans leur auteur  | acceptée, révisée par 0329                  |
-| [0329](0329-brouillon-de-l-evaluation-du-n1.md)       | Évaluer son N+1 se reprend : brouillon dans le navigateur, sans phrase d'introduction   | acceptée                                    |
+| [0328](0328-questions-de-l-evaluation-des-n1.md)      | Évaluation des N+1 : sept compétences de A à D, des réponses comptées sans leur auteur  | acceptée, révisée par 0329 et 0330          |
+| [0329](0329-brouillon-de-l-evaluation-du-n1.md)       | Évaluer son N+1 se reprend : brouillon dans le navigateur, sans phrase d'introduction   | acceptée, révisée par 0330                  |
+| [0330](0330-competences-du-n1-pour-chaque-agent.md)   | Évaluer son N+1 : des compétences qui parlent à chaque agent, tous les totaux à la DCH  | acceptée                                    |

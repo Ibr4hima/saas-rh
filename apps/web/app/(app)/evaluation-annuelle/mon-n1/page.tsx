@@ -17,9 +17,9 @@ import { useMe } from '../../../../lib/hooks';
    L'évaluation de son N+1 (ADR-0326, ADR-0328), ouverte depuis « Évaluer
    mon N+1 » dans la barre, tant que la personne qui dirige la DCH la tient
    ouverte. Elle est anonyme : ni la DCH ni le N+1 ne sauront qui a répondu
-   quoi. La page présente le N+1, l'anonymat et la fermeture, puis les sept
-   compétences à noter, dont le brouillon reste dans le navigateur
-   (ADR-0329) ; envoyée, l'évaluation ne laisse qu'un merci.
+   quoi. La page présente le N+1 et l'anonymat, puis les sept compétences
+   à noter, dont le brouillon reste dans le navigateur (ADR-0329) ;
+   envoyée, l'évaluation ne laisse qu'un merci.
    ──────────────────────────────────────────────────────────────── */
 
 export default function EvaluerMonN1Page() {
@@ -55,7 +55,7 @@ export default function EvaluerMonN1Page() {
             <EvaluationEnvoyee evaluation={e} />
           ) : (
             <>
-              <Anonymat fermeture={e.fermeture} />
+              <Anonymat />
               <QuestionnaireDuN1 evaluation={e} annee={a.annee} compte={compteDe(me.data)} />
             </>
           )}

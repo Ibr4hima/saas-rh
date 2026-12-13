@@ -95,72 +95,77 @@ export interface CompetenceDuN1 {
   cle: CleDeLEvaluationDesN1;
   intitule: string;
   /**
-   * Ce que veut dire chaque niveau, dit du N+1. Les niveaux s'appellent
-   * comme ceux de la grille des compétences : A Excellent, B Satisfaisant,
-   * C À améliorer, D Non acceptable.
+   * Ce que veut dire chaque niveau, dit du N+1 par l'agent. Les niveaux
+   * s'appellent comme ceux de la grille des compétences : A Excellent,
+   * B Satisfaisant, C À améliorer, D Non acceptable.
    */
   niveaux: Record<Niveau, string>;
 }
 
-/** Les sept compétences que l'agent note chez son N+1, dans l'ordre de la grille. */
+/**
+ * Les sept compétences que l'agent note chez son N+1, dans l'ordre de la
+ * grille. Elles parlent de ce que l'agent vit avec son N+1, à la première
+ * personne, et non d'une équipe : un N+1 peut n'encadrer qu'une ou deux
+ * personnes (ADR-0330).
+ */
 export const COMPETENCES_DU_N1: readonly CompetenceDuN1[] = [
   {
     cle: 'vision',
     intitule: 'Leadership et vision',
     niveaux: {
-      A: 'Donne un cap clair et motivant, explique le sens des décisions et entraîne l’équipe.',
-      B: 'Fixe des orientations claires et les explique à l’équipe.',
-      C: 'Orientations floues ou changeantes, le sens des décisions reste peu expliqué.',
-      D: 'Aucun cap donné, l’équipe avance sans direction.',
+      A: 'Donne un cap clair et motivant, et m’explique le sens des décisions.',
+      B: 'Fixe des orientations claires et me les explique.',
+      C: 'Orientations floues ou changeantes, le sens des décisions m’est rarement expliqué.',
+      D: 'Aucun cap donné, je ne sais pas dans quelle direction avancer.',
     },
   },
   {
     cle: 'mobilisation',
-    intitule: 'Animation et mobilisation de l’équipe',
+    intitule: 'Motivation et mobilisation',
     niveaux: {
-      A: 'Fédère l’équipe autour d’objectifs communs et donne envie de s’investir.',
-      B: 'Anime régulièrement l’équipe et entretient sa motivation.',
-      C: 'Anime peu l’équipe, la motivation retombe souvent.',
-      D: 'N’anime pas l’équipe, qui se démobilise.',
+      A: 'Me donne envie de m’investir et me mobilise autour d’objectifs partagés.',
+      B: 'Entretient régulièrement ma motivation.',
+      C: 'Me mobilise peu, ma motivation retombe souvent.',
+      D: 'Ne fait rien pour me motiver, je me démobilise.',
     },
   },
   {
     cle: 'delegation',
     intitule: 'Délégation et responsabilisation',
     niveaux: {
-      A: 'Confie de vraies responsabilités selon les compétences de chaque personne, fait confiance et assure le suivi.',
-      B: 'Délègue les tâches courantes avec des consignes claires.',
-      C: 'Délègue peu ou sans consignes claires, reprend souvent la main.',
-      D: 'Ne délègue pas, ou se décharge des tâches sans consignes ni suivi.',
+      A: 'Me confie de vraies responsabilités selon mes compétences, me fait confiance et assure le suivi.',
+      B: 'Me délègue les tâches courantes avec des consignes claires.',
+      C: 'Me délègue peu ou sans consignes claires, reprend souvent la main.',
+      D: 'Ne me délègue rien, ou se décharge sur moi sans consignes ni suivi.',
     },
   },
   {
     cle: 'developpement',
-    intitule: 'Accompagnement et développement de l’équipe',
+    intitule: 'Accompagnement et développement des compétences',
     niveaux: {
-      A: 'Aide chaque personne à progresser : retours réguliers et constructifs, formations et évolutions encouragées.',
-      B: 'Donne des retours utiles et soutient les demandes de formation.',
-      C: 'Retours rares ou peu utiles, s’intéresse peu à la progression de l’équipe.',
-      D: 'Aucun retour ni accompagnement, ne se soucie pas de la progression de l’équipe.',
+      A: 'M’aide à progresser : retours réguliers et constructifs, formations et évolution encouragées.',
+      B: 'Me donne des retours utiles et soutient mes demandes de formation.',
+      C: 'Retours rares ou peu utiles, s’intéresse peu à ma progression.',
+      D: 'Aucun retour ni accompagnement, ne se soucie pas de ma progression.',
     },
   },
   {
     cle: 'decision',
     intitule: 'Prise de décision et arbitrage',
     niveaux: {
-      A: 'Décide au bon moment et à bon escient, tranche les désaccords avec équité et explique ses choix.',
-      B: 'Prend les décisions attendues dans les délais et arbitre les désaccords de l’équipe.',
+      A: 'Décide au bon moment et à bon escient, tranche les désaccords avec équité et m’explique ses choix.',
+      B: 'Prend les décisions attendues dans les délais et arbitre les désaccords.',
       C: 'Hésite et reporte souvent ses décisions, laisse traîner les désaccords.',
       D: 'Évite de décider ou décide sans tenir compte de la situation, laisse les conflits s’installer.',
     },
   },
   {
     cle: 'performance',
-    intitule: 'Gestion de la performance de l’équipe',
+    intitule: 'Gestion de la performance',
     niveaux: {
-      A: 'Fixe des objectifs clairs et réalistes, suit les résultats avec l’équipe et reconnaît le travail accompli.',
-      B: 'Fixe des objectifs et fait régulièrement le point sur leur avancement.',
-      C: 'Objectifs peu clairs ou suivi irrégulier, le travail accompli est rarement reconnu.',
+      A: 'Me fixe des objectifs clairs et réalistes, suit mes résultats avec moi et reconnaît mon travail.',
+      B: 'Me fixe des objectifs et fait régulièrement le point avec moi sur leur avancement.',
+      C: 'Objectifs peu clairs ou suivi irrégulier, mon travail est rarement reconnu.',
       D: 'Aucun objectif ni suivi, ou des exigences sans moyens ni reconnaissance.',
     },
   },
@@ -168,10 +173,10 @@ export const COMPETENCES_DU_N1: readonly CompetenceDuN1[] = [
     cle: 'communication',
     intitule: 'Communication et exemplarité',
     niveaux: {
-      A: 'Informe l’équipe clairement et à temps, écoute, et applique ce qui est demandé à l’équipe.',
-      B: 'Partage les informations utiles et montre un comportement cohérent avec ses exigences.',
-      C: 'Informations partielles ou tardives, décalage entre les paroles et les actes.',
-      D: 'Retient l’information ou n’écoute pas, et agit à l’inverse de ce qui est exigé de l’équipe.',
+      A: 'M’informe clairement et à temps, m’écoute, et montre l’exemple.',
+      B: 'Me transmet les informations utiles et agit en cohérence avec ce qui m’est demandé.',
+      C: 'Informations partielles ou tardives, décalage entre ses paroles et ses actes.',
+      D: 'Retient l’information ou ne m’écoute pas, et agit à l’inverse de ce qui m’est demandé.',
     },
   },
 ];

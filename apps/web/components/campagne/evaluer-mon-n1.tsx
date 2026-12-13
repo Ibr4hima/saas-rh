@@ -7,11 +7,9 @@ import {
   COMPETENCES_DU_N1,
   dateEnLettres,
   heureEnLettres,
-  momentEnLettres,
   NIVEAUX,
   type AccueilDeLaCampagne,
   type CleDeLEvaluationDesN1,
-  type Moment,
   type MonN1AEvaluer,
   type Niveau,
   type ReponsesAuN1,
@@ -66,28 +64,20 @@ function quandDe(le: number): string {
   return jour === aujourdhui() ? `à ${heure}` : `le ${dateEnLettres(jour, false)} à ${heure}`;
 }
 
-/** Ce que l'anonymat veut dire, et jusqu'à quand l'évaluation reste ouverte. */
-export function Anonymat({ fermeture }: { fermeture: Moment }) {
+/** L'anonymat, dit en une ligne, sans plus d'explication (ADR-0330). */
+export function Anonymat() {
   return (
     <Card>
-      <div className="flex gap-3.5 px-5 py-5 sm:px-6">
+      <div className="flex items-center gap-3.5 px-5 py-4 sm:px-6">
         <span
           aria-hidden
           className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary"
         >
           <Icon name="lock" size={20} />
         </span>
-        <div className="min-w-0">
-          <p className="text-[14px] leading-snug font-bold text-ink-strong">
-            Votre évaluation est anonyme
-          </p>
-          <p className="mt-1 text-[13.5px] leading-relaxed text-ink">
-            Votre évaluation est enregistrée sans votre nom : ni votre N+1 ni la DCH ne peuvent
-            savoir ce que vous avez répondu. La DCH ne verra que le total des réponses reçues pour
-            votre N+1, et seulement s’il y en a au moins trois. L’évaluation reste ouverte jusqu’au{' '}
-            {momentEnLettres(fermeture)}.
-          </p>
-        </div>
+        <p className="min-w-0 text-[14px] leading-snug font-bold text-ink-strong">
+          Votre évaluation est anonyme
+        </p>
       </div>
     </Card>
   );
