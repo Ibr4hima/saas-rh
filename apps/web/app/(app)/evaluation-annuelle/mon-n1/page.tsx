@@ -52,7 +52,7 @@ export default function EvaluerMonN1Page() {
             sousTitre={`${e.n1.prenom} ${e.n1.nom}${e.n1.poste ? `, ${e.n1.poste}` : ''}`}
           />
           {e.repondu ? (
-            <EvaluationEnvoyee evaluation={e} />
+            <EvaluationEnvoyee />
           ) : (
             <>
               <Anonymat />

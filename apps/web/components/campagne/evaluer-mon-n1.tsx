@@ -208,15 +208,14 @@ export function QuestionnaireDuN1({
   );
 }
 
-/** L'évaluation envoyée : elle ne se refait pas. */
-export function EvaluationEnvoyee({ evaluation: e }: { evaluation: MonN1AEvaluer }) {
+/** L'évaluation envoyée, qui ne se refait pas : un merci, sans plus (ADR-0331). */
+export function EvaluationEnvoyee() {
   return (
     <Card>
       <EmptyState
         className="py-12"
         icon={<Icon name="task_alt" size={22} />}
         title="Merci, votre évaluation est envoyée"
-        description={`Elle s’ajoute, sans votre nom, aux évaluations de ${e.n1.prenom} ${e.n1.nom}. Elle ne se modifie plus.`}
       />
     </Card>
   );
