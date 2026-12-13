@@ -24,9 +24,10 @@ import { CleRefusee, verifierLaConnexion, verifierLaCreation } from './webauthn'
 /* ────────────────────────────────────────────────────────────────
    Les clés d'accès (ADR-0247).
 
-   Après le premier code reçu par email, la personne crée une clé sur son
-   appareil : Face ID, Touch ID, son empreinte, le code de l'appareil. Les
-   fois suivantes, la clé ouvre la session, sans code. La clé privée ne
+   Le mot de passe enregistré après le code (ADR-0321), la personne peut
+   créer une clé sur son appareil : Face ID, Touch ID, son empreinte, le
+   code de l'appareil. Les fois suivantes, la clé ouvre la session, sans mot
+   de passe. La clé privée ne
    quitte jamais l'appareil ; le serveur garde la clé publique, qui ne sert
    qu'à vérifier une signature.
 
@@ -58,12 +59,16 @@ type Usage = 'creation' | 'connexion';
 const demandeExpiree = (): never =>
   problem(410, 'auth.cle_expiree', 'La demande a expiré. Recommencez.');
 const cleRefusee = (): never =>
-  problem(401, 'auth.cle_refusee', 'Clé d’accès refusée. Réessayez, ou recevez un code par email.');
+  problem(
+    401,
+    'auth.cle_refusee',
+    'Clé d’accès refusée. Réessayez, ou connectez-vous avec votre mot de passe.',
+  );
 const cleInconnue = (): never =>
   problem(
     401,
     'auth.cle_inconnue',
-    'Cette clé d’accès n’est plus reconnue. Recevez un code par email pour vous connecter.',
+    'Cette clé d’accès n’est plus reconnue. Connectez-vous avec votre mot de passe.',
   );
 
 @Injectable()

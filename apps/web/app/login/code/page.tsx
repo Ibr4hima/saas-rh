@@ -1,28 +1,26 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
   LONGUEUR_DU_CODE,
   codeSaisi,
+  type CodeValide,
   type EtatDeLAttente,
   type InfoDuCode,
-  type SessionUser,
 } from '@teranga/contracts';
 import { cn } from '@teranga/ui';
 import { BoutonMarque } from '../../../components/bouton-marque';
 import { ChampMarque, EcranMarque, SaisieMarque } from '../../../components/ecran-marque';
 import { api, ApiError } from '../../../lib/api';
-import { clesPossibles } from '../../../lib/cles-d-acces';
-import { ouvrirSession } from '../../../lib/session';
-import { memoire, pageDeRetour, useEcranDeConnexion, versLEcran } from '../connexion';
+import { memoire, NOUVEAU_MOT_DE_PASSE, useEcranDeConnexion, versLEcran } from '../connexion';
 
 /* ────────────────────────────────────────────────────────────────
-   Le code reçu par email (ADR-0204). La connexion en cours vit côté
-   serveur, derrière un cookie : rechargée, la page la retrouve ; expirée,
-   on revient au premier écran.
+   Le code reçu par email (ADR-0204). Juste, il mène au mot de passe, à
+   créer ou à changer (ADR-0321). La connexion en cours vit côté serveur,
+   derrière un cookie : rechargée, la page la retrouve ; expirée, on revient
+   à l'écran qui a demandé le code.
    ──────────────────────────────────────────────────────────────── */
 
 /** Ce que l'écran dit en tête, après une demande ou un renvoi. */
@@ -46,7 +44,6 @@ const CODE_INCORRECT = 'Code incorrect. Vérifiez le code reçu par email.';
 
 export default function CodePage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const ecran = useEcranDeConnexion();
   const champ = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState<string | null>(memoire.attente?.email ?? null);
@@ -56,21 +53,23 @@ export default function CodePage() {
   const [verification, setVerification] = useState(false);
   const [renvoi, setRenvoi] = useState(false);
 
-  /** La connexion a pris fin : retour au premier écran, avec ce qu'il faut dire. */
+  /** La connexion a pris fin : retour à l'écran de la demande, avec ce qu'il faut dire. */
   const recommencer = (message: string | null) => {
     memoire.erreur = message;
-    router.replace(versLEcran('/login'));
+    router.replace(versLEcran(memoire.depart));
   };
 
   // La connexion en cours, telle que le serveur la garde : la page rechargée
-  // la retrouve ; sans elle, rien à saisir ici.
+  // la retrouve ; le code déjà juste, au mot de passe ; sans elle, rien à
+  // saisir ici.
   useEffect(() => {
     let actif = true;
     api<EtatDeLAttente>('/auth/code')
       .then((etat) => {
         if (!actif) return;
-        if (etat.enAttente) setEmail(etat.email);
-        else recommencer(null);
+        if (!etat.enAttente) return recommencer(null);
+        if (etat.etape === 'mot_de_passe') return router.replace(versLEcran(NOUVEAU_MOT_DE_PASSE));
+        setEmail(etat.email);
       })
       .catch(() => undefined);
     return () => {
@@ -97,12 +96,12 @@ export default function CodePage() {
     setErreur(null);
     setVerification(true);
     try {
-      await api<{ user: SessionUser }>('/auth/code', { method: 'POST', body: { code: saisi } });
-      Object.assign(memoire, { nom: '', email: '', attente: null, erreur: null });
-      // Rien de ce qu'un autre compte a lu dans cet onglet ne lui survit.
-      ouvrirSession(queryClient);
-      // Sur un appareil qui le permet, sa clé d'accès d'abord (ADR-0247).
-      router.replace(clesPossibles() ? versLEcran('/login/cle') : pageDeRetour());
+      // Juste, le code mène au mot de passe : la session l'attend (ADR-0321).
+      memoire.codeValide = await api<CodeValide>('/auth/code', {
+        method: 'POST',
+        body: { code: saisi },
+      });
+      router.replace(versLEcran(NOUVEAU_MOT_DE_PASSE));
     } catch (err) {
       signaler(err, 'Vérification impossible, réessayez.');
       setVerification(false);
@@ -151,7 +150,7 @@ export default function CodePage() {
             ·
           </span>
           <Link
-            href={ecran('/login')}
+            href={ecran(memoire.depart)}
             className="font-bold text-primary underline-offset-4 hover:underline"
           >
             Modifier mes informations

@@ -1,20 +1,49 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { AttenteDuCode } from '@teranga/contracts';
+import type { AttenteDuCode, CodeValide } from '@teranga/contracts';
+
+/** Les deux écrans qui demandent un code (ADR-0321). */
+export const PREMIERE_CONNEXION = '/login/premiere-connexion';
+export const MOT_DE_PASSE_OUBLIE = '/mot-de-passe-oublie';
+
+/** L'écran du mot de passe, une fois le code juste. */
+export const NOUVEAU_MOT_DE_PASSE = '/login/nouveau-mot-de-passe';
 
 /**
  * Ce que la connexion garde d'un écran à l'autre, le temps de l'onglet : le
  * nom et l'adresse saisis (« Modifier mes informations » les retrouve), la
- * réponse à la demande du code, et l'erreur à montrer au retour sur le
- * premier écran. Rien n'est écrit dans le navigateur.
+ * réponse à la demande du code, l'écran d'où elle est partie, le code juste,
+ * et l'erreur à montrer au retour sur cet écran. Rien n'est écrit dans le
+ * navigateur.
  */
 export const memoire: {
   nom: string;
   email: string;
   attente: AttenteDuCode | null;
+  depart: typeof PREMIERE_CONNEXION | typeof MOT_DE_PASSE_OUBLIE;
+  codeValide: CodeValide | null;
   erreur: string | null;
-} = { nom: '', email: '', attente: null, erreur: null };
+} = {
+  nom: '',
+  email: '',
+  attente: null,
+  depart: PREMIERE_CONNEXION,
+  codeValide: null,
+  erreur: null,
+};
+
+/** La connexion terminée : rien de ce qui a été saisi ne reste dans l'onglet. */
+export function oublierLaConnexion(): void {
+  Object.assign(memoire, {
+    nom: '',
+    email: '',
+    attente: null,
+    depart: PREMIERE_CONNEXION,
+    codeValide: null,
+    erreur: null,
+  });
+}
 
 /**
  * Le nom de famille tel qu'il s'écrit dans le champ : en capitales, sans

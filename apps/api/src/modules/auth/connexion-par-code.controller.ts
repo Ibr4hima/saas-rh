@@ -2,20 +2,25 @@ import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UsePipes } fro
 import type { Request, Response } from 'express';
 import {
   demandeDeCodeSchema,
+  nouveauMotDePasseSchema,
   saisieDuCodeSchema,
   type AttenteDuCode,
+  type CodeValide,
   type DemandeDeCode,
   type EtatDeLAttente,
   type InfoDuCode,
+  type NouveauMotDePasse,
   type SaisieDuCode,
   type SessionUser,
 } from '@teranga/contracts';
 import {
   DEMANDES_DE_CODE,
+  ECHECS_PAR_COMPTE,
   ESSAIS_DE_CODE,
   Limiteur,
   RENVOIS_DE_CODE,
   adresseDuClient,
+  empreinte,
   type Regle,
 } from '../../common/limiteur';
 import { problem } from '../../common/problem';
@@ -29,7 +34,8 @@ const jetonDe = (req: Request): string | undefined =>
 
 /**
  * La connexion par code (ADR-0204) : la demande, l'écran du code, le code
- * saisi, le code redemandé.
+ * saisi, le code redemandé, puis le mot de passe qu'il permet d'enregistrer
+ * (ADR-0321).
  */
 @Controller('auth/code')
 export class ConnexionParCodeController {
@@ -75,6 +81,7 @@ export class ConnexionParCodeController {
     return this.service.etat(jetonDe(req));
   }
 
+  /** Le code juste mène au mot de passe : la session attend qu'il soit enregistré. */
   @Post()
   @HttpCode(200)
   @UsePipes(new ZodValidationPipe(saisieDuCodeSchema))
@@ -82,12 +89,31 @@ export class ConnexionParCodeController {
     @Body() body: SaisieDuCode,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
+  ): Promise<CodeValide> {
+    await this.limiter(ESSAIS_DE_CODE, req, res);
+    return this.service.verifier(jetonDe(req), body.code);
+  }
+
+  /**
+   * Le mot de passe, à créer ou à changer, après le code juste (ADR-0321) :
+   * la session s'ouvre.
+   */
+  @Post('mot-de-passe')
+  @HttpCode(200)
+  @UsePipes(new ZodValidationPipe(nouveauMotDePasseSchema))
+  async enregistrerLeMotDePasse(
+    @Body() body: NouveauMotDePasse,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<{ user: SessionUser }> {
     await this.limiter(ESSAIS_DE_CODE, req, res);
-    const session = await this.service.verifier(jetonDe(req), body.code, {
-      ip: req.ip,
-      userAgent: req.headers['user-agent'],
-    });
+    const { session, email } = await this.service.enregistrerLeMotDePasse(
+      jetonDe(req),
+      body.password,
+      { ip: req.ip, userAgent: req.headers['user-agent'] },
+    );
+    // Un nouveau mot de passe efface les essais manqués avec l'ancien.
+    await this.limiteur.oublier(ECHECS_PAR_COMPTE, empreinte(email));
     res.cookie(SESSION_COOKIE, session.token, optionsDuCookie(session.expiresAt));
     res.clearCookie(ATTENTE_COOKIE, optionsDuCookie());
     return { user: session.user };

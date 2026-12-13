@@ -71,7 +71,7 @@ export default function ReinitialisationPage() {
           <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
             <Icon name="check_circle" size={30} />
           </span>
-          <LienMarque href="/login/mot-de-passe">Aller à la connexion</LienMarque>
+          <LienMarque href="/login">Aller à la connexion</LienMarque>
         </div>
       </EcranMarque>
     );
@@ -81,7 +81,7 @@ export default function ReinitialisationPage() {
     return (
       <EcranMarque titre="Lien expiré" sousTitre="Ce lien n’est plus valable.">
         <div className="mt-7">
-          <LienMarque href="/mot-de-passe-oublie">Demander un nouveau lien</LienMarque>
+          <LienMarque href="/mot-de-passe-oublie">Réinitialiser mon mot de passe</LienMarque>
         </div>
       </EcranMarque>
     );

@@ -79,6 +79,8 @@ export const connexionsEnAttente = pgTable('connexions_en_attente', {
   /** En campagne, le dossier dont le compte s'ouvrira au premier code juste (migration 0143). */
   employeeId: uuid('employee_id'),
   essais: integer('essais').notNull().default(0),
+  /** Le code juste : la connexion attend le mot de passe (migration 0160, ADR-0321). */
+  codeVerifieLe: timestamp('code_verifie_le', { withTimezone: true }),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

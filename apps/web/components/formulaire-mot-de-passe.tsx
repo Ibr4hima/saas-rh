@@ -12,9 +12,10 @@ import { BoutonMarque } from './bouton-marque';
 import { BoutonOeil, ChampMarque, SaisieMarque } from './ecran-marque';
 
 /**
- * L'adresse et le mot de passe, sur l'écran de la marque : la connexion par
- * mot de passe des agents (ADR-0204), et celle de l'administration
- * (ADR-0210), où seul un compte d'administration ouvre sa session.
+ * L'adresse entière et le mot de passe, sur l'écran de la marque : la
+ * connexion de l'administration (ADR-0210), où seul un compte
+ * d'administration ouvre sa session. Les agents se connectent sur `/login`,
+ * à leur adresse professionnelle (ADR-0321).
  * `destination` : la page où aller une fois la session ouverte.
  */
 export function FormulaireMotDePasse({

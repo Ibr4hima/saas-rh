@@ -1,6 +1,8 @@
 /**
  * La connexion par code : le nom de famille et l'adresse professionnelle,
- * puis un code de six caractères reçu par courriel (ADR-0204).
+ * puis un code de six caractères reçu par courriel (ADR-0204). Le code juste
+ * mène au mot de passe, à créer ou à changer ; la session s'ouvre ensuite
+ * (ADR-0321).
  *
  * Ce qui compte : rien ne dit à qui demande si le couple nom et adresse est
  * juste ; le code ne part qu'à un compte qui se connecte encore ; il sert
@@ -217,6 +219,16 @@ async function refus(p: Promise<unknown>): Promise<{ status: number; code: strin
 
 const meta = { ip: '10.0.0.1', userAgent: 'test' };
 
+/** Un mot de passe conforme, qui ne reprend aucune adresse des tests. */
+const MOT_DE_PASSE = 'Mot-de-passe!Solide9';
+
+/** Le code juste, puis le mot de passe : la session s'ouvre (ADR-0321). */
+async function entrer(jeton: string, code: string) {
+  const valide = await service.verifier(jeton, code);
+  const { session } = await service.enregistrerLeMotDePasse(jeton, MOT_DE_PASSE, meta);
+  return { valide, session };
+}
+
 async function vider() {
   const { rows } = await raw(`SELECT id FROM users WHERE email LIKE $1`, [`%-${marque}@apix.sn`]);
   const ids = rows.map((r: { id: string }) => r.id);
@@ -225,6 +237,7 @@ async function vider() {
   }
   await raw(`DELETE FROM user_tenant_memberships WHERE tenant_id = $1`, [tenantId]);
   await raw(`DELETE FROM sessions WHERE user_id = ANY($1::uuid[])`, [ids]);
+  await raw(`DELETE FROM cles_d_acces WHERE user_id = ANY($1::uuid[])`, [ids]);
   await raw(`DELETE FROM connexions_en_attente WHERE compteur = ANY($1::text[])`, [[...compteurs]]);
   await raw(`DELETE FROM codes_de_connexion WHERE compteur = ANY($1::text[])`, [[...compteurs]]);
   await raw(`DELETE FROM users WHERE id = ANY($1::uuid[])`, [ids]);
@@ -413,11 +426,9 @@ describe('la demande', () => {
     // plus : seuls le premier, déjà reçu, et le dernier sont envoyés.
     expect(transport.envoyes).toHaveLength(2);
     // Seul le dernier code reçu sert : les précédents sont tombés (ADR-0288).
-    expect((await refus(service.verifier(d.jeton, premier, meta))).code).toBe(
-      'auth.code_incorrect',
-    );
+    expect((await refus(service.verifier(d.jeton, premier))).code).toBe('auth.code_incorrect');
     const dernier = codeDe(transport.envoyes.at(-1)!);
-    const session = await service.verifier(d.jeton, dernier, meta);
+    const { session } = await entrer(d.jeton, dernier);
     expect(session.user.userId).toBe(awa.userId);
   });
 
@@ -433,18 +444,30 @@ describe('la demande', () => {
 });
 
 describe('le code', () => {
-  it('ouvre la session une fois ; tous les codes de la personne tombent', async () => {
+  it('mène une fois au mot de passe ; tous les codes de la personne tombent', async () => {
     const awa = await creerCompte('Awa', 'Diop', { dossier: 'actif' });
     const d = await demander('Diop', awa.locale);
     const code = await recevoir();
     expect(await service.etat(d.jeton)).toEqual({
       enAttente: true,
       email: masquerEmail(awa.email),
+      etape: 'code',
     });
 
-    // Saisi en minuscules, avec des espaces : il passe.
+    // Saisi en minuscules, avec des espaces : il passe. Le compte a un mot
+    // de passe : il est à changer (ADR-0321).
     const saisie = `${code.slice(0, 3)} ${code.slice(3)}`.toLowerCase();
-    const session = await service.verifier(d.jeton, saisie, meta);
+    const valide = { motDePasse: 'a_changer', identifiant: awa.email };
+    expect(await service.verifier(d.jeton, saisie)).toEqual(valide);
+    expect(await service.etat(d.jeton)).toEqual({
+      enAttente: true,
+      email: masquerEmail(awa.email),
+      etape: 'mot_de_passe',
+      ...valide,
+    });
+    // Saisi deux fois, le code juste dit la même chose.
+    expect(await service.verifier(d.jeton, saisie)).toEqual(valide);
+    const { session } = await service.enregistrerLeMotDePasse(d.jeton, MOT_DE_PASSE, meta);
     expect(session.user).toMatchObject({ userId: awa.userId, tenantId });
     expect(await attente(d.jeton)).toBeUndefined();
     expect(await service.etat(d.jeton)).toEqual({ enAttente: false });
@@ -456,7 +479,7 @@ describe('le code', () => {
     expect(rows[0].n).toBe(0);
 
     // La connexion terminée, le même code ne rouvre rien.
-    expect(await refus(service.verifier(d.jeton, code, meta))).toEqual({
+    expect(await refus(service.verifier(d.jeton, code))).toEqual({
       status: 410,
       code: 'auth.connexion_expiree',
     });
@@ -464,13 +487,13 @@ describe('le code', () => {
     // code part aussitôt (une connexion réussie remet le compteur à zéro).
     const encore = await demander('Diop', awa.locale);
     expect(encore.attente.info).toBeUndefined();
-    expect(await refus(service.verifier(encore.jeton, code, meta))).toEqual({
+    expect(await refus(service.verifier(encore.jeton, code))).toEqual({
       status: 400,
       code: 'auth.code_incorrect',
     });
     const nouveau = await recevoir();
     expect(nouveau).not.toBe(code);
-    expect((await service.verifier(encore.jeton, nouveau, meta)).user.userId).toBe(awa.userId);
+    expect((await entrer(encore.jeton, nouveau)).session.user.userId).toBe(awa.userId);
   });
 
   it('un code reçu pour une connexion sert à une autre de la même personne', async () => {
@@ -479,7 +502,7 @@ describe('le code', () => {
     const code = await recevoir();
     const ailleurs = await demander('diop', awa.locale);
     expect(ailleurs.attente.info).toBe('trop_tot');
-    expect((await service.verifier(ailleurs.jeton, code, meta)).user.userId).toBe(awa.userId);
+    expect((await entrer(ailleurs.jeton, code)).session.user.userId).toBe(awa.userId);
   });
 
   it('cinq essais par connexion, puis on reprend depuis le début', async () => {
@@ -488,19 +511,17 @@ describe('le code', () => {
     const code = await recevoir();
     const faux = code.startsWith('2') ? '3ZZZZZ' : '2ZZZZZ';
     for (let i = 0; i < 4; i += 1) {
-      expect((await refus(service.verifier(d.jeton, faux, meta))).code).toBe('auth.code_incorrect');
+      expect((await refus(service.verifier(d.jeton, faux))).code).toBe('auth.code_incorrect');
     }
-    expect((await refus(service.verifier(d.jeton, 'n’importe', meta))).code).toBe(
-      'auth.code_bloque',
-    );
+    expect((await refus(service.verifier(d.jeton, 'n’importe'))).code).toBe('auth.code_bloque');
     // Bloquée, la connexion ne prend plus même le bon code.
-    expect((await refus(service.verifier(d.jeton, code, meta))).code).toBe('auth.code_bloque');
+    expect((await refus(service.verifier(d.jeton, code))).code).toBe('auth.code_bloque');
     expect((await attente(d.jeton))!.essais).toBe(5);
 
     // Reprise depuis le début : la connexion d'avant laisse sa place, le code reçu sert.
     const reprise = await demander('Diop', awa.locale, d.jeton);
     expect(await attente(d.jeton)).toBeUndefined();
-    expect((await service.verifier(reprise.jeton, code, meta)).user.userId).toBe(awa.userId);
+    expect((await entrer(reprise.jeton, code)).session.user.userId).toBe(awa.userId);
   });
 
   it('des saisies simultanées : cinq au plus sont comparées (ADR-0288)', async () => {
@@ -509,7 +530,7 @@ describe('le code', () => {
     const code = await recevoir();
     const faux = code.startsWith('2') ? '3ZZZZZ' : '2ZZZZZ';
     const reponses = await Promise.all(
-      Array.from({ length: 12 }, () => refus(service.verifier(d.jeton, faux, meta))),
+      Array.from({ length: 12 }, () => refus(service.verifier(d.jeton, faux))),
     );
     expect(reponses.filter((r) => r.code === 'auth.code_incorrect')).toHaveLength(4);
     expect(reponses.filter((r) => r.code === 'auth.code_bloque')).toHaveLength(8);
@@ -525,10 +546,10 @@ describe('le code', () => {
     let d = premiere;
     for (let i = 0; i < 10; i += 1) {
       if (i % 4 === 0 && i > 0) d = await demander('Diop', awa.locale);
-      expect((await refus(service.verifier(d.jeton, faux, meta))).code).toBe('auth.code_incorrect');
+      expect((await refus(service.verifier(d.jeton, faux))).code).toBe('auth.code_incorrect');
     }
     const encore = await demander('Diop', awa.locale);
-    expect((await refus(service.verifier(encore.jeton, code, meta))).code).toBe('auth.code_bloque');
+    expect((await refus(service.verifier(encore.jeton, code))).code).toBe('auth.code_bloque');
   });
 
   it('douze codes par jour au plus pour une même personne (ADR-0288)', async () => {
@@ -551,9 +572,7 @@ describe('le code', () => {
   it('un couple faux n’ouvre rien, même avec un code bien formé', async () => {
     await creerCompte('Awa', 'Diop', { dossier: 'actif' });
     const d = await demander('Sarr', `awa-${marque}`);
-    expect((await refus(service.verifier(d.jeton, 'ABC123', meta))).code).toBe(
-      'auth.code_incorrect',
-    );
+    expect((await refus(service.verifier(d.jeton, 'ABC123'))).code).toBe('auth.code_incorrect');
   });
 
   it('expiré ou déjà utilisé, le code le dit ; son courriel ne part plus', async () => {
@@ -564,7 +583,7 @@ describe('le code', () => {
                 WHERE compteur = $1`,
       [(await attente(d.jeton))!.compteur],
     );
-    expect((await refus(service.verifier(d.jeton, 'ABC123', meta))).code).toBe('auth.code_expire');
+    expect((await refus(service.verifier(d.jeton, 'ABC123'))).code).toBe('auth.code_expire');
     await expediteur.envoyerCeQuiAttend();
     expect(transport.envoyes).toHaveLength(0);
     expect((await enFile())[0]).toMatchObject({ status: 'cancelled', body_encrypted: null });
@@ -577,17 +596,125 @@ describe('le code', () => {
     await raw(`UPDATE user_tenant_memberships SET acces_coupe_le = now() WHERE user_id = $1`, [
       awa.userId,
     ]);
-    expect(await refus(service.verifier(d.jeton, code, meta))).toEqual({
+    expect(await refus(service.verifier(d.jeton, code))).toEqual({
       status: 403,
       code: 'auth.acces_ferme',
     });
   });
 
   it('sans connexion en cours, rien à valider ni à renvoyer', async () => {
-    expect((await refus(service.verifier(undefined, 'ABC123', meta))).status).toBe(410);
-    expect((await refus(service.verifier('inconnu', 'ABC123', meta))).status).toBe(410);
+    expect((await refus(service.verifier(undefined, 'ABC123'))).status).toBe(410);
+    expect((await refus(service.verifier('inconnu', 'ABC123'))).status).toBe(410);
     expect((await refus(service.renvoyer(undefined))).status).toBe(410);
+    expect(
+      (await refus(service.enregistrerLeMotDePasse(undefined, MOT_DE_PASSE, meta))).status,
+    ).toBe(410);
     expect(await service.etat(undefined)).toEqual({ enAttente: false });
+  });
+});
+
+describe('le mot de passe, après le code (ADR-0321)', () => {
+  /** Les sessions encore ouvertes d'un compte. */
+  const sessionsOuvertes = async (userId: string) =>
+    (
+      await raw(
+        `SELECT count(*)::int AS n FROM sessions WHERE user_id = $1 AND revoked_at IS NULL`,
+        [userId],
+      )
+    ).rows[0].n as number;
+
+  it('le code juste n’ouvre pas de session ; le mot de passe, si', async () => {
+    const awa = await creerCompte('Awa', 'Diop', { dossier: 'actif', motDePasse: false });
+    const d = await demander('Diop', awa.locale);
+    // Avant le code juste, pas de mot de passe à enregistrer.
+    expect(await refus(service.enregistrerLeMotDePasse(d.jeton, MOT_DE_PASSE, meta))).toEqual({
+      status: 409,
+      code: 'auth.code_a_valider',
+    });
+    const code = await recevoir();
+    // Le compte n'en a pas : il est à créer.
+    expect(await service.verifier(d.jeton, code)).toEqual({
+      motDePasse: 'a_creer',
+      identifiant: awa.email,
+    });
+    expect(await sessionsOuvertes(awa.userId)).toBe(0);
+    // Plus de code à redemander.
+    expect((await refus(service.renvoyer(d.jeton))).status).toBe(410);
+    // La politique d'abord : la session attend un mot de passe conforme.
+    expect(await refus(service.enregistrerLeMotDePasse(d.jeton, 'court', meta))).toEqual({
+      status: 422,
+      code: 'auth.weak_password',
+    });
+    expect(await refus(service.enregistrerLeMotDePasse(d.jeton, `${awa.locale}!A1`, meta))).toEqual(
+      { status: 422, code: 'auth.password_reprend_l_adresse' },
+    );
+    expect(await sessionsOuvertes(awa.userId)).toBe(0);
+
+    const { session } = await service.enregistrerLeMotDePasse(d.jeton, MOT_DE_PASSE, meta);
+    expect(session.user.userId).toBe(awa.userId);
+    expect(await sessionsOuvertes(awa.userId)).toBe(1);
+    // La connexion a servi : elle n'enregistre pas un second mot de passe.
+    expect(
+      (await refus(service.enregistrerLeMotDePasse(d.jeton, `${MOT_DE_PASSE}x`, meta))).status,
+    ).toBe(410);
+    // Les fois suivantes, l'adresse et le mot de passe.
+    const auth = new AuthService(db);
+    expect((await auth.login({ email: awa.email, password: MOT_DE_PASSE }, meta)).user.userId).toBe(
+      awa.userId,
+    );
+  });
+
+  it('quinze minutes pour choisir son mot de passe', async () => {
+    const awa = await creerCompte('Awa', 'Diop', { dossier: 'actif' });
+    const d = await demander('Diop', awa.locale);
+    await service.verifier(d.jeton, await recevoir());
+    const { rows } = await raw(
+      `SELECT expires_at - code_verifie_le AS delai FROM connexions_en_attente WHERE jeton_hash = $1`,
+      [hashToken(d.jeton)],
+    );
+    expect(rows[0].delai).toMatchObject({ minutes: 15 });
+    await raw(
+      `UPDATE connexions_en_attente SET expires_at = now() - interval '1 second'
+        WHERE jeton_hash = $1`,
+      [hashToken(d.jeton)],
+    );
+    expect(await refus(service.enregistrerLeMotDePasse(d.jeton, MOT_DE_PASSE, meta))).toEqual({
+      status: 410,
+      code: 'auth.connexion_expiree',
+    });
+  });
+
+  it('oublié, il se change : les autres sessions se ferment, les clés d’accès tombent', async () => {
+    const awa = await creerCompte('Awa', 'Diop', { dossier: 'actif' });
+    const auth = new AuthService(db);
+    await auth.issueSession(awa.userId, tenantId, meta);
+    await raw(
+      `INSERT INTO cles_d_acces (id, user_id, identifiant, cle_publique, algorithme)
+       VALUES ($1, $2, $3, '\\x00', -7)`,
+      [randomUUID(), awa.userId, `cle-${marque}`],
+    );
+    const d = await demander('Diop', awa.locale);
+    expect((await entrer(d.jeton, await recevoir())).valide.motDePasse).toBe('a_changer');
+    // La nouvelle session seule reste ouverte, et aucune clé.
+    expect(await sessionsOuvertes(awa.userId)).toBe(1);
+    const { rows } = await raw(`SELECT count(*)::int AS n FROM cles_d_acces WHERE user_id = $1`, [
+      awa.userId,
+    ]);
+    expect(rows[0].n).toBe(0);
+  });
+
+  it('un accès coupé après le code n’ouvre pas de session', async () => {
+    const awa = await creerCompte('Awa', 'Diop', { dossier: 'actif' });
+    const d = await demander('Diop', awa.locale);
+    await service.verifier(d.jeton, await recevoir());
+    await raw(`UPDATE user_tenant_memberships SET acces_coupe_le = now() WHERE user_id = $1`, [
+      awa.userId,
+    ]);
+    expect(await refus(service.enregistrerLeMotDePasse(d.jeton, MOT_DE_PASSE, meta))).toEqual({
+      status: 403,
+      code: 'auth.acces_ferme',
+    });
+    expect(await sessionsOuvertes(awa.userId)).toBe(0);
   });
 });
 
@@ -613,7 +740,7 @@ describe('les routes', () => {
       cookies,
     }) as never;
 
-  it('la demande pose le cookie de la connexion ; le code, celui de la session', async () => {
+  it('la demande pose le cookie de la connexion ; le mot de passe, celui de la session', async () => {
     const awa = await creerCompte('Awa', 'Diop', { dossier: 'actif' });
     const ctrl = new ConnexionParCodeController(service, new Limiteur(db));
 
@@ -633,12 +760,25 @@ describe('les routes', () => {
     expect(await ctrl.etat(requete({ [ATTENTE_COOKIE]: jeton }))).toEqual({
       enAttente: true,
       email: masquerEmail(awa.email),
+      etape: 'code',
     });
+    // Le code juste ne pose aucun cookie : la session attend le mot de passe.
     const saisie = reponse();
-    const { user } = await ctrl.valider({ code }, requete({ [ATTENTE_COOKIE]: jeton }), saisie.res);
+    expect(await ctrl.valider({ code }, requete({ [ATTENTE_COOKIE]: jeton }), saisie.res)).toEqual({
+      motDePasse: 'a_changer',
+      identifiant: awa.email,
+    });
+    expect(saisie.poses).toEqual({});
+    expect(saisie.effaces).toEqual([]);
+    const mdp = reponse();
+    const { user } = await ctrl.enregistrerLeMotDePasse(
+      { password: MOT_DE_PASSE },
+      requete({ [ATTENTE_COOKIE]: jeton }),
+      mdp.res,
+    );
     expect(user.userId).toBe(awa.userId);
-    expect(saisie.poses[SESSION_COOKIE]).toBeTruthy();
-    expect(saisie.effaces).toEqual([ATTENTE_COOKIE]);
+    expect(mdp.poses[SESSION_COOKIE]).toBeTruthy();
+    expect(mdp.effaces).toEqual([ATTENTE_COOKIE]);
   });
 });
 
@@ -659,8 +799,11 @@ describe('en campagne, le dossier reçoit son code (ADR-0246)', () => {
     expect(transport.envoyes.at(-1)!.to).toBe(ibou.email);
     expect(transport.envoyes.at(-1)!.text).toContain('Bonjour Ibou,');
 
-    const session = await service.verifier(d.jeton, code, meta);
-    expect(session.user.email).toBe(ibou.email);
+    // Le compte s'ouvre au code juste, sans mot de passe : il est à créer.
+    expect(await service.verifier(d.jeton, code)).toEqual({
+      motDePasse: 'a_creer',
+      identifiant: ibou.email,
+    });
     const { rows } = await raw(
       `SELECT p.user_id, u.password_hash, u.given_name, u.family_name, u.status, m.role
          FROM persons p
@@ -671,7 +814,7 @@ describe('en campagne, le dossier reçoit son code (ADR-0246)', () => {
     );
     expect(rows).toEqual([
       {
-        user_id: session.user.userId,
+        user_id: expect.any(String),
         password_hash: null,
         given_name: 'Ibou',
         family_name: 'Ndiaye',
@@ -679,6 +822,8 @@ describe('en campagne, le dossier reçoit son code (ADR-0246)', () => {
         role: 'employee',
       },
     ]);
+    const { session } = await service.enregistrerLeMotDePasse(d.jeton, MOT_DE_PASSE, meta);
+    expect(session.user).toMatchObject({ userId: rows[0].user_id, email: ibou.email });
 
     // La fois suivante, le compte existe : il reçoit son code comme tout compte.
     const encore = await demander('Ndiaye', ibou.locale);
@@ -708,8 +853,7 @@ describe('en campagne, le dossier reçoit son code (ADR-0246)', () => {
     // Le nouveau code remplace le premier (ADR-0288).
     const nouveau = await recevoir();
     expect(nouveau).not.toBe(code);
-    const session = await service.verifier(d.jeton, nouveau, meta);
-    expect(session.user.userId).toBe(awa.userId);
+    expect((await entrer(d.jeton, nouveau)).session.user.userId).toBe(awa.userId);
   });
 
   it('un compte d’administration à une autre adresse : rien ne part (ADR-0288)', async () => {
@@ -758,14 +902,13 @@ describe('en campagne, le dossier reçoit son code (ADR-0246)', () => {
     expect(await enFile()).toHaveLength(0);
   });
 
-  it('un code juste ouvre la session même si le dossier a été relié entre-temps', async () => {
+  it('un code juste mène au mot de passe même si le dossier a été relié entre-temps', async () => {
     const ibou = await creerDossier('Ibou', 'Ndiaye');
     const d = await demander('Ndiaye', ibou.locale);
     const code = await recevoir();
     // Une invitation acceptée pendant ce temps relie le dossier à un compte.
     const compte = await creerCompte('Ibou', 'Ndiaye');
     await raw(`UPDATE persons SET user_id = $1 WHERE id = $2`, [compte.userId, ibou.personId]);
-    const session = await service.verifier(d.jeton, code, meta);
-    expect(session.user.userId).toBe(compte.userId);
+    expect((await entrer(d.jeton, code)).session.user.userId).toBe(compte.userId);
   });
 });

@@ -1,6 +1,7 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { and, asc, eq, gt, isNull, lt, ne, sql } from 'drizzle-orm';
+import { hash as argonHash } from '@node-rs/argon2';
+import { and, asc, eq, gt, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import {
   ALPHABET_DU_CODE,
@@ -9,6 +10,7 @@ import {
   adresseProfessionnelle,
   codeSaisi,
   type AttenteDuCode,
+  type CodeValide,
   type DemandeDeCode,
   type EtatDeLAttente,
   type InfoDuCode,
@@ -26,13 +28,16 @@ import { accesDuCompte, enActivite } from '../people/en-activite';
 import { compteALAdresse, hashToken } from '../portal/invitation';
 import { reconcilierLeCircuit } from '../time/visas';
 import { AuthService, type IssuedSession, type RequestMeta } from './auth.service';
+import { exigerUnMotDePasseConforme } from './reinitialisation.service';
 
 /* ────────────────────────────────────────────────────────────────
    La connexion par code (ADR-0204), sur le modèle du vote électronique.
 
    On donne son nom de famille et son adresse professionnelle. Si elles
    correspondent à un compte qui se connecte, un code de six caractères
-   part à cette adresse ; saisi, il ouvre la session.
+   part à cette adresse. Saisi, il mène au mot de passe : à créer la
+   première fois, à changer quand il a été oublié. La session s'ouvre une
+   fois le mot de passe enregistré (ADR-0321).
 
    Rien ne distingue, pour qui demande, un couple juste d'un faux : la
    réponse est la même et part tout de suite ; un code est créé dans tous
@@ -141,6 +146,18 @@ export interface Demande {
   enFond: Promise<void>;
 }
 
+/** Le code juste, quinze minutes pour enregistrer son mot de passe (ADR-0321). */
+export const MINUTES_POUR_LE_MOT_DE_PASSE = 15;
+
+const accesFerme = (): never =>
+  problem(
+    403,
+    'auth.acces_ferme',
+    'Accès fermé',
+    'Votre accès au portail est fermé : adressez-vous à la Direction du Capital Humain.',
+  );
+const codeAValider = (): never =>
+  problem(409, 'auth.code_a_valider', 'Saisissez d’abord le code reçu par email.');
 const connexionExpiree = (): never =>
   problem(410, 'auth.connexion_expiree', 'Votre demande de code a expiré. Recommencez simplement.');
 const codeIncorrect = (): never =>
@@ -662,10 +679,34 @@ export class ConnexionParCodeService {
     return attente ?? null;
   }
 
-  /** L'écran du code, rechargé : l'adresse où le code est parti. */
+  /**
+   * L'écran du code ou du mot de passe, rechargé : l'adresse où le code est
+   * parti, et l'étape. Le code juste, le mot de passe à enregistrer.
+   */
   async etat(jeton: string | undefined): Promise<EtatDeLAttente> {
     const attente = await this.attente(jeton);
-    return attente ? { enAttente: true, email: attente.emailMasque } : { enAttente: false };
+    if (!attente) return { enAttente: false };
+    if (!attente.codeVerifieLe)
+      return { enAttente: true, email: attente.emailMasque, etape: 'code' };
+    return {
+      enAttente: true,
+      email: attente.emailMasque,
+      etape: 'mot_de_passe',
+      ...(await this.codeValide(attente.userId)),
+    };
+  }
+
+  /** Le mot de passe que le code permet d'enregistrer : le premier du compte, ou un nouveau. */
+  private async codeValide(userId: string | null): Promise<CodeValide> {
+    const [compte] = userId
+      ? await this.db.global
+          .select({ email: t.users.email, passwordHash: t.users.passwordHash })
+          .from(t.users)
+          .where(eq(t.users.id, userId))
+          .limit(1)
+      : [];
+    if (!compte) return connexionExpiree();
+    return { motDePasse: compte.passwordHash ? 'a_changer' : 'a_creer', identifiant: compte.email };
   }
 
   /**
@@ -674,6 +715,8 @@ export class ConnexionParCodeService {
    */
   async renvoyer(jeton: string | undefined): Promise<{ info: InfoDuCode; enFond: Promise<void> }> {
     const attente = (await this.attente(jeton)) ?? connexionExpiree();
+    // Le code juste, il n'y a plus de code à attendre.
+    if (attente.codeVerifieLe) connexionExpiree();
     const code = await this.nouveauCode(attente.compteur, attente.expiresAt);
     if (!code.ok) return { info: code.raison, enFond: Promise.resolve() };
     const enFond = (async () => {
@@ -685,14 +728,13 @@ export class ConnexionParCodeService {
 
   /**
    * Le code saisi. Tout code encore valable de la personne convient ; l'un
-   * d'eux sert, tous tombent, et la session s'ouvre.
+   * d'eux sert, tous tombent. La session ne s'ouvre pas encore : la
+   * connexion attend le mot de passe, quinze minutes au plus (ADR-0321).
    */
-  async verifier(
-    jeton: string | undefined,
-    saisie: string,
-    meta: RequestMeta,
-  ): Promise<IssuedSession> {
+  async verifier(jeton: string | undefined, saisie: string): Promise<CodeValide> {
     const attente = (await this.attente(jeton)) ?? connexionExpiree();
+    // Déjà juste : la connexion attend son mot de passe.
+    if (attente.codeVerifieLe) return this.codeValide(attente.userId);
     // Trop de codes faux pour cette personne, toutes connexions confondues :
     // en ouvrir une autre ne rend pas d'essais (ADR-0288).
     if ((await this.echecs.consulter(ECHECS_DE_CODE_PAR_COUPLE, attente.compteur)).bloque) {
@@ -760,7 +802,15 @@ export class ConnexionParCodeService {
         .where(
           and(eq(t.codesDeConnexion.compteur, attente.compteur), isNull(t.codesDeConnexion.usedAt)),
         );
-      await tx.delete(t.connexionsEnAttente).where(eq(t.connexionsEnAttente.id, attente.id));
+      // La connexion reste, le temps d'enregistrer le mot de passe.
+      const limite = maintenant.getTime() + MINUTES_POUR_LE_MOT_DE_PASSE * 60_000;
+      await tx
+        .update(t.connexionsEnAttente)
+        .set({
+          codeVerifieLe: maintenant,
+          expiresAt: new Date(Math.min(attente.expiresAt.getTime(), limite)),
+        })
+        .where(eq(t.connexionsEnAttente.id, attente.id));
       return true;
     });
     if (!pris) codeExpire();
@@ -771,13 +821,77 @@ export class ConnexionParCodeService {
       (attente.employeeId ? await this.ouvrirLeCompte(tenantId, attente.employeeId) : null);
     // L'accès a pu être coupé depuis l'envoi du code.
     if (!userId || !(await this.compteOuvert(userId, tenantId))) {
-      problem(
-        403,
-        'auth.acces_ferme',
-        'Accès fermé',
-        'Votre accès au portail est fermé : adressez-vous à la Direction du Capital Humain.',
-      );
+      await this.db.global
+        .delete(t.connexionsEnAttente)
+        .where(eq(t.connexionsEnAttente.id, attente.id));
+      return accesFerme();
     }
-    return this.auth.issueSession(userId, tenantId, meta);
+    if (userId !== attente.userId) {
+      await this.db.global
+        .update(t.connexionsEnAttente)
+        .set({ userId })
+        .where(eq(t.connexionsEnAttente.id, attente.id));
+    }
+    return this.codeValide(userId);
+  }
+
+  /**
+   * Le mot de passe, une fois le code juste (ADR-0321) : le premier du
+   * compte, ou un nouveau quand l'ancien a été oublié. Comme le lien de
+   * réinitialisation (ADR-0022, ADR-0288), il ferme les sessions du compte
+   * et retire ses clés d'accès : rien de ce qui était ouvert avant ne lui
+   * survit. Puis la session s'ouvre. La connexion en cours sert une fois.
+   */
+  async enregistrerLeMotDePasse(
+    jeton: string | undefined,
+    password: string,
+    meta: RequestMeta,
+  ): Promise<{ session: IssuedSession; email: string }> {
+    const attente = (await this.attente(jeton)) ?? connexionExpiree();
+    if (!attente.codeVerifieLe) codeAValider();
+    const { userId, tenantId } = attente;
+    const compte = userId && tenantId ? await this.compteOuvert(userId, tenantId) : null;
+    if (!userId || !tenantId || !compte) return accesFerme();
+    exigerUnMotDePasseConforme(password, compte.email);
+    // Argon2id avant la transaction : pas de travail long sous verrou.
+    const passwordHash = await argonHash(password);
+    await this.db.global.transaction(async (tx) => {
+      const maintenant = new Date();
+      // De deux envois simultanés, le premier l'emporte.
+      const prise = await tx
+        .delete(t.connexionsEnAttente)
+        .where(
+          and(
+            eq(t.connexionsEnAttente.id, attente.id),
+            isNotNull(t.connexionsEnAttente.codeVerifieLe),
+            gt(t.connexionsEnAttente.expiresAt, maintenant),
+          ),
+        )
+        .returning({ id: t.connexionsEnAttente.id });
+      if (prise.length === 0) connexionExpiree();
+      const change = await tx
+        .update(t.users)
+        .set({ passwordHash, updatedAt: maintenant })
+        .where(and(eq(t.users.id, userId), eq(t.users.status, 'active')))
+        .returning({ id: t.users.id });
+      if (change.length === 0) accesFerme();
+      await tx
+        .update(t.sessions)
+        .set({ revokedAt: maintenant })
+        .where(and(eq(t.sessions.userId, userId), isNull(t.sessions.revokedAt)));
+      await tx.delete(t.clesDAcces).where(eq(t.clesDAcces.userId, userId));
+      // Un lien de réinitialisation encore valable ne sert plus.
+      await tx
+        .update(t.passwordResets)
+        .set({ expiresAt: maintenant })
+        .where(
+          and(
+            eq(t.passwordResets.userId, userId),
+            isNull(t.passwordResets.usedAt),
+            gt(t.passwordResets.expiresAt, maintenant),
+          ),
+        );
+    });
+    return { session: await this.auth.issueSession(userId, tenantId, meta), email: compte.email };
   }
 }

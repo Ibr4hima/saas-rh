@@ -16,11 +16,11 @@ import {
 import { pageDeRetour, versLEcran } from '../connexion';
 
 /* ────────────────────────────────────────────────────────────────
-   Après le premier code (ADR-0247) : la clé d'accès de cet appareil. Un
-   geste, et le système demande Face ID, l'empreinte ou le code de
-   l'appareil ; les fois suivantes, la clé ouvre la session sans code.
-   « Plus tard » laisse passer : la prochaine connexion par code la
-   proposera de nouveau.
+   Le mot de passe enregistré après le code (ADR-0321) : la clé d'accès de
+   cet appareil, facultative (ADR-0247). Un geste, et le système demande
+   Face ID, l'empreinte ou le code de l'appareil ; les fois suivantes, la
+   clé ouvre la session sans mot de passe. « Plus tard » laisse passer : le
+   mot de passe suffit.
    ──────────────────────────────────────────────────────────────── */
 
 export default function CleDAccesPage() {

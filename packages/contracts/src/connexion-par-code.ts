@@ -6,7 +6,9 @@ import { DOMAINE_COURRIEL_PRO } from './employees';
 
    On donne son nom de famille et son adresse professionnelle ; si elles
    correspondent à un compte, un code de six caractères part à cette
-   adresse. Le code saisi ouvre la session : pas de mot de passe à retenir.
+   adresse. Le code juste mène au mot de passe : à créer à la première
+   connexion, à changer quand il a été oublié. La session s'ouvre une fois
+   le mot de passe enregistré (ADR-0321).
    ──────────────────────────────────────────────────────────────── */
 
 /** Les caractères d'un code : la base 32 de Crockford, sans I, L, O ni U, pour ne rien confondre. */
@@ -56,5 +58,23 @@ export interface AttenteDuCode {
   info?: InfoDuCode;
 }
 
-/** L'écran du code, rechargé : la connexion en cours, s'il y en a une. */
-export type EtatDeLAttente = { enAttente: true; email: string } | { enAttente: false };
+/**
+ * Le mot de passe que le code juste permet d'enregistrer (ADR-0321) : le
+ * premier du compte, ou un nouveau, quand l'ancien a été oublié.
+ */
+export type MotDePasseAEnregistrer = 'a_creer' | 'a_changer';
+
+/** Le code juste : le mot de passe à enregistrer, et l'adresse du compte, pour ses règles. */
+export interface CodeValide {
+  motDePasse: MotDePasseAEnregistrer;
+  identifiant: string;
+}
+
+/**
+ * L'écran du code ou du mot de passe, rechargé : la connexion en cours, s'il
+ * y en a une, et son étape.
+ */
+export type EtatDeLAttente =
+  | { enAttente: true; email: string; etape: 'code' }
+  | ({ enAttente: true; email: string; etape: 'mot_de_passe' } & CodeValide)
+  | { enAttente: false };

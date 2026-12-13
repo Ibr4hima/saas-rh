@@ -98,6 +98,8 @@ const nextConfig: NextConfig = {
         permanent: false,
       },
       { source: '/evaluation', destination: '/evaluation-annuelle/dch', permanent: false },
+      // L'adresse et le mot de passe sont devenus la connexion de tous (ADR-0321).
+      { source: '/login/mot-de-passe', destination: '/login', permanent: false },
     ];
   },
   // Le serveur ne dit pas ce qu'il est.

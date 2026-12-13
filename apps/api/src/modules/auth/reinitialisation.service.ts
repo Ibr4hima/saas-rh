@@ -33,6 +33,24 @@ export const REINITIALISATION_TTL_MINUTES = 60;
 const lienInvalide = (): never =>
   problem(410, 'auth.lien_invalide', 'Ce lien n’est plus valable', 'Demandez un nouveau lien.');
 
+/**
+ * La politique du mot de passe, au serveur : celle que l'écran coche en
+ * direct, et la règle qui le compare à l'adresse du compte. Pour le lien
+ * comme pour le code (ADR-0321).
+ */
+export function exigerUnMotDePasseConforme(password: string, email: string): void {
+  const manque = passwordShortfall(password);
+  if (manque) problem(422, 'auth.weak_password', 'Mot de passe trop faible', manque);
+  if (!passwordDiffersFromEmail(password, email)) {
+    problem(
+      422,
+      'auth.password_reprend_l_adresse',
+      'Mot de passe trop proche de l’adresse',
+      'Le mot de passe ne doit pas reprendre votre adresse email.',
+    );
+  }
+}
+
 @Injectable()
 export class ReinitialisationService {
   constructor(
@@ -172,16 +190,7 @@ export class ReinitialisationService {
    */
   async enregistrer(token: string, password: string): Promise<{ email: string }> {
     const lien = (await this.valable(token)) ?? lienInvalide();
-    const manque = passwordShortfall(password);
-    if (manque) problem(422, 'auth.weak_password', 'Mot de passe trop faible', manque);
-    if (!passwordDiffersFromEmail(password, lien.email)) {
-      problem(
-        422,
-        'auth.password_reprend_l_adresse',
-        'Mot de passe trop proche de l’adresse',
-        'Le mot de passe ne doit pas reprendre votre adresse email.',
-      );
-    }
+    exigerUnMotDePasseConforme(password, lien.email);
     // Argon2id AVANT la transaction : pas de travail long sous verrou.
     const passwordHash = await argonHash(password);
     await this.db.global.transaction(async (tx) => {
