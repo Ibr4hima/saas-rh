@@ -2394,10 +2394,9 @@ describe('la fixation des objectifs (ADR-0274)', () => {
   };
   const objectif = (n: number, echeance: string | null = `${SUIVANTE}-06-30`) => ({
     objectif: `Objectif ${n}`,
-    indicateur: `Indicateur ${n}`,
     echeance,
   });
-  const vide = { objectif: '', indicateur: '', echeance: null };
+  const vide = { objectif: '', echeance: null };
   const dansLEquipe = async (qui: Nom, agent: Nom) =>
     (await campagne.accueil(session(qui))).objectifs?.equipe.find(
       (a) => a.employeeId === agents[agent],
@@ -2509,13 +2508,13 @@ describe('la fixation des objectifs (ADR-0274)', () => {
     await expect(
       campagne.transmettreLesObjectifs(session('awa'), agents.moussa, [
         objectif(1, `${ANNEE}-12-31`),
-        { ...objectif(2), indicateur: ' ' },
+        { ...objectif(2), objectif: ' ' },
       ]),
     ).rejects.toMatchObject({
       problem: {
         status: 422,
         code: 'campagne.objectifs_incomplets',
-        detail: `À compléter : l’échéance de l’objectif 1 (en ${SUIVANTE}), l’indicateur de réussite de l’objectif 2, les objectifs (3 au moins).`,
+        detail: `À compléter : l’échéance de l’objectif 1 (en ${SUIVANTE}), l’intitulé de l’objectif 2, les objectifs (3 au moins).`,
       },
     });
     await expect(
@@ -2528,6 +2527,25 @@ describe('la fixation des objectifs (ADR-0274)', () => {
     // Le brouillon n'a pas bougé.
     expect((await campagne.objectifsDeLAgent(session('awa'), agents.moussa)).objectifs).toEqual([
       objectif(1),
+      vide,
+    ]);
+  });
+
+  it('un brouillon écrit avec des indicateurs de réussite se relit sans eux (ADR-0325)', async () => {
+    const { rowCount } = await raw(
+      `UPDATE fiches_entretien SET objectifs_brouillon = $1::jsonb WHERE employee_id = $2 AND annee = $3`,
+      [
+        JSON.stringify([
+          { ...objectif(4), indicateur: 'Indicateur 4' },
+          { ...vide, indicateur: '' },
+        ]),
+        agents.moussa,
+        SUIVANTE,
+      ],
+    );
+    expect(rowCount).toBe(1);
+    expect((await campagne.objectifsDeLAgent(session('awa'), agents.moussa)).objectifs).toEqual([
+      objectif(4),
       vide,
     ]);
   });
@@ -2577,7 +2595,6 @@ describe('la fixation des objectifs (ADR-0274)', () => {
       transmis.map((o) => ({
         id: expect.any(String),
         intitule: o.objectif,
-        indicateurs: o.indicateur,
         echeance: o.echeance,
       })),
     );

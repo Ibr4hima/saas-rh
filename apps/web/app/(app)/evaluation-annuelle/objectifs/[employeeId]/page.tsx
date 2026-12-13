@@ -30,8 +30,8 @@ import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne
    Les objectifs d'un agent de son équipe, que fixe son N+1 dans
    l'organigramme (ADR-0274), ouverts depuis sa carte sur l'accueil : son
    bandeau, puis ses objectifs de l'année, de trois à cinq, chacun avec son
-   indicateur de réussite et son échéance. À côté du titre, l'aide à leur
-   rédaction (ADR-0262) ; à droite, la période de leur fixation.
+   échéance (ADR-0325). À côté du titre, l'aide à leur rédaction
+   (ADR-0262) ; à droite, la période de leur fixation.
    Chaque modification s'enregistre seule ; la barre au bas de la page dit
    où en est l'enregistrement et porte « Transmettre à l'agent », active une
    fois les objectifs complets. Transmis, ils se lisent et ne changent plus ;

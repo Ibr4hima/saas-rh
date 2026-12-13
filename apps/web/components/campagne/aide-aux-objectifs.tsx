@@ -12,12 +12,12 @@ import { Bleu, FiletDuBandeau } from './charte';
    de son équipe (ADR-0274), un bouton « Comment définir des objectifs ? »
    ouvre une fiche pratique, à la charte de l'APIX : le bandeau bleu et son
    filet orange, les titres en Anton, les parties numérotées en orange.
-   Elle explique ce qu'est un objectif, la méthode SMART, la rédaction pas
-   à pas et l'indicateur de réussite, puis donne des exemples tirés des
-   métiers de l'APIX, chacun avec son indicateur de réussite et son
-   échéance, comme les colonnes de la fiche. Elle ne porte aucune année :
-   elle sert à chaque campagne, et ses échéances se disent en jour et en
-   mois.
+   Elle explique ce qu'est un objectif, la méthode SMART et la rédaction
+   pas à pas, puis donne des exemples tirés des métiers de l'APIX, chacun
+   avec son échéance, comme les colonnes de la fiche. Sans indicateur de
+   réussite (ADR-0325), le résultat attendu et sa mesure s'écrivent dans
+   l'objectif lui-même. Elle ne porte aucune année : elle sert à chaque
+   campagne, et ses échéances se disent en jour et en mois.
 
    Les textes sont des chaînes : les espaces devant « ? », « : », « ; »,
    « % » et dans les guillemets y deviennent insécables à l'affichage.
@@ -51,12 +51,12 @@ export function AideAuxObjectifs() {
 
 // ──────────────────────────────────────────────── les textes de la fiche
 
-/** Les trois colonnes de la fiche, pour chaque objectif. */
+/** Les deux colonnes de la fiche, pour chaque objectif. */
 const ELEMENTS: readonly { terme: string; definition: string }[] = [
-  { terme: 'Objectif', definition: 'ce que l’agent doit réaliser, en une phrase.' },
   {
-    terme: 'Indicateur de réussite',
-    definition: 'ce qui permettra de dire, en fin d’année, si l’objectif est atteint.',
+    terme: 'Objectif',
+    definition:
+      'ce que l’agent doit réaliser, en une phrase qui dit aussi comment on saura que c’est fait.',
   },
   { terme: 'Échéance', definition: 'la date à laquelle le résultat est attendu.' },
 ];
@@ -72,7 +72,7 @@ const SMART: readonly { lettre: string; mot: string; texte: string }[] = [
     lettre: 'M',
     mot: 'Mesurable',
     texte:
-      'On peut constater objectivement si l’objectif est atteint : un nombre, un délai, un taux, un document remis. C’est le rôle de l’indicateur de réussite.',
+      'On peut constater objectivement si l’objectif est atteint : un nombre, un délai, un taux, un document remis. Cette mesure s’écrit dans l’objectif lui-même.',
   },
   {
     lettre: 'A',
@@ -111,9 +111,9 @@ const ETAPES: readonly { titre: string; texte: string }[] = [
       'Choisissez une date précise. Pour un objectif qui court sur toute l’année, retenez la fin de la période, par exemple le 31 décembre.',
   },
   {
-    titre: 'Choisissez l’indicateur de réussite',
+    titre: 'Vérifiez qu’on pourra le mesurer',
     texte:
-      'Posez-vous la question : en fin d’année, sur quoi s’appuiera-t-on pour dire que l’objectif est atteint ? Donnez aussi la valeur à atteindre : « 20 entreprises accompagnées » plutôt que « nombre d’entreprises accompagnées ».',
+      'Posez-vous la question : en fin d’année, sur quoi s’appuiera-t-on pour dire que l’objectif est atteint ? La réponse doit se lire dans la phrase, avec la valeur à atteindre : « accompagner 20 entreprises » plutôt que « accompagner des entreprises ».',
   },
 ];
 
@@ -136,8 +136,8 @@ const FORMES: readonly { forme: string; exemples: string }[] = [
 
 interface Exemple {
   domaine: string;
+  /** Le résultat attendu, et ce qui dira qu'il est atteint. */
   objectif: string;
-  indicateur: string;
   echeance: string;
 }
 
@@ -145,45 +145,37 @@ const EXEMPLES: readonly Exemple[] = [
   {
     domaine: 'Promotion des investissements',
     objectif:
-      'Organiser quatre missions de prospection auprès d’investisseurs étrangers des secteurs de l’agro-industrie et du numérique.',
-    indicateur:
-      'Quatre missions réalisées ; au moins 40 entreprises rencontrées ; un compte rendu remis après chaque mission.',
+      'Organiser quatre missions de prospection auprès d’investisseurs étrangers de l’agro-industrie et du numérique, y rencontrer au moins 40 entreprises et remettre un compte rendu après chaque mission.',
     echeance: '15 décembre',
   },
   {
     domaine: 'Accueil des investisseurs',
     objectif:
-      'Répondre à chaque demande d’information d’un investisseur dans un délai de cinq jours ouvrés.',
-    indicateur:
-      'Au moins 90 % des demandes traitées en cinq jours ouvrés, d’après le registre des demandes.',
+      'Traiter au moins 90 % des demandes d’information des investisseurs en cinq jours ouvrés au plus, d’après le registre des demandes.',
     echeance: '31 décembre',
   },
   {
     domaine: 'Suivi des projets',
     objectif:
-      'Effectuer une visite de suivi de 30 projets d’investissement agréés et mettre à jour leur fiche dans la base de données.',
-    indicateur: '30 visites réalisées ; 30 fiches de suivi à jour.',
+      'Effectuer une visite de suivi de 30 projets d’investissement agréés et mettre à jour leurs 30 fiches dans la base de données.',
     echeance: '30 novembre',
   },
   {
     domaine: 'Études et environnement des affaires',
     objectif:
-      'Réaliser une étude sur les freins à l’investissement dans le tourisme et la présenter à la direction générale.',
-    indicateur: 'Étude remise à la date prévue et validée par la direction générale.',
+      'Réaliser une étude sur les freins à l’investissement dans le tourisme et la faire valider par la direction générale.',
     echeance: '30 septembre',
   },
   {
     domaine: 'Communication',
     objectif:
-      'Publier chaque trimestre une lettre d’information destinée aux investisseurs et aux partenaires de l’APIX.',
-    indicateur: 'Quatre lettres publiées à la date prévue ; 20 % d’abonnés en plus sur l’année.',
+      'Publier une lettre d’information par trimestre pour les investisseurs et les partenaires de l’APIX, et gagner 20 % d’abonnés sur l’année.',
     echeance: '31 décembre',
   },
   {
     domaine: 'Ressources humaines',
     objectif:
-      'Mettre en service un tableau de bord mensuel des congés et des absences pour toutes les directions.',
-    indicateur: 'Tableau de bord livré, puis mis à jour chaque mois sans retard.',
+      'Mettre en service un tableau de bord mensuel des congés et des absences pour toutes les directions, puis le tenir à jour chaque mois sans retard.',
     echeance: '31 mars',
   },
 ];
@@ -239,8 +231,8 @@ function FicheDesObjectifs() {
             'Un objectif décrit un résultat à atteindre, pas une tâche à accomplir. « Traiter les demandes des investisseurs » fait partie du travail habituel du poste ; « répondre à chaque demande d’information sous cinq jours ouvrés » est un objectif, car le résultat attendu est précis et se vérifie.',
           )}
         </p>
-        <p className={TEXTE}>{insecables('Pour chaque objectif, trois éléments sont requis :')}</p>
-        <dl className="grid gap-2.5 sm:grid-cols-3">
+        <p className={TEXTE}>{insecables('Pour chaque objectif, deux éléments sont requis :')}</p>
+        <dl className="grid gap-2.5 sm:grid-cols-2">
           {ELEMENTS.map(({ terme, definition }) => (
             <div key={terme} className="rounded-controle bg-primary-soft/60 px-4 py-3.5">
               <dt className="text-[13px] font-bold text-primary">{terme}</dt>
@@ -296,10 +288,10 @@ function FicheDesObjectifs() {
             </li>
           ))}
         </ol>
-        {/* Les formes que prend l'indicateur : la fiche le veut « quantifiable ou qualifiable ». */}
+        {/* Ce qui montre qu'un objectif est atteint, quantifiable ou qualifiable. */}
         <div className="rounded-controle border border-line-soft bg-surface-raised px-4 py-4 sm:px-5">
           <p className="text-[13px] font-bold text-ink-strong">
-            {insecables('L’indicateur de réussite peut être :')}
+            {insecables('Ce qui montrera que l’objectif est atteint peut être :')}
           </p>
           <ul className="mt-2.5 flex flex-col gap-1.5">
             {FORMES.map((f) => (
@@ -330,17 +322,11 @@ function FicheDesObjectifs() {
               <p className="text-[10.5px] font-extrabold tracking-[0.14em] text-accent-text uppercase">
                 {x.domaine}
               </p>
-              <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,1.35fr)_minmax(0,1.35fr)_minmax(0,0.7fr)]">
+              <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
                 <div className="min-w-0">
                   <dt className={ETIQUETTE}>Objectif</dt>
                   <dd className="mt-1.5 text-[13.5px] leading-snug font-semibold text-ink-strong">
                     {insecables(x.objectif)}
-                  </dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className={ETIQUETTE}>Indicateur de réussite</dt>
-                  <dd className="mt-1.5 text-[13.5px] leading-snug text-ink">
-                    {insecables(x.indicateur)}
                   </dd>
                 </div>
                 <div className="min-w-0">

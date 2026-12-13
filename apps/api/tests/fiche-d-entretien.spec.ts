@@ -31,6 +31,7 @@ import {
   moyenneEnChiffres,
   noteObtenue,
   noteSur100,
+  objectifEvalueSchema,
   pointsDuBilan,
   poidsDeLaNote,
   POINTS_DE_LA_NOTE,
@@ -119,23 +120,21 @@ describe('la fiche en PDF', () => {
   });
 
   it('ni échelle ni indicateurs, sur la fiche remplie comme sur la vierge (ADR-0324)', async () => {
-    const exemple = ficheExemple();
-    const remplies = [await imprimer(exemple), await capter(() => ficheDeLAgentPdf(exemple))];
-    for (const { textes, tout } of [...remplies, await imprimerLaVierge()]) {
+    for (const { textes, tout } of [
+      await imprimer(ficheExemple()),
+      await capter(() => ficheDeLAgentPdf(ficheExemple())),
+      await imprimerLaVierge(),
+    ]) {
       expect(textes).not.toContain('ÉCHELLE');
       expect(tout).not.toContain('Indicateurs');
       expect(tout).not.toContain('résultats excellents');
     }
-    // Les objectifs de l'exemple ont des indicateurs : la fiche imprime leur
-    // intitulé, pas leurs indicateurs.
-    const sansBlancs = (t: string) => t.replace(/\s+/g, '');
-    for (const { suite } of remplies) {
-      for (const o of exemple.objectifs) {
-        expect(o.indicateurs).not.toBe('');
-        expect(sansBlancs(suite)).toContain(sansBlancs(o.intitule));
-        expect(sansBlancs(suite)).not.toContain(sansBlancs(o.indicateurs));
-      }
-    }
+  });
+
+  it('les indicateurs écrits avant restent en base, la lecture les laisse de côté (ADR-0325)', () => {
+    const o = ficheExemple().objectifs[0]!;
+    const enBase = { ...o, indicateurs: 'Quatre tableaux publiés dans les délais' };
+    expect(objectifEvalueSchema.parse(enBase)).toEqual(o);
   });
 
   it('la partie réservée s’arrête aux commentaires du N+2, sans section 8.4 (ADR-0283)', async () => {
@@ -389,7 +388,6 @@ describe('la fiche en PDF', () => {
     const objectifs = Array.from({ length: MAXIMUMS_DE_LA_FICHE.objectifs }, (_, i) => ({
       id: `0b7f1a52-3c3e-4a59-9f2f-1e0f7a3b5d${String(i).padStart(2, '0')}`,
       intitule: long(LONGUEURS_DE_LA_FICHE.intitule),
-      indicateurs: long(LONGUEURS_DE_LA_FICHE.indicateurs),
     }));
     const texte = long(LONGUEURS_DE_LA_FICHE.texte);
     const d = ficheExemple({

@@ -34,17 +34,14 @@ export function ficheExemple(o: Partial<DonneesDeLaFiche> = {}): DonneesDeLaFich
       {
         id: O1,
         intitule: 'Publier le tableau de bord trimestriel des investissements',
-        indicateurs: 'Quatre tableaux publiés ; chacun moins de 15 jours après la fin du trimestre',
       },
       {
         id: O2,
         intitule: 'Conduire l’étude sur l’attractivité des zones économiques spéciales',
-        indicateurs: 'Rapport validé par la Direction générale avant le 30 septembre',
       },
       {
         id: O3,
         intitule: 'Former deux collègues à l’outil de modélisation',
-        indicateurs: 'Deux sessions tenues ; collègues autonomes sur l’outil',
       },
     ],
     auto: {

@@ -3091,7 +3091,6 @@ async function objectifsSurLaFiche(
       objectifs: transmis.success
         ? transmis.data.map((o) => ({
             objectif: o.intitule,
-            indicateur: o.indicateurs,
             echeance: o.echeance ?? null,
           }))
         : [],
@@ -3173,7 +3172,6 @@ async function ecrireLesObjectifs(
   }
   const ecrits = objectifsEcrits(objectifs).map((o) => ({
     objectif: o.objectif.trim(),
-    indicateur: o.indicateur.trim(),
     echeance: o.echeance,
   }));
   if (transmettre) {
@@ -3190,7 +3188,6 @@ async function ecrireLesObjectifs(
   const surLaFiche: ObjectifEvalue[] = ecrits.map((o) => ({
     id: uuidv7(),
     intitule: o.objectif,
-    indicateurs: o.indicateur,
     echeance: o.echeance,
   }));
   // Le brouillon garde ses lignes telles qu'elles sont ; rien d'écrit, rien à garder.

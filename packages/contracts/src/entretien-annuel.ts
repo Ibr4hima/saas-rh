@@ -630,7 +630,6 @@ export const QUESTIONS_DES_SOUHAITS = [
 /** Les longueurs que chaque champ accepte, en caractères. */
 export const LONGUEURS_DE_LA_FICHE = {
   intitule: 600,
-  indicateurs: 600,
   /** Une réponse ou un commentaire. */
   texte: 2000,
   /** Une cellule d'un tableau : une formation, sa justification. */
@@ -677,15 +676,12 @@ const ligne = z.string().max(LONGUEURS_DE_LA_FICHE.ligne);
 /**
  * Un objectif de l'année évaluée, tel que la DCH l'a donné, ou que le N+1
  * l'a fixé pendant la campagne des objectifs, avec son échéance (ADR-0274).
+ * Les objectifs n'ont plus d'indicateurs (ADR-0325) : ceux écrits avant
+ * restent en base, et la lecture les laisse de côté.
  */
 export const objectifEvalueSchema = z.object({
   id: z.uuid(),
   intitule: z.string().trim().min(1).max(LONGUEURS_DE_LA_FICHE.intitule),
-  /**
-   * L'indicateur de réussite écrit à la fixation des objectifs (ADR-0274) ;
-   * la fiche d'évaluation ne le montre plus (ADR-0324).
-   */
-  indicateurs: z.string().trim().max(LONGUEURS_DE_LA_FICHE.indicateurs),
   /** AAAA-MM-JJ. */
   echeance: z.iso.date().nullable().optional(),
 });
@@ -755,9 +751,13 @@ export const pucesDe = (texte: string): string[] =>
     .map((l) => l.replace(/^\s*[-•*–]\s+/, '').trim())
     .filter(Boolean);
 
+/**
+ * Un objectif que fixe le N+1 (ADR-0274) : son intitulé, qui dit aussi le
+ * résultat attendu, et son échéance, sans indicateur de réussite
+ * (ADR-0325). Un brouillon écrit avant se relit sans le sien.
+ */
 export const objectifAVenirSchema = z.object({
   objectif: z.string().max(LONGUEURS_DE_LA_FICHE.intitule),
-  indicateur: z.string().max(LONGUEURS_DE_LA_FICHE.indicateurs),
   /** AAAA-MM-JJ. */
   echeance: z.iso.date().nullable(),
 });
@@ -768,12 +768,12 @@ export type ObjectifDeLAnneeAVenir = z.infer<typeof objectifAVenirSchema>;
  * ajoutée puis laissée blanche ne part pas avec eux (ADR-0274).
  */
 export const objectifsEcrits = (objectifs: readonly ObjectifDeLAnneeAVenir[]) =>
-  objectifs.filter((o) => ecrite(o.objectif, o.indicateur, o.echeance));
+  objectifs.filter((o) => ecrite(o.objectif, o.echeance));
 
 /**
  * Ce qui manque aux objectifs de l'année pour partir à l'agent (ADR-0274) :
- * de trois à cinq, chacun avec son intitulé, son indicateur de réussite et
- * son échéance, dans l'année. Vide : ils peuvent partir.
+ * de trois à cinq, chacun avec son intitulé et son échéance, dans l'année
+ * (ADR-0325). Vide : ils peuvent partir.
  */
 export function ceQuiManqueAuxObjectifs(
   objectifs: readonly ObjectifDeLAnneeAVenir[],
@@ -784,7 +784,6 @@ export function ceQuiManqueAuxObjectifs(
   ecrits.forEach((o, i) => {
     const n = i + 1;
     if (!o.objectif.trim()) manque.push(`l’intitulé de l’objectif ${n}`);
-    if (!o.indicateur.trim()) manque.push(`l’indicateur de réussite de l’objectif ${n}`);
     if (!o.echeance) manque.push(`l’échéance de l’objectif ${n}`);
     else if (!o.echeance.startsWith(`${annee}-`)) {
       manque.push(`l’échéance de l’objectif ${n} (en ${annee})`);
