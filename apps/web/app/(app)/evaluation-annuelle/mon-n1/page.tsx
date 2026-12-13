@@ -10,19 +10,24 @@ import {
 import { RetourALAccueil } from '../../../../components/campagne/fiche';
 import { Icon } from '../../../../components/icons';
 import { useAccueilDeLaCampagne } from '../../../../lib/campagne';
+import { compteDe } from '../../../../lib/copies';
+import { useMe } from '../../../../lib/hooks';
 
 /* ────────────────────────────────────────────────────────────────
    L'évaluation de son N+1 (ADR-0326, ADR-0328), ouverte depuis « Évaluer
    mon N+1 » dans la barre, tant que la personne qui dirige la DCH la tient
    ouverte. Elle est anonyme : ni la DCH ni le N+1 ne sauront qui a répondu
    quoi. La page présente le N+1, l'anonymat et la fermeture, puis les sept
-   compétences à noter ; envoyée, l'évaluation ne laisse qu'un merci.
+   compétences à noter, dont le brouillon reste dans le navigateur
+   (ADR-0329) ; envoyée, l'évaluation ne laisse qu'un merci.
    ──────────────────────────────────────────────────────────────── */
 
 export default function EvaluerMonN1Page() {
   const accueil = useAccueilDeLaCampagne();
+  const me = useMe();
   const a = accueil.data;
-  if (!a) {
+  // Le brouillon se range au nom du compte : la page attend de le connaître.
+  if (!a || !me.data) {
     return accueil.error ? (
       <Card>
         <EmptyState
@@ -51,7 +56,7 @@ export default function EvaluerMonN1Page() {
           ) : (
             <>
               <Anonymat fermeture={e.fermeture} />
-              <QuestionnaireDuN1 evaluation={e} />
+              <QuestionnaireDuN1 evaluation={e} annee={a.annee} compte={compteDe(me.data)} />
             </>
           )}
         </>
