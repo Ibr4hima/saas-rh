@@ -2,6 +2,7 @@ import {
   additionDesComptes,
   COMPETENCES,
   COMPETENCES_DU_N1,
+  LIBELLES_DES_PARTS,
   LIBELLES_DU_PERSONNEL,
   MOYENNE_D_ATTEINTE,
   moyenneDesComptes,
@@ -10,16 +11,15 @@ import {
   type ComptesDesNiveaux,
   type FicheDeLaSynthese,
   type ManagerPercu,
-  type Niveau,
   type NotesComparees,
   type PersonnelDeLaFiche,
 } from '@teranga/contracts';
 
 /* ────────────────────────────────────────────────────────────────
-   Les calculs de la synthèse des évaluations (ADR-0332), sur les fiches
-   que l'API a lues : des moyennes, des comptes de niveaux, des écarts.
-   Rien ne se recalcule côté serveur pour un filtre : la page filtre les
-   fiches, puis compte.
+   Les calculs de la synthèse des évaluations (ADR-0332, ADR-0334), sur
+   les fiches que l'API a lues : des moyennes, des comptes de niveaux, des
+   écarts. Rien ne se recalcule côté serveur pour un filtre : la page
+   filtre les fiches, puis compte.
    ──────────────────────────────────────────────────────────────── */
 
 export const aucunCompte = (): ComptesDesNiveaux => ({ A: 0, B: 0, C: 0, D: 0 });
@@ -34,22 +34,11 @@ export function moyenne(valeurs: readonly (number | null | undefined)[]): number
 export const totalDes = (comptes: ComptesDesNiveaux) =>
   NIVEAUX.reduce((n, niveau) => n + comptes[niveau], 0);
 
-/**
- * Le niveau le plus proche d'une note sur 100 : A dès 87,5, B dès 62,5, C
- * dès 37,5, D en dessous, à mi-chemin des points de chaque lettre.
- */
-export function niveauDeLaNote(note: number): Niveau {
-  if (note >= 87.5) return 'A';
-  if (note >= 62.5) return 'B';
-  if (note >= 37.5) return 'C';
-  return 'D';
-}
-
 /** À valoriser : une note obtenue plus proche d'Excellent que de Satisfaisant. */
 export const SEUIL_A_VALORISER = 87.5;
 /** À accompagner : une note obtenue plus proche d'À améliorer que de Satisfaisant. */
 export const SEUIL_A_ACCOMPAGNER = 62.5;
-/** En deçà de cinq points d'écart, l'agent et le N+1 se rejoignent. */
+/** À cinq points près, l'agent et le N+1 s'accordent. */
 export const ECART_PROCHE = 5;
 
 /** Une note au dixième, comme elle s'affiche. */
@@ -73,7 +62,7 @@ export interface FiltreDeLaSynthese {
   personnel: PersonnelDeLaFiche | null;
 }
 
-/** La direction d'une fiche, telle que le filtre et la carte de chaleur la rangent. */
+/** La direction d'une fiche, telle que le filtre la range. */
 export const directionDe = (f: { direction: string | null; directionNom: string | null }) =>
   f.direction ?? f.directionNom ?? 'Sans direction';
 
@@ -131,21 +120,15 @@ export function chiffresDe(fiches: readonly FicheDeLaSynthese[]): Chiffres {
   };
 }
 
-/** Une compétence dans la synthèse : ses niveaux chez le N+1, et ce que l'agent s'est donné. */
+/** Une compétence : combien de fois chaque niveau, et leur moyenne sur 100. */
 export interface LigneDeNiveaux {
   cle: string;
   intitule: string;
   comptes: ComptesDesNiveaux;
-  /** La moyenne sur 100 des niveaux comptés. */
   moyenne: number | null;
-  /** La moyenne des niveaux que les agents se sont donnés, s'il y a lieu. */
-  auto: number | null;
 }
 
-/**
- * Les compétences de la grille, générales ou managériales, de la mieux
- * notée à la moins bien notée par le N+1.
- */
+/** Les compétences de la grille, générales ou managériales, de la mieux à la moins bien notée. */
 export function lignesDesCompetences(
   fiches: readonly FicheDeLaSynthese[],
   manageriales: boolean,
@@ -153,49 +136,21 @@ export function lignesDesCompetences(
   return COMPETENCES.filter((c) => (c.manageriale ?? false) === manageriales)
     .map((c) => {
       const comptes = aucunCompte();
-      const auto = aucunCompte();
       for (const f of fiches) {
-        const n1 = f.niveaux.n1[c.cle];
-        if (n1) comptes[n1] += 1;
-        const agent = f.niveaux.agent[c.cle];
-        if (agent) auto[agent] += 1;
+        const niveau = f.niveaux.n1[c.cle];
+        if (niveau) comptes[niveau] += 1;
       }
-      return {
-        cle: c.cle,
-        intitule: c.intitule,
-        comptes,
-        moyenne: moyenneDesComptes(comptes),
-        auto: moyenneDesComptes(auto),
-      };
+      return { cle: c.cle, intitule: c.intitule, comptes, moyenne: moyenneDesComptes(comptes) };
     })
     .filter((l) => totalDes(l.comptes) > 0)
     .sort((a, b) => (b.moyenne ?? 0) - (a.moyenne ?? 0));
 }
 
-/** La moyenne du N+1 d'une compétence de la grille, sur des fiches ; `null` sans niveau. */
-export function moyenneDeLaCompetence(
-  fiches: readonly FicheDeLaSynthese[],
-  cle: (typeof COMPETENCES)[number]['cle'],
-): number | null {
-  const comptes = aucunCompte();
-  for (const f of fiches) {
-    const n = f.niveaux.n1[cle];
-    if (n) comptes[n] += 1;
-  }
-  return moyenneDesComptes(comptes);
-}
-
-/** Les sept compétences de l'évaluation des N+1, tous N+1 réunis, de la mieux à la moins bien vue. */
+/** Les sept compétences de l'évaluation des N+1, sur l'ensemble des N+1, de la mieux à la moins bien vue. */
 export function lignesDeLAvisDesAgents(managers: readonly ManagerPercu[]): LigneDeNiveaux[] {
   return COMPETENCES_DU_N1.map((c) => {
     const comptes = additionDesComptes(managers.map((m) => m.niveaux[c.cle]));
-    return {
-      cle: c.cle,
-      intitule: c.intitule,
-      comptes,
-      moyenne: moyenneDesComptes(comptes),
-      auto: null,
-    };
+    return { cle: c.cle, intitule: c.intitule, comptes, moyenne: moyenneDesComptes(comptes) };
   }).sort((a, b) => (b.moyenne ?? 0) - (a.moyenne ?? 0));
 }
 
@@ -203,53 +158,55 @@ export function lignesDeLAvisDesAgents(managers: readonly ManagerPercu[]): Ligne
 export const comptesDuN1 = (m: ManagerPercu): ComptesDesNiveaux =>
   additionDesComptes(COMPETENCES_DU_N1.map((c) => m.niveaux[c.cle]));
 
-/** Les notes obtenues d'un ensemble de fiches, rangées par niveau le plus proche. */
-export function niveauxDesNotes(fiches: readonly FicheDeLaSynthese[]): ComptesDesNiveaux {
-  const comptes = aucunCompte();
-  for (const f of fiches) if (f.note.n1 !== null) comptes[niveauDeLaNote(f.note.n1)] += 1;
-  return comptes;
-}
-
-/** Un groupe de fiches comparé aux autres : les cadres, les non-cadres. */
+/** Un groupe de fiches, et ses grands nombres : une direction, une catégorie de personnel. */
 export interface Groupe {
   cle: string;
   libelle: string;
+  /** Le nom entier, quand le libellé est un abrégé. */
+  nom?: string | null;
   chiffres: Chiffres;
-  niveaux: ComptesDesNiveaux;
-  parts: {
-    objectifs: NotesComparees;
-    competences: NotesComparees;
-    manageriales: NotesComparees;
-  };
 }
 
-const partsMoyennes = (fiches: readonly FicheDeLaSynthese[]): Groupe['parts'] => {
-  const part = (p: 'objectifs' | 'competences' | 'manageriales'): NotesComparees => ({
+export const groupesDuPersonnel = (fiches: readonly FicheDeLaSynthese[]): Groupe[] =>
+  PERSONNELS_DE_LA_FICHE.map((p) => ({
+    cle: p,
+    libelle: p === 'cadre' ? 'Cadres' : `${LIBELLES_DU_PERSONNEL[p]}s`,
+    chiffres: chiffresDe(fiches.filter((f) => f.personnel === p)),
+  }));
+
+/** Les directions, de la meilleure note obtenue moyenne à la moins bonne. */
+export const groupesDesDirections = (fiches: readonly FicheDeLaSynthese[]): Groupe[] =>
+  directionsDes(fiches)
+    .map((d) => ({
+      cle: d.abrege,
+      libelle: d.abrege,
+      nom: d.nom,
+      chiffres: chiffresDe(fiches.filter((f) => directionDe(f) === d.abrege)),
+    }))
+    .sort((a, b) => (b.chiffres.note ?? 0) - (a.chiffres.note ?? 0));
+
+/** La note obtenue et chacune de ses parties, vues par l'agent et par le N+1. */
+export function partiesComparees(
+  fiches: readonly FicheDeLaSynthese[],
+): { cle: string; libelle: string; agent: number | null; n1: number | null }[] {
+  const partie = (p: 'objectifs' | 'competences' | 'manageriales') => ({
+    cle: p,
+    libelle: LIBELLES_DES_PARTS[p],
     agent: moyenne(fiches.map((f) => f.parts[p]?.agent)),
     n1: moyenne(fiches.map((f) => f.parts[p]?.n1)),
   });
-  return {
-    objectifs: part('objectifs'),
-    competences: part('competences'),
-    manageriales: part('manageriales'),
-  };
-};
-
-export function groupesDuPersonnel(fiches: readonly FicheDeLaSynthese[]): Groupe[] {
-  return PERSONNELS_DE_LA_FICHE.map((p) => {
-    const du = fiches.filter((f) => f.personnel === p);
-    return {
-      cle: p,
-      libelle: p === 'cadre' ? 'Cadres' : `${LIBELLES_DU_PERSONNEL[p]}s`,
-      chiffres: chiffresDe(du),
-      niveaux: niveauxDesNotes(du),
-      parts: partsMoyennes(du),
-    };
-  });
+  return [
+    {
+      cle: 'note',
+      libelle: 'Note obtenue',
+      agent: moyenne(fiches.map((f) => f.note.agent)),
+      n1: moyenne(fiches.map((f) => f.note.n1)),
+    },
+    partie('objectifs'),
+    partie('competences'),
+    partie('manageriales'),
+  ].filter((l) => l.agent !== null || l.n1 !== null);
 }
-
-/** L'écart de l'agent et du N+1 : les notes de chaque partie, en moyenne, sur des fiches. */
-export const partsDe = partsMoyennes;
 
 /** Le sens d'un écart : l'agent se note plus haut, plus bas, ou comme le N+1. */
 export type SensDeLEcart = 'plus_haut' | 'proche' | 'plus_bas';
@@ -295,16 +252,6 @@ export const aAccompagner = (fiches: readonly FicheDeLaSynthese[]) =>
     .filter((f) => raisonsDAccompagner(f).length > 0)
     .sort((a, b) => (a.note.n1 ?? 0) - (b.note.n1 ?? 0));
 
-/**
- * Les compétences à travailler d'une fiche : celles que le N+1 juge non
- * acceptables, puis celles à améliorer, dans l'ordre de la grille.
- */
-export function aTravailler(f: FicheDeLaSynthese): string[] {
-  const de = (niveau: Niveau) =>
-    COMPETENCES.filter((c) => f.niveaux.n1[c.cle] === niveau).map((c) => c.intitule);
-  return [...de('D'), ...de('C')];
-}
-
 /** Le nombre de compétences qu'un N+1 a jugées excellentes sur une fiche. */
 export const excellentes = (f: FicheDeLaSynthese) =>
   Object.values(f.niveaux.n1).filter((n) => n === 'A').length;
@@ -317,9 +264,9 @@ export const chiffre = (n: number, decimales = 1): string =>
 
 /** Un écart signé, avec le vrai signe moins : « +6,9 », « −2,5 », « 0 ». */
 export function ecartEnChiffres(n: number): string {
-  const arrondi = Math.round(n * 10) / 10;
-  if (arrondi === 0) return '0';
-  return `${arrondi > 0 ? '+' : '−'}${chiffre(Math.abs(arrondi))}`;
+  const a = arrondi(n);
+  if (a === 0) return '0';
+  return `${a > 0 ? '+' : '−'}${chiffre(Math.abs(a))}`;
 }
 
 /** Une part, en pour cent entier : « 45 % ». */

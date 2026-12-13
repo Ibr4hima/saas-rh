@@ -337,5 +337,6 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0329](0329-brouillon-de-l-evaluation-du-n1.md)       | Évaluer son N+1 se reprend : brouillon dans le navigateur, sans phrase d'introduction   | acceptée, révisée par 0330                  |
 | [0330](0330-competences-du-n1-pour-chaque-agent.md)   | Évaluer son N+1 : des compétences qui parlent à chaque agent, tous les totaux à la DCH  | acceptée, compl. 0331                       |
 | [0331](0331-merci-de-l-evaluation-du-n1.md)           | Le merci de l'évaluation du N+1, sans phrase                                            | acceptée                                    |
-| [0332](0332-synthese-des-evaluations.md)              | Synthèse des évaluations : compétences, écarts, avis sur les N+1, agents à accompagner  | acceptée, complétée par 0333                |
+| [0332](0332-synthese-des-evaluations.md)              | Synthèse des évaluations : compétences, écarts, avis sur les N+1, agents à accompagner  | acceptée, compl. 0333, révisée par 0334     |
 | [0333](0333-simuler-une-campagne.md)                  | Simuler une campagne complète en local : pnpm campagne:simuler                          | acceptée                                    |
+| [0334](0334-synthese-en-cinq-onglets.md)              | Synthèse des évaluations simplifiée : cinq onglets, des barres simples                  | acceptée                                    |
