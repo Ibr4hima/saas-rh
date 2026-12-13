@@ -472,7 +472,7 @@ export const NOTES_DE_LA_GRILLE = ['competences', 'manageriales'] as const;
 export type NoteDeLaGrille = (typeof NOTES_DE_LA_GRILLE)[number];
 
 export const LIBELLES_DES_NOTES: Record<NoteDeLaGrille, string> = {
-  competences: 'Note des compétences',
+  competences: 'Note des compétences tech. et soft skills',
   manageriales: 'Note des capacités managériales',
 };
 
@@ -1156,7 +1156,7 @@ export type PartDeLaNote = (typeof PARTS_DE_LA_NOTE)[number];
 
 export const LIBELLES_DES_PARTS: Record<PartDeLaNote, string> = {
   objectifs: 'Objectifs',
-  competences: 'Compétences',
+  competences: 'Compétences techniques et soft skills',
   manageriales: 'Capacités managériales',
 };
 

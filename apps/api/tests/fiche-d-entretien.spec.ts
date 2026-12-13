@@ -871,7 +871,7 @@ describe('les notes des compétences, sur 100 (ADR-0322)', () => {
   it('le PDF porte le relevé : les coefficients, les points et les notes sur 100', async () => {
     const complete = await imprimer(ficheExemple());
     expect(complete.textes).toContain('COEFFICIENT');
-    expect(complete.textes).toContain('Note des compétences');
+    expect(complete.textes).toContain('Note des compétences tech. et soft skills');
     expect(complete.textes).toContain('91,25 / 100');
     expect(complete.textes).toContain('85,63 / 100');
     expect(complete.textes).not.toContain('Note des capacités managériales');
@@ -900,7 +900,10 @@ describe('les notes des compétences, sur 100 (ADR-0322)', () => {
     // en plus des deux moyennes des objectifs (ADR-0323).
     const vierge = await imprimerLaVierge();
     expect(vierge.textes).toEqual(
-      expect.arrayContaining(['Note des compétences', 'Note des capacités managériales']),
+      expect.arrayContaining([
+        'Note des compétences tech. et soft skills',
+        'Note des capacités managériales',
+      ]),
     );
     expect(vierge.textes.filter((t) => t === '/ 100')).toHaveLength(4 + 2 + 4);
   });
@@ -982,6 +985,7 @@ describe('la note obtenue, dans la synthèse (ADR-0323)', () => {
     );
     expect(textes.indexOf('Note obtenue')).toBeLessThan(textes.indexOf('Bilan global'));
     expect(textes).toEqual(expect.arrayContaining(['40\u00a0%', '60\u00a0%', '81,38 / 100']));
+    expect(textes).toContain('Compétences techniques et soft skills');
     const vierge = await imprimerLaVierge();
     expect(vierge.textes.filter((t) => t === 'Note obtenue')).toHaveLength(2);
     expect(vierge.textes).toContain('Capacités managériales');
