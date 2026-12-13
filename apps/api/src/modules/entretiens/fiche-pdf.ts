@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 import {
   autoEvaluationVide,
+  BILAN_GENERAL_DU_N1,
   competencesDe,
   dateEnLettres,
   evaluationDuN1Vide,
@@ -1802,7 +1803,7 @@ function partieReservee(f: Composition, d: DonneesDeLaFiche, r: PartieReservee):
 
   if (f.vierge) {
     const n1 = commentaireSigne(f, VIERGE.commentaire + 2);
-    f.sousSection('8.2', 'Observations du N+1', n1.hauteur);
+    f.sousSection('8.2', BILAN_GENERAL_DU_N1, n1.hauteur);
     n1.poser();
     const n2 = commentaireSigne(f, VIERGE.commentaire + 1);
     f.sousSection('8.3', 'Commentaires du N+2', n2.hauteur);
@@ -1810,7 +1811,7 @@ function partieReservee(f: Composition, d: DonneesDeLaFiche, r: PartieReservee):
   } else {
     // Le texte part avec son titre, la signature le suit.
     const n2 = d.n2?.commentaires ?? '';
-    f.sousSection('8.2', 'Observations du N+1', hauteurDuParagraphe(f, r.observations) + 30);
+    f.sousSection('8.2', BILAN_GENERAL_DU_N1, hauteurDuParagraphe(f, r.observations) + 30);
     paragrapheLibre(f, r.observations);
     signature(f, 'N+1', d.n1, d.validations.n1);
     f.sousSection('8.3', 'Commentaires du N+2', hauteurDuParagraphe(f, n2) + 30);

@@ -104,7 +104,7 @@ const TEAMS: PlanificationDeLEntretien = {
 
 const AUTO: AutoEvaluation = {
   ...autoEvaluationVide(),
-  vecu: 'Une année bien remplie.',
+  vecu: 'Une année bien remplie, avec de nouveaux dossiers.',
   aDesDifficultes: false,
   avenir: 'Rester au service du personnel.',
   missions: 'L’accueil des agents',

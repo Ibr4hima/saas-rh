@@ -243,7 +243,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0235](0235-statut-sur-les-cartes-de-l-equipe.md)     | Le statut à droite de l'email, sur les cartes de Mon équipe                             | acceptée, révisée par 0250 et 0257          |
 | [0236](0236-puces-de-la-periode-reformulees.md)       | Deux puces de la période reformulées par l'APIX                                         | acceptée, révisée par 0237                  |
 | [0237](0237-puce-des-objectifs-raccourcie.md)         | La puce des objectifs de l'année à venir, raccourcie                                    | acceptée, révisée par 0272                  |
-| [0238](0238-reponses-oui-non-et-puces.md)             | Les réponses par oui ou non et en puces de l'auto-évaluation, souhaits obligatoires     | acceptée, complétée par 0251, 0259, 0261    |
+| [0238](0238-reponses-oui-non-et-puces.md)             | Les réponses par oui ou non et en puces de l'auto-évaluation, souhaits obligatoires     | acceptée, compl. 0251, 0259, 0261 et 0320   |
 | [0239](0239-trois-a-cinq-objectifs-a-venir.md)        | De trois à cinq objectifs pour l'année à venir, fixés par le N+1                        | compl. 0262, rempl. 0272, reprise 0274      |
 | [0240](0240-titres-de-section-plus-petits.md)         | Les titres de section de la campagne, un peu plus petits                                | acceptée                                    |
 | [0241](0241-valider-l-auto-evaluation.md)             | Valider son auto-évaluation, la fiche en PDF, et la barre au bas de la page             | rév. 0242/0254/0289/0297, compl. 0260/0303  |
@@ -325,3 +325,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0317](0317-fiches-des-annees-passees.md)             | L'agent et la DCH relisent les fiches des années passées, le N+1 non                    | acceptée, complétée par 0319                |
 | [0318](0318-suivi-fige-a-la-transmission.md)          | Le suivi lit la direction et l'évaluateur figés, même unité renommée ou supprimée       | acceptée                                    |
 | [0319](0319-annees-passees-depuis-le-suivi.md)        | La DCH relit les années passées d'un agent depuis le suivi                              | acceptée                                    |
+| [0320](0320-une-phrase-au-moins.md)                   | Une phrase au moins : vécu de l'année, avenir professionnel, bilan général du N+1       | acceptée                                    |

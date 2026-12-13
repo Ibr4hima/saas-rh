@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type ReactNode } from 'react';
 import {
+  BILAN_GENERAL_DU_N1,
   competencesDe,
   dateEnLettres,
   LONGUEURS_DE_LA_FICHE,
@@ -11,6 +12,7 @@ import {
   pointsDuBilan,
   sansLignesVides,
   SYNTHESE_GENERALE,
+  UNE_PHRASE,
   type AppreciationDuN1,
   type AutoEvaluation,
   type EcritureDeLEvaluation,
@@ -723,8 +725,9 @@ function CaseLue({ texte }: { texte: string }) {
 
 /**
  * La partie strictement réservée à la hiérarchie : la synthèse générale et
- * les observations du N+1, puis les commentaires du N+2. Chaque partie dit
- * qui l'écrit, comme sur la fiche.
+ * le bilan général du N+1, puis les commentaires du N+2. Chaque partie dit
+ * qui l'écrit, comme sur la fiche. Le bilan tient en une phrase au moins
+ * (ADR-0320).
  */
 function Reservee({
   reservee: r,
@@ -768,12 +771,14 @@ function Reservee({
           })}
         </div>
       </SousPartie>
-      <SousPartie titre="Observations du N+1">
+      <SousPartie titre={BILAN_GENERAL_DU_N1} requise={Boolean(onChange)}>
         <div className="px-5 pt-3 pb-5">
           {onChange ? (
             <ZoneDeTexte
-              aria-label="Observations du N+1"
+              aria-label={BILAN_GENERAL_DU_N1}
+              aria-required
               max={LONGUEURS_DE_LA_FICHE.texte}
+              min={UNE_PHRASE}
               value={r.observations}
               onChange={(ev) => onChange({ observations: ev.target.value })}
             />

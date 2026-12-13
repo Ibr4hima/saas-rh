@@ -9,6 +9,7 @@ import {
   pucesDe,
   QUESTIONS_DES_SOUHAITS,
   QUESTIONS_DU_BILAN,
+  UNE_PHRASE,
   type AppreciationDeLAgent,
   type AutoEvaluation,
   type ChoixDeLAuto,
@@ -57,6 +58,8 @@ interface QuestionDeLaFiche {
   enPuces: boolean;
   /** Le choix oui ou non qui ouvre les puces. */
   choix?: ChoixDeLAuto;
+  /** Une phrase au moins (ADR-0320). */
+  unePhrase?: boolean;
 }
 
 const enQuestion = (
@@ -67,6 +70,7 @@ const enQuestion = (
   requise: true,
   enPuces: 'puces' in q || 'ouiNon' in q,
   ...('ouiNon' in q ? { choix: q.ouiNon } : {}),
+  unePhrase: 'unePhrase' in q,
 });
 
 /** Les questions du récapitulatif, toutes obligatoires. */
@@ -179,6 +183,7 @@ export function Question({
   question,
   requise = false,
   large = false,
+  min,
   valeur,
   onChange,
 }: {
@@ -186,6 +191,8 @@ export function Question({
   requise?: boolean;
   /** Sur toute la largeur de la grille. */
   large?: boolean;
+  /** Le nombre de caractères attendus au moins (ADR-0320). */
+  min?: number;
   valeur: string;
   onChange: (texte: string) => void;
 }) {
@@ -197,7 +204,13 @@ export function Question({
       required={requise}
       className={cn(large && 'lg:col-span-2')}
     >
-      <ZoneDeTexte id={id} max={MAX} value={valeur} onChange={(e) => onChange(e.target.value)} />
+      <ZoneDeTexte
+        id={id}
+        max={MAX}
+        min={min}
+        value={valeur}
+        onChange={(e) => onChange(e.target.value)}
+      />
     </Field>
   );
 }
@@ -309,6 +322,7 @@ function ChampDeLaQuestion({
       question={q.question}
       requise={q.requise}
       large={q.cle === 'autresCommentaires'}
+      min={q.unePhrase ? UNE_PHRASE : undefined}
       valeur={auto[q.cle]}
       onChange={texte}
     />

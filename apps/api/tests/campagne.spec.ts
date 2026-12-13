@@ -457,6 +457,12 @@ describe('l’auto-évaluation (ADR-0215)', () => {
     ).rejects.toMatchObject({
       problem: { status: 422, detail: 'À compléter : les difficultés rencontrées.' },
     });
+    // Le vécu de l'année et l'avenir professionnel : une phrase au moins (ADR-0320).
+    await expect(
+      campagne.transmettreMonAuto(session('ibou'), { ...complete, vecu: 'RAS', avenir: '  -  ' }),
+    ).rejects.toMatchObject({
+      problem: { status: 422, detail: 'À compléter : le vécu de l’année, l’avenir professionnel.' },
+    });
     expect((await campagne.monAuto(session('ibou'))).etat).toBe('en_cours');
   });
 
@@ -821,7 +827,11 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
         competences: competencesB(false),
         ...entretien,
       },
-      reservee: { comprehension: 'B', tenue: 'A', observations: '' },
+      reservee: {
+        comprehension: 'B',
+        tenue: 'A',
+        observations: 'Un agent fiable, à faire progresser sur les dossiers.',
+      },
     });
     const refus = (entretien: Partial<EvaluationDuN1>) =>
       campagne.transmettreEvaluation(session('awa'), agents.ibou, ecriture(entretien)).then(
@@ -839,6 +849,17 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
         detail: 'À compléter : la date de l’entretien.',
       });
     }
+    // Le bilan général du N+1 : une phrase au moins (ADR-0320).
+    const sansBilan = await campagne
+      .transmettreEvaluation(session('awa'), agents.ibou, {
+        ...ecriture({ entretienConfirme: true, dateDeLEntretien: AUJOURD_HUI }),
+        reservee: { comprehension: 'B', tenue: 'A', observations: 'RAS' },
+      })
+      .then(
+        () => null,
+        (e: { problem: { status: number; detail: string } }) => e.problem,
+      );
+    expect(sansBilan).toMatchObject({ status: 422, detail: 'À compléter : le bilan général.' });
     // Sans la confirmation, le brouillon ne garde pas de date.
     const brouillon = await campagne.enregistrerEvaluation(
       session('awa'),
@@ -872,7 +893,11 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
       entretienConfirme: true,
       dateDeLEntretien: AUJOURD_HUI,
     };
-    const reservee = { comprehension: 'B' as const, tenue: 'A' as const, observations: '' };
+    const reservee = {
+      comprehension: 'B' as const,
+      tenue: 'A' as const,
+      observations: 'Un agent fiable, à faire progresser sur les dossiers.',
+    };
     expect(ceQuiManqueALEvaluationDuN1(complete, reservee, [], false)).toEqual([]);
     // Ceux d'une évaluation écrite avant restent en base, mais ne se relisent plus.
     const avant = {
@@ -942,7 +967,11 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
         arrondi: true,
         justificationDeLArrondi: 'Sans objet.',
       },
-      reservee: { comprehension: 'B', tenue: 'A', observations: '' },
+      reservee: {
+        comprehension: 'B',
+        tenue: 'A',
+        observations: 'Un agent fiable, à faire progresser sur les dossiers.',
+      },
     };
     // Envoyée en même temps au N+2, Cheikh Mbaye (ADR-0278). Deux envois qui
     // se croisent : un seul part, l'autre reçoit le refus (ADR-0289).
@@ -1009,7 +1038,11 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
         entretienConfirme: true,
         dateDeLEntretien: AUJOURD_HUI,
       },
-      reservee: { comprehension: 'A', tenue: 'B', observations: '' },
+      reservee: {
+        comprehension: 'A',
+        tenue: 'B',
+        observations: 'Un agent fiable, à faire progresser sur les dossiers.',
+      },
     });
     expect([t.etatDeLEvaluation, t.encadreUneEquipe]).toEqual(['transmise', false]);
     expect(t.evaluation.competences).toEqual(competencesB(false));
@@ -1047,7 +1080,11 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
           entretienConfirme: true,
           dateDeLEntretien: AUJOURD_HUI,
         },
-        reservee: { comprehension: 'A' as const, tenue: 'B' as const, observations: '' },
+        reservee: {
+          comprehension: 'A' as const,
+          tenue: 'B' as const,
+          observations: 'Un agent fiable, à faire progresser sur les dossiers.',
+        },
       });
       // Les dix compétences de tout le personnel ne suffisent plus.
       const erreur = await campagne

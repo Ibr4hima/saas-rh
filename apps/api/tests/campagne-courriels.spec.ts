@@ -101,7 +101,7 @@ const competencesB = () =>
 /** Une auto-évaluation complète, pour un agent sans objectifs ni équipe. */
 const AUTO: AutoEvaluation = {
   ...autoEvaluationVide(),
-  vecu: 'Une année bien remplie.',
+  vecu: 'Une année bien remplie, avec de nouveaux dossiers.',
   aDesDifficultes: false,
   avenir: 'Rester au service du personnel.',
   missions: 'L’accueil des agents',
@@ -118,7 +118,11 @@ const EVALUATION: EcritureDeLEvaluation & { envoyerAuN2: boolean } = {
     entretienConfirme: true,
     dateDeLEntretien: AUJOURD_HUI,
   },
-  reservee: { comprehension: 'A', tenue: 'B', observations: '' },
+  reservee: {
+    comprehension: 'A',
+    tenue: 'B',
+    observations: 'Un agent fiable, à faire progresser sur les dossiers.',
+  },
   envoyerAuN2: true,
 };
 

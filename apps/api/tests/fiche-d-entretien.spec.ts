@@ -20,7 +20,9 @@ import {
   ceQuiManqueALEvaluationDuN1,
   COMPETENCES,
   evaluationDuN1Schema,
+  faitUnePhrase,
   LONGUEURS_DE_LA_FICHE,
+  longueurDUneReponse,
   MAXIMUMS_DE_LA_FICHE,
   evaluationDuN1Vide,
   moyenneDesNotes,
@@ -28,6 +30,7 @@ import {
   pointsDuBilan,
   releveDesObjectifs,
   reponsesObligatoiresDeLAuto,
+  UNE_PHRASE,
 } from '@teranga/contracts';
 import {
   ficheDEntretienPdf,
@@ -412,11 +415,13 @@ describe('la fiche vierge', () => {
       'PRÉOCCUPATIONS ET SOUHAITS DE L’AGENT',
       'VALIDATION ET SUIVI',
       'PARTIE STRICTEMENT RÉSERVÉE À LA HIÉRARCHIE',
-      'Observations du N+1',
+      'Bilan général du N+1',
       'Commentaires du N+2',
     ]) {
       expect(tout).toContain(titre);
     }
+    // La partie 8.2 s'appelle « Bilan général du N+1 » (ADR-0320).
+    expect(tout).not.toContain('Observations du N+1');
     // Rien sur l'année suivante : ses objectifs ont leur propre campagne (ADR-0272).
     expect(tout).not.toContain('2027');
   });
@@ -492,6 +497,56 @@ describe('les compétences dans l’auto-évaluation (ADR-0297)', () => {
     expect(ceQuiManqueALAutoEvaluation(ficheExemple().auto, objectifs, false)).toEqual([]);
     expect(reponsesObligatoiresDeLAuto(objectifs, false)).toBe(6 + 2 * 3 + 10);
     expect(reponsesObligatoiresDeLAuto(objectifs, true)).toBe(6 + 2 * 3 + 15);
+  });
+});
+
+describe('une phrase au moins (ADR-0320)', () => {
+  // 29 caractères, puis 30 avec le point final.
+  const COURTE = 'Une année riche en nouveautés';
+  const PHRASE = `${COURTE}.`;
+
+  it('30 caractères, sans les blancs du bord ni ceux en trop, accents comptés une fois', () => {
+    expect(UNE_PHRASE).toBe(30);
+    expect([faitUnePhrase(COURTE), faitUnePhrase(PHRASE)]).toEqual([false, true]);
+    expect(longueurDUneReponse(`  ${COURTE.replace(/ /g, '   ')}  `)).toBe(29);
+    expect(faitUnePhrase(`Une année\n\nriche en nouveautés.`)).toBe(true);
+    // Un accent tapé en deux signes compte pour une lettre.
+    expect(longueurDUneReponse(COURTE.normalize('NFD'))).toBe(29);
+    for (const vide of ['', 'RAS', '-', ' '.repeat(40)]) expect(faitUnePhrase(vide)).toBe(false);
+  });
+
+  it('l’agent : le vécu de l’année et l’avenir professionnel', () => {
+    const { auto, objectifs } = ficheExemple();
+    const manque = (vecu: string, avenir: string) =>
+      ceQuiManqueALAutoEvaluation({ ...auto, vecu, avenir }, objectifs, false);
+    expect(manque('RAS', '-')).toEqual(['le vécu de l’année', 'l’avenir professionnel']);
+    expect(manque(COURTE, PHRASE)).toEqual(['le vécu de l’année']);
+    expect(manque(PHRASE, PHRASE)).toEqual([]);
+  });
+
+  it('le N+1 : le bilan général, après la synthèse générale', () => {
+    const d = ficheExemple();
+    const manque = (observations: string) =>
+      ceQuiManqueALEvaluationDuN1(
+        d.evaluation,
+        { ...d.reservee!, observations },
+        d.objectifs,
+        d.encadreUneEquipe,
+      );
+    expect(manque('')).toEqual(['le bilan général']);
+    expect(manque('RAS')).toEqual(['le bilan général']);
+    expect(manque(PHRASE)).toEqual([]);
+    const rien = ceQuiManqueALEvaluationDuN1(
+      d.evaluation,
+      { comprehension: null, tenue: null, observations: '' },
+      d.objectifs,
+      d.encadreUneEquipe,
+    );
+    expect(rien.slice(-3)).toEqual([
+      'la compréhension du poste',
+      'la tenue du poste',
+      'le bilan général',
+    ]);
   });
 });
 

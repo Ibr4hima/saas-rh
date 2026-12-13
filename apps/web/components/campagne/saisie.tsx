@@ -10,7 +10,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { NIVEAUX, type Niveau } from '@teranga/contracts';
+import { longueurDUneReponse, NIVEAUX, type Niveau } from '@teranga/contracts';
 import { Button, cn, Textarea } from '@teranga/ui';
 import { ApiError } from '../../lib/api';
 import { Modal } from '../modal';
@@ -183,14 +183,21 @@ function NonRenseigne() {
 /**
  * Une zone de texte qui grandit avec ce qu'on y écrit : on relit tout son
  * texte sans faire défiler une petite boîte. Près de sa limite, celle de la
- * place que le texte a sur le PDF, elle compte ses caractères.
+ * place que le texte a sur le PDF, elle compte ses caractères. Avec `min`,
+ * une réponse commencée dit ce qui lui manque encore (ADR-0320).
  */
 export function ZoneDeTexte({
   max,
+  min,
   value,
   className,
   ...props
-}: Omit<ComponentProps<typeof Textarea>, 'maxLength' | 'value'> & { max: number; value: string }) {
+}: Omit<ComponentProps<typeof Textarea>, 'maxLength' | 'minLength' | 'value'> & {
+  max: number;
+  /** Le nombre de caractères attendus au moins, comptés comme l'API les compte. */
+  min?: number;
+  value: string;
+}) {
   const cadre = useRef<HTMLDivElement>(null);
   const ajuster = useCallback(() => {
     const zone = cadre.current?.querySelector('textarea');
@@ -200,6 +207,8 @@ export function ZoneDeTexte({
     zone.style.height = `${zone.scrollHeight + 2}px`;
   }, []);
   useLayoutEffect(ajuster, [value, ajuster]);
+  // Ce qui manque encore pour atteindre le minimum.
+  const reste = min ? min - longueurDUneReponse(value) : 0;
   // Plus étroite, la zone remet ses lignes à la ligne : elle se remesure.
   useEffect(() => {
     window.addEventListener('resize', ajuster);
@@ -214,7 +223,11 @@ export function ZoneDeTexte({
         className={cn('min-h-[58px] resize-none overflow-hidden text-[12.5px]', className)}
         {...props}
       />
-      {value.length >= max * 0.8 ? (
+      {min && reste > 0 && reste < min ? (
+        <p className="mt-1 text-right text-[11px] text-ink-muted tabular-nums">
+          Encore {reste} caractère{reste > 1 ? 's' : ''}
+        </p>
+      ) : value.length >= max * 0.8 ? (
         <p className="mt-1 text-right text-[11px] text-ink-muted tabular-nums">
           {value.length} / {max}
         </p>

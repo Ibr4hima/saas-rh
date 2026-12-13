@@ -462,12 +462,13 @@ export const SYNTHESE_GENERALE: readonly {
 /*
    Une question peut se répondre en puces, une par ligne (`puces`), ou
    d'abord par oui ou par non, puis, si oui, en puces (`ouiNon`, la clé du
-   choix) (ADR-0238).
+   choix) (ADR-0238). Une question en texte libre peut demander une phrase
+   au moins (`unePhrase`, ADR-0320).
 */
 
 /** Le récapitulatif de l'année, rempli par l'agent. */
 export const QUESTIONS_DU_BILAN = [
-  { cle: 'vecu', question: 'Comment avez-vous vécu l’année ?' },
+  { cle: 'vecu', question: 'Comment avez-vous vécu l’année ?', unePhrase: true },
   {
     cle: 'difficultes',
     question: 'Avez-vous rencontré des difficultés dans vos tâches ? Si oui, lesquelles ?',
@@ -481,6 +482,7 @@ export const QUESTIONS_DES_SOUHAITS = [
     cle: 'avenir',
     question: 'Comment envisagez-vous votre avenir professionnel ?',
     precision: 'Évolution, mobilité…',
+    unePhrase: true,
   },
   {
     cle: 'missions',
@@ -511,6 +513,26 @@ export const LONGUEURS_DE_LA_FICHE = {
   /** Une cellule d'un tableau : une formation, sa justification. */
   ligne: 300,
 } as const;
+
+/**
+ * Une réponse en une phrase au moins (ADR-0320) : le vécu de l'année,
+ * l'avenir professionnel et le bilan général du N+1 demandent 30
+ * caractères. « RAS » ou un tiret ne suffisent plus.
+ */
+export const UNE_PHRASE = 30;
+
+/**
+ * La longueur d'une réponse, comptée comme la règle d'une phrase la compte :
+ * sans les blancs du début et de la fin, une suite de blancs pour un seul.
+ */
+export const longueurDUneReponse = (texte: string): number =>
+  texte.normalize('NFC').trim().replace(/\s+/g, ' ').length;
+
+/** La réponse tient en une phrase au moins (ADR-0320). */
+export const faitUnePhrase = (texte: string): boolean => longueurDUneReponse(texte) >= UNE_PHRASE;
+
+/** La partie 8.2 de la fiche : le texte libre du N+1 (ADR-0320). */
+export const BILAN_GENERAL_DU_N1 = 'Bilan général du N+1';
 
 /** Au plus, dans les tableaux de la fiche. */
 export const MAXIMUMS_DE_LA_FICHE = {
@@ -729,7 +751,8 @@ export const commentairesValides = (c: CommentairesDeLAgent): CommentairesDeLAge
 /**
  * Ce qui manque à une auto-évaluation pour partir au N+1 (ADR-0215,
  * ADR-0238), dans l'ordre de la fiche : les deux questions du
- * récapitulatif, pour chaque objectif sa note et ses résultats obtenus, le
+ * récapitulatif, le vécu de l'année en une phrase au moins (ADR-0320),
+ * pour chaque objectif sa note et ses résultats obtenus, le
  * niveau de chaque compétence de sa grille, les managériales comprises quand
  * l'agent encadre une équipe (ADR-0297), puis les quatre questions des
  * préoccupations et des souhaits. Une question à choix demande oui ou non,
@@ -746,7 +769,7 @@ export function ceQuiManqueALAutoEvaluation(
   const choix = (oui: boolean | null, texte: string, quoi: string) => {
     if (oui === null || (oui && pucesDe(texte).length === 0)) manque.push(quoi);
   };
-  if (!auto.vecu.trim()) manque.push('le vécu de l’année');
+  if (!faitUnePhrase(auto.vecu)) manque.push('le vécu de l’année');
   choix(auto.aDesDifficultes, auto.difficultes, 'les difficultés rencontrées');
   objectifs.forEach((o, i) => {
     const a = auto.objectifs[o.id];
@@ -756,7 +779,7 @@ export function ceQuiManqueALAutoEvaluation(
   for (const c of competencesDe(encadreUneEquipe)) {
     if (!auto.competences[c.cle]) manque.push(`la compétence « ${c.intitule} »`);
   }
-  if (!auto.avenir.trim()) manque.push('l’avenir professionnel');
+  if (!faitUnePhrase(auto.avenir)) manque.push('l’avenir professionnel');
   if (pucesDe(auto.missions).length === 0) manque.push('les missions');
   if (pucesDe(auto.contraintes).length === 0) manque.push('les contraintes du travail');
   choix(
@@ -830,11 +853,12 @@ export function autoEvaluationTransmise(auto: AutoEvaluation): AutoEvaluation {
  * l'ordre de la fiche : la note de chaque objectif (ADR-0275), la
  * justification d'une moyenne arrondie à 2 (ADR-0276), chaque compétence
  * (les compétences managériales comprises quand l'agent encadre une équipe,
- * ADR-0295), la synthèse générale de la partie réservée, puis l'entretien : sa
+ * ADR-0295), la synthèse générale de la partie réservée et son bilan
+ * général, en une phrase au moins (ADR-0320), puis l'entretien : sa
  * confirmation et sa date (ADR-0265). Avec `entretien`, la date doit tomber
  * entre la transmission de l'auto-évaluation (`du`) et le jour même (`au`).
  * Les points forts et les points faibles suivent la grille (ADR-0292) ; les
- * formations et les observations se remplissent s'il y a lieu.
+ * formations se remplissent s'il y a lieu.
  */
 export function ceQuiManqueALEvaluationDuN1(
   evaluation: EvaluationDuN1,
@@ -861,6 +885,7 @@ export function ceQuiManqueALEvaluationDuN1(
   for (const c of SYNTHESE_GENERALE) {
     if (!reservee[c.cle]) manque.push(`la ${c.intitule.toLocaleLowerCase('fr')}`);
   }
+  if (!faitUnePhrase(reservee.observations)) manque.push('le bilan général');
   const le = evaluation.dateDeLEntretien;
   if (!evaluation.entretienConfirme) {
     manque.push('la confirmation de l’entretien');

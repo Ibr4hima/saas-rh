@@ -112,7 +112,7 @@ const competencesB = () =>
 
 const AUTO: AutoEvaluation = {
   ...autoEvaluationVide(),
-  vecu: 'Une année bien remplie.',
+  vecu: 'Une année bien remplie, avec de nouveaux dossiers.',
   aDesDifficultes: false,
   avenir: 'Rester au service du personnel.',
   missions: 'L’accueil des agents',
@@ -426,7 +426,11 @@ describe('fixer l’entretien (ADR-0301)', () => {
         entretienConfirme: true,
         dateDeLEntretien: AUJOURD_HUI,
       },
-      reservee: { comprehension: 'A', tenue: 'B', observations: '' },
+      reservee: {
+        comprehension: 'A',
+        tenue: 'B',
+        observations: 'Un agent fiable, à faire progresser sur les dossiers.',
+      },
     });
     await expect(
       campagne.planifierLEntretien(session('awa'), agents.moussa, PRESENTIEL),
