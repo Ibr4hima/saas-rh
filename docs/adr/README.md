@@ -275,7 +275,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0267](0267-validation-sans-renvoi.md)                | L'agent valide son évaluation, sans pouvoir la renvoyer au N+1                          | acceptée, révisée par 0285                  |
 | [0268](0268-telechargement-par-l-agent.md)            | Télécharger : l'agent enregistre son évaluation en PDF, sans la partie réservée         | acceptée, rév. 0269, compl. 0279 et 0317    |
 | [0269](0269-telechargement-apres-validation.md)       | Télécharger n'apparaît qu'une fois l'évaluation validée                                 | acceptée                                    |
-| [0270](0270-remise-a-zero-de-la-campagne.md)          | Remettre à zéro les fiches de la campagne après des essais                              | acceptée, complétée par 0271                |
+| [0270](0270-remise-a-zero-de-la-campagne.md)          | Remettre à zéro les fiches de la campagne après des essais                              | acceptée, compl. 0271 et 0333               |
 | [0271](0271-remise-a-zero-dans-l-administration.md)   | Remettre à zéro : l'administration remet la fiche d'un agent à zéro                     | acceptée                                    |
 | [0272](0272-evaluation-sans-objectifs-a-venir.md)     | L'évaluation ne fixe plus les objectifs de l'année suivante                             | acceptée, compl. 0274, révisée par 0292     |
 | [0273](0273-fiche-verrouillee-a-la-fin.md)            | À la fin de l'évaluation, la fiche est verrouillée                                      | acceptée                                    |
@@ -337,4 +337,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0329](0329-brouillon-de-l-evaluation-du-n1.md)       | Évaluer son N+1 se reprend : brouillon dans le navigateur, sans phrase d'introduction   | acceptée, révisée par 0330                  |
 | [0330](0330-competences-du-n1-pour-chaque-agent.md)   | Évaluer son N+1 : des compétences qui parlent à chaque agent, tous les totaux à la DCH  | acceptée, compl. 0331                       |
 | [0331](0331-merci-de-l-evaluation-du-n1.md)           | Le merci de l'évaluation du N+1, sans phrase                                            | acceptée                                    |
-| [0332](0332-synthese-des-evaluations.md)              | Synthèse des évaluations : compétences, écarts, avis sur les N+1, agents à accompagner  | acceptée                                    |
+| [0332](0332-synthese-des-evaluations.md)              | Synthèse des évaluations : compétences, écarts, avis sur les N+1, agents à accompagner  | acceptée, complétée par 0333                |
+| [0333](0333-simuler-une-campagne.md)                  | Simuler une campagne complète en local : pnpm campagne:simuler                          | acceptée                                    |

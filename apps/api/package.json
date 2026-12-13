@@ -10,6 +10,7 @@
     "db:reset": "tsx src/db/reset.ts",
     "personnel:vider": "tsx src/db/vider-le-personnel.ts",
     "campagne:reinitialiser": "tsx src/db/reinitialiser-la-campagne.ts",
+    "campagne:simuler": "tsx src/db/simuler-la-campagne.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "prettier --check src tests",
     "test": "vitest run",

@@ -16,7 +16,7 @@ import { parse } from 'pg-connection-string';
 import { loadEnv } from '../config/env';
 import { runMigrations } from './migrate';
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'db', 'postgres']);
+export const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'db', 'postgres']);
 
 /**
  * Refuse tout ce qui n'est pas manifestement une base jetable.
