@@ -1200,20 +1200,59 @@ export function noteObtenue(
   evaluation: EvaluationDuN1,
   encadreUneEquipe: boolean,
 ): { parts: PartObtenue[]; note: number | null } {
-  const notes: Record<PartDeLaNote, number | null> = {
-    objectifs: arrondiDeLEvaluation(evaluation, objectifs)
-      ? MOYENNE_D_ATTEINTE
-      : moyenneDuN1(evaluation, objectifs),
-    competences: noteSur100(
-      COMPETENCES.filter((c) => !c.manageriale),
-      evaluation.competences,
-    ),
-    manageriales: noteSur100(
-      COMPETENCES.filter((c) => c.manageriale),
-      evaluation.competences,
-    ),
-  };
-  const poids = poidsDeLaNote(objectifs.length > 0, encadreUneEquipe);
+  return noteDesParts(
+    {
+      objectifs: arrondiDeLEvaluation(evaluation, objectifs)
+        ? MOYENNE_D_ATTEINTE
+        : moyenneDuN1(evaluation, objectifs),
+      competences: noteSur100(
+        COMPETENCES.filter((c) => !c.manageriale),
+        evaluation.competences,
+      ),
+      manageriales: noteSur100(
+        COMPETENCES.filter((c) => c.manageriale),
+        evaluation.competences,
+      ),
+    },
+    objectifs.length > 0,
+    encadreUneEquipe,
+  );
+}
+
+/**
+ * La même note, calculée sur l'auto-évaluation : les mêmes parts et les
+ * mêmes poids, avec les notes que l'agent s'est données (ADR-0332). La
+ * synthèse des évaluations la compare à celle du N+1.
+ */
+export function noteDeLAgent(
+  objectifs: readonly ObjectifEvalue[],
+  auto: AutoEvaluation,
+  encadreUneEquipe: boolean,
+): { parts: PartObtenue[]; note: number | null } {
+  return noteDesParts(
+    {
+      objectifs: moyenneDesNotes(objectifs.map((o) => auto.objectifs[o.id]?.note ?? null)),
+      competences: noteSur100(
+        COMPETENCES.filter((c) => !c.manageriale),
+        auto.competences,
+      ),
+      manageriales: noteSur100(
+        COMPETENCES.filter((c) => c.manageriale),
+        auto.competences,
+      ),
+    },
+    objectifs.length > 0,
+    encadreUneEquipe,
+  );
+}
+
+/** Les parts d'une note, chacune selon son poids ; `null` tant qu'une part attend sa note. */
+function noteDesParts(
+  notes: Record<PartDeLaNote, number | null>,
+  avecObjectifs: boolean,
+  encadreUneEquipe: boolean,
+): { parts: PartObtenue[]; note: number | null } {
+  const poids = poidsDeLaNote(avecObjectifs, encadreUneEquipe);
   const parts = PARTS_DE_LA_NOTE.flatMap((part) => {
     const p = poids[part];
     return p === undefined ? [] : [{ part, note: notes[part], poids: p }];

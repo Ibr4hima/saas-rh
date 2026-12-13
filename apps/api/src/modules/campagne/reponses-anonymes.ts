@@ -135,3 +135,23 @@ export async function ajouterLaReponse(
      WHERE annee = ${r.annee} AND n1_employee_id = ${r.n1}`);
   return true;
 }
+
+/**
+ * Les comptes de chaque N+1 évalué dans l'année, pour la synthèse de la
+ * DCH : chacun déchiffré à sa place, jamais rapproché d'un agent.
+ */
+export async function lireLesComptes(
+  tx: Tx,
+  enc: EncryptionService,
+  tenantId: string,
+  annee: number,
+): Promise<Map<string, ComptesDuN1>> {
+  const { rows } = await tx.execute<{ n1_employee_id: string; comptes: Buffer }>(sql`
+    SELECT n1_employee_id, comptes FROM evaluation_des_n1_resultats WHERE annee = ${annee}`);
+  return new Map(
+    rows.map((r) => [
+      r.n1_employee_id,
+      dechiffrerLesComptes(enc, placeDesComptes(tenantId, annee, r.n1_employee_id), r.comptes),
+    ]),
+  );
+}

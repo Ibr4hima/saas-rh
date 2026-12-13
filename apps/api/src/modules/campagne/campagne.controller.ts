@@ -283,6 +283,16 @@ export class CampagneController {
   }
 
   /**
+   * La synthèse des évaluations de l'année, pour la personne qui dirige la
+   * DCH (ADR-0332). Déclarée avant « dch/:employeeId », qu'elle ne doit pas
+   * rencontrer.
+   */
+  @Get('dch/synthese')
+  syntheseDesEvaluations(@Req() req: AuthenticatedRequest) {
+    return this.campagne.syntheseDesEvaluations(req.sessionUser);
+  }
+
+  /**
    * L'évaluation des N+1 de l'année : son ouverture et sa fermeture, au jour
    * et à l'heure de l'organisation (ADR-0326).
    */

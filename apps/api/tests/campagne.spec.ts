@@ -16,6 +16,7 @@ import {
   autoEvaluationRelue,
   autoEvaluationVide,
   ceQuiManqueALEvaluationDuN1,
+  additionDesComptes,
   CLES_DE_L_EVALUATION_DES_N1,
   competencesDe,
   dateEnLettres,
@@ -23,10 +24,12 @@ import {
   datesDesObjectifsSchema,
   evaluationDuN1Schema,
   evaluationDuN1Vide,
+  moyenneDesComptes,
   partieReserveeVide,
   periodeDeLEvaluationDesN1Schema,
   reponsesAuN1Schema,
   type AutoEvaluation,
+  type CleDeCompetence,
   type CommentairesDeLAgent,
   type EcritureDeLEvaluation,
   type EvaluationDuN1,
@@ -2954,6 +2957,255 @@ describe('les réponses à l’évaluation des N+1 (ADR-0328)', () => {
     expect((await campagne.accueil(session('awa'))).evaluationDuN1).toBeNull();
     await expect(campagne.evaluerMonN1(session('awa'), reponses('A'))).rejects.toMatchObject({
       problem: { status: 409, code: 'campagne.evaluation_des_n1_pas_ouverte' },
+    });
+  });
+});
+
+describe('la synthèse des évaluations (ADR-0332)', () => {
+  // Ibou Ndiaye dirige la DCH le temps de ces tests ; Awa Diop a seulement
+  // l'habilitation « Tableau de bord ».
+  const ibouDCH = () => ({ ...session('ibou'), capacites: ['pilotage'] }) as SessionUser;
+  const awaDCH = () => ({ ...session('awa'), capacites: ['pilotage'] }) as SessionUser;
+  const O1 = randomUUID();
+  const O2 = randomUUID();
+  const GENERALES = competencesDe(false).map((c) => c.cle);
+  const MANAGERIALES = competencesDe(true)
+    .filter((c) => c.manageriale)
+    .map((c) => c.cle);
+  const partout = (cles: readonly CleDeCompetence[], niveau: Niveau) =>
+    Object.fromEntries(cles.map((cle) => [cle, niveau])) as Record<CleDeCompetence, Niveau>;
+  const reponses = (niveau: Niveau, autres: Partial<ReponsesAuN1['niveaux']> = {}) => ({
+    niveaux: {
+      ...(Object.fromEntries(
+        CLES_DE_L_EVALUATION_DES_N1.map((cle) => [cle, niveau]),
+      ) as ReponsesAuN1['niveaux']),
+      ...autres,
+    },
+  });
+  const periodeDesN1 = (debut: number, fin: number) =>
+    raw(
+      `INSERT INTO evaluation_des_n1_periodes (id, tenant_id, annee, ouverture, fermeture)
+       VALUES ($1, $2, $3, now() + $4 * interval '1 day', now() + $5 * interval '1 day')
+       ON CONFLICT (tenant_id, annee) DO UPDATE
+          SET ouverture = EXCLUDED.ouverture, fermeture = EXCLUDED.fermeture`,
+      [randomUUID(), tenantId, ANNEE, debut, fin],
+    );
+  const vider = async () => {
+    for (const table of [
+      'evaluation_des_n1_participations',
+      'evaluation_des_n1_resultats',
+      'evaluation_des_n1_periodes',
+    ]) {
+      await raw(`DELETE FROM ${table} WHERE tenant_id = $1`, [tenantId]);
+    }
+  };
+
+  /** La fiche de l'année d'un agent, validée et transmise à la DCH. */
+  async function transmise(
+    qui: Nom,
+    f: {
+      objectifs?: { id: string; intitule: string }[];
+      auto: Partial<AutoEvaluation>;
+      evaluation: Partial<EvaluationDuN1>;
+      encadre: boolean;
+      figee?: unknown;
+    },
+  ) {
+    await raw(
+      `INSERT INTO fiches_entretien (id, tenant_id, employee_id, annee, objectifs, auto,
+                                     auto_transmise_le, evaluation, evaluation_transmise_le,
+                                     encadre_une_equipe, validee_le, transmise_dch_le,
+                                     identite_figee)
+       VALUES ($1, $2, $3, $4, $5, $6, now(), $7, now(), $8, now(), now(), $9)
+       ON CONFLICT (tenant_id, employee_id, annee) DO UPDATE
+          SET objectifs = EXCLUDED.objectifs, auto = EXCLUDED.auto, auto_transmise_le = now(),
+              evaluation = EXCLUDED.evaluation, evaluation_transmise_le = now(),
+              encadre_une_equipe = EXCLUDED.encadre_une_equipe, validee_le = now(),
+              transmise_dch_le = now(), identite_figee = EXCLUDED.identite_figee`,
+      [
+        randomUUID(),
+        tenantId,
+        agents[qui],
+        ANNEE,
+        JSON.stringify(f.objectifs ?? []),
+        JSON.stringify({ ...autoEvaluationVide(), ...f.auto }),
+        JSON.stringify({ ...evaluationDuN1Vide(), ...f.evaluation }),
+        f.encadre,
+        f.figee ? JSON.stringify(f.figee) : null,
+      ],
+    );
+  }
+
+  beforeAll(async () => {
+    await vider();
+    await raw(
+      `UPDATE org_units SET direction_du_personnel = true, manager_employee_id = $1 WHERE id = $2`,
+      [agents.ibou, unites.dch],
+    );
+    // Seules ces trois fiches sont transmises cette année.
+    await raw(
+      `UPDATE fiches_entretien SET transmise_dch_le = NULL, identite_figee = NULL
+        WHERE tenant_id = $1 AND annee = $2`,
+      [tenantId, ANNEE],
+    );
+    const objectifs = [
+      { id: O1, intitule: 'Fiabiliser la paie' },
+      { id: O2, intitule: 'Archiver les dossiers' },
+    ];
+    await transmise('moussa', {
+      objectifs,
+      auto: {
+        objectifs: {
+          [O1]: { note: 4, resultats: '', commentaire: '' },
+          [O2]: { note: 3, resultats: '', commentaire: '' },
+        },
+        // Une capacité managériale notée hors de sa grille ne compte pas.
+        competences: { ...partout(GENERALES, 'A'), management: 'A' },
+      },
+      evaluation: {
+        objectifs: { [O1]: { note: 3, commentaire: '' }, [O2]: { note: 3, commentaire: '' } },
+        competences: partout(GENERALES, 'B'),
+      },
+      encadre: false,
+      // L'identité du jour de la transmission, même si le poste a changé depuis.
+      figee: {
+        agent: {
+          prenom: 'Moussa',
+          nom: 'Sarr',
+          matricule: 'CAMP-MOUSSA',
+          poste: 'Gestionnaire de paie',
+          personnel: 'cadre',
+          direction: 'Direction du Capital Humain',
+          directionAbregee: 'DCH',
+          departement: null,
+          service: null,
+          email: null,
+          evaluateur: null,
+        },
+        posteDepuis: null,
+        aujourdhui: AUJOURD_HUI,
+      },
+    });
+    await transmise('fatou', {
+      auto: { competences: partout(GENERALES, 'C') },
+      evaluation: { competences: partout(GENERALES, 'B') },
+      encadre: false,
+    });
+    await transmise('awa', {
+      auto: { competences: { ...partout(GENERALES, 'A'), ...partout(MANAGERIALES, 'A') } },
+      evaluation: {
+        competences: { ...partout(GENERALES, 'B'), ...partout(MANAGERIALES, 'C') },
+      },
+      encadre: true,
+    });
+  });
+
+  afterAll(async () => {
+    await raw(
+      `UPDATE org_units SET direction_du_personnel = false, manager_employee_id = NULL WHERE id = $1`,
+      [unites.dch],
+    );
+    await vider();
+  });
+
+  it('se lit par la personne qui dirige la DCH, seulement', async () => {
+    await expect(campagne.syntheseDesEvaluations(awaDCH())).rejects.toMatchObject({
+      problem: { status: 403, code: 'campagne.synthese_reservee' },
+    });
+    for (const qui of [session('moussa'), session('admin')]) {
+      await expect(campagne.syntheseDesEvaluations(qui)).rejects.toMatchObject({
+        problem: { status: 403 },
+      });
+    }
+  });
+
+  it('les fiches transmises : la note que l’agent s’est donnée, face à celle du N+1', async () => {
+    const s = await campagne.syntheseDesEvaluations(ibouDCH());
+    expect(s.annee).toBe(ANNEE);
+    expect(s.agents).toBe((await campagne.suiviDeLaDCH(ibouDCH())).fiches.length);
+    expect(s.fiches.map((f) => f.nom)).toEqual(['Diop', 'Sall', 'Sarr']);
+    const [awa, fatou, moussa] = s.fiches;
+
+    // 0,4 × 87,5 + 0,6 × 100 pour l'agent ; 0,4 × 75 + 0,6 × 75 pour le N+1.
+    expect(moussa).toMatchObject({
+      employeeId: agents.moussa,
+      poste: 'Gestionnaire de paie',
+      direction: 'DCH',
+      directionNom: 'Direction du Capital Humain',
+      personnel: 'cadre',
+      encadre: false,
+      note: { agent: 95, n1: 75 },
+      parts: { objectifs: { agent: 87.5, n1: 75 }, competences: { agent: 100, n1: 75 } },
+    });
+    expect(moussa!.niveaux.agent).toEqual(partout(GENERALES, 'A'));
+    expect(moussa!.niveaux.n1).toEqual(partout(GENERALES, 'B'));
+
+    // Sans objectif, les compétences seules ; l'identité du jour, sans figée.
+    expect(fatou).toMatchObject({
+      poste: 'Secrétaire',
+      direction: 'DCH',
+      personnel: 'non_cadre',
+      note: { agent: 50, n1: 75 },
+      parts: { competences: { agent: 50, n1: 75 } },
+    });
+    expect(Object.keys(fatou!.parts)).toEqual(['competences']);
+
+    // Avec une équipe : 0,75 × 75 + 0,25 × 50 chez le N+1.
+    expect(awa).toMatchObject({
+      encadre: true,
+      note: { agent: 100, n1: 68.75 },
+      parts: { competences: { agent: 100, n1: 75 }, manageriales: { agent: 100, n1: 50 } },
+    });
+    expect(Object.keys(awa!.niveaux.n1)).toHaveLength(GENERALES.length + MANAGERIALES.length);
+  });
+
+  it('ce que les agents pensent de leur N+1 : une fois l’évaluation des N+1 fermée, seulement', async () => {
+    expect((await campagne.syntheseDesEvaluations(ibouDCH())).managers).toBeNull();
+    await periodeDesN1(-1, 5);
+    await campagne.evaluerMonN1(session('moussa'), reponses('A'));
+    await campagne.evaluerMonN1(session('fatou'), reponses('C', { vision: 'B' }));
+    await campagne.evaluerMonN1(session('ibou'), reponses('D'));
+    // Ouverte, deux lectures diraient ce qu'une réponse contient.
+    const ouverte = await campagne.syntheseDesEvaluations(ibouDCH());
+    expect(ouverte.evaluationDesN1.etat).toBe('ouverte');
+    expect(ouverte.managers).toBeNull();
+
+    await periodeDesN1(-3, -1);
+    const fermee = await campagne.syntheseDesEvaluations(ibouDCH());
+    expect(fermee.evaluationDesN1.etat).toBe('fermee');
+    expect(fermee.managers?.map((m) => [m.nom, m.reponses])).toEqual([
+      ['Diop', 2],
+      ['Mbaye', 1],
+    ]);
+    const [awa, dg] = fermee.managers!;
+    expect(awa).toMatchObject({
+      employeeId: agents.awa,
+      poste: 'Responsable du département',
+      direction: 'DCH',
+    });
+    expect(awa!.niveaux.vision).toEqual({ A: 1, B: 1, C: 0, D: 0 });
+    expect(awa!.niveaux.decision).toEqual({ A: 1, B: 0, C: 1, D: 0 });
+    expect(dg!.niveaux.performance).toEqual({ A: 0, B: 0, C: 0, D: 1 });
+    // Des comptes, rien qui dise qui a répondu quoi.
+    for (const m of fermee.managers!) {
+      expect(Object.keys(m).sort()).toEqual([
+        'direction',
+        'employeeId',
+        'niveaux',
+        'nom',
+        'poste',
+        'prenom',
+        'reponses',
+      ]);
+    }
+    // En moyenne sur 100 : A vaut 100, B 75, C 50, D 25.
+    expect(moyenneDesComptes(awa!.niveaux.decision)).toBe(75);
+    expect(moyenneDesComptes({ A: 0, B: 0, C: 0, D: 0 })).toBeNull();
+    expect(additionDesComptes([awa!.niveaux.vision, dg!.niveaux.vision])).toEqual({
+      A: 1,
+      B: 1,
+      C: 0,
+      D: 1,
     });
   });
 });

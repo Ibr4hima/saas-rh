@@ -29,6 +29,7 @@ import {
   evaluationDuN1Vide,
   moyenneDesNotes,
   moyenneEnChiffres,
+  noteDeLAgent,
   noteObtenue,
   noteSur100,
   objectifEvalueSchema,
@@ -993,6 +994,39 @@ describe('la note obtenue, dans la synthèse (ADR-0323)', () => {
     // Une compétence managériale sans niveau : la note attend.
     expect(noteObtenue(d.objectifs, d.evaluation, true).note).toBeNull();
     expect(noteObtenue(d.objectifs, { ...d.evaluation, objectifs: {} }, false).note).toBeNull();
+  });
+
+  it('la même note sur l’auto-évaluation : les mêmes parts, les mêmes poids, sans arrondi (ADR-0332)', () => {
+    const d = ficheExemple();
+    const competences = noteSur100(
+      COMPETENCES.filter((c) => !c.manageriale),
+      d.auto.competences,
+    );
+    // 100, 75 et 50 pour les objectifs : 75.
+    expect(noteDeLAgent(d.objectifs, d.auto, false)).toEqual({
+      parts: [
+        { part: 'objectifs', note: 75, poids: 40 },
+        { part: 'competences', note: competences, poids: 60 },
+      ],
+      note: 0.4 * 75 + 0.6 * competences!,
+    });
+    // L'agent se note plus haut que le N+1 sur trois compétences.
+    expect(noteDeLAgent(d.objectifs, d.auto, false).note).toBeGreaterThan(
+      noteObtenue(d.objectifs, d.evaluation, false).note!,
+    );
+    // 50, 50 et 25 : 41,67 ; l'arrondi à 50 n'appartient qu'au N+1.
+    const basse = {
+      ...d.auto,
+      objectifs: Object.fromEntries(
+        d.objectifs.map((o, i) => [
+          o.id,
+          { note: ([2, 2, 1] as const)[i]!, resultats: '', commentaire: '' },
+        ]),
+      ),
+    };
+    expect(noteDeLAgent(d.objectifs, basse, false).parts[0]!.note).toBeCloseTo(41.667, 2);
+    // Une capacité managériale sans niveau : la note attend.
+    expect(noteDeLAgent(d.objectifs, d.auto, true).note).toBeNull();
   });
 
   it('le PDF la porte avant le bilan global ; la fiche vierge laisse la place de l’écrire', async () => {

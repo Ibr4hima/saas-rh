@@ -263,6 +263,24 @@
   --tg-chart-2: #ca631f;
   --tg-chart-track: #e3e8ee;
 
+  /* Les niveaux A à D dans les graphiques de la synthèse des évaluations
+     (ADR-0332) : une échelle divergente, deux bleus pour Excellent et
+     Satisfaisant, deux oranges pour À améliorer et Non acceptable, le plus
+     soutenu aux extrêmes. Les pastilles des niveaux (--tg-niveau-*) ne
+     conviennent pas aux marques : vert et olive se confondent pour un œil
+     daltonien (ΔE 1,8). Passée au validateur, de jour sur #FFFFFF, de nuit
+     sur #151E2E : chaque bras est ordonné, et deux niveaux voisins
+     s'écartent de 18,4 au moins en vision daltonienne (OKLab ×100). L'encre
+     d'un chiffre posé dans la marque suit sa clarté (APCA 60 et plus). */
+  --tg-chart-a: #004f91;
+  --tg-chart-a-ink: #ffffff;
+  --tg-chart-b: #84b9f3;
+  --tg-chart-b-ink: #14172a;
+  --tg-chart-c: #efa06d;
+  --tg-chart-c-ink: #14172a;
+  --tg-chart-d: #c2571a;
+  --tg-chart-d-ink: #ffffff;
+
   /* --- Gabarit de page ---
      La largeur MAXIMALE du contenu, la même sur tous les écrans. Onze
      valeurs cohabitaient (880, 980, 1000, 1024, 1152, 1180, 1240, 1400…) :
@@ -367,6 +385,16 @@
     --tg-chart: #659cd9;
     --tg-chart-2: #f69f70;
     --tg-chart-track: #262a3a;
+    /* La nuit, les mêmes rôles : sur le fond sombre, les paliers clairs
+       ressortent, aux extrêmes (ADR-0332). */
+    --tg-chart-a: #86b5ea;
+    --tg-chart-a-ink: #0b1220;
+    --tg-chart-b: #2b6cb3;
+    --tg-chart-b-ink: #ffffff;
+    --tg-chart-c: #a4572a;
+    --tg-chart-c-ink: #ffffff;
+    --tg-chart-d: #f69f70;
+    --tg-chart-d-ink: #0b1220;
     /* Badges de nuit : le fond est la carte, le mot remonte en clarté à
        teinte constante (6,0 à 9,3:1), le liseré reste la même couleur en
        plus sourd. */
@@ -466,6 +494,16 @@
   --tg-chart: #659cd9;
   --tg-chart-2: #f69f70;
   --tg-chart-track: #262a3a;
+  /* La nuit, les mêmes rôles : sur le fond sombre, les paliers clairs
+     ressortent, aux extrêmes (ADR-0332). */
+  --tg-chart-a: #86b5ea;
+  --tg-chart-a-ink: #0b1220;
+  --tg-chart-b: #2b6cb3;
+  --tg-chart-b-ink: #ffffff;
+  --tg-chart-c: #a4572a;
+  --tg-chart-c-ink: #ffffff;
+  --tg-chart-d: #f69f70;
+  --tg-chart-d-ink: #0b1220;
   /* Badges de nuit : le fond est la carte, le mot remonte en clarté à
      teinte constante (6,0 à 9,3:1), le liseré reste la même couleur en
      plus sourd. */

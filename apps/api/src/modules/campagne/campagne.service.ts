@@ -18,6 +18,8 @@ import {
   dateEnLettres,
   evaluationDuN1Schema,
   evaluationDuN1Vide,
+  noteDeLAgent,
+  noteObtenue,
   nomDeLAutoEvaluation,
   nomDeLaFiche,
   objectifAVenirSchema,
@@ -37,12 +39,14 @@ import {
   type AgentDeLEquipe,
   type AutoDeLAgent,
   type AutoEvaluation,
+  type CleDeCompetence,
   type CommentairesDeLAgent,
   type CommentairesDuN2,
   type DatesDeLaCampagne,
   type DatesDesObjectifs,
   type EcritureDeLEvaluation,
   type EtapeDeLaFiche,
+  type FicheDeLaSynthese,
   type EvaluateurDeLAgent,
   type EtatDeLaTransmission,
   type EtatDeLEvaluation,
@@ -63,6 +67,7 @@ import {
   type MonEvaluation,
   type Moment,
   type MonN1AEvaluer,
+  type Niveau,
   type ObjectifDeLAnneeAVenir,
   type ObjectifEvalue,
   type ObjectifsDeLAccueil,
@@ -80,6 +85,7 @@ import {
   type PhaseDesObjectifs,
   type SessionUser,
   type SuiviDeLaDCH,
+  type SyntheseDesEvaluations,
   type TransmissionDeLEvaluation,
 } from '@teranga/contracts';
 import { v7 as uuidv7 } from 'uuid';
@@ -93,7 +99,7 @@ import {
   type DonneesDeLaFiche,
 } from '../entretiens/fiche-pdf';
 import { evaluable } from './evaluable';
-import { aDejaRepondu, ajouterLaReponse } from './reponses-anonymes';
+import { aDejaRepondu, ajouterLaReponse, lireLesComptes } from './reponses-anonymes';
 import { avancementDeLaFiche, ficheCommencee, REMISE_A_ZERO } from './remise-a-zero';
 import { EVALUATEUR } from './evaluateur';
 import { identiteFigeeSchema, type IdentiteFigee } from './identite-figee';
@@ -439,6 +445,18 @@ export class CampagneService {
   async suiviDeLaDCH(user: SessionUser): Promise<SuiviDeLaDCH> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
       suiviDans(tx, user),
+    );
+  }
+
+  /**
+   * La synthèse des évaluations de l'année, pour la personne qui dirige la
+   * DCH (ADR-0332) : les fiches transmises à la DCH, la note que l'agent
+   * s'est donnée face à celle du N+1, et, une fois l'évaluation des N+1
+   * fermée, ce que les agents pensent de leur N+1.
+   */
+  async syntheseDesEvaluations(user: SessionUser): Promise<SyntheseDesEvaluations> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
+      syntheseDans(tx, this.chiffrement, user),
     );
   }
 
@@ -2511,6 +2529,165 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
     }),
     evaluationDesN1: dirige ? await evaluationDesN1De(tx, annee) : null,
   };
+}
+
+/**
+ * La synthèse des évaluations de l'année (ADR-0332), réservée à la personne
+ * qui dirige la DCH : chaque fiche de l'année transmise à la DCH, avec ce
+ * que l'agent s'est donné à l'auto-évaluation et ce que le N+1 a retenu.
+ * Les comptes de l'évaluation des N+1 ne se lisent qu'une fois l'évaluation
+ * fermée (ADR-0330).
+ */
+async function syntheseDans(
+  tx: Tx,
+  enc: EncryptionService,
+  user: SessionUser,
+): Promise<SyntheseDesEvaluations> {
+  reserveALaDCH(user);
+  if (!(await dirigeLaDCH(tx, await employeDuCompte(tx, user.userId)))) {
+    problem(
+      403,
+      'campagne.synthese_reservee',
+      'La synthèse des évaluations est réservée à la personne qui dirige la DCH',
+    );
+  }
+  const annee = await anneeDeLaCampagne(tx);
+  const { rows } = await tx.execute<{
+    id: string;
+    prenom: string;
+    nom: string;
+    personnel: PersonnelDeLaFiche | null;
+    poste: string | null;
+    direction: string | null;
+    direction_nom: string | null;
+    objectifs: unknown;
+    auto: unknown;
+    evaluation: unknown;
+    encadre_une_equipe: boolean | null;
+    identite_figee: unknown;
+  }>(sql`
+    SELECT e.id, p.given_name AS prenom, p.family_name AS nom, e.personnel,
+           a.position_title AS poste,
+           ${directionDeLUnite(sql`a.org_unit_id`, 'short_name')} AS direction,
+           ${directionDeLUnite(sql`a.org_unit_id`, 'name')} AS direction_nom,
+           f.objectifs, f.auto, f.evaluation, f.encadre_une_equipe, f.identite_figee
+      FROM employees e
+      JOIN persons p ON p.id = e.person_id
+      JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
+      LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
+     WHERE ${evaluable(sql`e`)} AND f.transmise_dch_le IS NOT NULL
+     ORDER BY p.family_name, p.given_name`);
+  const evaluationDesN1 = await evaluationDesN1De(tx, annee);
+  return {
+    annee,
+    agents: (await suiviEnBref(tx, annee)).fiches,
+    fiches: rows.map(ficheDeLaSynthese),
+    evaluationDesN1,
+    managers:
+      evaluationDesN1.etat === 'fermee'
+        ? await managersPercus(tx, enc, user.tenantId, annee)
+        : null,
+  };
+}
+
+/** Une fiche transmise, lue pour la synthèse : l'identité du jour de sa transmission. */
+function ficheDeLaSynthese(r: {
+  id: string;
+  prenom: string;
+  nom: string;
+  personnel: PersonnelDeLaFiche | null;
+  poste: string | null;
+  direction: string | null;
+  direction_nom: string | null;
+  objectifs: unknown;
+  auto: unknown;
+  evaluation: unknown;
+  encadre_une_equipe: boolean | null;
+  identite_figee: unknown;
+}): FicheDeLaSynthese {
+  const lue = r.identite_figee ? identiteFigeeSchema.safeParse(r.identite_figee) : null;
+  const figee = lue?.success ? lue.data.agent : null;
+  const lus = objectifEvalueSchema.array().safeParse(r.objectifs ?? []);
+  const objectifs = lus.success ? lus.data : [];
+  const autoLue = r.auto ? autoEvaluationSchema.partial().safeParse(r.auto) : null;
+  const auto = autoLue?.success ? autoEvaluationRelue(autoLue.data) : autoEvaluationVide();
+  const evaluationLue = r.evaluation
+    ? evaluationDuN1Schema.partial().safeParse(r.evaluation)
+    : null;
+  const evaluation = evaluationLue?.success
+    ? { ...evaluationDuN1Vide(), ...evaluationLue.data }
+    : evaluationDuN1Vide();
+  // La grille de la fiche est figée à la transmission de l'évaluation.
+  const encadre = r.encadre_une_equipe ?? false;
+  const deLAgent = noteDeLAgent(objectifs, auto, encadre);
+  const duN1 = noteObtenue(objectifs, evaluation, encadre);
+  const grille = competencesDe(encadre);
+  const niveauxDe = (niveaux: Partial<Record<CleDeCompetence, Niveau | null>>) =>
+    Object.fromEntries(
+      grille.flatMap((c) => {
+        const niveau = niveaux[c.cle];
+        return niveau ? [[c.cle, niveau]] : [];
+      }),
+    ) as Partial<Record<CleDeCompetence, Niveau>>;
+  return {
+    employeeId: r.id,
+    prenom: figee ? figee.prenom : r.prenom,
+    nom: figee ? figee.nom : r.nom,
+    poste: figee ? figee.poste : r.poste,
+    direction: figee ? figee.directionAbregee : r.direction,
+    directionNom: figee ? figee.direction : r.direction_nom,
+    personnel: personnelDeLaFiche(figee ? figee.personnel : r.personnel),
+    encadre,
+    note: { agent: deLAgent.note, n1: duN1.note },
+    parts: Object.fromEntries(
+      duN1.parts.map((p) => [
+        p.part,
+        { agent: deLAgent.parts.find((a) => a.part === p.part)?.note ?? null, n1: p.note },
+      ]),
+    ),
+    niveaux: { agent: niveauxDe(auto.competences), n1: niveauxDe(evaluation.competences) },
+  };
+}
+
+/** Les N+1 évalués dans l'année, par ordre alphabétique, et les comptes de leurs réponses. */
+async function managersPercus(
+  tx: Tx,
+  enc: EncryptionService,
+  tenantId: string,
+  annee: number,
+): Promise<SyntheseDesEvaluations['managers']> {
+  const comptes = await lireLesComptes(tx, enc, tenantId, annee);
+  if (comptes.size === 0) return [];
+  const { rows } = await tx.execute<{
+    id: string;
+    prenom: string;
+    nom: string;
+    poste: string | null;
+    direction: string | null;
+  }>(sql`
+    SELECT e.id, p.given_name AS prenom, p.family_name AS nom, a.position_title AS poste,
+           ${directionDeLUnite(sql`a.org_unit_id`, 'short_name')} AS direction
+      FROM employees e
+      JOIN persons p ON p.id = e.person_id
+      LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
+     WHERE e.id = ANY(${`{${[...comptes.keys()].join(',')}}`}::uuid[])
+     ORDER BY p.family_name, p.given_name`);
+  return rows.flatMap((r) => {
+    const c = comptes.get(r.id);
+    return c && c.reponses > 0
+      ? [
+          {
+            employeeId: r.id,
+            prenom: r.prenom,
+            nom: r.nom,
+            poste: r.poste,
+            direction: r.direction,
+            reponses: c.reponses,
+            niveaux: c.niveaux,
+          },
+        ]
+      : [];
+  });
 }
 
 /**

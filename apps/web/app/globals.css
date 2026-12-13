@@ -95,6 +95,14 @@
   --color-chart: var(--tg-chart);
   --color-chart-2: var(--tg-chart-2);
   --color-chart-track: var(--tg-chart-track);
+  --color-chart-a: var(--tg-chart-a);
+  --color-chart-a-ink: var(--tg-chart-a-ink);
+  --color-chart-b: var(--tg-chart-b);
+  --color-chart-b-ink: var(--tg-chart-b-ink);
+  --color-chart-c: var(--tg-chart-c);
+  --color-chart-c-ink: var(--tg-chart-c-ink);
+  --color-chart-d: var(--tg-chart-d);
+  --color-chart-d-ink: var(--tg-chart-d-ink);
   --color-bandeau: var(--tg-bandeau);
   --color-bandeau-fin: var(--tg-bandeau-fin);
   --color-bouton-de-barre: var(--tg-bouton-de-barre);

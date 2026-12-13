@@ -331,9 +331,10 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0323](0323-objectifs-sur-100-et-note-obtenue.md)     | Objectifs notés sur 100, arrondi à 50, et la note obtenue dans la synthèse              | acceptée, révisée par 0324                  |
 | [0324](0324-objectifs-excellent-a-insuffisant.md)     | Objectifs : Excellent, Bien, Passable, Insuffisant ; fiche sans indicateurs ni échelle  | acceptée, révisée par 0325                  |
 | [0325](0325-objectifs-sans-indicateur-de-reussite.md) | La fixation des objectifs sans indicateur de réussite : l'objectif dit sa mesure        | acceptée                                    |
-| [0326](0326-evaluation-des-n1-anonyme.md)             | L'évaluation des N+1, anonyme, ouverte par la DCH ; le bouton « Synthèse » du suivi     | acceptée, révisée par 0327 et 0328          |
-| [0327](0327-bouton-evaluation-des-n1-du-bandeau.md)   | Le bouton « Évaluation des N+1 » au style du bandeau ; « Synthèse des évaluations »     | acceptée                                    |
+| [0326](0326-evaluation-des-n1-anonyme.md)             | L'évaluation des N+1, anonyme, ouverte par la DCH ; le bouton « Synthèse » du suivi     | acceptée, rév. 0327 et 0328, compl. 0332    |
+| [0327](0327-bouton-evaluation-des-n1-du-bandeau.md)   | Le bouton « Évaluation des N+1 » au style du bandeau ; « Synthèse des évaluations »     | acceptée, complétée par 0332                |
 | [0328](0328-questions-de-l-evaluation-des-n1.md)      | Évaluation des N+1 : sept compétences de A à D, des réponses comptées sans leur auteur  | acceptée, révisée par 0329 et 0330          |
 | [0329](0329-brouillon-de-l-evaluation-du-n1.md)       | Évaluer son N+1 se reprend : brouillon dans le navigateur, sans phrase d'introduction   | acceptée, révisée par 0330                  |
 | [0330](0330-competences-du-n1-pour-chaque-agent.md)   | Évaluer son N+1 : des compétences qui parlent à chaque agent, tous les totaux à la DCH  | acceptée, compl. 0331                       |
 | [0331](0331-merci-de-l-evaluation-du-n1.md)           | Le merci de l'évaluation du N+1, sans phrase                                            | acceptée                                    |
+| [0332](0332-synthese-des-evaluations.md)              | Synthèse des évaluations : compétences, écarts, avis sur les N+1, agents à accompagner  | acceptée                                    |
