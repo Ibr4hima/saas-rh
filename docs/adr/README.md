@@ -280,9 +280,9 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0272](0272-evaluation-sans-objectifs-a-venir.md)     | L'évaluation ne fixe plus les objectifs de l'année suivante                             | acceptée, compl. 0274, révisée par 0292     |
 | [0273](0273-fiche-verrouillee-a-la-fin.md)            | À la fin de l'évaluation, la fiche est verrouillée                                      | acceptée                                    |
 | [0274](0274-campagne-des-objectifs.md)                | La fixation des objectifs, une campagne à part, en début d'année                        | acceptée, complétée par 0280                |
-| [0275](0275-notes-des-objectifs-de-0-a-3.md)          | Les objectifs se notent de 0 à 3, avec le relevé des notes et leur moyenne              | acceptée, révisée par 0276 et 0277          |
-| [0276](0276-notes-de-1-a-4-et-arrondi-a-2.md)         | Les objectifs se notent de 1 à 4 ; le N+1 peut arrondir la moyenne à 2 en le justifiant | acceptée, révisée par 0277                  |
-| [0277](0277-moyennes-sans-zeros-inutiles.md)          | Les moyennes des objectifs s'écrivent sans zéros inutiles : 3 / 4, 2,5 / 4, 1,67 / 4    | acceptée                                    |
+| [0275](0275-notes-des-objectifs-de-0-a-3.md)          | Les objectifs se notent de 0 à 3, avec le relevé des notes et leur moyenne              | acceptée, révisée par 0276, 0277 et 0323    |
+| [0276](0276-notes-de-1-a-4-et-arrondi-a-2.md)         | Les objectifs se notent de 1 à 4 ; le N+1 peut arrondir la moyenne à 2 en le justifiant | acceptée, révisée par 0277 et 0323          |
+| [0277](0277-moyennes-sans-zeros-inutiles.md)          | Les moyennes des objectifs s'écrivent sans zéros inutiles : 3 / 4, 2,5 / 4, 1,67 / 4    | acceptée, révisée par 0323                  |
 | [0278](0278-envoi-simultane-a-l-agent-et-au-n2.md)    | La fiche part à l'agent et, au choix du N+1, au N+2 en même temps                       | acceptée, compl. 0279, rév. 0284 et 0289    |
 | [0279](0279-telechargement-par-le-n1-et-le-n2.md)     | Le N+1 et le N+2 téléchargent aussi la fiche complète en PDF                            | acceptée, révisée par 0281 et 0289          |
 | [0280](0280-saisie-sans-perte.md)                     | La saisie ne se perd plus : relances, copie locale ; Continuer mon auto-évaluation      | acceptée, révisée par 0291                  |
@@ -298,7 +298,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0290](0290-api-fermee-hors-campagne.md)              | Plateforme : l'API fermée hors campagne, et les abus bornés                             | acceptée                                    |
 | [0291](0291-client-web-saisies-et-session.md)         | Client web : saisies liées au compte, déconnexion sûre, retour vérifié                  | acceptée                                    |
 | [0292](0292-bilan-tire-des-competences.md)            | Fiche : points forts et faibles tirés des compétences, sans plan d'action               | acceptée, révisée par 0293 et 0295          |
-| [0293](0293-synthese-de-l-evaluation.md)              | La partie 4 de la fiche : Synthèse de l'évaluation, sans le numéro 4.1                  | acceptée                                    |
+| [0293](0293-synthese-de-l-evaluation.md)              | La partie 4 de la fiche : Synthèse de l'évaluation, sans le numéro 4.1                  | acceptée, complétée par 0323                |
 | [0294](0294-commentaires-de-l-agent.md)               | Validation par l'agent : ses commentaires au choix, Valider mon évaluation au bas       | acceptée                                    |
 | [0295](0295-competences-manageriales.md)              | Fiche : cinq compétences managériales quand l'agent encadre une équipe                  | acceptée, révisée par 0297, compl. 0322     |
 | [0296](0296-reprise-de-l-auto-evaluation.md)          | L'agent reprend son auto-évaluation transmise, tant que le N+1 n'a rien saisi           | acceptée                                    |
@@ -327,4 +327,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0319](0319-annees-passees-depuis-le-suivi.md)        | La DCH relit les années passées d'un agent depuis le suivi                              | acceptée                                    |
 | [0320](0320-une-phrase-au-moins.md)                   | Une phrase au moins : vécu de l'année, avenir professionnel, bilan général du N+1       | acceptée                                    |
 | [0321](0321-mot-de-passe-apres-le-code.md)            | Connexion : le code une fois, puis le mot de passe ; la clé d'accès facultative         | acceptée                                    |
-| [0322](0322-notes-des-competences-sur-100.md)         | Compétences : coefficients de 2 à 6, note sur 100, note à part pour le management       | acceptée                                    |
+| [0322](0322-notes-des-competences-sur-100.md)         | Compétences : coefficients de 2 à 6, note sur 100, note à part pour le management       | acceptée, complétée par 0323                |
+| [0323](0323-objectifs-sur-100-et-note-obtenue.md)     | Objectifs notés sur 100, arrondi à 50, et la note obtenue dans la synthèse              | acceptée                                    |

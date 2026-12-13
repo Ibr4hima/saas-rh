@@ -5,14 +5,17 @@ import {
   arrondiPossible,
   competencesDe,
   LIBELLES_DES_NOTES,
+  LIBELLES_DES_PARTS,
   LONGUEURS_DE_LA_FICHE,
   MOYENNE_D_ATTEINTE,
   moyenneEnChiffres,
   NIVEAUX,
   NOTE_DE_LA_LETTRE,
-  NOTE_MAXIMALE,
   NOTE_SUR,
   NOTES_D_ATTEINTE,
+  noteObtenue,
+  POINTS_DE_LA_NOTE,
+  poidsEnChiffres,
   releveDesCompetences,
   releveDesObjectifs,
   type AutoEvaluation,
@@ -26,31 +29,31 @@ import { Checkbox, cn, Field, Table, TBody, Td, Th, THead, Tr } from '@teranga/u
 import { ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from './saisie';
 
 /* ────────────────────────────────────────────────────────────────
-   Les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276), à la place des
-   lettres A à D : l'agent note chaque objectif dans son auto-évaluation, le
-   N+1 après l'entretien. Chaque note garde la couleur de la lettre qu'elle
-   remplace : 4 en vert comme A, jusqu'à 1 en rouge comme D. Sous les
-   objectifs, le relevé des notes obtenues, comme celui de l'ancienne grille
-   du personnel non cadre : la note de chaque objectif, puis la moyenne, sur
-   4. Une moyenne de 2 atteint les objectifs de l'année ; de 1,5 à moins de
-   2, le N+1 peut l'arrondir à 2, en le justifiant.
+   Les notes des objectifs (ADR-0275, ADR-0276), à la place des lettres A à
+   D : l'agent note chaque objectif dans son auto-évaluation, le N+1 après
+   l'entretien. Elles se disent en points, 100, 75, 50 ou 25 (ADR-0323), et
+   gardent la couleur de la lettre qu'elles remplacent : 100 en vert comme A,
+   jusqu'à 25 en rouge comme D. Sous les objectifs, le relevé des notes
+   obtenues, comme celui de l'ancienne grille du personnel non cadre : la
+   note de chaque objectif, puis la moyenne, sur 100. Une moyenne de 50
+   atteint les objectifs de l'année ; de 37,5 à moins de 50, le N+1 peut
+   l'arrondir à 50, en le justifiant.
    ──────────────────────────────────────────────────────────────── */
 
 /** La lettre dont chaque note prend la couleur. */
 const LETTRE_DE_LA_NOTE: Record<NoteDObjectif, Niveau> = { 4: 'A', 3: 'B', 2: 'C', 1: 'D' };
 
-/** Ce que dit chaque note, rangé sous sa lettre : « Dépassé » sous A, pour la note 4. */
+/** Ce que dit chaque note, rangé sous sa lettre : « Dépassé » sous A, pour 100 points. */
 const LIBELLES = Object.fromEntries(
   NIVEAUX.map((n) => [n, NOTES_D_ATTEINTE[NOTE_DE_LA_LETTRE[n]].libelle]),
 ) as Record<Niveau, string>;
 
-/** La note dans la pastille de sa lettre : 4 pour A, 1 pour D. */
-const MARQUES = Object.fromEntries(NIVEAUX.map((n) => [n, String(NOTE_DE_LA_LETTRE[n])])) as Record<
-  Niveau,
-  string
->;
+/** Les points de la note dans la pastille de sa lettre : 100 pour A, 25 pour D. */
+const MARQUES = Object.fromEntries(
+  NIVEAUX.map((n) => [n, String(POINTS_DE_LA_NOTE[NOTE_DE_LA_LETTRE[n]])]),
+) as Record<Niveau, string>;
 
-/** Les quatre notes d'un objectif, de 4 à 1, à cocher : chacune avec ce qu'elle veut dire. */
+/** Les quatre notes d'un objectif, de 100 à 25, à cocher : chacune avec ce qu'elle veut dire. */
 export function ChoixDeLaNote({
   legende,
   valeur,
@@ -72,14 +75,14 @@ export function ChoixDeLaNote({
   );
 }
 
-/** Une note donnée, en lecture : le chiffre dans sa pastille, puis ce qu'il veut dire. */
+/** Une note donnée, en lecture : ses points dans leur pastille, puis ce qu'ils veulent dire. */
 export function NoteDonnee({ note }: { note: NoteDObjectif | null }) {
   if (note === null) return <NiveauDonne niveau={null} />;
   return (
     <NiveauDonne
       niveau={LETTRE_DE_LA_NOTE[note]}
       libelle={NOTES_D_ATTEINTE[note].libelle}
-      marque={String(note)}
+      marque={String(POINTS_DE_LA_NOTE[note])}
     />
   );
 }
@@ -91,14 +94,14 @@ type MiseAJourDeLArrondi = (
 
 /**
  * Le relevé des notes obtenues, sous les objectifs : la note de chaque
- * objectif, puis la moyenne, sur 4, une fois chaque objectif noté ; avant,
+ * objectif, puis la moyenne, sur 100, une fois chaque objectif noté ; avant,
  * des points de suspension tiennent la place. Avec `evaluation`, deux
  * colonnes, l'auto-évaluation et le N+1 ; sans, la note de l'agent seule,
  * dans son auto-évaluation. Il suit la saisie.
  *
- * L'arrondi (ADR-0276) : quand la moyenne du N+1 va de 1,5 à moins de 2,
- * la saisie du N+1 (`onArrondi`) propose « Arrondir à 2 », puis demande sa
- * justification. Arrondie, la moyenne retenue, 2, ferme le tableau ; en
+ * L'arrondi (ADR-0276) : quand la moyenne du N+1 va de 37,5 à moins de 50,
+ * la saisie du N+1 (`onArrondi`) propose « Arrondir à 50 », puis demande sa
+ * justification. Arrondie, la moyenne retenue, 50, ferme le tableau ; en
  * lecture, la justification suit.
  */
 export function ReleveDesNotes({
@@ -118,15 +121,17 @@ export function ReleveDesNotes({
   const { lignes, moyennes, arrondi } = releveDesObjectifs(objectifs, auto, evaluation);
   const serre = 'max-sm:px-2.5';
   const attente = <span className="text-ink-muted/60">…</span>;
-  const note = (n: NoteDObjectif | null) => (n === null ? attente : n);
+  const note = (n: NoteDObjectif | null) => (n === null ? attente : POINTS_DE_LA_NOTE[n]);
+  // Sur un téléphone, « / 100 » passe sous la moyenne, comme pour les compétences.
   const moyenne = (m: number | null) => (
     <>
-      {m === null ? attente : moyenneEnChiffres(m)} / {NOTE_MAXIMALE}
+      <span className="whitespace-nowrap">{m === null ? attente : moyenneEnChiffres(m)}</span>{' '}
+      <span className="whitespace-nowrap">/ {NOTE_SUR}</span>
     </>
   );
   // La note qui compte en dernier, celle du N+1, ressort ; sans N+1, celle de l'agent.
   const forte = 'font-semibold text-ink-strong';
-  const enGras = 'text-right font-bold whitespace-nowrap text-ink-strong tabular-nums';
+  const enGras = 'text-right font-bold text-ink-strong tabular-nums sm:whitespace-nowrap';
   return (
     <section aria-labelledby={id} className="border-b border-line-soft px-5 py-5">
       <h3 id={id} className="mb-3 text-[13.5px] leading-snug font-bold text-ink-strong">
@@ -171,7 +176,7 @@ export function ReleveDesNotes({
                 className={cn(
                   serre,
                   evaluation
-                    ? 'text-right font-semibold whitespace-nowrap text-ink tabular-nums'
+                    ? 'text-right font-semibold text-ink tabular-nums sm:whitespace-nowrap'
                     : enGras,
                 )}
               >
@@ -198,7 +203,7 @@ export function ReleveDesNotes({
               onChange={(ev) => onArrondi({ arrondi: ev.target.checked })}
             />
             <span className="text-sm leading-relaxed font-medium text-ink-strong">
-              Arrondir à 2
+              Arrondir à {MOYENNE_D_ATTEINTE}
             </span>
           </label>
           {evaluation.arrondi ? (
@@ -339,5 +344,79 @@ export function ReleveDesCompetences({
         </Table>
       </div>
     </section>
+  );
+}
+
+/**
+ * La note obtenue, dans la synthèse de l'évaluation (ADR-0323) : chaque part,
+ * son poids et sa note, puis la note obtenue, sur 100, une fois chaque part
+ * notée ; avant, des points de suspension tiennent la place. Elle suit la
+ * saisie du N+1.
+ */
+export function NoteObtenue({
+  objectifs,
+  evaluation,
+  encadreUneEquipe,
+}: {
+  objectifs: readonly ObjectifEvalue[];
+  evaluation: EvaluationDuN1;
+  encadreUneEquipe: boolean;
+}) {
+  const { parts, note } = noteObtenue(objectifs, evaluation, encadreUneEquipe);
+  const serre = 'max-sm:px-2.5';
+  const attente = <span className="text-ink-muted/60">…</span>;
+  const surCent = (n: number | null) => (
+    <>
+      <span className="whitespace-nowrap">{n === null ? attente : moyenneEnChiffres(n)}</span>{' '}
+      <span className="whitespace-nowrap">/ {NOTE_SUR}</span>
+    </>
+  );
+  return (
+    <div className="px-5 pt-4 pb-5">
+      <div className="rounded-bloc border border-line">
+        <Table>
+          <THead>
+            <tr>
+              <Th className={serre}>Partie</Th>
+              <Th className={cn(serre, 'text-right')}>Poids</Th>
+              <Th className={cn(serre, 'text-right')}>Note</Th>
+            </tr>
+          </THead>
+          <TBody>
+            {parts.map((p) => (
+              <Tr key={p.part}>
+                <Td className={cn(serre, 'text-ink-strong')}>{LIBELLES_DES_PARTS[p.part]}</Td>
+                <Td
+                  className={cn(serre, 'text-right whitespace-nowrap text-ink-muted tabular-nums')}
+                >
+                  {poidsEnChiffres(p.poids)}
+                </Td>
+                <Td
+                  className={cn(
+                    serre,
+                    'text-right font-semibold text-ink-strong tabular-nums sm:whitespace-nowrap',
+                  )}
+                >
+                  {surCent(p.note)}
+                </Td>
+              </Tr>
+            ))}
+            <tr className="border-t border-line">
+              <Td colSpan={2} className={cn(serre, 'font-bold text-ink-strong')}>
+                Note obtenue
+              </Td>
+              <Td
+                className={cn(
+                  serre,
+                  'text-right font-bold text-ink-strong tabular-nums sm:whitespace-nowrap',
+                )}
+              >
+                {surCent(note)}
+              </Td>
+            </tr>
+          </TBody>
+        </Table>
+      </div>
+    </div>
   );
 }

@@ -25,24 +25,28 @@ export const REFERENCE_DE_LA_FICHE = {
 
 export const TITRE_DE_LA_FICHE = 'Fiche d’entretien annuel d’évaluation';
 
-// ──────────────────────────────────────────────── les notes des objectifs (ADR-0275, ADR-0276)
+// ──────────────────────────────────────────────── les notes des objectifs (ADR-0275, ADR-0276, ADR-0323)
 
 /**
  * Les notes d'un objectif, de la meilleure à la plus basse : l'agent et le
- * N+1 notent chaque objectif de 1 à 4 (ADR-0276), à la place des lettres A
- * à D.
+ * N+1 notent chaque objectif (ADR-0276), à la place des lettres A à D. La
+ * base garde le rang de la note, de 4 à 1 ; elle se dit en points, de 100 à
+ * 25 (ADR-0323), comme les niveaux des compétences.
  */
 export const NOTES_D_OBJECTIF = [4, 3, 2, 1] as const;
 export type NoteDObjectif = (typeof NOTES_D_OBJECTIF)[number];
 
-/** La meilleure note, 4 : chaque moyenne se lit sur 4. */
-export const NOTE_MAXIMALE: NoteDObjectif = 4;
+/** Ce que vaut chaque note, sur 100 : 100, 75, 50, puis 25 (ADR-0323). */
+export const POINTS_DE_LA_NOTE: Record<NoteDObjectif, number> = { 4: 100, 3: 75, 2: 50, 1: 25 };
 
-/** La moyenne à partir de laquelle l'agent atteint ses objectifs de l'année : 2 sur 4. */
-export const MOYENNE_D_ATTEINTE = 2;
+/** Les notes et leurs moyennes se lisent sur 100, celles des compétences comme celles des objectifs. */
+export const NOTE_SUR = 100;
 
-/** À partir de cette moyenne, et en dessous de 2, le N+1 peut l'arrondir à 2. */
-export const SEUIL_DE_L_ARRONDI = 1.5;
+/** La moyenne à partir de laquelle l'agent atteint ses objectifs de l'année : 50 sur 100. */
+export const MOYENNE_D_ATTEINTE = 50;
+
+/** À partir de cette moyenne, et en dessous de 50, le N+1 peut l'arrondir à 50. */
+export const SEUIL_DE_L_ARRONDI = 37.5;
 
 /** Ce que dit chaque note de l'atteinte de l'objectif, et des résultats. */
 export const NOTES_D_ATTEINTE: Record<NoteDObjectif, { libelle: string; resultats: string }> = {
@@ -55,7 +59,10 @@ export const NOTES_D_ATTEINTE: Record<NoteDObjectif, { libelle: string; resultat
 /** La note de chaque lettre d'avant les notes : A vaut 4, B 3, C 2, D 1. */
 export const NOTE_DE_LA_LETTRE: Record<Niveau, NoteDObjectif> = { A: 4, B: 3, C: 2, D: 1 };
 
-/** Vrai si une moyenne peut s'arrondir à 2 : de 1,5 à moins de 2 (ADR-0276). */
+/**
+ * Vrai si une moyenne peut s'arrondir à 50 : de 37,5 à moins de 50, comme
+ * de 1,5 à moins de 2 avant les points (ADR-0276, ADR-0323).
+ */
 export const arrondiPossible = (moyenne: number | null): boolean =>
   moyenne !== null && moyenne >= SEUIL_DE_L_ARRONDI && moyenne < MOYENNE_D_ATTEINTE;
 
@@ -74,17 +81,18 @@ function avecSaNote(appreciation: unknown): unknown {
 }
 
 /**
- * La moyenne de notes d'objectifs, sur 4 : `null` sans objectif, et tant
- * qu'une note manque.
+ * La moyenne de notes d'objectifs, en points sur 100 : `null` sans objectif,
+ * et tant qu'une note manque.
  */
 export function moyenneDesNotes(notes: readonly (NoteDObjectif | null)[]): number | null {
   if (notes.length === 0 || notes.some((n) => n === null)) return null;
-  return notes.reduce<number>((total, n) => total + (n ?? 0), 0) / notes.length;
+  const points = notes.reduce<number>((total, n) => total + (n ? POINTS_DE_LA_NOTE[n] : 0), 0);
+  return points / notes.length;
 }
 
 /**
  * Une moyenne à la française, au centième près et sans zéro inutile :
- * « 3 », « 2,5 », « 1,67 » (ADR-0277).
+ * « 75 », « 62,5 », « 41,67 » (ADR-0277).
  */
 export const moyenneEnChiffres = (moyenne: number): string =>
   String(Math.round(moyenne * 100) / 100).replace('.', ',');
@@ -455,9 +463,6 @@ export function pointsDuBilan(
 /** Ce que vaut chaque lettre, sur 100. */
 export const POINTS_DU_NIVEAU: Record<Niveau, number> = { A: 100, B: 75, C: 50, D: 25 };
 
-/** Les notes des compétences se lisent sur 100. */
-export const NOTE_SUR = 100;
-
 /**
  * Les deux notes de la grille : celle des dix compétences de tout le
  * personnel, et, à part, celle des capacités managériales, quand l'agent
@@ -682,7 +687,7 @@ export const objectifEvalueSchema = z.object({
 });
 export type ObjectifEvalue = z.infer<typeof objectifEvalueSchema>;
 
-/** Ce que l'agent dit d'un objectif : sa note, de 1 à 4 (ADR-0276), ses résultats. */
+/** Ce que l'agent dit d'un objectif : sa note, de 4 à 1, dite de 100 à 25 (ADR-0323), ses résultats. */
 export const appreciationDeLAgentSchema = z.preprocess(
   avecSaNote,
   z.object({
@@ -693,7 +698,7 @@ export const appreciationDeLAgentSchema = z.preprocess(
 );
 export type AppreciationDeLAgent = z.infer<typeof appreciationDeLAgentSchema>;
 
-/** Ce que le N+1 retient d'un objectif, après l'entretien : sa note, de 1 à 4 (ADR-0276). */
+/** Ce que le N+1 retient d'un objectif, après l'entretien : sa note, de 4 à 1, dite de 100 à 25 (ADR-0323). */
 export const appreciationDuN1Schema = z.preprocess(
   avecSaNote,
   z.object({
@@ -814,8 +819,9 @@ export const evaluationDuN1Schema = z.object({
    */
   dateDeLEntretien: z.iso.date().nullable().default(null),
   /**
-   * La moyenne des objectifs arrondie à 2 par le N+1, quand elle va de 1,5
-   * à moins de 2, et pourquoi : la justification est obligatoire (ADR-0276).
+   * La moyenne des objectifs arrondie à 50 par le N+1, quand elle va de 37,5
+   * à moins de 50, et pourquoi : la justification est obligatoire (ADR-0276,
+   * ADR-0323).
    */
   arrondi: z.boolean().default(false),
   justificationDeLArrondi: texte.default(''),
@@ -969,7 +975,7 @@ export function autoEvaluationTransmise(auto: AutoEvaluation): AutoEvaluation {
 /**
  * Ce qui manque à l'évaluation du N+1 pour partir à l'agent (ADR-0216), dans
  * l'ordre de la fiche : la note de chaque objectif (ADR-0275), la
- * justification d'une moyenne arrondie à 2 (ADR-0276), chaque compétence
+ * justification d'une moyenne arrondie à 50 (ADR-0276), chaque compétence
  * (les compétences managériales comprises quand l'agent encadre une équipe,
  * ADR-0295), la synthèse générale de la partie réservée et son bilan
  * général, en une phrase au moins (ADR-0320), puis l'entretien : sa
@@ -991,7 +997,7 @@ export function ceQuiManqueALEvaluationDuN1(
       manque.push(`la note de l’objectif ${i + 1}`);
     }
   });
-  // Arrondie à 2, la moyenne demande pourquoi (ADR-0276).
+  // Arrondie à 50, la moyenne demande pourquoi (ADR-0276).
   if (arrondiDeLEvaluation(evaluation, objectifs) && !evaluation.justificationDeLArrondi.trim()) {
     manque.push('la justification de l’arrondi');
   }
@@ -1082,8 +1088,8 @@ export const moyenneDuN1 = (
 ): number | null => moyenneDesNotes(objectifs.map((o) => evaluation.objectifs[o.id]?.note ?? null));
 
 /**
- * Vrai si la moyenne du N+1 est arrondie à 2 : le N+1 l'a demandé, et la
- * moyenne va de 1,5 à moins de 2. Hors de là, la demande reste sans effet.
+ * Vrai si la moyenne du N+1 est arrondie à 50 : le N+1 l'a demandé, et la
+ * moyenne va de 37,5 à moins de 50. Hors de là, la demande reste sans effet.
  */
 export const arrondiDeLEvaluation = (
   evaluation: EvaluationDuN1,
@@ -1113,9 +1119,9 @@ export interface LigneDuReleve {
 /**
  * Le relevé des notes obtenues, comme celui de l'ancienne grille du
  * personnel non cadre : la note de chaque objectif, à l'auto-évaluation et
- * chez le N+1, puis la moyenne de chaque colonne, sur 4. Celle du N+1,
- * arrondie à 2, devient la moyenne retenue (ADR-0276). Sans `evaluation`,
- * la partie de l'agent seule.
+ * chez le N+1, puis la moyenne de chaque colonne, sur 100 (ADR-0323). Celle
+ * du N+1, arrondie à 50, devient la moyenne retenue (ADR-0276). Sans
+ * `evaluation`, la partie de l'agent seule.
  */
 export function releveDesObjectifs(
   objectifs: readonly ObjectifEvalue[],
@@ -1124,7 +1130,7 @@ export function releveDesObjectifs(
 ): {
   lignes: LigneDuReleve[];
   moyennes: { agent: number | null; n1: number | null };
-  /** La moyenne du N+1 arrondie à 2 ; `false` sans arrondi. */
+  /** La moyenne du N+1 arrondie à 50 ; `false` sans arrondi. */
   arrondi: boolean;
 } {
   const lignes = objectifs.map((objectif) => ({
@@ -1141,3 +1147,80 @@ export function releveDesObjectifs(
     arrondi: evaluation ? arrondiDeLEvaluation(evaluation, objectifs) : false,
   };
 }
+
+// ──────────────────────────────────────────────── la note obtenue (ADR-0323)
+
+/** Les parts de la note obtenue, dans l'ordre de la fiche. */
+export const PARTS_DE_LA_NOTE = ['objectifs', 'competences', 'manageriales'] as const;
+export type PartDeLaNote = (typeof PARTS_DE_LA_NOTE)[number];
+
+export const LIBELLES_DES_PARTS: Record<PartDeLaNote, string> = {
+  objectifs: 'Objectifs',
+  competences: 'Compétences',
+  manageriales: 'Capacités managériales',
+};
+
+/**
+ * Le poids de chaque part dans la note obtenue, en pour cent (ADR-0323) :
+ * avec des objectifs, 40 pour les objectifs et 60 pour les compétences, ou
+ * 45 et 15 pour les capacités managériales quand l'agent encadre une équipe ;
+ * sans objectif, 100 pour les compétences, ou 75 et 25.
+ */
+export function poidsDeLaNote(
+  avecObjectifs: boolean,
+  encadreUneEquipe: boolean,
+): Partial<Record<PartDeLaNote, number>> {
+  if (avecObjectifs) {
+    return encadreUneEquipe
+      ? { objectifs: 40, competences: 45, manageriales: 15 }
+      : { objectifs: 40, competences: 60 };
+  }
+  return encadreUneEquipe ? { competences: 75, manageriales: 25 } : { competences: 100 };
+}
+
+/** Une part de la note obtenue : sa note sur 100, et son poids en pour cent. */
+export interface PartObtenue {
+  part: PartDeLaNote;
+  note: number | null;
+  poids: number;
+}
+
+/**
+ * La note obtenue, sur 100, dans la synthèse de l'évaluation (ADR-0323) : la
+ * moyenne des objectifs chez le N+1, la moyenne retenue quand elle est
+ * arrondie à 50 ; la note des compétences ; celle des capacités managériales
+ * quand l'agent encadre une équipe. Chacune compte selon son poids. `null`
+ * tant qu'une part attend sa note.
+ */
+export function noteObtenue(
+  objectifs: readonly ObjectifEvalue[],
+  evaluation: EvaluationDuN1,
+  encadreUneEquipe: boolean,
+): { parts: PartObtenue[]; note: number | null } {
+  const notes: Record<PartDeLaNote, number | null> = {
+    objectifs: arrondiDeLEvaluation(evaluation, objectifs)
+      ? MOYENNE_D_ATTEINTE
+      : moyenneDuN1(evaluation, objectifs),
+    competences: noteSur100(
+      COMPETENCES.filter((c) => !c.manageriale),
+      evaluation.competences,
+    ),
+    manageriales: noteSur100(
+      COMPETENCES.filter((c) => c.manageriale),
+      evaluation.competences,
+    ),
+  };
+  const poids = poidsDeLaNote(objectifs.length > 0, encadreUneEquipe);
+  const parts = PARTS_DE_LA_NOTE.flatMap((part) => {
+    const p = poids[part];
+    return p === undefined ? [] : [{ part, note: notes[part], poids: p }];
+  });
+  const complete = parts.every((p) => p.note !== null);
+  return {
+    parts,
+    note: complete ? parts.reduce((total, p) => total + (p.note ?? 0) * p.poids, 0) / 100 : null,
+  };
+}
+
+/** Un poids à la française : « 40 % », l'espace insécable. */
+export const poidsEnChiffres = (poids: number): string => `${poids} %`;

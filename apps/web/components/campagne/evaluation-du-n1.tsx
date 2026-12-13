@@ -44,7 +44,7 @@ import {
   SouhaitsEnLecture,
 } from './auto-evaluation';
 import type { Changement } from './enregistrement';
-import { ChoixDeLaNote, NoteDonnee, ReleveDesNotes } from './notes';
+import { ChoixDeLaNote, NoteDonnee, NoteObtenue, ReleveDesNotes } from './notes';
 
 /* ────────────────────────────────────────────────────────────────
    L'évaluation par le N+1, sur la fiche S1/EN05 (ADR-0216) : la fiche
@@ -65,8 +65,8 @@ const appreciationVide = (): AppreciationDuN1 => ({ note: null, commentaire: '' 
 
 /**
  * La fiche du N+1. Obligatoires, et marqués d'un astérisque : la note de
- * chaque objectif, de 1 à 4 (ADR-0276), la justification d'une moyenne
- * arrondie à 2, chaque compétence (les cinq compétences managériales
+ * chaque objectif, de 100 à 25 (ADR-0323), la justification d'une moyenne
+ * arrondie à 50, chaque compétence (les cinq compétences managériales
  * comprises quand l'agent encadre une équipe, ADR-0295), puis la
  * compréhension et la tenue du poste. Sans `onChange`, la fiche se lit ;
  * sans `reservee`, c'est
@@ -131,7 +131,7 @@ export function FicheDuN1({
         evaluation={evaluation}
         onChange={changer}
       />
-      <Synthese encadreUneEquipe={encadreUneEquipe} evaluation={evaluation} />
+      <Synthese objectifs={objectifs} encadreUneEquipe={encadreUneEquipe} evaluation={evaluation} />
       <Formations evaluation={evaluation} onChange={changer} />
       <SouhaitsEnLecture auto={auto} qui={PAR_L_AGENT} />
       {reservee ? (
@@ -383,7 +383,7 @@ function Resultats({
           })}
         </ol>
       )}
-      {/* Les notes de l'agent et du N+1, leurs moyennes, et l'arrondi à 2 (ADR-0275, ADR-0276). */}
+      {/* Les notes de l'agent et du N+1, leurs moyennes, et l'arrondi à 50 (ADR-0276, ADR-0323). */}
       <ReleveDesNotes
         objectifs={objectifs}
         auto={auto}
@@ -432,21 +432,26 @@ function Competences({
 // ──────────────────────────────────────────────── 4. la synthèse
 
 /**
- * Le bilan global, que la grille des compétences remplit (ADR-0292) : les
- * compétences notées A en points forts, celles notées C ou D en points
- * faibles, en puces. Il suit chaque niveau choisi, pendant la saisie comme
- * en lecture.
+ * La note obtenue (ADR-0323), puis le bilan global, que la grille des
+ * compétences remplit (ADR-0292) : les compétences notées A en points forts,
+ * celles notées C ou D en points faibles, en puces. Les deux suivent la
+ * saisie du N+1, et se relisent tels quels.
  */
 function Synthese({
+  objectifs,
   encadreUneEquipe,
   evaluation: e,
 }: {
+  objectifs: readonly ObjectifEvalue[];
   encadreUneEquipe: boolean;
   evaluation: EvaluationDuN1;
 }) {
   const points = pointsDuBilan(e.competences, encadreUneEquipe);
   return (
     <CarteDeLaFiche titre="Synthèse de l’évaluation" qui={PAR_LE_N1}>
+      <SousPartie titre="Note obtenue">
+        <NoteObtenue objectifs={objectifs} evaluation={e} encadreUneEquipe={encadreUneEquipe} />
+      </SousPartie>
       <SousPartie titre="Bilan global">
         <DeuxParDeux className="pt-4">
           <Reponse question="Points forts" texte={points.forts.join('\n')} enPuces vide="Néant" />

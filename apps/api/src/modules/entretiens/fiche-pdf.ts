@@ -6,16 +6,20 @@ import {
   dateEnLettres,
   evaluationDuN1Vide,
   LIBELLES_DES_NOTES,
+  LIBELLES_DES_PARTS,
   LIBELLES_DU_PERSONNEL,
   MOYENNE_D_ATTEINTE,
   moyenneEnChiffres,
   NIVEAUX,
   NIVEAUX_DE_COMPETENCE,
-  NOTE_MAXIMALE,
   NOTE_SUR,
   NOTES_D_ATTEINTE,
   NOTES_D_OBJECTIF,
+  noteObtenue,
+  PARTS_DE_LA_NOTE,
   partieReserveeVide,
+  POINTS_DE_LA_NOTE,
+  poidsEnChiffres,
   PERSONNELS_DE_LA_FICHE,
   pointsDuBilan,
   pucesDe,
@@ -782,23 +786,37 @@ class Composition {
   }
 
   /** La note d'un objectif, en blanc sur un carré bleu aux coins adoucis. */
+  /**
+   * Les points d'une note dans leur pastille (ADR-0323). Toutes ont la largeur
+   * de « 100 », pour que les libellés qui les suivent s'alignent.
+   */
   pastille(note: NoteDObjectif, x: number, y: number, cote = 13): void {
-    this.doc.roundedRect(x, y, cote, cote, cote * 0.18).fill(BLEU);
-    const taille = cote * 0.66;
-    const chiffre = String(note);
+    // Toutes les mesures avant de dessiner : mesurer change la couleur du
+    // texte, et le chiffre sortirait à l'encre au lieu du blanc.
+    const fond = this.largeurDeLaPastille(cote);
+    const taille = cote * 0.62;
+    const chiffre = String(POINTS_DE_LA_NOTE[note]);
     this.style({ coupe: 'bold', taille });
     const largeur = this.doc.widthOfString(chiffre);
+    this.doc.roundedRect(x, y, fond, cote, cote * 0.18).fill(BLEU);
     this.doc
       .fillColor(BLANC)
-      .text(chiffre, x + (cote - largeur) / 2, y + cote / 2 + taille * 0.355, {
+      .text(chiffre, x + (fond - largeur) / 2, y + cote / 2 + taille * 0.355, {
         lineBreak: false,
         baseline: 'alphabetic',
       });
   }
 
+  /** La largeur d'une pastille de points, celle de « 100 » et de son air. */
+  largeurDeLaPastille(cote = 13): number {
+    const taille = cote * 0.62;
+    this.style({ coupe: 'bold', taille });
+    return Math.max(cote, this.doc.widthOfString(String(NOTE_SUR)) + cote * 0.5);
+  }
+
   /**
-   * La note donnée à un objectif, de 1 à 4 (ADR-0276) : son chiffre, puis ce
-   * qu'elle veut dire ; sans note, « Non renseigné ».
+   * La note donnée à un objectif (ADR-0276) : ses points, de 100 à 25
+   * (ADR-0323), puis ce qu'elle veut dire ; sans note, « Non renseigné ».
    */
   note(note: NoteDObjectif | null): Cellule {
     const vide = 'Non renseigné';
@@ -810,20 +828,27 @@ class Composition {
           ? this.hauteurDe(vide, l, { coupe: 'italic' })
           : Math.max(
               COTE,
-              this.hauteurDe(NOTES_D_ATTEINTE[note].libelle, l - COTE - 7, s) - INTERLIGNE,
+              this.hauteurDe(NOTES_D_ATTEINTE[note].libelle, l - this.apresLaPastille(COTE), s) -
+                INTERLIGNE,
             ),
       dessiner: (x, y, l) => {
         if (note === null) {
           this.ecrire(vide, x, y, l, { coupe: 'italic' });
           return;
         }
+        const apres = this.apresLaPastille(COTE);
         this.pastille(note, x, y - 1.2, COTE);
-        this.ecrire(NOTES_D_ATTEINTE[note].libelle, x + COTE + 7, y, l - COTE - 7, s);
+        this.ecrire(NOTES_D_ATTEINTE[note].libelle, x + apres, y, l - apres, s);
       },
     };
   }
 
-  /** Une case à cocher, vide et seule : l'arrondi à 2 sur la fiche vierge (ADR-0276). */
+  /** Ce qu'occupe une pastille de points, et l'air avant le texte qui la suit. */
+  private apresLaPastille(cote: number): number {
+    return this.largeurDeLaPastille(cote) + 7;
+  }
+
+  /** Une case à cocher, vide et seule : l'arrondi à 50 sur la fiche vierge (ADR-0276). */
   caseSeule(): Cellule {
     const COTE = 9;
     return {
@@ -903,7 +928,7 @@ class Composition {
   }
 
   /**
-   * Les quatre notes d'un objectif, de 4 à 1, chacune sa case vide : sur une
+   * Les quatre notes d'un objectif, de 100 à 25, chacune sa case vide : sur une
    * ligne si elles y tiennent, sinon deux par ligne (ADR-0276).
    */
   notesACocher(): Cellule {
@@ -915,7 +940,7 @@ class Composition {
     const ECART = 14;
     const PAS = 16;
     const morceaux = (n: NoteDObjectif): [string, Style][] => [
-      [`${n}  `, sChiffre],
+      [`${POINTS_DE_LA_NOTE[n]}  `, sChiffre],
       [NOTES_D_ATTEINTE[n].libelle, s],
     ];
     const largeurs = NOTES_D_OBJECTIF.map(
@@ -1359,7 +1384,7 @@ function objectif(
 ): { hauteur: number; poser: () => void } {
   const agent = o ? d.auto.objectifs[o.id] : undefined;
   const n1 = o ? d.evaluation.objectifs[o.id] : undefined;
-  // De 1 à 4 (ADR-0276) ; sur la fiche vierge, les quatre notes à cocher.
+  // De 100 à 25 (ADR-0323) ; sur la fiche vierge, les quatre notes à cocher.
   const note = (donnee: NoteDObjectif | null) => (f.vierge ? f.notesACocher() : f.note(donnee));
   const intitule = o ? typographie(o.intitule) : '';
   const indicateurs = o?.indicateurs ? typographie(o.indicateurs) : '';
@@ -1425,8 +1450,8 @@ function objectif(
 }
 
 /**
- * L'échelle des notes des objectifs, de 4 à 1 (ADR-0276), comme la grille
- * l'écrit : « Dépassé (résultats excellents) ».
+ * L'échelle des notes des objectifs, de 100 à 25 (ADR-0276, ADR-0323), comme
+ * la grille l'écrit : « Dépassé (résultats excellents) ».
  */
 function echelle(f: Composition): void {
   const COTE = 11;
@@ -1434,8 +1459,9 @@ function echelle(f: Composition): void {
   f.etiquette('Échelle', ENCRE, NOTES_D_OBJECTIF.length * pas, 30);
   for (const n of NOTES_D_OBJECTIF) {
     const { libelle, resultats } = NOTES_D_ATTEINTE[n];
+    const apres = f.largeurDeLaPastille(COTE) + 9;
     f.pastille(n, f.gauche, f.y - 1, COTE);
-    f.ecrireEnLigne(f.gauche + COTE + 9, f.y, f.largeur - COTE - 9, [
+    f.ecrireEnLigne(f.gauche + apres, f.y, f.largeur - apres, [
       [libelle, { coupe: 'bold', taille: 8.8 }],
       [` (${resultats.toLocaleLowerCase('fr')})`, { taille: 8.8 }],
     ]);
@@ -1446,8 +1472,8 @@ function echelle(f: Composition): void {
 /**
  * Le relevé des notes obtenues (ADR-0275), sous l'échelle, comme celui de
  * l'ancienne grille du personnel non cadre : la note de chaque objectif, à
- * l'auto-évaluation et chez le N+1, puis leurs moyennes, sur 4, une fois
- * chaque objectif noté. Arrondie à 2 par le N+1 (ADR-0276), la moyenne
+ * l'auto-évaluation et chez le N+1, puis leurs moyennes, sur 100 (ADR-0323),
+ * une fois chaque objectif noté. Arrondie à 50 par le N+1 (ADR-0276), la moyenne
  * retenue ferme le tableau, et sa justification le suit. Sur la partie de
  * l'agent seule, sa note seule ; sur la fiche vierge, les notes et les
  * moyennes s'écrivent à la main, l'arrondi se coche.
@@ -1461,17 +1487,18 @@ function releve(f: Composition, d: DonneesDeLaFiche): void {
       : colonnes(f, ['N°', 0.35], ['Objectif', 4.5], ['Note', 1.25])
   ).map((c, i) => (i >= 2 ? { ...c, centre: true } : c));
   const sNote: Style = { coupe: 'bold' };
-  const surQuatre = `/ ${NOTE_MAXIMALE}`;
-  // Sur la fiche vierge, la place d'écrire la moyenne devant « / 4 ».
-  const aEcrireSurQuatre: Cellule = {
-    hauteur: (l) => f.hauteurDe(surQuatre, l, sNote),
-    dessiner: (x, y, l) => f.ecrire(surQuatre, x, y, l - 12, sNote, 'right'),
+  const surCent = `/ ${NOTE_SUR}`;
+  // Sur la fiche vierge, la place d'écrire la moyenne devant « / 100 ».
+  const aEcrireSurCent: Cellule = {
+    hauteur: (l) => f.hauteurDe(surCent, l, sNote),
+    dessiner: (x, y, l) => f.ecrire(surCent, x, y, l - 12, sNote, 'right'),
   };
   const moyenne = (m: number | null) =>
     f.vierge
-      ? aEcrireSurQuatre
-      : f.chiffre(`${m === null ? '…' : moyenneEnChiffres(m)} ${surQuatre}`, sNote);
-  const note = (n: NoteDObjectif | null) => f.chiffre(n === null ? '…' : String(n));
+      ? aEcrireSurCent
+      : f.chiffre(`${m === null ? '…' : moyenneEnChiffres(m)} ${surCent}`, sNote);
+  const note = (n: NoteDObjectif | null) =>
+    f.chiffre(n === null ? '…' : String(POINTS_DE_LA_NOTE[n]));
   const { lignes, moyennes, arrondi } = releveDesObjectifs(
     d.objectifs,
     d.auto,
@@ -1496,7 +1523,7 @@ function releve(f: Composition, d: DonneesDeLaFiche): void {
       moyenne(moyennes.agent),
       ...(avecLeN1 ? [moyenne(moyennes.n1)] : []),
     ],
-    // Arrondie à 2 par le N+1 : la moyenne qu'on retient (ADR-0276).
+    // Arrondie à 50 par le N+1 : la moyenne qu'on retient (ADR-0276).
     ...(arrondi
       ? [[{ ...f.intitule('Moyenne retenue'), colonnes: 3 }, moyenne(MOYENNE_D_ATTEINTE)]]
       : []),
@@ -1506,7 +1533,7 @@ function releve(f: Composition, d: DonneesDeLaFiche): void {
   if (!avecLeN1) return;
   if (f.vierge) {
     f.cles([
-      ['Arrondi à 2', f.caseSeule()],
+      [`Arrondi à ${MOYENNE_D_ATTEINTE}`, f.caseSeule()],
       ['Justification de l’arrondi', f.aEcrire(2)],
     ]);
   } else if (arrondi) {
@@ -1723,9 +1750,10 @@ function debutDuTableauTitre(
 }
 
 /**
- * Le bilan global, tiré de la grille des compétences (ADR-0292) : les
- * compétences notées A en points forts, celles notées C ou D en points
- * faibles, une puce chacune. Sur la fiche vierge, la place de les écrire.
+ * La synthèse de l'évaluation : la note obtenue (ADR-0323), puis le bilan
+ * global, tiré de la grille des compétences (ADR-0292) : les compétences
+ * notées A en points forts, celles notées C ou D en points faibles, une puce
+ * chacune. Sur la fiche vierge, la place de les écrire.
  */
 function synthese(f: Composition, d: DonneesDeLaFiche): void {
   const points = pointsDuBilan(d.evaluation.competences, d.encadreUneEquipe);
@@ -1735,15 +1763,69 @@ function synthese(f: Composition, d: DonneesDeLaFiche): void {
     ['Points faibles', f.saisie(enPuces(points.faibles.join('\n')), VIERGE.commentaire)],
   ];
   const hBilan = f.hauteurDesCles(bilanGlobal) + 2;
+  const note = tableauDeLaNoteObtenue(f, d);
+  const hNote = f.hauteurDuTableau(note.colonnes, note.lignes) + 2;
   f.section(
     4,
     'Synthèse de l’évaluation',
-    f.hauteurDuSousTitre('', 'Bilan global') + hBilan,
+    f.hauteurDuSousTitre('', 'Note obtenue') + hNote,
     'Rempli par le N+1',
   );
-  // Seule dans sa partie, la sous-section n'a pas de numéro (ADR-0293).
+  // Comme le bilan global, seul dans la partie jusqu'ici, la note obtenue
+  // n'a pas de numéro (ADR-0293).
+  f.sousSection('', 'Note obtenue', hNote);
+  f.tableau(note.colonnes, note.lignes);
   f.sousSection('', 'Bilan global', hBilan);
   f.cles(bilanGlobal);
+}
+
+/**
+ * La note obtenue (ADR-0323) : chaque part, son poids et sa note, puis la
+ * note obtenue, sur 100. Sur la fiche vierge, les trois parts, et la place
+ * d'écrire poids et notes : ils changent selon que l'agent a des objectifs
+ * et encadre une équipe.
+ */
+function tableauDeLaNoteObtenue(
+  f: Composition,
+  d: DonneesDeLaFiche,
+): { colonnes: Colonne[]; lignes: Cellule[][] } {
+  const cols = colonnes(f, ['Partie', 3.9], ['Poids', 1.2], ['Note', 1.6]).map((c, i) =>
+    i >= 1 ? { ...c, centre: true } : c,
+  );
+  const sNote: Style = { coupe: 'bold' };
+  const surCent = `/ ${NOTE_SUR}`;
+  // Sur la fiche vierge, la place d'écrire devant « % » et « / 100 ».
+  const aEcrire = (suite: string): Cellule => ({
+    hauteur: (l) => f.hauteurDe(suite, l, sNote),
+    dessiner: (x, y, l) => f.ecrire(suite, x, y, l - 12, sNote, 'right'),
+  });
+  const enChiffres = (n: number | null) =>
+    f.chiffre(`${n === null ? '…' : moyenneEnChiffres(n)} ${surCent}`, sNote);
+  if (f.vierge) {
+    return {
+      colonnes: cols,
+      lignes: [
+        ...PARTS_DE_LA_NOTE.map((part) => [
+          f.texte(LIBELLES_DES_PARTS[part]),
+          aEcrire('%'),
+          aEcrire(surCent),
+        ]),
+        [{ ...f.intitule('Note obtenue'), colonnes: 2 }, aEcrire(surCent)],
+      ],
+    };
+  }
+  const { parts, note } = noteObtenue(d.objectifs, d.evaluation, d.encadreUneEquipe);
+  return {
+    colonnes: cols,
+    lignes: [
+      ...parts.map((p) => [
+        f.texte(LIBELLES_DES_PARTS[p.part]),
+        f.chiffre(poidsEnChiffres(p.poids)),
+        enChiffres(p.note),
+      ]),
+      [{ ...f.intitule('Note obtenue'), colonnes: 2 }, enChiffres(note)],
+    ],
+  };
 }
 
 // ──────────────────────────────────────────────── 5. Besoins en formation

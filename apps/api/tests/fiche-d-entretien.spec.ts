@@ -29,8 +29,11 @@ import {
   evaluationDuN1Vide,
   moyenneDesNotes,
   moyenneEnChiffres,
+  noteObtenue,
   noteSur100,
   pointsDuBilan,
+  poidsDeLaNote,
+  POINTS_DE_LA_NOTE,
   POINTS_DU_NIVEAU,
   releveDesCompetences,
   releveDesObjectifs,
@@ -652,9 +655,9 @@ describe('la typographie', () => {
   });
 });
 
-describe('les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276)', () => {
+describe('les notes des objectifs, de 4 à 1 en base, de 100 à 25 en points (ADR-0275, ADR-0276, ADR-0323)', () => {
   const id = '0193a4c2-6f1e-7c3a-9b2d-4e5f6a7b8c9d';
-  /** La fiche d'exemple, notée par le N+1 ; arrondie à 2 s'il y a lieu. */
+  /** La fiche d'exemple, notée par le N+1 ; arrondie à 50 s'il y a lieu. */
   const noteeParLeN1 = (notes: readonly (1 | 2 | 3 | 4)[], arrondi = false, pourquoi = '') => {
     const d = ficheExemple();
     return {
@@ -693,22 +696,23 @@ describe('les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276)', () => {
     }
   });
 
-  it('la moyenne, sur 4, une fois chaque objectif noté', () => {
-    expect(moyenneDesNotes([4, 3, 3])).toBeCloseTo(10 / 3);
-    expect(moyenneDesNotes([1, 1])).toBe(1);
+  it('la moyenne, en points sur 100, une fois chaque objectif noté', () => {
+    expect(POINTS_DE_LA_NOTE).toEqual({ 4: 100, 3: 75, 2: 50, 1: 25 });
+    expect(moyenneDesNotes([4, 3, 3])).toBeCloseTo(250 / 3);
+    expect(moyenneDesNotes([1, 1])).toBe(25);
     expect(moyenneDesNotes([4, null])).toBeNull();
     expect(moyenneDesNotes([])).toBeNull();
   });
 
   it('la moyenne s’écrit au centième, sans zéro inutile (ADR-0277)', () => {
-    expect([3, 2, 2.5, 1.6, 2.25, 10 / 3, 5 / 3].map(moyenneEnChiffres)).toEqual([
-      '3',
-      '2',
-      '2,5',
-      '1,6',
-      '2,25',
-      '3,33',
-      '1,67',
+    expect([75, 50, 62.5, 40, 56.25, 250 / 3, 125 / 3].map(moyenneEnChiffres)).toEqual([
+      '75',
+      '50',
+      '62,5',
+      '40',
+      '56,25',
+      '83,33',
+      '41,67',
     ]);
   });
 
@@ -720,13 +724,14 @@ describe('les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276)', () => {
       [3, 3],
       [2, 2],
     ]);
-    expect([moyennes, arrondi]).toEqual([{ agent: 3, n1: 3 }, false]);
+    // 100, 75 et 50 : 75 de moyenne, de chaque côté.
+    expect([moyennes, arrondi]).toEqual([{ agent: 75, n1: 75 }, false]);
     // Sans le N+1, la partie de l'agent seule.
-    expect(releveDesObjectifs(d.objectifs, d.auto, null).moyennes).toEqual({ agent: 3, n1: null });
+    expect(releveDesObjectifs(d.objectifs, d.auto, null).moyennes).toEqual({ agent: 75, n1: null });
   });
 
-  it('l’arrondi à 2 : de 1,5 à moins de 2, et justifié', () => {
-    expect([1.5, 1.99, 2, 1.49, null].map(arrondiPossible)).toEqual([
+  it('l’arrondi à 50 : de 37,5 à moins de 50, et justifié', () => {
+    expect([37.5, 49.99, 50, 37.49, null].map(arrondiPossible)).toEqual([
       true,
       true,
       false,
@@ -740,11 +745,11 @@ describe('les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276)', () => {
         d.objectifs,
         d.encadreUneEquipe,
       ).join();
-    // 2, 2 et 1 : 1,67. Arrondie, la moyenne demande pourquoi.
+    // 2, 2 et 1, soit 50, 50 et 25 : 41,67. Arrondie, la moyenne demande pourquoi.
     expect(manque(noteeParLeN1([2, 2, 1], true))).toContain('la justification de l’arrondi');
     expect(manque(noteeParLeN1([2, 2, 1], true, 'Six mois d’arrêt.'))).not.toContain('arrondi');
     expect(manque(noteeParLeN1([2, 2, 1]))).not.toContain('arrondi');
-    // 3, 3 et 3 : rien à arrondir ; la demande reste sans effet, et tombe au départ.
+    // 3, 3 et 3, soit 75 partout : rien à arrondir ; la demande reste sans effet, et tombe au départ.
     const sans = noteeParLeN1([3, 3, 3], true);
     expect(manque(sans)).not.toContain('arrondi');
     expect(avecSonArrondi(sans.evaluation, sans.objectifs)).toMatchObject({
@@ -757,30 +762,33 @@ describe('les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276)', () => {
     );
   });
 
-  it('le PDF imprime la note de chaque objectif, l’échelle de 4 à 1, et le relevé', async () => {
+  it('le PDF imprime la note de chaque objectif, l’échelle de 100 à 25, et le relevé', async () => {
     const { textes } = await imprimer(ficheExemple());
     expect(textes).toContain('RELEVÉ DES NOTES OBTENUES');
     expect(textes).toContain('AUTO-ÉVALUATION');
     expect(textes).toContain('Moyenne');
-    expect(textes.filter((t) => t === '3 / 4')).toHaveLength(2);
+    // La moyenne de l'agent, celle du N+1, et la part des objectifs dans la note obtenue.
+    expect(textes.filter((t) => t === '75 / 100')).toHaveLength(3);
     expect(textes).toContain('Dépassé');
     expect(textes).not.toContain('Moyenne retenue');
-    // Arrondie à 2 : la moyenne retenue, et pourquoi.
+    // Arrondie à 50 : la moyenne retenue, et pourquoi.
     const arrondie = await imprimer(noteeParLeN1([2, 2, 1], true, 'Six mois d’arrêt maladie.'));
-    expect(arrondie.textes).toContain('1,67 / 4');
+    expect(arrondie.textes).toContain('41,67 / 100');
     expect(arrondie.textes).toContain('Moyenne retenue');
-    expect(arrondie.textes).toContain('2 / 4');
+    expect(arrondie.textes).toContain('50 / 100');
     expect(arrondie.tout).toContain('Six mois d’arrêt maladie.');
     // La partie de l'agent seule : sa note seule.
     const agent = await capter(() => ficheDeLAgentPdf(ficheExemple()));
     expect(agent.textes).toContain('RELEVÉ DES NOTES OBTENUES');
     expect(agent.textes).not.toContain('AUTO-ÉVALUATION');
-    expect(agent.textes.filter((t) => t === '3 / 4')).toHaveLength(1);
+    expect(agent.textes.filter((t) => t === '75 / 100')).toHaveLength(1);
     // La fiche vierge : les notes à cocher, les moyennes à écrire, l'arrondi à cocher.
     const vierge = await imprimerLaVierge();
     expect(vierge.textes).toContain('RELEVÉ DES NOTES OBTENUES');
-    expect(vierge.textes).toContain('/ 4');
-    expect(vierge.textes).toContain('Arrondi à 2');
+    expect(vierge.textes).toContain('/ 100');
+    expect(vierge.textes).toContain('Arrondi à 50');
+    // Les points de chaque note, à cocher.
+    expect(vierge.textes).toEqual(expect.arrayContaining(['100  ', '75  ', '50  ', '25  ']));
     // Sans objectif, ni échelle ni relevé des objectifs (ADR-0244) : reste
     // celui des compétences (ADR-0322).
     const releves = (t: string[]) => t.filter((x) => x === 'RELEVÉ DES NOTES OBTENUES').length;
@@ -888,11 +896,95 @@ describe('les notes des compétences, sur 100 (ADR-0322)', () => {
     );
     expect(manager.textes).toContain('Note des capacités managériales');
     expect(manager.textes).toEqual(expect.arrayContaining(['100 / 100', '75 / 100']));
-    // La fiche vierge : les coefficients imprimés, les quatre notes à écrire.
+    // La fiche vierge : les coefficients imprimés, les quatre notes à écrire,
+    // en plus des deux moyennes des objectifs (ADR-0323).
     const vierge = await imprimerLaVierge();
     expect(vierge.textes).toEqual(
       expect.arrayContaining(['Note des compétences', 'Note des capacités managériales']),
     );
-    expect(vierge.textes.filter((t) => t === '/ 100')).toHaveLength(4);
+    expect(vierge.textes.filter((t) => t === '/ 100')).toHaveLength(4 + 2 + 4);
+  });
+});
+
+describe('la note obtenue, dans la synthèse (ADR-0323)', () => {
+  it('le poids de chaque part : avec ou sans objectifs, avec ou sans équipe', () => {
+    expect(poidsDeLaNote(true, false)).toEqual({ objectifs: 40, competences: 60 });
+    expect(poidsDeLaNote(true, true)).toEqual({ objectifs: 40, competences: 45, manageriales: 15 });
+    expect(poidsDeLaNote(false, false)).toEqual({ competences: 100 });
+    expect(poidsDeLaNote(false, true)).toEqual({ competences: 75, manageriales: 25 });
+    for (const [o, e] of [
+      [true, false],
+      [true, true],
+      [false, false],
+      [false, true],
+    ] as const) {
+      expect(Object.values(poidsDeLaNote(o, e)).reduce((s, p) => s + p, 0)).toBe(100);
+    }
+  });
+
+  it('chaque part selon son poids ; la moyenne retenue quand elle est arrondie à 50', () => {
+    const d = ficheExemple();
+    // 75 pour les objectifs, 85,625 pour les compétences : 0,4 × 75 + 0,6 × 85,625.
+    const sans = noteObtenue(d.objectifs, d.evaluation, false);
+    expect(sans.parts.map((p) => [p.part, p.note, p.poids])).toEqual([
+      ['objectifs', 75, 40],
+      ['competences', 85.625, 60],
+    ]);
+    expect(sans.note).toBeCloseTo(81.375);
+    expect(moyenneEnChiffres(sans.note!)).toBe('81,38');
+    // Une personne qui encadre : les capacités managériales comptent pour 15 %.
+    const manageriales = Object.fromEntries(
+      COMPETENCES.filter((c) => c.manageriale).map((c) => [c.cle, 'A' as const]),
+    );
+    const equipe = {
+      ...d.evaluation,
+      competences: { ...d.evaluation.competences, ...manageriales },
+    };
+    expect(noteObtenue(d.objectifs, equipe, true).note).toBeCloseTo(
+      0.4 * 75 + 0.45 * 85.625 + 0.15 * 100,
+    );
+    // 50, 50 et 25 : 41,67, arrondie à 50 ; c'est 50 qui compte.
+    const arrondie = {
+      ...d.evaluation,
+      objectifs: Object.fromEntries(
+        d.objectifs.map((o, i) => [o.id, { note: ([2, 2, 1] as const)[i]!, commentaire: '' }]),
+      ),
+      arrondi: true,
+      justificationDeLArrondi: 'Six mois d’arrêt.',
+    };
+    expect(noteObtenue(d.objectifs, arrondie, false).parts[0]!.note).toBe(50);
+  });
+
+  it('sans objectif, les compétences seules, ou 75 et 25 avec une équipe ; rien tant qu’une note manque', () => {
+    const d = ficheExemple();
+    expect(noteObtenue([], d.evaluation, false)).toEqual({
+      parts: [{ part: 'competences', note: 85.625, poids: 100 }],
+      note: 85.625,
+    });
+    const manageriales = Object.fromEntries(
+      COMPETENCES.filter((c) => c.manageriale).map((c) => [c.cle, 'C' as const]),
+    );
+    const equipe = {
+      ...d.evaluation,
+      competences: { ...d.evaluation.competences, ...manageriales },
+    };
+    expect(noteObtenue([], equipe, true).note).toBeCloseTo(0.75 * 85.625 + 0.25 * 50);
+    // Une compétence managériale sans niveau : la note attend.
+    expect(noteObtenue(d.objectifs, d.evaluation, true).note).toBeNull();
+    expect(noteObtenue(d.objectifs, { ...d.evaluation, objectifs: {} }, false).note).toBeNull();
+  });
+
+  it('le PDF la porte avant le bilan global ; la fiche vierge laisse la place de l’écrire', async () => {
+    const { textes } = await imprimer(ficheExemple());
+    expect(textes.filter((t) => t === 'Note obtenue')).toHaveLength(2);
+    expect(textes.indexOf('Note obtenue')).toBeGreaterThan(
+      textes.indexOf('SYNTHÈSE DE L’ÉVALUATION'),
+    );
+    expect(textes.indexOf('Note obtenue')).toBeLessThan(textes.indexOf('Bilan global'));
+    expect(textes).toEqual(expect.arrayContaining(['40\u00a0%', '60\u00a0%', '81,38 / 100']));
+    const vierge = await imprimerLaVierge();
+    expect(vierge.textes.filter((t) => t === 'Note obtenue')).toHaveLength(2);
+    expect(vierge.textes).toContain('Capacités managériales');
+    expect(vierge.textes.filter((t) => t === '%')).toHaveLength(3);
   });
 });

@@ -332,7 +332,7 @@ function ChampDeLaQuestion({
 /**
  * Le formulaire de l'auto-évaluation. Obligatoires, et marqués d'un
  * astérisque : les deux questions du récapitulatif, pour chaque objectif sa
- * note, de 1 à 4 (ADR-0276), et ses résultats obtenus (ADR-0215), le niveau
+ * note, de 100 à 25 (ADR-0323), et ses résultats obtenus (ADR-0215), le niveau
  * de chaque compétence (ADR-0297), puis les questions des préoccupations et
  * des souhaits, sauf « Autres commentaires » (ADR-0238). Sous les objectifs,
  * le relevé de ses notes et leur moyenne.

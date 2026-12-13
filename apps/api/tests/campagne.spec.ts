@@ -922,14 +922,14 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     }
   });
 
-  it('arrondie à 2, de 1,5 à moins de 2, la moyenne ne part pas sans sa justification (ADR-0276)', async () => {
+  it('arrondie à 50, de 37,5 à moins de 50, la moyenne ne part pas sans sa justification (ADR-0276, ADR-0323)', async () => {
     const v = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
     const [o1, o2] = v.objectifs;
     const erreur = await campagne
       .transmettreEvaluation(session('awa'), agents.ibou, {
         evaluation: {
           ...v.evaluation,
-          // 3 et 1 : une moyenne de 2, rien à arrondir ; 2 et 1 : 1,5.
+          // 3 et 1, soit 75 et 25 : 50, rien à arrondir ; 2 et 1, soit 50 et 25 : 37,5.
           objectifs: {
             [o1!.id]: { note: 2, commentaire: '' },
             [o2!.id]: { note: 1, commentaire: '' },
@@ -963,7 +963,7 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
         // L'entretien, confirmé le jour même de l'auto-évaluation (ADR-0265).
         entretienConfirme: true,
         dateDeLEntretien: AUJOURD_HUI,
-        // Un arrondi à 2 demandé sur une moyenne de 3 : il ne part pas (ADR-0276).
+        // Un arrondi à 50 demandé sur une moyenne de 75 : il ne part pas (ADR-0276).
         arrondi: true,
         justificationDeLArrondi: 'Sans objet.',
       },

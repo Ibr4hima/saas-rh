@@ -934,7 +934,7 @@ async function ecrireEvaluation(
   const encadre = await aUneEquipe(tx, employeeId, annee);
   const surLaFiche = evaluationSurLaFiche(evaluation, annuelle.objectifs, encadre);
   // Transmise, l'évaluation part sans les lignes de ses tableaux restées
-  // vides, ni un arrondi à 2 que la moyenne ne permet plus (ADR-0276).
+  // vides, ni un arrondi à 50 que la moyenne ne permet plus (ADR-0276, ADR-0323).
   const propre = transmettre
     ? avecSonArrondi(sansLignesVides(surLaFiche), annuelle.objectifs)
     : surLaFiche;

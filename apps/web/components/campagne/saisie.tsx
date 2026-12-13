@@ -51,8 +51,10 @@ const COULEURS_DU_NIVEAU: Record<Niveau, { choix: string; pastille: string; text
 
 /**
  * Les quatre niveaux, A à D, à cocher : chacun avec ce qu'il veut dire. Avec
- * `marques`, la pastille porte autre chose que la lettre : la note d'un
- * objectif de la campagne, de 3 à 0 (ADR-0275), aux couleurs de A à D.
+ * `marques`, la pastille porte autre chose que la lettre : les points d'une
+ * note d'objectif, de 100 à 25 (ADR-0323), aux couleurs de A à D. Ronde pour
+ * une lettre, elle s'allonge pour les points, de la même largeur pour les
+ * quatre.
  */
 export const ChoixDeNiveau = memo(function ChoixDeNiveau({
   legende,
@@ -80,13 +82,16 @@ export const ChoixDeNiveau = memo(function ChoixDeNiveau({
     // elle débordait de la zone qui défile et faisait défiler la page entière.
     // `@container` : les quatre niveaux courts se mettent sur une ligne selon
     // la place de leur zone, pas celle de l'écran ; dans une colonne étroite,
-    // ils passent deux par deux plutôt que de couper « Partiellement ».
+    // ils passent deux par deux, puis l'un sous l'autre sur un téléphone,
+    // plutôt que de couper « Partiellement » à côté d'une pastille de points.
     <fieldset className="relative min-w-0 @container">
       <legend className="sr-only">{legende}</legend>
       <div
         className={cn(
           'grid gap-2',
-          court ? 'grid-cols-2 @[36rem]:grid-cols-4' : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4',
+          court
+            ? 'grid-cols-1 @[20rem]:grid-cols-2 @[39rem]:grid-cols-4'
+            : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4',
         )}
       >
         {NIVEAUX.map((n) => {
@@ -121,7 +126,8 @@ export const ChoixDeNiveau = memo(function ChoixDeNiveau({
               />
               <span
                 className={cn(
-                  'flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold transition-colors duration-150',
+                  'flex h-6 shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold transition-colors duration-150',
+                  marques ? 'w-9' : 'w-6',
                   choisi ? COULEURS_DU_NIVEAU[n].pastille : 'bg-line-soft text-ink-strong',
                 )}
               >
@@ -145,7 +151,8 @@ export const ChoixDeNiveau = memo(function ChoixDeNiveau({
 
 /**
  * Un niveau donné, en lecture : la lettre dans sa pastille, puis ce qu'elle
- * veut dire. Avec `marque`, la pastille porte la note d'un objectif (ADR-0275).
+ * veut dire. Avec `marque`, la pastille porte les points d'une note d'objectif
+ * (ADR-0323).
  */
 export function NiveauDonne({
   niveau,
@@ -161,7 +168,8 @@ export function NiveauDonne({
     <span className="flex items-start gap-2.5">
       <span
         className={cn(
-          'flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold',
+          'flex h-6 shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold',
+          marque ? 'w-9' : 'w-6',
           COULEURS_DU_NIVEAU[niveau].pastille,
         )}
       >
