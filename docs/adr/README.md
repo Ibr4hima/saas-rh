@@ -331,4 +331,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0323](0323-objectifs-sur-100-et-note-obtenue.md)     | Objectifs notés sur 100, arrondi à 50, et la note obtenue dans la synthèse              | acceptée, révisée par 0324                  |
 | [0324](0324-objectifs-excellent-a-insuffisant.md)     | Objectifs : Excellent, Bien, Passable, Insuffisant ; fiche sans indicateurs ni échelle  | acceptée, révisée par 0325                  |
 | [0325](0325-objectifs-sans-indicateur-de-reussite.md) | La fixation des objectifs sans indicateur de réussite : l'objectif dit sa mesure        | acceptée                                    |
-| [0326](0326-evaluation-des-n1-anonyme.md)             | L'évaluation des N+1, anonyme, ouverte par la DCH ; le bouton « Synthèse » du suivi     | acceptée                                    |
+| [0326](0326-evaluation-des-n1-anonyme.md)             | L'évaluation des N+1, anonyme, ouverte par la DCH ; le bouton « Synthèse » du suivi     | acceptée, révisée par 0327                  |
+| [0327](0327-bouton-evaluation-des-n1-du-bandeau.md)   | Le bouton « Évaluation des N+1 » au style du bandeau ; « Synthèse des évaluations »     | acceptée                                    |

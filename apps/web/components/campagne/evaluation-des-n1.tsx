@@ -18,20 +18,25 @@ import { CLE_CAMPAGNE } from '../../lib/campagne';
 import { aujourdhui } from '../../lib/temps';
 import { Icon } from '../icons';
 import { Modal } from '../modal';
+import { BOUTON_DU_BANDEAU } from './fiche';
 import { Erreur, messageDe } from './saisie';
 
 /* ────────────────────────────────────────────────────────────────
    L'évaluation des N+1, du côté de la DCH (ADR-0326).
 
    Sur le bandeau du suivi des évaluations, la personne qui dirige la DCH a
-   le bouton « Évaluation des N+1 » : son cadenas reste fermé tant que
-   l'évaluation n'est pas ouverte, et s'ouvre avec elle. Le bouton ouvre la
-   fenêtre « Évaluer les N+1 », où se choisissent le jour et l'heure de
-   l'ouverture et de la fermeture. Ouverte, l'évaluation s'y ferme aussi, à
-   tout moment ; programmée, son ouverture s'y annule.
+   le bouton « Évaluation des N+1 », blanc comme les autres boutons du
+   bandeau (ADR-0327) : son cadenas reste fermé tant que l'évaluation n'est
+   pas ouverte, et s'ouvre avec elle. Le bouton ouvre la fenêtre « Évaluer
+   les N+1 », où se choisissent le jour et l'heure de l'ouverture et de la
+   fermeture. Ouverte, l'évaluation s'y ferme aussi, à tout moment ;
+   programmée, son ouverture s'y annule.
    ──────────────────────────────────────────────────────────────── */
 
-/** Ce que dit le bouton, sous son libellé, de l'état de l'évaluation. */
+/**
+ * L'état de l'évaluation, pour les lecteurs d'écran : le bouton ne l'écrit
+ * pas, son cadenas le montre et la fenêtre le détaille (ADR-0327).
+ */
 function etatEnLettres({ etat, periode: p }: EvaluationDesN1): string {
   if (etat === 'ouverte' && p) return `Ouverte jusqu’au ${momentEnLettres(p.fermeture)}`;
   if (etat === 'programmee' && p) return `Ouverture le ${momentEnLettres(p.ouverture)}`;
@@ -48,17 +53,11 @@ export function BoutonDeLEvaluationDesN1({ evaluation: e }: { evaluation: Evalua
         type="button"
         onClick={() => setOuverte(true)}
         aria-haspopup="dialog"
-        className="flex w-full items-center gap-3 rounded-controle bg-white/12 px-4 py-2.5 text-left text-white ring-1 ring-white/30 transition-colors duration-150 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto"
+        className={BOUTON_DU_BANDEAU}
       >
-        <Icon name={e.etat === 'ouverte' ? 'lock_open' : 'lock'} size={22} />
-        <span className="min-w-0">
-          <span className="block text-[13.5px] leading-tight font-semibold">
-            Évaluation des N+1
-          </span>
-          <span className="mt-0.5 block text-[11.5px] leading-snug text-white/80">
-            {etatEnLettres(e)}
-          </span>
-        </span>
+        <Icon name={e.etat === 'ouverte' ? 'lock_open' : 'lock'} size={17} />
+        Évaluation des N+1
+        <span className="sr-only">, {etatEnLettres(e)}</span>
       </button>
       {/* Hors du bandeau : son bleu fait un contexte d'empilement, sous
           lequel la fenêtre passerait derrière l'en-tête du tableau. */}
@@ -126,8 +125,10 @@ function FenetreDeLEvaluationDesN1({
 
   const complet = Boolean(ouverture.date && ouverture.heure && fermeture.date && fermeture.heure);
   const dansLOrdre = complet && enClair(ouverture) < enClair(fermeture);
-  // Une ouverture déjà passée ouvre l'évaluation tout de suite.
-  const toutDeSuite = complet && new Date(enClair(ouverture)) <= new Date();
+  // Une ouverture déjà passée ouvre l'évaluation tout de suite : le bouton le
+  // dit dès qu'elle est choisie, sans attendre la fermeture (ADR-0327).
+  const toutDeSuite =
+    Boolean(ouverture.date && ouverture.heure) && new Date(enClair(ouverture)) <= new Date();
   const erreur = fixer.error ?? fermer.error;
 
   return (
@@ -165,10 +166,11 @@ function FenetreDeLEvaluationDesN1({
     >
       {erreur ? <Erreur>{messageDe(erreur)}</Erreur> : null}
       <div className="grid gap-4">
-        <p className="text-[13.5px] leading-relaxed text-ink">
-          Chaque agent qui a un N+1 dans l’organigramme pourra l’évaluer, de façon anonyme : ni la
-          DCH ni le N+1 ne sauront qui a répondu quoi.
-        </p>
+        {e.etat === 'programmee' && p ? (
+          <p className="text-[13px] leading-snug font-semibold text-ink-strong">
+            Ouverture programmée le {momentEnLettres(p.ouverture)}.
+          </p>
+        ) : null}
         {e.etat === 'fermee' && p ? (
           <p className="text-[12.5px] leading-snug text-ink-muted">
             Dernière ouverture du {momentEnLettres(p.ouverture)} au {momentEnLettres(p.fermeture)}.

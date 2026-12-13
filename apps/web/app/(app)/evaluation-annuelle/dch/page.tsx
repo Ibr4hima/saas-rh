@@ -38,8 +38,8 @@ import { useMe } from '../../../../lib/hooks';
    (ADR-0319). La page demande l'habilitation « Tableau de bord » ; elle
    s'ouvre depuis le bouton « Suivi des évaluations » de la barre du haut.
    Pour la personne qui dirige la DCH, ce bouton laisse ici la place à
-   « Synthèse », et le bandeau porte « Évaluation des N+1 », qui l'ouvre et
-   la ferme (ADR-0326).
+   « Synthèse des évaluations », et le bandeau porte « Évaluation des N+1 »,
+   qui l'ouvre et la ferme (ADR-0326, ADR-0327).
    ──────────────────────────────────────────────────────────────── */
 
 /** L'auto-évaluation est faite : transmise au N+1 (ADR-0226). */
@@ -108,7 +108,9 @@ export default function SuiviDeLaDCHPage() {
     <div className="flex flex-col gap-4">
       {me.data?.dirigeLaDCH ? (
         <ActionDeLaBarre>
-          <BoutonDeLaBarre href={SYNTHESE_DES_EVALUATIONS}>Synthèse</BoutonDeLaBarre>
+          <BoutonDeLaBarre href={SYNTHESE_DES_EVALUATIONS}>
+            Synthèse des évaluations
+          </BoutonDeLaBarre>
         </ActionDeLaBarre>
       ) : null}
       <RetourALAccueil libelle="Accueil" horsCampagne={null} />

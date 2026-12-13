@@ -216,11 +216,11 @@ export function ActionDeLaBarre({ children }: { children: React.ReactNode }) {
 /**
  * Un bouton de la barre, à gauche de la date : « Suivi des évaluations »
  * pour qui a l'habilitation « Tableau de bord » (ADR-0256), « Évaluer mon
- * N+1 » pendant l'évaluation des N+1, « Synthèse » sur le suivi, pour la
- * personne qui dirige la DCH (ADR-0326). Le bleu de la charte le jour, le
- * blanc la nuit, sans icône, à la hauteur de la date. Sous un grand écran,
- * la barre n'a pas toujours la place de son libellé : il descend en tête de
- * la page.
+ * N+1 » pendant l'évaluation des N+1, « Synthèse des évaluations » sur le
+ * suivi, pour la personne qui dirige la DCH (ADR-0326, ADR-0327). Le bleu de
+ * la charte le jour, le blanc la nuit, sans icône, à la hauteur de la date.
+ * Sous un grand écran, la barre n'a pas toujours la place de son libellé :
+ * il descend en tête de la page.
  */
 export function BoutonDeLaBarre({
   href,
