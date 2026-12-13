@@ -92,10 +92,13 @@ export function OngletsDeLEntete({
   onglets,
   courant,
   onChange,
+  label,
 }: {
   onglets: Onglet[];
   courant: string;
   onChange: (cle: string) => void;
+  /** Ce que filtrent les onglets, pour les lecteurs d'écran. */
+  label?: string;
 }) {
   // Le portail ne peut viser sa cible qu'après le premier rendu du client :
   // au rendu serveur, l'élément n'existe pas encore.
@@ -110,6 +113,7 @@ export function OngletsDeLEntete({
       onglets={onglets}
       courant={courant}
       onChange={onChange}
+      label={label}
       className="border-transparent bg-menu-survol"
     />,
     cible,

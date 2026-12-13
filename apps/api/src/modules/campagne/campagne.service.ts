@@ -2400,6 +2400,7 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
     n1_nom: string | null;
     n1_poste: string | null;
     identite_figee: unknown;
+    une_fiche_transmise: boolean;
   }>(sql`
     SELECT e.id, p.given_name AS prenom, p.family_name AS nom, e.employee_number AS matricule,
            a.position_title AS poste,
@@ -2414,7 +2415,10 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
            f.envoyee_n2_le IS NOT NULL AS envoyee_n2,
            f.transmise_dch_le::date::text AS transmise_le,
            p1.given_name AS n1_prenom, p1.family_name AS n1_nom, a1.position_title AS n1_poste,
-           f.identite_figee
+           f.identite_figee,
+           EXISTS (SELECT 1 FROM fiches_entretien t
+                    WHERE t.employee_id = e.id AND t.transmise_dch_le IS NOT NULL)
+             AS une_fiche_transmise
       FROM employees e
       JOIN persons p ON p.id = e.person_id
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
@@ -2452,9 +2456,11 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
         n1: n1 ? { prenom: n1.prenom, nom: n1.nom, poste: n1.poste } : null,
         etape: etapeDe(r),
         transmiseLe: r.transmise_le,
-        // Sa propre fiche ne s'ouvre pas depuis le suivi (ADR-0289), sauf pour
-        // la personne qui dirige la DCH (ADR-0311).
-        ouvrable: r.transmise_le !== null && (r.id !== moi || dirige),
+        // La page d'un agent s'ouvre dès qu'une de ses fiches est transmise,
+        // celle de l'année ou d'une année passée (ADR-0319). Sa propre fiche
+        // ne s'ouvre pas depuis le suivi (ADR-0289), sauf pour la personne
+        // qui dirige la DCH (ADR-0311).
+        ouvrable: r.une_fiche_transmise && (r.id !== moi || dirige),
       };
     }),
   };

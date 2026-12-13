@@ -510,8 +510,10 @@ export interface FicheSuivie {
   /** AAAA-MM-JJ : le jour de sa transmission à la DCH. */
   transmiseLe: string | null;
   /**
-   * La DCH peut l'ouvrir : transmise, et pas la fiche de qui consulte le
-   * suivi (ADR-0289), sauf pour la personne qui dirige la DCH (ADR-0311).
+   * La DCH peut ouvrir la page de l'agent : une de ses fiches est transmise,
+   * celle de l'année ou d'une année passée (ADR-0319), et ce n'est pas la
+   * fiche de qui consulte le suivi (ADR-0289), sauf pour la personne qui
+   * dirige la DCH (ADR-0311).
    */
   ouvrable: boolean;
 }

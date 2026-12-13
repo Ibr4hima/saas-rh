@@ -1,8 +1,8 @@
 'use client';
 
-import { useParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { nomDeLaFiche, type FichePourLaDCH } from '@teranga/contracts';
+import { nomDeLaFiche, type FicheAuDossier, type FichePourLaDCH } from '@teranga/contracts';
 import { Card, EmptyState, Skeleton } from '@teranga/ui';
 import {
   CommentairesDuN2Lus,
@@ -18,8 +18,10 @@ import {
 import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
 import { TelechargerLaFiche } from '../../../../../components/campagne/telecharger';
 import { Icon } from '../../../../../components/icons';
+import { Onglets, OngletsDeLEntete } from '../../../../../components/onglets';
 import { api, ApiError } from '../../../../../lib/api';
-import { CLE_CAMPAGNE, SUIVI_DE_LA_DCH } from '../../../../../lib/campagne';
+import { CLE_CAMPAGNE, ficheDeLaDCH, SUIVI_DE_LA_DCH } from '../../../../../lib/campagne';
+import { useMe } from '../../../../../lib/hooks';
 
 /* ────────────────────────────────────────────────────────────────
    La fiche d'un agent, transmise à la DCH (ADR-0221) : sa fiche, comme
@@ -27,28 +29,91 @@ import { CLE_CAMPAGNE, SUIVI_DE_LA_DCH } from '../../../../../lib/campagne';
    chacune avec son jour, de l'auto-évaluation à la transmission ; puis la
    fiche S1/EN05 entière, en lecture, partie réservée comprise et
    commentaires du N+2. La page demande l'habilitation « Tableau de bord ».
+
+   Toutes les années transmises s'y relisent (ADR-0319) : la plus récente
+   d'abord, une autre au choix, « ?annee=2025 » dans l'adresse.
    ──────────────────────────────────────────────────────────────── */
+
+const RETOUR = 'Suivi des évaluations';
 
 export default function FicheDeLaDCHPage() {
   const { employeeId } = useParams<{ employeeId: string }>();
+  const router = useRouter();
+  const demandee = Number(useSearchParams().get('annee'));
+  const me = useMe().data;
+  const enCampagne = Boolean(me?.campagne);
+
+  // Les années dont la fiche est transmise, la plus récente d'abord : celles
+  // du dossier de l'agent (ADR-0313).
+  const dossier = useQuery({
+    queryKey: [...CLE_CAMPAGNE, 'dossier', employeeId],
+    queryFn: () => api<FicheAuDossier[]>(`/campagne/dossiers/${employeeId}`),
+    retry: false,
+  });
+  const annees = dossier.data?.map((f) => f.annee) ?? [];
+  const annee = annees.includes(demandee) ? demandee : annees[0];
+  // Sans année transmise, la fiche de la campagne est demandée quand même :
+  // l'API dit pourquoi elle ne s'ouvre pas.
   const vue = useQuery({
-    queryKey: [...CLE_CAMPAGNE, 'dch', employeeId],
-    queryFn: () => api<FichePourLaDCH>(`/campagne/dch/${employeeId}`),
+    queryKey: [...CLE_CAMPAGNE, 'dch', employeeId, annee ?? null],
+    queryFn: () =>
+      api<FichePourLaDCH>(
+        annee ? `/campagne/dch/${employeeId}?annee=${annee}` : `/campagne/dch/${employeeId}`,
+      ),
+    enabled: dossier.isSuccess,
     retry: false,
   });
   const v = vue.data;
+  const erreur = dossier.error ?? vue.error;
+
+  // Le choix de l'année, dès qu'une autre année que celle de la campagne a
+  // sa fiche transmise. La plus récente garde l'adresse sans « ?annee= ».
+  const anneeDeLaCampagne = me?.campagne ?? new Date().getFullYear();
+  const choix =
+    annee !== undefined && (annees.length > 1 || annee !== anneeDeLaCampagne)
+      ? {
+          onglets: annees.map((a) => ({ cle: String(a), label: String(a) })),
+          courant: String(annee),
+          onChange: (cle: string) =>
+            router.replace(
+              cle === String(annees[0])
+                ? ficheDeLaDCH(employeeId)
+                : `${ficheDeLaDCH(employeeId)}?annee=${cle}`,
+              { scroll: false },
+            ),
+          label: 'Année de la fiche',
+        }
+      : null;
 
   return (
     <div className="flex flex-col gap-4">
-      <RetourALAccueil libelle="Suivi des évaluations" href={SUIVI_DE_LA_DCH} />
-      {vue.error ? (
+      {enCampagne ? (
+        // En campagne, l'année se choisit à droite du retour.
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <RetourALAccueil libelle={RETOUR} href={SUIVI_DE_LA_DCH} />
+          {choix ? <Onglets {...choix} className="w-max" /> : null}
+        </div>
+      ) : (
+        // Dans la plateforme, le retour et les années vont dans l'en-tête ;
+        // les années reviennent dans la page quand l'en-tête n'a plus la place.
+        <>
+          <RetourALAccueil libelle={RETOUR} href={SUIVI_DE_LA_DCH} />
+          {choix ? (
+            <>
+              <OngletsDeLEntete {...choix} />
+              <Onglets {...choix} className="w-max lg:hidden" />
+            </>
+          ) : null}
+        </>
+      )}
+      {erreur ? (
         <Card>
           <EmptyState
             className="py-12"
             icon={<Icon name="folder_managed" size={22} />}
             title={
-              vue.error instanceof ApiError
-                ? vue.error.problem.title
+              erreur instanceof ApiError
+                ? erreur.problem.title
                 : 'Impossible d’afficher la fiche de cet agent'
             }
           />
@@ -72,7 +137,13 @@ function Fiche({ vue: v }: { vue: FichePourLaDCH }) {
   const etape = (titre: string, etat: string, qui: string) => (
     <CarteDEtape titre={titre} etat={etat} periode={qui} />
   );
-  const le = (iso: string | null) => (iso ? ` le ${jourCourt(iso)}` : '');
+  // Hors de l'année en cours, le jour porte son année : « 20 nov. 2025 »,
+  // sur la fiche d'une année passée (ADR-0319).
+  const jour = (iso: string) =>
+    iso.startsWith(String(new Date().getFullYear()))
+      ? jourCourt(iso)
+      : `${jourCourt(iso)} ${iso.slice(0, 4)}`;
+  const le = (iso: string | null) => (iso ? ` le ${jour(iso)}` : '');
   const nom = (p: { prenom: string; nom: string } | null) => (p ? `${p.prenom} ${p.nom}` : '');
 
   return (
@@ -82,7 +153,7 @@ function Fiche({ vue: v }: { vue: FichePourLaDCH }) {
         action={
           // La fiche complète, partie réservée comprise, pour le dossier de l'agent.
           <TelechargerLaFiche
-            chemin={`/campagne/dch/${v.agent.employeeId}/pdf`}
+            chemin={`/campagne/dch/${v.agent.employeeId}/pdf?annee=${v.annee}`}
             nom={nomDeLaFiche(v.annee, v.agent.matricule, true)}
             libelle="Télécharger"
           />

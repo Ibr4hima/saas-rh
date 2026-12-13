@@ -1957,6 +1957,54 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       ]);
     }
   });
+
+  it('la ligne du suivi s’ouvre dès qu’une fiche d’une année passée est transmise (ADR-0319)', async () => {
+    const dch = { ...session('fatou'), capacites: ['pilotage'] } as SessionUser;
+    const ligne = async (qui: SessionUser) =>
+      (await campagne.suiviDeLaDCH(qui)).fiches.find((x) => x.nom === 'Diop');
+    // Rien de transmis, ni cette année ni avant : la ligne ne s'ouvre pas.
+    expect(await ligne(dch)).toMatchObject({ transmiseLe: null, ouvrable: false });
+    // La fiche de l'année d'avant, transmise : la copie d'une fiche transmise
+    // cette année, sans son évaluateur ni son identité figée.
+    await raw(
+      `INSERT INTO fiches_entretien
+       SELECT (jsonb_populate_record(NULL::fiches_entretien, to_jsonb(f) || jsonb_build_object(
+                 'id', gen_random_uuid(), 'employee_id', $2::uuid, 'annee', $3::int,
+                 'evaluateur_employee_id', NULL, 'identite_figee', NULL,
+                 'transmise_dch_le', $4::timestamptz))).*
+         FROM fiches_entretien f WHERE f.employee_id = $1 AND f.annee = $5`,
+      [agents.ibou, agents.awa, ANNEE - 1, `${ANNEE - 1}-12-18T10:00:00Z`, ANNEE],
+    );
+    try {
+      // La ligne s'ouvre ; l'étape et le jour restent ceux de l'année.
+      expect(await ligne(dch)).toMatchObject({
+        etape: 'auto_non_faite',
+        transmiseLe: null,
+        ouvrable: true,
+      });
+      // La page de l'agent propose l'année passée, et la lit en entier.
+      expect((await campagne.fichesAuDossier(dch, agents.awa)).map((f) => f.annee)).toEqual([
+        ANNEE - 1,
+      ]);
+      const avant = await campagne.ficheDeLaDCH(dch, agents.awa, ANNEE - 1);
+      expect([avant.annee, avant.transmiseLe]).toEqual([ANNEE - 1, `${ANNEE - 1}-12-18`]);
+      expect((await campagne.pdfDeLaDCH(dch, agents.awa, ANNEE - 1)).filename).toBe(
+        `fiche-entretien-${ANNEE - 1}-CAMP-AWA-complete.pdf`,
+      );
+      // L'année de la campagne, elle, n'est toujours pas transmise.
+      await expect(campagne.ficheDeLaDCH(dch, agents.awa)).rejects.toMatchObject({
+        problem: { status: 409, code: 'campagne.fiche_non_transmise' },
+      });
+      // Sa propre ligne ne s'ouvre pas pour autant (ADR-0289).
+      const awaDCH = { ...session('awa'), capacites: ['pilotage'] } as SessionUser;
+      expect((await ligne(awaDCH))?.ouvrable).toBe(false);
+    } finally {
+      await raw(`DELETE FROM fiches_entretien WHERE employee_id = $1 AND annee = $2`, [
+        agents.awa,
+        ANNEE - 1,
+      ]);
+    }
+  });
 });
 
 describe('le PDF de la fiche, pour le N+1 et le N+2 (ADR-0279)', () => {
