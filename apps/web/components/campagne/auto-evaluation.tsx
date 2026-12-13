@@ -154,7 +154,7 @@ export function DeuxParDeux({ children, className }: { children: ReactNode; clas
   );
 }
 
-/** L'intitulé d'un objectif et ses indicateurs, comme sur la fiche. */
+/** Le rang et l'intitulé d'un objectif, comme sur la fiche, sans ses indicateurs (ADR-0324). */
 export function EnTeteDeLObjectif({
   objectif: o,
   rang,
@@ -168,12 +168,6 @@ export function EnTeteDeLObjectif({
         Objectif {rang}
       </p>
       <p className="mt-1.5 text-[14px] leading-snug font-bold text-ink-strong">{o.intitule}</p>
-      {o.indicateurs ? (
-        <p className="mt-1 text-[12.5px] leading-relaxed text-ink-muted">
-          <span className="font-semibold">Indicateurs : </span>
-          {o.indicateurs}
-        </p>
-      ) : null}
     </div>
   );
 }

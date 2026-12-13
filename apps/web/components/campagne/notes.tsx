@@ -43,9 +43,9 @@ import { ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from './saisie';
 /** La lettre dont chaque note prend la couleur. */
 const LETTRE_DE_LA_NOTE: Record<NoteDObjectif, Niveau> = { 4: 'A', 3: 'B', 2: 'C', 1: 'D' };
 
-/** Ce que dit chaque note, rangé sous sa lettre : « Dépassé » sous A, pour 100 points. */
+/** Ce que dit chaque note, rangé sous sa lettre : « Excellent » sous A, pour 100 points. */
 const LIBELLES = Object.fromEntries(
-  NIVEAUX.map((n) => [n, NOTES_D_ATTEINTE[NOTE_DE_LA_LETTRE[n]].libelle]),
+  NIVEAUX.map((n) => [n, NOTES_D_ATTEINTE[NOTE_DE_LA_LETTRE[n]]]),
 ) as Record<Niveau, string>;
 
 /** Les points de la note dans la pastille de sa lettre : 100 pour A, 25 pour D. */
@@ -81,7 +81,7 @@ export function NoteDonnee({ note }: { note: NoteDObjectif | null }) {
   return (
     <NiveauDonne
       niveau={LETTRE_DE_LA_NOTE[note]}
-      libelle={NOTES_D_ATTEINTE[note].libelle}
+      libelle={NOTES_D_ATTEINTE[note]}
       marque={String(POINTS_DE_LA_NOTE[note])}
     />
   );

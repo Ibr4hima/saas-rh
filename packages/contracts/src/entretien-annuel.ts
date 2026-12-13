@@ -25,7 +25,7 @@ export const REFERENCE_DE_LA_FICHE = {
 
 export const TITRE_DE_LA_FICHE = 'Fiche d’entretien annuel d’évaluation';
 
-// ──────────────────────────────────────────────── les notes des objectifs (ADR-0275, ADR-0276, ADR-0323)
+// ──────────────────────────────────────────────── les notes des objectifs (ADR-0275, ADR-0276, ADR-0323, ADR-0324)
 
 /**
  * Les notes d'un objectif, de la meilleure à la plus basse : l'agent et le
@@ -48,12 +48,12 @@ export const MOYENNE_D_ATTEINTE = 50;
 /** À partir de cette moyenne, et en dessous de 50, le N+1 peut l'arrondir à 50. */
 export const SEUIL_DE_L_ARRONDI = 37.5;
 
-/** Ce que dit chaque note de l'atteinte de l'objectif, et des résultats. */
-export const NOTES_D_ATTEINTE: Record<NoteDObjectif, { libelle: string; resultats: string }> = {
-  4: { libelle: 'Dépassé', resultats: 'Résultats excellents' },
-  3: { libelle: 'Réalisé', resultats: 'Résultats satisfaisants' },
-  2: { libelle: 'Partiellement réalisé', resultats: 'Résultats à améliorer' },
-  1: { libelle: 'Non réalisé', resultats: 'Résultats non acceptables' },
+/** Ce que dit chaque note d'un objectif, d'Excellent à Insuffisant (ADR-0324). */
+export const NOTES_D_ATTEINTE: Record<NoteDObjectif, string> = {
+  4: 'Excellent',
+  3: 'Bien',
+  2: 'Passable',
+  1: 'Insuffisant',
 };
 
 /** La note de chaque lettre d'avant les notes : A vaut 4, B 3, C 2, D 1. */
@@ -681,6 +681,10 @@ const ligne = z.string().max(LONGUEURS_DE_LA_FICHE.ligne);
 export const objectifEvalueSchema = z.object({
   id: z.uuid(),
   intitule: z.string().trim().min(1).max(LONGUEURS_DE_LA_FICHE.intitule),
+  /**
+   * L'indicateur de réussite écrit à la fixation des objectifs (ADR-0274) ;
+   * la fiche d'évaluation ne le montre plus (ADR-0324).
+   */
   indicateurs: z.string().trim().max(LONGUEURS_DE_LA_FICHE.indicateurs),
   /** AAAA-MM-JJ. */
   echeance: z.iso.date().nullable().optional(),

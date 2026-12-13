@@ -82,15 +82,15 @@ export const ChoixDeNiveau = memo(function ChoixDeNiveau({
     // elle débordait de la zone qui défile et faisait défiler la page entière.
     // `@container` : les quatre niveaux courts se mettent sur une ligne selon
     // la place de leur zone, pas celle de l'écran ; dans une colonne étroite,
-    // ils passent deux par deux, puis l'un sous l'autre sur un téléphone,
-    // plutôt que de couper « Partiellement » à côté d'une pastille de points.
+    // ils passent deux par deux, puis l'un sous l'autre sous 17,5 rem, où
+    // « Insuffisant » ne tient plus à côté de sa pastille de points (ADR-0324).
     <fieldset className="relative min-w-0 @container">
       <legend className="sr-only">{legende}</legend>
       <div
         className={cn(
           'grid gap-2',
           court
-            ? 'grid-cols-1 @[20rem]:grid-cols-2 @[39rem]:grid-cols-4'
+            ? 'grid-cols-1 @[17.5rem]:grid-cols-2 @[36rem]:grid-cols-4'
             : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4',
         )}
       >

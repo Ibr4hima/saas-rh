@@ -110,17 +110,32 @@ describe('la fiche en PDF', () => {
     expect(pagesDe(agent.pdf)).toBeLessThan(pagesDe(complete.pdf));
   });
 
-  it('sans objectif, la mention seule, sans l’échelle (ADR-0244)', async () => {
+  it('sans objectif, la mention seule (ADR-0244)', async () => {
     const sans = await imprimer(ficheExemple({ objectifs: [] }));
     expect(sans.tout).toContain('Aucun objectif n’a été fixé pour cette année.');
-    expect(sans.textes).not.toContain('ÉCHELLE');
-    const avec = await imprimer(ficheExemple());
-    expect(avec.textes).toContain('ÉCHELLE');
+    expect(sans.textes).not.toContain('OBJECTIF 1');
     const agent = await capter(() => ficheDeLAgentPdf(ficheExemple({ objectifs: [] })));
-    expect(agent.textes).not.toContain('ÉCHELLE');
-    // La fiche vierge a ses blocs d'objectifs à remplir : elle garde son échelle.
-    const vierge = await imprimerLaVierge();
-    expect(vierge.textes).toContain('ÉCHELLE');
+    expect(agent.tout).toContain('Aucun objectif n’a été fixé pour cette année.');
+  });
+
+  it('ni échelle ni indicateurs, sur la fiche remplie comme sur la vierge (ADR-0324)', async () => {
+    const exemple = ficheExemple();
+    const remplies = [await imprimer(exemple), await capter(() => ficheDeLAgentPdf(exemple))];
+    for (const { textes, tout } of [...remplies, await imprimerLaVierge()]) {
+      expect(textes).not.toContain('ÉCHELLE');
+      expect(tout).not.toContain('Indicateurs');
+      expect(tout).not.toContain('résultats excellents');
+    }
+    // Les objectifs de l'exemple ont des indicateurs : la fiche imprime leur
+    // intitulé, pas leurs indicateurs.
+    const sansBlancs = (t: string) => t.replace(/\s+/g, '');
+    for (const { suite } of remplies) {
+      for (const o of exemple.objectifs) {
+        expect(o.indicateurs).not.toBe('');
+        expect(sansBlancs(suite)).toContain(sansBlancs(o.intitule));
+        expect(sansBlancs(suite)).not.toContain(sansBlancs(o.indicateurs));
+      }
+    }
   });
 
   it('la partie réservée s’arrête aux commentaires du N+2, sans section 8.4 (ADR-0283)', async () => {
@@ -762,14 +777,16 @@ describe('les notes des objectifs, de 4 à 1 en base, de 100 à 25 en points (AD
     );
   });
 
-  it('le PDF imprime la note de chaque objectif, l’échelle de 100 à 25, et le relevé', async () => {
+  it('le PDF imprime la note de chaque objectif, d’Excellent à Insuffisant, et le relevé', async () => {
     const { textes } = await imprimer(ficheExemple());
     expect(textes).toContain('RELEVÉ DES NOTES OBTENUES');
     expect(textes).toContain('AUTO-ÉVALUATION');
     expect(textes).toContain('Moyenne');
     // La moyenne de l'agent, celle du N+1, et la part des objectifs dans la note obtenue.
     expect(textes.filter((t) => t === '75 / 100')).toHaveLength(3);
-    expect(textes).toContain('Dépassé');
+    // Les notes de l'agent et du N+1 : 100 Excellent, 75 Bien, 50 Passable (ADR-0324).
+    expect(textes).toEqual(expect.arrayContaining(['Excellent', 'Bien', 'Passable']));
+    expect(textes).not.toContain('Dépassé');
     expect(textes).not.toContain('Moyenne retenue');
     // Arrondie à 50 : la moyenne retenue, et pourquoi.
     const arrondie = await imprimer(noteeParLeN1([2, 2, 1], true, 'Six mois d’arrêt maladie.'));
@@ -787,10 +804,13 @@ describe('les notes des objectifs, de 4 à 1 en base, de 100 à 25 en points (AD
     expect(vierge.textes).toContain('RELEVÉ DES NOTES OBTENUES');
     expect(vierge.textes).toContain('/ 100');
     expect(vierge.textes).toContain('Arrondi à 50');
-    // Les points de chaque note, à cocher.
+    // Les points de chaque note et ce qu'elle veut dire, à cocher.
     expect(vierge.textes).toEqual(expect.arrayContaining(['100  ', '75  ', '50  ', '25  ']));
-    // Sans objectif, ni échelle ni relevé des objectifs (ADR-0244) : reste
-    // celui des compétences (ADR-0322).
+    expect(vierge.textes).toEqual(
+      expect.arrayContaining(['Excellent', 'Bien', 'Passable', 'Insuffisant']),
+    );
+    // Sans objectif, pas de relevé des objectifs (ADR-0275) : reste celui des
+    // compétences (ADR-0322).
     const releves = (t: string[]) => t.filter((x) => x === 'RELEVÉ DES NOTES OBTENUES').length;
     expect(releves(textes)).toBe(2);
     const sans = await imprimer(ficheExemple({ objectifs: [] }));

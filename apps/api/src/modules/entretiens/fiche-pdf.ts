@@ -808,7 +808,7 @@ class Composition {
   }
 
   /** La largeur d'une pastille de points, celle de « 100 » et de son air. */
-  largeurDeLaPastille(cote = 13): number {
+  private largeurDeLaPastille(cote = 13): number {
     const taille = cote * 0.62;
     this.style({ coupe: 'bold', taille });
     return Math.max(cote, this.doc.widthOfString(String(NOTE_SUR)) + cote * 0.5);
@@ -828,7 +828,7 @@ class Composition {
           ? this.hauteurDe(vide, l, { coupe: 'italic' })
           : Math.max(
               COTE,
-              this.hauteurDe(NOTES_D_ATTEINTE[note].libelle, l - this.apresLaPastille(COTE), s) -
+              this.hauteurDe(NOTES_D_ATTEINTE[note], l - this.apresLaPastille(COTE), s) -
                 INTERLIGNE,
             ),
       dessiner: (x, y, l) => {
@@ -838,7 +838,7 @@ class Composition {
         }
         const apres = this.apresLaPastille(COTE);
         this.pastille(note, x, y - 1.2, COTE);
-        this.ecrire(NOTES_D_ATTEINTE[note].libelle, x + apres, y, l - apres, s);
+        this.ecrire(NOTES_D_ATTEINTE[note], x + apres, y, l - apres, s);
       },
     };
   }
@@ -941,7 +941,7 @@ class Composition {
     const PAS = 16;
     const morceaux = (n: NoteDObjectif): [string, Style][] => [
       [`${POINTS_DE_LA_NOTE[n]}  `, sChiffre],
-      [NOTES_D_ATTEINTE[n].libelle, s],
+      [NOTES_D_ATTEINTE[n], s],
     ];
     const largeurs = NOTES_D_OBJECTIF.map(
       (n) =>
@@ -1336,12 +1336,11 @@ function bilan(f: Composition, d: DonneesDeLaFiche): void {
     premier,
     f.agentSeul ? 'Rempli par l’agent' : 'Auto-évaluation, puis appréciation du N+1',
   );
-  // Sans objectif, la mention seule : l'échelle n'aurait rien à noter (ADR-0244).
+  // Sans objectif, la mention seule, sans relevé des notes (ADR-0244, ADR-0275).
   if (objectifs.length === 0) {
     f.mention('Aucun objectif n’a été fixé pour cette année.', 0);
   } else {
     for (const o of objectifs) o.poser();
-    echelle(f);
     releve(f, d);
   }
 
@@ -1370,11 +1369,11 @@ function lignesQuiRestent(f: Composition, titre: number): number {
 }
 
 /**
- * Un objectif : son intitulé et ses indicateurs, l'auto-évaluation de
- * l'agent, puis l'appréciation du N+1, sauf sur la partie de l'agent seule.
- * Sa hauteur, et de quoi le poser, d'un seul tenant sur sa page quand il y
- * tient. Sur la fiche vierge (`o` à null), l'intitulé et les indicateurs
- * s'écrivent aussi à la main.
+ * Un objectif : son intitulé, sans ses indicateurs (ADR-0324),
+ * l'auto-évaluation de l'agent, puis l'appréciation du N+1, sauf sur la
+ * partie de l'agent seule. Sa hauteur, et de quoi le poser, d'un seul tenant
+ * sur sa page quand il y tient. Sur la fiche vierge (`o` à null), l'intitulé
+ * s'écrit aussi à la main.
  */
 function objectif(
   f: Composition,
@@ -1387,16 +1386,8 @@ function objectif(
   // De 100 à 25 (ADR-0323) ; sur la fiche vierge, les quatre notes à cocher.
   const note = (donnee: NoteDObjectif | null) => (f.vierge ? f.notesACocher() : f.note(donnee));
   const intitule = o ? typographie(o.intitule) : '';
-  const indicateurs = o?.indicateurs ? typographie(o.indicateurs) : '';
   const sIntitule: Style = { coupe: 'bold', taille: 10.6 };
-  const morceaux: [string, Style][] = [
-    ['Indicateurs : ', { famille: 'raleway-semibold', taille: 9 }],
-    [indicateurs, { taille: 9 }],
-  ];
-  const aEcrire: [string, Cellule][] = [
-    ['Intitulé', f.aEcrire(2)],
-    ['Indicateurs', f.aEcrire(2)],
-  ];
+  const aEcrire: [string, Cellule][] = [['Intitulé', f.aEcrire(2)]];
   const deLAgent: [string, Cellule][] = [
     ['Note', note(agent?.note ?? null)],
     ['Résultats obtenus', f.saisie(agent?.resultats ?? '', VIERGE.objectif)],
@@ -1415,11 +1406,9 @@ function objectif(
   const hIntitule = f.vierge
     ? f.hauteurDesCles(aEcrire) + 2
     : f.hauteurDe(intitule, f.largeur, sIntitule);
-  const hIndicateurs = indicateurs ? f.hauteurEnLigne(f.largeur, morceaux) + 2 : 0;
   const hauteur =
     f.hauteurDeLEtiquette(etiquettes.objectif) +
     hIntitule +
-    hIndicateurs +
     (16 + f.hauteurDeLEtiquette(etiquettes.agent) + f.hauteurDesCles(deLAgent)) +
     (f.agentSeul ? 0 : 18 + f.hauteurDeLEtiquette(etiquettes.n1) + f.hauteurDesCles(duN1)) +
     2;
@@ -1428,16 +1417,12 @@ function objectif(
     poser: () => {
       // L'objectif entier sur la page, s'il tient sur une page.
       f.place(avant + Math.min(hauteur, f.bas - HAUT_DU_TEXTE - avant));
-      f.etiquette(etiquettes.objectif, ORANGE_TEXTE, hIntitule + hIndicateurs + 90, avant);
+      f.etiquette(etiquettes.objectif, ORANGE_TEXTE, hIntitule + 90, avant);
       if (f.vierge) {
         f.cles(aEcrire);
       } else {
         f.ecrire(intitule, f.gauche, f.y, f.largeur, sIntitule);
         f.y += hIntitule;
-      }
-      if (indicateurs) {
-        f.ecrireEnLigne(f.gauche, f.y + 1, f.largeur, morceaux);
-        f.y += hIndicateurs;
       }
       f.etiquette(etiquettes.agent, BLEU, 60, 16);
       f.cles(deLAgent);
@@ -1450,27 +1435,7 @@ function objectif(
 }
 
 /**
- * L'échelle des notes des objectifs, de 100 à 25 (ADR-0276, ADR-0323), comme
- * la grille l'écrit : « Dépassé (résultats excellents) ».
- */
-function echelle(f: Composition): void {
-  const COTE = 11;
-  const pas = 17;
-  f.etiquette('Échelle', ENCRE, NOTES_D_OBJECTIF.length * pas, 30);
-  for (const n of NOTES_D_OBJECTIF) {
-    const { libelle, resultats } = NOTES_D_ATTEINTE[n];
-    const apres = f.largeurDeLaPastille(COTE) + 9;
-    f.pastille(n, f.gauche, f.y - 1, COTE);
-    f.ecrireEnLigne(f.gauche + apres, f.y, f.largeur - apres, [
-      [libelle, { coupe: 'bold', taille: 8.8 }],
-      [` (${resultats.toLocaleLowerCase('fr')})`, { taille: 8.8 }],
-    ]);
-    f.y += pas;
-  }
-}
-
-/**
- * Le relevé des notes obtenues (ADR-0275), sous l'échelle, comme celui de
+ * Le relevé des notes obtenues (ADR-0275), sous le dernier objectif, comme celui de
  * l'ancienne grille du personnel non cadre : la note de chaque objectif, à
  * l'auto-évaluation et chez le N+1, puis leurs moyennes, sur 100 (ADR-0323),
  * une fois chaque objectif noté. Arrondie à 50 par le N+1 (ADR-0276), la moyenne
