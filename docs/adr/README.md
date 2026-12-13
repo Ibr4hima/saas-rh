@@ -300,9 +300,9 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0292](0292-bilan-tire-des-competences.md)            | Fiche : points forts et faibles tirés des compétences, sans plan d'action               | acceptée, révisée par 0293 et 0295          |
 | [0293](0293-synthese-de-l-evaluation.md)              | La partie 4 de la fiche : Synthèse de l'évaluation, sans le numéro 4.1                  | acceptée                                    |
 | [0294](0294-commentaires-de-l-agent.md)               | Validation par l'agent : ses commentaires au choix, Valider mon évaluation au bas       | acceptée                                    |
-| [0295](0295-competences-manageriales.md)              | Fiche : cinq compétences managériales quand l'agent encadre une équipe                  | acceptée, révisée par 0297                  |
+| [0295](0295-competences-manageriales.md)              | Fiche : cinq compétences managériales quand l'agent encadre une équipe                  | acceptée, révisée par 0297, compl. 0322     |
 | [0296](0296-reprise-de-l-auto-evaluation.md)          | L'agent reprend son auto-évaluation transmise, tant que le N+1 n'a rien saisi           | acceptée                                    |
-| [0297](0297-competences-dans-l-auto-evaluation.md)    | L'agent évalue aussi ses compétences dans son auto-évaluation, à la première personne   | acceptée                                    |
+| [0297](0297-competences-dans-l-auto-evaluation.md)    | L'agent évalue aussi ses compétences dans son auto-évaluation, à la première personne   | acceptée, complétée par 0322                |
 | [0298](0298-puce-des-objectifs-de-l-annee-ecoulee.md) | La puce des objectifs à évaluer : l'année écoulée, au lieu de l'année en cours          | acceptée                                    |
 | [0299](0299-courriels-d-etape-de-la-campagne.md)      | Un courriel à chaque étape de la campagne, à qui doit agir ensuite                      | acceptée, complétée par 0300 et 0301        |
 | [0300](0300-recapitulatif-quotidien-de-la-dch.md)     | Chaque jour ouvré à 16 h, la DCH reçoit le nombre de fiches transmises                  | acceptée, complétée par 0308                |
@@ -327,3 +327,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0319](0319-annees-passees-depuis-le-suivi.md)        | La DCH relit les années passées d'un agent depuis le suivi                              | acceptée                                    |
 | [0320](0320-une-phrase-au-moins.md)                   | Une phrase au moins : vécu de l'année, avenir professionnel, bilan général du N+1       | acceptée                                    |
 | [0321](0321-mot-de-passe-apres-le-code.md)            | Connexion : le code une fois, puis le mot de passe ; la clé d'accès facultative         | acceptée                                    |
+| [0322](0322-notes-des-competences-sur-100.md)         | Compétences : coefficients de 2 à 6, note sur 100, note à part pour le management       | acceptée                                    |

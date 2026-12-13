@@ -26,7 +26,7 @@ import { OuiNon } from '../saisie-de-fiche';
 import { TitreDeSection } from './charte';
 import type { Changement } from './enregistrement';
 import { ListeAPuces } from './liste-a-puces';
-import { ChoixDeLaNote, NoteDonnee, ReleveDesNotes } from './notes';
+import { ChoixDeLaNote, NoteDonnee, ReleveDesCompetences, ReleveDesNotes } from './notes';
 
 /* ────────────────────────────────────────────────────────────────
    L'auto-évaluation sur la fiche S1/EN05 (ADR-0215) : ce que l'agent
@@ -472,7 +472,8 @@ type NiveauxDesCompetences = Partial<Record<CleDeCompetence, Niveau | null>>;
  * équipe (ADR-0295). L'agent la remplit avec ses phrases, à la première
  * personne, le N+1 avec les siennes (ADR-0297) ; chez le N+1, chaque
  * compétence rappelle le niveau que l'agent s'est donné. Pendant la saisie,
- * chaque compétence est obligatoire, marquée d'un astérisque.
+ * chaque compétence est obligatoire, marquée d'un astérisque. Sous la
+ * grille, le relevé des notes sur 100 (ADR-0322).
  */
 export function GrilleDesCompetences({
   qui,
@@ -539,6 +540,12 @@ export function GrilleDesCompetences({
           );
         })}
       </ol>
+      {/* Les points, les coefficients et les notes sur 100 (ADR-0322). */}
+      <ReleveDesCompetences
+        encadreUneEquipe={encadreUneEquipe}
+        niveaux={niveaux}
+        parLAgent={parLAgent}
+      />
     </CarteDeLaFiche>
   );
 }

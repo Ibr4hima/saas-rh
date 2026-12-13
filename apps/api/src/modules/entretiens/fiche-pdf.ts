@@ -5,12 +5,14 @@ import {
   competencesDe,
   dateEnLettres,
   evaluationDuN1Vide,
+  LIBELLES_DES_NOTES,
   LIBELLES_DU_PERSONNEL,
   MOYENNE_D_ATTEINTE,
   moyenneEnChiffres,
   NIVEAUX,
   NIVEAUX_DE_COMPETENCE,
   NOTE_MAXIMALE,
+  NOTE_SUR,
   NOTES_D_ATTEINTE,
   NOTES_D_OBJECTIF,
   partieReserveeVide,
@@ -21,6 +23,7 @@ import {
   QUESTIONS_DES_SOUHAITS,
   QUESTIONS_DU_BILAN,
   REFERENCE_DE_LA_FICHE,
+  releveDesCompetences,
   releveDesObjectifs,
   SYNTHESE_GENERALE,
   TITRE_DE_LA_FICHE,
@@ -1604,6 +1607,7 @@ function competences(f: Composition, d: DonneesDeLaFiche): void {
         ];
       }),
     );
+    releveDesNotesDesCompetences(f, d);
     return;
   }
   f.tableau(
@@ -1620,7 +1624,90 @@ function competences(f: Composition, d: DonneesDeLaFiche): void {
       ];
     }),
   );
+  releveDesNotesDesCompetences(f, d);
 }
+
+/**
+ * Le relevé des notes des compétences (ADR-0322), sous leur grille, comme
+ * celui des objectifs : les points de chaque compétence (A 100, B 75, C 50,
+ * D 25) et son coefficient, puis la note sur 100 de son groupe ; les
+ * capacités managériales ont la leur. La fiche complète porte
+ * l'auto-évaluation et le N+1 ; la partie de l'agent, sa note seule ; une
+ * fiche d'avant l'auto-évaluation des compétences (ADR-0297), la colonne du
+ * N+1 seulement. Sur la fiche vierge, les coefficients, et la place d'écrire
+ * le reste.
+ */
+function releveDesNotesDesCompetences(f: Composition, d: DonneesDeLaFiche): void {
+  const avecLeN1 = !f.agentSeul;
+  const lAgentANote = competencesDe(d.encadreUneEquipe).some((c) => d.auto.competences[c.cle]);
+  const deux = avecLeN1 && (f.vierge || lAgentANote);
+  const cols = (
+    deux
+      ? colonnes(
+          f,
+          ['N°', 0.35],
+          ['Compétence', 3.9],
+          ['Coefficient', 1],
+          ['Auto-évaluation', 1.25],
+          ['N+1', 1.25],
+        )
+      : colonnes(f, ['N°', 0.35], ['Compétence', 4.5], ['Coefficient', 1], ['Note', 1.25])
+  ).map((c, i) => (i >= 2 ? { ...c, centre: true } : c));
+  const sNote: Style = { coupe: 'bold' };
+  const surCent = `/ ${NOTE_SUR}`;
+  // Sur la fiche vierge, la place d'écrire la note devant « / 100 ».
+  const aEcrireSurCent: Cellule = {
+    hauteur: (l) => f.hauteurDe(surCent, l, sNote),
+    dessiner: (x, y, l) => f.ecrire(surCent, x, y, l - 12, sNote, 'right'),
+  };
+  const note = (n: number | null) =>
+    f.vierge
+      ? aEcrireSurCent
+      : f.chiffre(`${n === null ? '…' : moyenneEnChiffres(n)} ${surCent}`, sNote);
+  const points = (p: number | null) =>
+    f.vierge ? f.blanc(1) : f.chiffre(p === null ? '…' : String(p));
+  const groupes = deux
+    ? releveDesCompetences(d.auto.competences, d.evaluation.competences, d.encadreUneEquipe)
+    : releveDesCompetences(
+        avecLeN1 ? d.evaluation.competences : d.auto.competences,
+        null,
+        d.encadreUneEquipe,
+      );
+  // Un tableau par note : sur une page à l'italienne, les quinze compétences
+  // d'une personne qui encadre ne tiennent pas d'un bloc. Chaque tableau part
+  // entier quand il tient sur une page, plutôt que coupé après trois lignes.
+  const titre = 'Relevé des notes obtenues';
+  const hauteurUtile = f.bas - HAUT_DU_TEXTE;
+  groupes.forEach((g, i) => {
+    const lignes: Cellule[][] = [
+      ...g.lignes.map((l) => [
+        f.intitule(String(l.rang)),
+        f.texte(typographie(l.competence.intitule)),
+        f.chiffre(String(l.competence.coefficient)),
+        points(l.agent),
+        ...(deux ? [points(l.n1)] : []),
+      ]),
+      [
+        { ...f.intitule(LIBELLES_DES_NOTES[g.note]), colonnes: 3 },
+        note(g.notes.agent),
+        ...(deux ? [note(g.notes.n1)] : []),
+      ],
+    ];
+    const entier = f.hauteurDuTableau(cols, lignes) + 2;
+    const avant = i === 0 ? 24 + f.hauteurDeLEtiquette(titre) : ECART_ENTRE_LES_RELEVES;
+    const suite = avant + entier <= hauteurUtile ? entier : f.debutDuTableau(cols, lignes);
+    if (i === 0) {
+      f.etiquette(titre, ENCRE, suite, 24);
+    } else {
+      f.place(ECART_ENTRE_LES_RELEVES + suite);
+      if (!f.enHautDePage) f.y += ECART_ENTRE_LES_RELEVES;
+    }
+    f.tableau(cols, lignes);
+  });
+}
+
+/** Entre le relevé des compétences et celui des capacités managériales. */
+const ECART_ENTRE_LES_RELEVES = 16;
 
 // ──────────────────────────────────────────────── 4. Synthèse
 

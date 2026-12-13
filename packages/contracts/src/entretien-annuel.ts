@@ -117,9 +117,15 @@ export const CLES_DE_COMPETENCE = [
 ] as const;
 export type CleDeCompetence = (typeof CLES_DE_COMPETENCE)[number];
 
+/** Les coefficients d'une compétence, de 2 à 6 : elles ne se valent pas (ADR-0322). */
+export const COEFFICIENTS = [2, 3, 4, 5, 6] as const;
+export type Coefficient = (typeof COEFFICIENTS)[number];
+
 export interface Competence {
   cle: CleDeCompetence;
   intitule: string;
+  /** Son poids dans la note sur 100 de son groupe (ADR-0322). */
+  coefficient: Coefficient;
   /** Ce que veut dire chaque niveau pour cette compétence. */
   niveaux: Record<Niveau, string>;
   /**
@@ -134,11 +140,22 @@ export interface Competence {
 /**
  * Les quinze compétences, dans l'ordre de la grille : les dix de tout le
  * personnel, puis les cinq compétences managériales (ADR-0295).
+ *
+ * Le coefficient suit ce que la compétence pèse dans les résultats
+ * (ADR-0322) : 6 pour le cœur du poste, ce que l'agent sait et produit ; 5
+ * pour ce qui rend ces résultats fiables ; 4 pour la manière de travailler ;
+ * 3 pour ce que l'agent apporte au-delà de son poste ; 2 pour le socle
+ * attendu de tout le personnel, ou ce qui ne se présente qu'à l'occasion.
+ * Deux compétences par coefficient, 40 en tout. Côté management, un
+ * coefficient chacune, 20 en tout : l'exemplarité pèse le moins, la grille
+ * de tout le personnel en note déjà une part (engagement, responsabilités,
+ * assiduité).
  */
 export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'connaissances',
     intitule: 'Connaissances techniques et pratiques',
+    coefficient: 6,
     niveaux: {
       A: 'Maîtrise parfaitement son travail.',
       B: 'Maîtrise ses tâches avec compétence.',
@@ -155,6 +172,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'qualite',
     intitule: 'Qualité du travail',
+    coefficient: 6,
     niveaux: {
       A: 'Travail irréprochable et constant.',
       B: 'Travail satisfaisant et de qualité.',
@@ -171,6 +189,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'organisation',
     intitule: 'Organisation et planification',
+    coefficient: 4,
     niveaux: {
       A: 'Organise parfaitement son travail et anticipe.',
       B: 'Organise son travail et respecte les délais.',
@@ -187,6 +206,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'initiative',
     intitule: 'Sens de l’initiative',
+    coefficient: 3,
     niveaux: {
       A: 'Prend des initiatives et des décisions judicieuses.',
       B: 'Prend souvent de bonnes initiatives.',
@@ -203,6 +223,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'engagement',
     intitule: 'Engagement et motivation',
+    coefficient: 4,
     niveaux: {
       A: 'Ne ménage ni son temps ni ses efforts.',
       B: 'Fait des efforts pour mener à bien ses tâches.',
@@ -219,6 +240,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'equipe',
     intitule: 'Esprit d’équipe',
+    coefficient: 3,
     niveaux: {
       A: 'Excellent esprit d’équipe, collaboration sans faille.',
       B: 'Collabore bien avec ses collègues et sa hiérarchie.',
@@ -235,6 +257,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'responsabilite',
     intitule: 'Sens des responsabilités et fiabilité',
+    coefficient: 5,
     niveaux: {
       A: 'Assume pleinement ses responsabilités, grande fiabilité.',
       B: 'Assume correctement ses responsabilités.',
@@ -251,6 +274,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'imprevus',
     intitule: 'Capacité à faire face aux imprévus',
+    coefficient: 2,
     niveaux: {
       A: 'Anticipe les imprévus avant qu’ils ne surviennent.',
       B: 'Gère efficacement les imprévus lorsqu’ils se présentent.',
@@ -267,6 +291,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'assiduite',
     intitule: 'Ponctualité, absentéisme et assiduité',
+    coefficient: 2,
     niveaux: {
       A: 'Assiduité et ponctualité remarquables, ne quitte son lieu de travail qu’exceptionnellement.',
       B: 'Absences et retards rares, assiduité et ponctualité constantes.',
@@ -283,6 +308,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'resolution',
     intitule: 'Capacité de résolution de problèmes',
+    coefficient: 5,
     niveaux: {
       A: 'Identifie la cause profonde du problème, propose des solutions innovantes.',
       B: 'Autonome dans la résolution de la plupart des problèmes de son domaine d’expertise.',
@@ -301,6 +327,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'management',
     intitule: 'Management et prise de décision',
+    coefficient: 6,
     niveaux: {
       A: 'Très fort ascendant, aptitude naturelle à diriger. Décide rapidement et à bon escient, assume ses décisions.',
       B: 'Son autorité est acceptée, se fait obéir. Prend les décisions nécessaires dans les délais.',
@@ -318,6 +345,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'accompagnement',
     intitule: 'Développement professionnel – Accompagnement et feedback',
+    coefficient: 5,
     niveaux: {
       A: 'Accompagne activement chaque collaborateur, donne des retours réguliers, constructifs et justes.',
       B: 'Accompagne ses collaborateurs et donne des retours lorsque c’est nécessaire.',
@@ -335,6 +363,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'delegation',
     intitule: 'Délégation',
+    coefficient: 3,
     niveaux: {
       A: 'Délègue judicieusement selon les compétences de chaque personne et assure le suivi.',
       B: 'Délègue correctement les tâches courantes.',
@@ -352,6 +381,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'cohesion',
     intitule: 'Motivation et cohésion d’équipe',
+    coefficient: 4,
     niveaux: {
       A: 'Crée une forte dynamique collective, l’équipe est soudée et engagée.',
       B: 'Maintient un bon climat de travail.',
@@ -369,6 +399,7 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'exemplarite',
     intitule: 'Exemplarité',
+    coefficient: 2,
     niveaux: {
       A: 'Modèle pour son équipe dans son comportement et son engagement.',
       B: 'Adopte un comportement cohérent avec ce qui est demandé à son équipe.',
@@ -417,6 +448,93 @@ export function pointsDuBilan(
     else if (niveau === 'C' || niveau === 'D') points.faibles.push(c.niveaux[niveau]);
   }
   return points;
+}
+
+// ──────────────────────────────────────────────── les notes sur 100 (ADR-0322)
+
+/** Ce que vaut chaque lettre, sur 100. */
+export const POINTS_DU_NIVEAU: Record<Niveau, number> = { A: 100, B: 75, C: 50, D: 25 };
+
+/** Les notes des compétences se lisent sur 100. */
+export const NOTE_SUR = 100;
+
+/**
+ * Les deux notes de la grille : celle des dix compétences de tout le
+ * personnel, et, à part, celle des capacités managériales, quand l'agent
+ * encadre une équipe.
+ */
+export const NOTES_DE_LA_GRILLE = ['competences', 'manageriales'] as const;
+export type NoteDeLaGrille = (typeof NOTES_DE_LA_GRILLE)[number];
+
+export const LIBELLES_DES_NOTES: Record<NoteDeLaGrille, string> = {
+  competences: 'Note des compétences',
+  manageriales: 'Note des capacités managériales',
+};
+
+type NiveauxDesCompetences = Partial<Record<CleDeCompetence, Niveau | null>>;
+
+/**
+ * La note sur 100 d'un groupe de compétences : la moyenne des points de
+ * leurs niveaux, chacun compté autant de fois que son coefficient. `null`
+ * tant qu'une compétence du groupe n'est pas notée.
+ */
+export function noteSur100(
+  groupe: readonly Competence[],
+  niveaux: NiveauxDesCompetences,
+): number | null {
+  let points = 0;
+  let coefficients = 0;
+  for (const c of groupe) {
+    const niveau = niveaux[c.cle];
+    if (!niveau) return null;
+    points += POINTS_DU_NIVEAU[niveau] * c.coefficient;
+    coefficients += c.coefficient;
+  }
+  return coefficients > 0 ? points / coefficients : null;
+}
+
+/** Une ligne du relevé des compétences : les points de l'agent et du N+1. */
+export interface LigneDesCompetences {
+  competence: Competence;
+  /** Son numéro dans la grille : 11 à 15 pour les compétences managériales. */
+  rang: number;
+  agent: number | null;
+  n1: number | null;
+}
+
+/** Un groupe du relevé, ses lignes, et sa note sur 100 chez l'agent et chez le N+1. */
+export interface GroupeDuReleve {
+  note: NoteDeLaGrille;
+  lignes: LigneDesCompetences[];
+  notes: { agent: number | null; n1: number | null };
+}
+
+/**
+ * Le relevé des notes des compétences (ADR-0322) : les points de chaque
+ * compétence, puis la note sur 100 de son groupe, chez l'agent et, avec
+ * `n1`, chez le N+1. Les capacités managériales font leur propre groupe,
+ * quand l'agent encadre une équipe.
+ */
+export function releveDesCompetences(
+  agent: NiveauxDesCompetences,
+  n1: NiveauxDesCompetences | null,
+  encadreUneEquipe: boolean,
+): GroupeDuReleve[] {
+  const liste = competencesDe(encadreUneEquipe);
+  const points = (niveau: Niveau | null | undefined) => (niveau ? POINTS_DU_NIVEAU[niveau] : null);
+  return NOTES_DE_LA_GRILLE.map((note) => {
+    const groupe = liste.filter((c) => (note === 'manageriales') === Boolean(c.manageriale));
+    return {
+      note,
+      lignes: groupe.map((competence) => ({
+        competence,
+        rang: liste.indexOf(competence) + 1,
+        agent: points(agent[competence.cle]),
+        n1: n1 ? points(n1[competence.cle]) : null,
+      })),
+      notes: { agent: noteSur100(groupe, agent), n1: n1 ? noteSur100(groupe, n1) : null },
+    };
+  }).filter((g) => g.lignes.length > 0);
 }
 
 export const PERSONNELS_DE_LA_FICHE = ['cadre', 'non_cadre'] as const;

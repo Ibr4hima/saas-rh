@@ -1,17 +1,22 @@
 'use client';
 
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import {
   arrondiPossible,
+  competencesDe,
+  LIBELLES_DES_NOTES,
   LONGUEURS_DE_LA_FICHE,
   MOYENNE_D_ATTEINTE,
   moyenneEnChiffres,
   NIVEAUX,
   NOTE_DE_LA_LETTRE,
   NOTE_MAXIMALE,
+  NOTE_SUR,
   NOTES_D_ATTEINTE,
+  releveDesCompetences,
   releveDesObjectifs,
   type AutoEvaluation,
+  type CleDeCompetence,
   type EvaluationDuN1,
   type Niveau,
   type NoteDObjectif,
@@ -216,6 +221,123 @@ export function ReleveDesNotes({
           </p>
         </div>
       ) : null}
+    </section>
+  );
+}
+
+type NiveauxDesCompetences = Partial<Record<CleDeCompetence, Niveau | null>>;
+
+/**
+ * Le relevé des notes des compétences, sous leur grille (ADR-0322) : les
+ * points de chaque niveau (A 100, B 75, C 50, D 25), le coefficient de la
+ * compétence, puis la note sur 100 de son groupe, une fois chaque
+ * compétence du groupe notée ; avant, des points de suspension tiennent la
+ * place. Les capacités managériales ont leur propre note. Avec `parLAgent`,
+ * deux colonnes, l'auto-évaluation et le N+1 ; sans, une seule. Il suit la
+ * saisie.
+ */
+export function ReleveDesCompetences({
+  encadreUneEquipe,
+  niveaux,
+  parLAgent,
+}: {
+  encadreUneEquipe: boolean;
+  niveaux: NiveauxDesCompetences;
+  parLAgent?: NiveauxDesCompetences;
+}) {
+  const id = useId();
+  // Une fiche d'avant l'auto-évaluation des compétences (ADR-0297) n'a que
+  // les niveaux du N+1 : une seule colonne.
+  const agent =
+    parLAgent && competencesDe(encadreUneEquipe).some((c) => parLAgent[c.cle]) ? parLAgent : null;
+  const groupes = agent
+    ? releveDesCompetences(agent, niveaux, encadreUneEquipe)
+    : releveDesCompetences(niveaux, null, encadreUneEquipe);
+  const deux = agent !== null;
+  const serre = 'max-sm:px-2.5';
+  const attente = <span className="text-ink-muted/60">…</span>;
+  const points = (p: number | null) => (p === null ? attente : p);
+  // Sur un téléphone, « / 100 » passe sous la note plutôt que de pousser la
+  // colonne du N+1 hors de l'écran.
+  const note = (n: number | null) => (
+    <>
+      <span className="whitespace-nowrap">{n === null ? attente : moyenneEnChiffres(n)}</span>{' '}
+      <span className="whitespace-nowrap">/ {NOTE_SUR}</span>
+    </>
+  );
+  // Comme pour les objectifs : la note du N+1 ressort ; sans N+1, la seule.
+  const forte = 'font-semibold text-ink-strong';
+  const enGras = 'text-right font-bold text-ink-strong tabular-nums sm:whitespace-nowrap';
+  return (
+    <section aria-labelledby={id} className="border-t border-line-soft px-5 py-5">
+      <h3 id={id} className="mb-3 text-[13.5px] leading-snug font-bold text-ink-strong">
+        Relevé des notes obtenues
+      </h3>
+      <div className="rounded-bloc border border-line">
+        <Table>
+          <THead>
+            <tr>
+              <Th className={serre}>Compétence</Th>
+              <Th className={cn(serre, 'text-right')}>
+                <span className="sm:hidden">Coef.</span>
+                <span className="max-sm:hidden">Coefficient</span>
+              </Th>
+              <Th className={cn(serre, 'text-right')}>
+                {deux ? (
+                  <>
+                    <span className="sm:hidden">Agent</span>
+                    <span className="max-sm:hidden">Auto-évaluation</span>
+                  </>
+                ) : (
+                  'Note'
+                )}
+              </Th>
+              {deux ? <Th className={cn(serre, 'text-right')}>N+1</Th> : null}
+            </tr>
+          </THead>
+          <TBody>
+            {groupes.map((g) => (
+              <Fragment key={g.note}>
+                {g.lignes.map((l) => (
+                  <Tr key={l.competence.cle}>
+                    <Td className={cn(serre, 'text-ink-strong')}>
+                      <span className="text-ink-muted tabular-nums">{l.rang}.</span>{' '}
+                      {l.competence.intitule}
+                    </Td>
+                    <Td className={cn(serre, 'text-right text-ink-muted tabular-nums')}>
+                      {l.competence.coefficient}
+                    </Td>
+                    <Td className={cn(serre, 'text-right tabular-nums', !deux && forte)}>
+                      {points(l.agent)}
+                    </Td>
+                    {deux ? (
+                      <Td className={cn(serre, 'text-right tabular-nums', forte)}>
+                        {points(l.n1)}
+                      </Td>
+                    ) : null}
+                  </Tr>
+                ))}
+                <tr className="border-t border-line not-last:border-b">
+                  <Td colSpan={2} className={cn(serre, 'font-bold text-ink-strong')}>
+                    {LIBELLES_DES_NOTES[g.note]}
+                  </Td>
+                  <Td
+                    className={cn(
+                      serre,
+                      deux
+                        ? 'text-right font-semibold text-ink tabular-nums sm:whitespace-nowrap'
+                        : enGras,
+                    )}
+                  >
+                    {note(g.notes.agent)}
+                  </Td>
+                  {deux ? <Td className={cn(serre, enGras)}>{note(g.notes.n1)}</Td> : null}
+                </tr>
+              </Fragment>
+            ))}
+          </TBody>
+        </Table>
+      </div>
     </section>
   );
 }

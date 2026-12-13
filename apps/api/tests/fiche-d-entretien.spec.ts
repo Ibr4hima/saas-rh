@@ -18,7 +18,9 @@ import {
   avecSonArrondi,
   ceQuiManqueALAutoEvaluation,
   ceQuiManqueALEvaluationDuN1,
+  COEFFICIENTS,
   COMPETENCES,
+  competencesDe,
   evaluationDuN1Schema,
   faitUnePhrase,
   LONGUEURS_DE_LA_FICHE,
@@ -27,10 +29,16 @@ import {
   evaluationDuN1Vide,
   moyenneDesNotes,
   moyenneEnChiffres,
+  noteSur100,
   pointsDuBilan,
+  POINTS_DU_NIVEAU,
+  releveDesCompetences,
   releveDesObjectifs,
   reponsesObligatoiresDeLAuto,
   UNE_PHRASE,
+  type CleDeCompetence,
+  type Competence,
+  type Niveau,
 } from '@teranga/contracts';
 import {
   ficheDEntretienPdf,
@@ -773,8 +781,118 @@ describe('les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276)', () => {
     expect(vierge.textes).toContain('RELEVÉ DES NOTES OBTENUES');
     expect(vierge.textes).toContain('/ 4');
     expect(vierge.textes).toContain('Arrondi à 2');
-    // Sans objectif, ni échelle ni relevé (ADR-0244).
+    // Sans objectif, ni échelle ni relevé des objectifs (ADR-0244) : reste
+    // celui des compétences (ADR-0322).
+    const releves = (t: string[]) => t.filter((x) => x === 'RELEVÉ DES NOTES OBTENUES').length;
+    expect(releves(textes)).toBe(2);
     const sans = await imprimer(ficheExemple({ objectifs: [] }));
-    expect(sans.textes).not.toContain('RELEVÉ DES NOTES OBTENUES');
+    expect(releves(sans.textes)).toBe(1);
+  });
+});
+
+describe('les notes des compétences, sur 100 (ADR-0322)', () => {
+  const dix = competencesDe(false);
+  const manageriales = COMPETENCES.filter((c) => c.manageriale);
+  const partout = (niveau: Niveau, liste: readonly Competence[] = dix) =>
+    Object.fromEntries(liste.map((c) => [c.cle, niveau])) as Partial<
+      Record<CleDeCompetence, Niveau>
+    >;
+
+  it('chaque compétence a son coefficient, de 2 à 6 : 40 pour les dix, 20 pour le management', () => {
+    expect(Object.fromEntries(COMPETENCES.map((c) => [c.cle, c.coefficient]))).toEqual({
+      connaissances: 6,
+      qualite: 6,
+      organisation: 4,
+      initiative: 3,
+      engagement: 4,
+      equipe: 3,
+      responsabilite: 5,
+      imprevus: 2,
+      assiduite: 2,
+      resolution: 5,
+      management: 6,
+      accompagnement: 5,
+      delegation: 3,
+      cohesion: 4,
+      exemplarite: 2,
+    });
+    for (const c of COMPETENCES) expect(COEFFICIENTS).toContain(c.coefficient);
+    const somme = (liste: readonly Competence[]) => liste.reduce((t, c) => t + c.coefficient, 0);
+    expect(somme(dix)).toBe(40);
+    expect(somme(manageriales)).toBe(20);
+  });
+
+  it('A vaut 100, B 75, C 50, D 25 ; chaque compétence compte selon son coefficient', () => {
+    expect(POINTS_DU_NIVEAU).toEqual({ A: 100, B: 75, C: 50, D: 25 });
+    expect(noteSur100(dix, partout('A'))).toBe(100);
+    expect(noteSur100(dix, partout('B'))).toBe(75);
+    expect(noteSur100(dix, partout('D'))).toBe(25);
+    // A en qualité du travail (6), D en assiduité (2), B ailleurs : 76,25,
+    // là où une moyenne sans coefficient donnerait 72,5.
+    expect(noteSur100(dix, { ...partout('B'), qualite: 'A', assiduite: 'D' })).toBe(76.25);
+    const { auto, evaluation } = ficheExemple();
+    expect(noteSur100(dix, auto.competences)).toBe(91.25);
+    expect(noteSur100(dix, evaluation.competences)).toBe(85.625);
+    expect(moyenneEnChiffres(85.625)).toBe('85,63');
+    // Tant qu'une compétence manque, pas de note.
+    expect(noteSur100(dix, { ...auto.competences, qualite: null })).toBeNull();
+    expect(noteSur100(dix, {})).toBeNull();
+  });
+
+  it('les capacités managériales, de 11 à 15, ont leur propre note', () => {
+    const sans = releveDesCompetences(partout('B'), partout('A'), false);
+    expect(sans.map((g) => g.note)).toEqual(['competences']);
+    expect(sans[0]!.notes).toEqual({ agent: 75, n1: 100 });
+    const quinze = competencesDe(true);
+    const avec = releveDesCompetences(
+      partout('B', quinze),
+      { ...partout('A', quinze), delegation: 'C' },
+      true,
+    );
+    expect(avec.map((g) => g.note)).toEqual(['competences', 'manageriales']);
+    expect(avec[1]!.lignes.map((l) => l.rang)).toEqual([11, 12, 13, 14, 15]);
+    // La délégation (3) à 50, le reste à 100 : (17 × 100 + 3 × 50) / 20.
+    expect(avec[1]!.notes).toEqual({ agent: 75, n1: 92.5 });
+    expect(avec[0]!.notes).toEqual({ agent: 75, n1: 100 });
+    // Sans N+1 : les points et la note de l'agent seuls.
+    const sansN1 = releveDesCompetences(partout('C'), null, false);
+    expect(sansN1[0]!.notes).toEqual({ agent: 50, n1: null });
+    expect(sansN1[0]!.lignes.every((l) => l.agent === 50 && l.n1 === null)).toBe(true);
+  });
+
+  it('le PDF porte le relevé : les coefficients, les points et les notes sur 100', async () => {
+    const complete = await imprimer(ficheExemple());
+    expect(complete.textes).toContain('COEFFICIENT');
+    expect(complete.textes).toContain('Note des compétences');
+    expect(complete.textes).toContain('91,25 / 100');
+    expect(complete.textes).toContain('85,63 / 100');
+    expect(complete.textes).not.toContain('Note des capacités managériales');
+    // La partie de l'agent : sa note seule.
+    const agent = await capter(() => ficheDeLAgentPdf(ficheExemple()));
+    expect(agent.textes).toContain('91,25 / 100');
+    expect(agent.textes).not.toContain('85,63 / 100');
+    // Une personne qui encadre : la note des capacités managériales, à part.
+    const base = ficheExemple();
+    const manager = await imprimer(
+      ficheExemple({
+        encadreUneEquipe: true,
+        auto: {
+          ...base.auto,
+          competences: { ...base.auto.competences, ...partout('A', manageriales) },
+        },
+        evaluation: {
+          ...base.evaluation,
+          competences: { ...base.evaluation.competences, ...partout('B', manageriales) },
+        },
+      }),
+    );
+    expect(manager.textes).toContain('Note des capacités managériales');
+    expect(manager.textes).toEqual(expect.arrayContaining(['100 / 100', '75 / 100']));
+    // La fiche vierge : les coefficients imprimés, les quatre notes à écrire.
+    const vierge = await imprimerLaVierge();
+    expect(vierge.textes).toEqual(
+      expect.arrayContaining(['Note des compétences', 'Note des capacités managériales']),
+    );
+    expect(vierge.textes.filter((t) => t === '/ 100')).toHaveLength(4);
   });
 });
