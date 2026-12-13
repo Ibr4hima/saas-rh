@@ -92,8 +92,11 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
   // Le suivi des évaluations, pour qui a l'habilitation « Tableau de bord ».
   // Sur sa propre page, il laisse la place à la synthèse (ADR-0326).
   const suivi = Boolean(me.data && accueil.data?.dch) && ici !== SUIVI_DE_LA_DCH;
-  // L'évaluation de son N+1, pendant qu'elle est ouverte (ADR-0326).
-  const monN1 = Boolean(me.data && accueil.data?.evaluationDuN1) && ici !== EVALUER_MON_N1;
+  // L'évaluation de son N+1, pendant qu'elle est ouverte (ADR-0326) ;
+  // envoyée, elle ne se refait pas, et le bouton s'en va (ADR-0328).
+  const monN1 =
+    Boolean(me.data && accueil.data?.evaluationDuN1 && !accueil.data.evaluationDuN1.repondu) &&
+    ici !== EVALUER_MON_N1;
   // Ce que porte la barre à gauche de la date, dans l'ordre : le suivi,
   // l'évaluation de son N+1, le geste de la page. Sur un grand écran, le
   // premier tient à côté du titre entier ; tous n'y tiennent qu'à partir de

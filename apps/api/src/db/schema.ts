@@ -1014,6 +1014,32 @@ export const evaluationDesN1Periodes = pgTable('evaluation_des_n1_periodes', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Les réponses à l'évaluation des N+1 : pour chaque N+1 évalué, les comptes
+ * de ses niveaux, chiffrés, sans rien qui dise qui a répondu (0162, ADR-0328).
+ */
+export const evaluationDesN1Resultats = pgTable(
+  'evaluation_des_n1_resultats',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    annee: smallint('annee').notNull(),
+    n1EmployeeId: uuid('n1_employee_id').notNull(),
+    comptes: bytea('comptes').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.tenantId, table.annee, table.n1EmployeeId] })],
+);
+
+/** Qui a déjà évalué son N+1 dans l'année, par une empreinte à clé (0162, ADR-0328). */
+export const evaluationDesN1Participations = pgTable(
+  'evaluation_des_n1_participations',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    annee: smallint('annee').notNull(),
+    empreinte: bytea('empreinte').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.tenantId, table.annee, table.empreinte] })],
+);
+
 /** La période d'évaluation d'une année : la campagne y lit ses dates (ADR-0211). */
 export const evaluationPeriodes = pgTable('evaluation_periodes', {
   id: uuid('id').primaryKey(),

@@ -27,6 +27,7 @@ import {
   ecritureDesObjectifsSchema,
   periodeDeLEvaluationDesN1Schema,
   planificationDeLEntretienSchema,
+  reponsesAuN1Schema,
   transmissionDeLEvaluationSchema,
   type AnneeDEvaluation,
   type ChoixDeLEvaluateur,
@@ -39,6 +40,7 @@ import {
   type EcritureDesObjectifs,
   type PeriodeDeLEvaluationDesN1,
   type PlanificationDeLEntretien,
+  type ReponsesAuN1,
   type TransmissionDeLEvaluation,
 } from '@teranga/contracts';
 import { contentDisposition } from '../../common/telechargement';
@@ -58,7 +60,8 @@ import { CampagneService } from './campagne.service';
  * l'évaluation et le choix des évaluateurs, un compte d'administration
  * (ADR-0222). Les objectifs de l'année, une fois leur fixation ouverte,
  * s'écrivent par le N+1 de l'organigramme seulement (ADR-0274). L'évaluation
- * des N+1 s'ouvre et se ferme par la personne qui dirige la DCH (ADR-0326).
+ * des N+1 s'ouvre et se ferme par la personne qui dirige la DCH (ADR-0326) ;
+ * chaque agent y évalue son N+1, une fois, sans y laisser son nom (ADR-0328).
  */
 @Controller('campagne')
 @UseGuards(SessionGuard, AccesGuard)
@@ -70,6 +73,19 @@ export class CampagneController {
   @Get()
   accueil(@Req() req: AuthenticatedRequest) {
     return this.campagne.accueil(req.sessionUser);
+  }
+
+  /**
+   * L'évaluation de son N+1, pendant l'évaluation des N+1 : envoyée en une
+   * fois, anonyme, une par année (ADR-0328).
+   */
+  @Post('mon-n1')
+  @HttpCode(200)
+  evaluerMonN1(
+    @Req() req: AuthenticatedRequest,
+    @Body(new ZodValidationPipe(reponsesAuN1Schema)) body: ReponsesAuN1,
+  ) {
+    return this.campagne.evaluerMonN1(req.sessionUser, body);
   }
 
   /** Un agent de l'équipe : la page ne s'ouvre qu'à son évaluateur. */

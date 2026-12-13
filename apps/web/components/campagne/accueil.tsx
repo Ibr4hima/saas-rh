@@ -169,8 +169,9 @@ export function AccueilDeLaCampagne({ vue = 'accueil' }: { vue?: 'accueil' | 'eq
   return (
     <div className="flex flex-col gap-8 sm:gap-10">
       {/* Dans la plateforme complète, sans la barre de la campagne, l'évaluation
-          de son N+1 s'ouvre depuis l'en-tête de cette page (ADR-0326). */}
-      {!enCampagne && v.evaluationDuN1 ? (
+          de son N+1 s'ouvre depuis l'en-tête de cette page (ADR-0326), tant
+          qu'elle n'est pas envoyée (ADR-0328). */}
+      {!enCampagne && v.evaluationDuN1 && !v.evaluationDuN1.repondu ? (
         <ActionDeLaBarre>
           <BoutonDeLaBarre href={EVALUER_MON_N1}>Évaluer mon N+1</BoutonDeLaBarre>
         </ActionDeLaBarre>

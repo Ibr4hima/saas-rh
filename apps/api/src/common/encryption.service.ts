@@ -17,8 +17,10 @@ const PREFIXE_TEXTE = 'c1:';
 /**
  * L'usage d'un chiffré : chacun a sa clé, dérivée de la clé maîtresse.
  * `dossiers` : les pièces des agents et les justificatifs d'absence.
+ * `evaluation-des-n1` : les comptes des réponses à l'évaluation des N+1
+ * (ADR-0328).
  */
-export type UsageDeCle = 'candidatures' | 'dossiers';
+export type UsageDeCle = 'candidatures' | 'dossiers' | 'evaluation-des-n1';
 
 @Injectable()
 export class EncryptionService {
@@ -35,7 +37,11 @@ export class EncryptionService {
     }
     const deriver = (usage: string) =>
       Buffer.from(hkdfSync('sha256', this.key, Buffer.alloc(0), `teranga:${usage}`, 32));
-    this.cles = { candidatures: deriver('candidatures:v1'), dossiers: deriver('dossiers:v1') };
+    this.cles = {
+      candidatures: deriver('candidatures:v1'),
+      dossiers: deriver('dossiers:v1'),
+      'evaluation-des-n1': deriver('evaluation-des-n1:v1'),
+    };
     this.cleIndex = deriver('index:v1');
   }
 

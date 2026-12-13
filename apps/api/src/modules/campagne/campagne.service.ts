@@ -70,6 +70,7 @@ import {
   type PartieReservee,
   type PeriodeDeLaCampagne,
   type PeriodeDeLEvaluationDesN1,
+  type ReponsesAuN1,
   type PlanificationDeLEntretien,
   type PeriodeDesObjectifs,
   type PersonneDeLaCampagne,
@@ -82,6 +83,7 @@ import {
   type TransmissionDeLEvaluation,
 } from '@teranga/contracts';
 import { v7 as uuidv7 } from 'uuid';
+import { EncryptionService } from '../../common/encryption.service';
 import { pourLeJournal, problem } from '../../common/problem';
 import { loadEnv } from '../../config/env';
 import { FUSEAU_HORAIRE, TenantDb, type Tx } from '../../db/tenant-db';
@@ -91,6 +93,7 @@ import {
   type DonneesDeLaFiche,
 } from '../entretiens/fiche-pdf';
 import { evaluable } from './evaluable';
+import { aDejaRepondu, ajouterLaReponse } from './reponses-anonymes';
 import { avancementDeLaFiche, ficheCommencee, REMISE_A_ZERO } from './remise-a-zero';
 import { EVALUATEUR } from './evaluateur';
 import { identiteFigeeSchema, type IdentiteFigee } from './identite-figee';
@@ -170,6 +173,9 @@ export class CampagneService {
     @Inject(TenantDb) private readonly db: TenantDb,
     @Inject(ExpediteurCourriels) private readonly expediteur?: ExpediteurCourriels,
     @Inject(CalendriersDesEntretiens) private readonly calendriers?: CalendriersDesEntretiens,
+    // Les réponses à l'évaluation des N+1 s'y chiffrent, et la participation
+    // y prend son empreinte (ADR-0328).
+    @Inject(EncryptionService) private readonly chiffrement = new EncryptionService(),
   ) {}
 
   private readonly logger = new Logger('Campagne');
@@ -222,7 +228,7 @@ export class CampagneService {
         administration: user.role === 'admin',
         objectifs: await objectifsDeLAccueil(tx, moi),
         mesFichesPassees: await fichesPasseesDe(tx, moi, annee),
-        evaluationDuN1: await monN1AEvaluer(tx, moi, annee),
+        evaluationDuN1: await monN1AEvaluer(tx, this.chiffrement, user.tenantId, moi, annee),
       };
     });
   }
@@ -455,6 +461,17 @@ export class CampagneService {
   async fermerLEvaluationDesN1(user: SessionUser): Promise<EvaluationDesN1> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
       fermerLEvaluationDesN1Dans(tx, user),
+    );
+  }
+
+  /**
+   * L'évaluation de son N+1, envoyée en une fois pendant l'évaluation des
+   * N+1 (ADR-0328) : elle s'ajoute, sans le nom de l'agent, aux comptes de
+   * son N+1 de l'organigramme. Une par agent et par année.
+   */
+  async evaluerMonN1(user: SessionUser, reponses: ReponsesAuN1): Promise<MonN1AEvaluer> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
+      evaluerMonN1Dans(tx, this.chiffrement, user, reponses),
     );
   }
 
@@ -3444,22 +3461,89 @@ async function fermerLEvaluationDesN1Dans(tx: Tx, user: SessionUser): Promise<Ev
 }
 
 /**
- * Le N+1 à évaluer, pendant l'évaluation des N+1 : le N+1 de l'organigramme,
- * en activité, d'un agent de la campagne. Le DG n'en a pas.
+ * Le N+1 qu'évalue un agent de la campagne : son N+1 de l'organigramme, en
+ * activité. Le DG n'en a pas.
  */
-async function monN1AEvaluer(tx: Tx, moi: string, annee: number): Promise<MonN1AEvaluer | null> {
-  const { etat, periode } = await evaluationDesN1De(tx, annee);
-  if (etat !== 'ouverte' || !periode) return null;
-  const { rows } = await tx.execute<{ prenom: string; nom: string; poste: string | null }>(sql`
-    SELECT p.given_name AS prenom, p.family_name AS nom, a.position_title AS poste
+async function n1DeLOrganigramme(
+  tx: Tx,
+  moi: string,
+): Promise<{ id: string; prenom: string; nom: string; poste: string | null } | null> {
+  const { rows } = await tx.execute<{
+    id: string;
+    prenom: string;
+    nom: string;
+    poste: string | null;
+  }>(sql`
+    SELECT n1.id, p.given_name AS prenom, p.family_name AS nom, a.position_title AS poste
       FROM employees e
       JOIN employees n1 ON n1.id = e.manager_employee_id AND n1.status = 'active'
       JOIN persons p ON p.id = n1.person_id
       LEFT JOIN assignments a ON a.employee_id = n1.id AND a.validity @> CURRENT_DATE
      WHERE e.id = ${moi} AND ${evaluable(sql`e`)}
      LIMIT 1`);
-  const n1 = rows[0];
-  return n1
-    ? { n1: { prenom: n1.prenom, nom: n1.nom, poste: n1.poste }, fermeture: periode.fermeture }
-    : null;
+  return rows[0] ?? null;
+}
+
+/**
+ * Le N+1 à évaluer, pendant l'évaluation des N+1, et si l'agent a déjà
+ * répondu (ADR-0328).
+ */
+async function monN1AEvaluer(
+  tx: Tx,
+  enc: EncryptionService,
+  tenantId: string,
+  moi: string,
+  annee: number,
+): Promise<MonN1AEvaluer | null> {
+  const { etat, periode } = await evaluationDesN1De(tx, annee);
+  if (etat !== 'ouverte' || !periode) return null;
+  const n1 = await n1DeLOrganigramme(tx, moi);
+  if (!n1) return null;
+  return {
+    n1: { prenom: n1.prenom, nom: n1.nom, poste: n1.poste },
+    fermeture: periode.fermeture,
+    repondu: await aDejaRepondu(tx, enc, tenantId, annee, moi),
+  };
+}
+
+/**
+ * L'évaluation de son N+1, pendant que l'évaluation des N+1 est ouverte,
+ * une fois par année : elle s'ajoute aux comptes du N+1, et l'agent ne
+ * figure que par une empreinte dans les participations (ADR-0328).
+ */
+async function evaluerMonN1Dans(
+  tx: Tx,
+  enc: EncryptionService,
+  user: SessionUser,
+  reponses: ReponsesAuN1,
+): Promise<MonN1AEvaluer> {
+  const annee = await anneeDeLaCampagne(tx);
+  const { etat, periode } = await evaluationDesN1De(tx, annee);
+  if (etat !== 'ouverte' || !periode) {
+    problem(
+      409,
+      'campagne.evaluation_des_n1_pas_ouverte',
+      'L’évaluation des N+1 n’est pas ouverte',
+    );
+  }
+  const moi = await employeDuCompte(tx, user.userId);
+  const n1 = moi ? await n1DeLOrganigramme(tx, moi) : null;
+  if (!moi || !n1) {
+    problem(403, 'campagne.pas_de_n1_a_evaluer', 'Vous n’avez pas de N+1 à évaluer');
+  }
+  const ajoutee = await ajouterLaReponse(tx, enc, {
+    tenantId: user.tenantId,
+    annee,
+    moi,
+    n1: n1.id,
+    reponses,
+  });
+  if (!ajoutee) {
+    problem(409, 'campagne.n1_deja_evalue', 'Vous avez déjà évalué votre N+1 cette année');
+  }
+  return {
+    n1: { prenom: n1.prenom, nom: n1.nom, poste: n1.poste },
+    fermeture: periode.fermeture,
+    repondu: true,
+  };
 }

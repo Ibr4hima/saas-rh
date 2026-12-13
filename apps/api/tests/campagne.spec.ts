@@ -16,6 +16,7 @@ import {
   autoEvaluationRelue,
   autoEvaluationVide,
   ceQuiManqueALEvaluationDuN1,
+  CLES_DE_L_EVALUATION_DES_N1,
   competencesDe,
   dateEnLettres,
   datesDeLaCampagneSchema,
@@ -24,12 +25,16 @@ import {
   evaluationDuN1Vide,
   partieReserveeVide,
   periodeDeLEvaluationDesN1Schema,
+  reponsesAuN1Schema,
   type AutoEvaluation,
   type CommentairesDeLAgent,
   type EcritureDeLEvaluation,
   type EvaluationDuN1,
+  type Niveau,
+  type ReponsesAuN1,
   type SessionUser,
 } from '@teranga/contracts';
+import { EncryptionService } from '../src/common/encryption.service';
 import { loadEnv } from '../src/config/env';
 import { runMigrations } from '../src/db/migrate';
 import { TenantDb } from '../src/db/tenant-db';
@@ -37,6 +42,7 @@ import {
   CampagneService,
   figerLesFichesTransmises,
 } from '../src/modules/campagne/campagne.service';
+import { dechiffrerLesComptes, placeDesComptes } from '../src/modules/campagne/reponses-anonymes';
 
 const env = loadEnv();
 const tenantId = randomUUID();
@@ -2723,6 +2729,7 @@ describe('l’évaluation des N+1 (ADR-0326)', () => {
     expect((await campagne.accueil(session('moussa'))).evaluationDuN1).toEqual({
       n1: { prenom: 'Awa', nom: 'Diop', poste: 'Responsable du département' },
       fermeture: moment(5, '18:00'),
+      repondu: false,
     });
     // Le N+1 de l'organigramme, pas l'évaluateur de la campagne : Ibou Ndiaye
     // évalue Cheikh Mbaye, Ousmane Fall évalue Awa Diop.
@@ -2775,6 +2782,178 @@ describe('l’évaluation des N+1 (ADR-0326)', () => {
       annee: ANNEE,
       etat: 'non_ouverte',
       periode: null,
+    });
+  });
+});
+
+describe('les réponses à l’évaluation des N+1 (ADR-0328)', () => {
+  const enc = new EncryptionService();
+  const TABLES = ['evaluation_des_n1_participations', 'evaluation_des_n1_resultats'];
+  /** Une évaluation : `niveau` partout, sauf où `autres` en décide. */
+  const reponses = (
+    niveau: Niveau,
+    autres: Partial<ReponsesAuN1['niveaux']> = {},
+  ): ReponsesAuN1 => ({
+    niveaux: {
+      ...(Object.fromEntries(
+        CLES_DE_L_EVALUATION_DES_N1.map((cle) => [cle, niveau]),
+      ) as ReponsesAuN1['niveaux']),
+      ...autres,
+    },
+  });
+  /** L'évaluation des N+1 de l'année, de `debut` à `fin` jours d'ici. */
+  const periodeDesN1 = (debut: number, fin: number) =>
+    raw(
+      `INSERT INTO evaluation_des_n1_periodes (id, tenant_id, annee, ouverture, fermeture)
+       VALUES ($1, $2, $3, now() + $4 * interval '1 day', now() + $5 * interval '1 day')
+       ON CONFLICT (tenant_id, annee) DO UPDATE
+          SET ouverture = EXCLUDED.ouverture, fermeture = EXCLUDED.fermeture`,
+      [randomUUID(), tenantId, ANNEE, debut, fin],
+    );
+  /** Les comptes d'un N+1, déchiffrés comme l'application les lit. */
+  async function comptesDe(qui: Nom) {
+    const { rows } = await raw(
+      `SELECT comptes FROM evaluation_des_n1_resultats
+        WHERE tenant_id = $1 AND annee = $2 AND n1_employee_id = $3`,
+      [tenantId, ANNEE, agents[qui]],
+    );
+    return dechiffrerLesComptes(
+      enc,
+      placeDesComptes(tenantId, ANNEE, agents[qui]),
+      rows[0].comptes,
+    );
+  }
+  const vider = async () => {
+    for (const table of [...TABLES, 'evaluation_des_n1_periodes']) {
+      await raw(`DELETE FROM ${table} WHERE tenant_id = $1`, [tenantId]);
+    }
+  };
+
+  beforeAll(vider);
+  afterAll(vider);
+
+  it('ne s’envoie que pendant l’évaluation, par un agent qui a un N+1', async () => {
+    await expect(campagne.evaluerMonN1(session('moussa'), reponses('A'))).rejects.toMatchObject({
+      problem: { status: 409, code: 'campagne.evaluation_des_n1_pas_ouverte' },
+    });
+    await periodeDesN1(-1, 5);
+    // Le DG n'a pas de N+1 ; un stage n'est pas de la campagne ; un compte
+    // sans dossier n'a personne à évaluer.
+    for (const qui of [session('dg'), session('lamine'), session('admin')]) {
+      await expect(campagne.evaluerMonN1(qui, reponses('A'))).rejects.toMatchObject({
+        problem: { status: 403, code: 'campagne.pas_de_n1_a_evaluer' },
+      });
+    }
+    // Il faut un niveau, de A à D, pour chacune des sept compétences.
+    expect(reponsesAuN1Schema.safeParse(reponses('B')).success).toBe(true);
+    expect(reponsesAuN1Schema.safeParse({ niveaux: { vision: 'A' } }).success).toBe(false);
+    expect(
+      reponsesAuN1Schema.safeParse({ niveaux: { ...reponses('A').niveaux, decision: 'E' } })
+        .success,
+    ).toBe(false);
+  });
+
+  it('une fois par agent : chaque réponse s’ajoute aux comptes de son N+1', async () => {
+    expect((await campagne.accueil(session('moussa'))).evaluationDuN1?.repondu).toBe(false);
+    expect(await campagne.evaluerMonN1(session('moussa'), reponses('A'))).toMatchObject({
+      n1: { prenom: 'Awa', nom: 'Diop' },
+      repondu: true,
+    });
+    expect((await campagne.accueil(session('moussa'))).evaluationDuN1?.repondu).toBe(true);
+    await expect(campagne.evaluerMonN1(session('moussa'), reponses('D'))).rejects.toMatchObject({
+      problem: { status: 409, code: 'campagne.n1_deja_evalue' },
+    });
+    // Ousmane Fall évalue aussi Awa Diop ; Ibou Ndiaye évalue Cheikh Mbaye.
+    expect((await campagne.accueil(session('ousmane'))).evaluationDuN1?.repondu).toBe(false);
+    await campagne.evaluerMonN1(session('ousmane'), reponses('B', { vision: 'C', decision: 'D' }));
+    await campagne.evaluerMonN1(session('ibou'), reponses('D'));
+
+    const awa = await comptesDe('awa');
+    expect(awa.reponses).toBe(2);
+    expect(awa.niveaux.vision).toEqual({ A: 1, B: 0, C: 1, D: 0 });
+    expect(awa.niveaux.decision).toEqual({ A: 1, B: 0, C: 0, D: 1 });
+    expect(awa.niveaux.communication).toEqual({ A: 1, B: 1, C: 0, D: 0 });
+    const dg = await comptesDe('dg');
+    expect(dg.reponses).toBe(1);
+    expect(dg.niveaux.performance).toEqual({ A: 0, B: 0, C: 0, D: 1 });
+  });
+
+  it('la base ne garde ni qui a répondu, ni quand, ni rien en clair, ni journal d’audit', async () => {
+    const avant = await raw(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1`, [
+      tenantId,
+    ]);
+    await campagne.evaluerMonN1(session('fatou'), reponses('C'));
+    const apres = await raw(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1`, [
+      tenantId,
+    ]);
+    // Répondre n'écrit rien au journal d'audit, pas même ailleurs.
+    expect(apres.rows[0].n).toBe(avant.rows[0].n);
+
+    // Les participations : des empreintes, sans le N+1 ni la réponse.
+    const participations = await raw(
+      `SELECT * FROM evaluation_des_n1_participations WHERE tenant_id = $1`,
+      [tenantId],
+    );
+    expect(participations.rows).toHaveLength(4);
+    const identifiants = [...Object.values(agents), ...Object.values(comptes)];
+    for (const ligne of participations.rows) {
+      expect(Object.keys(ligne).sort()).toEqual(['annee', 'empreinte', 'tenant_id']);
+      expect(ligne.empreinte).toHaveLength(32);
+      const hex = ligne.empreinte.toString('hex');
+      for (const id of identifiants) expect(hex).not.toContain(id.replaceAll('-', ''));
+    }
+
+    // Les comptes : chiffrés, de la même longueur pour une réponse ou trois.
+    const resultats = await raw(`SELECT * FROM evaluation_des_n1_resultats WHERE tenant_id = $1`, [
+      tenantId,
+    ]);
+    expect(resultats.rows).toHaveLength(2);
+    expect(new Set(resultats.rows.map((r) => r.comptes.length)).size).toBe(1);
+    for (const ligne of resultats.rows) {
+      expect(Object.keys(ligne).sort()).toEqual([
+        'annee',
+        'comptes',
+        'n1_employee_id',
+        'tenant_id',
+      ]);
+      expect(ligne.comptes.toString('latin1')).not.toMatch(/reponses|vision|niveaux/);
+    }
+    expect((await comptesDe('awa')).reponses).toBe(3);
+
+    // Ni heure, ni déclencheur sur ces tables : l'audit y noterait l'auteur.
+    const heures = await raw(
+      `SELECT column_name FROM information_schema.columns
+        WHERE table_name = ANY ($1::text[]) AND data_type ~ '(time|date)'`,
+      [TABLES],
+    );
+    expect(heures.rows).toEqual([]);
+    const declencheurs = await raw(
+      `SELECT tgname FROM pg_trigger
+        WHERE tgrelid = ANY ($1::regclass[]) AND NOT tgisinternal`,
+      [TABLES],
+    );
+    expect(declencheurs.rows).toEqual([]);
+  });
+
+  it('les comptes ne se lisent qu’à leur place', async () => {
+    const { rows } = await raw(
+      `SELECT comptes FROM evaluation_des_n1_resultats WHERE tenant_id = $1 AND n1_employee_id = $2`,
+      [tenantId, agents.awa],
+    );
+    // Recopiés sur la ligne d'un autre N+1, ou lus pour une autre année, ils ne se déchiffrent pas.
+    expect(() =>
+      dechiffrerLesComptes(enc, placeDesComptes(tenantId, ANNEE, agents.dg), rows[0].comptes),
+    ).toThrow();
+    expect(() =>
+      dechiffrerLesComptes(enc, placeDesComptes(tenantId, ANNEE - 1, agents.awa), rows[0].comptes),
+    ).toThrow();
+  });
+
+  it('fermée, l’évaluation n’accepte plus de réponse', async () => {
+    await periodeDesN1(-3, -1);
+    expect((await campagne.accueil(session('awa'))).evaluationDuN1).toBeNull();
+    await expect(campagne.evaluerMonN1(session('awa'), reponses('A'))).rejects.toMatchObject({
+      problem: { status: 409, code: 'campagne.evaluation_des_n1_pas_ouverte' },
     });
   });
 });
