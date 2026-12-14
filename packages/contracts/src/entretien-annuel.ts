@@ -498,6 +498,15 @@ export function noteSur100(
   return coefficients > 0 ? points / coefficients : null;
 }
 
+/**
+ * Le poids d'une compétence, tel que la fiche l'affiche (ADR-0336) : son
+ * coefficient en pour cent, 6 devenant 60 %. Les notes se calculent
+ * toujours avec les coefficients : les multiplier tous par dix ne change
+ * aucune moyenne.
+ */
+export const poidsDeLaCompetence = (c: Pick<Competence, 'coefficient'>): number =>
+  c.coefficient * 10;
+
 /** Une ligne du relevé des compétences : les points de l'agent et du N+1. */
 export interface LigneDesCompetences {
   competence: Competence;

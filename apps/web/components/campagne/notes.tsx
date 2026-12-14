@@ -15,6 +15,7 @@ import {
   NOTES_D_ATTEINTE,
   noteObtenue,
   POINTS_DE_LA_NOTE,
+  poidsDeLaCompetence,
   poidsEnChiffres,
   releveDesCompetences,
   releveDesObjectifs,
@@ -234,8 +235,8 @@ type NiveauxDesCompetences = Partial<Record<CleDeCompetence, Niveau | null>>;
 
 /**
  * Le relevé des notes des compétences, sous leur grille (ADR-0322) : les
- * points de chaque niveau (A 100, B 75, C 50, D 25), le coefficient de la
- * compétence, puis la note sur 100 de son groupe, une fois chaque
+ * points de chaque niveau (A 100, B 75, C 50, D 25), le poids de la
+ * compétence en pour cent (ADR-0336), puis la note sur 100 de son groupe, une fois chaque
  * compétence du groupe notée ; avant, des points de suspension tiennent la
  * place. Les capacités managériales ont leur propre note. Avec `parLAgent`,
  * deux colonnes, l'auto-évaluation et le N+1 ; sans, une seule. Il suit la
@@ -283,10 +284,7 @@ export function ReleveDesCompetences({
           <THead>
             <tr>
               <Th className={serre}>Compétence</Th>
-              <Th className={cn(serre, 'text-right')}>
-                <span className="sm:hidden">Coef.</span>
-                <span className="max-sm:hidden">Coefficient</span>
-              </Th>
+              <Th className={cn(serre, 'text-right')}>Poids</Th>
               <Th className={cn(serre, 'text-right')}>
                 {deux ? (
                   <>
@@ -309,8 +307,13 @@ export function ReleveDesCompetences({
                       <span className="text-ink-muted tabular-nums">{l.rang}.</span>{' '}
                       {l.competence.intitule}
                     </Td>
-                    <Td className={cn(serre, 'text-right text-ink-muted tabular-nums')}>
-                      {l.competence.coefficient}
+                    <Td
+                      className={cn(
+                        serre,
+                        'text-right whitespace-nowrap text-ink-muted tabular-nums',
+                      )}
+                    >
+                      {poidsEnChiffres(poidsDeLaCompetence(l.competence))}
                     </Td>
                     <Td className={cn(serre, 'text-right tabular-nums', !deux && forte)}>
                       {points(l.agent)}

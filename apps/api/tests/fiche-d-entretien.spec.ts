@@ -33,6 +33,7 @@ import {
   noteObtenue,
   noteSur100,
   objectifEvalueSchema,
+  poidsDeLaCompetence,
   pointsDuBilan,
   poidsDeLaNote,
   POINTS_DE_LA_NOTE,
@@ -80,6 +81,16 @@ const italiennesDe = (pdf: Buffer) =>
   (pdf.toString('latin1').match(/\/MediaBox \[0 0 841\.89 595\.28\]/g) ?? []).length;
 
 describe('la fiche en PDF', () => {
+  it('n’a plus de pied de page : les mentions de la société ne s’impriment plus (ADR-0337)', async () => {
+    for (const { tout } of [
+      await imprimer(ficheExemple()),
+      await capter(() => ficheDeLAgentPdf(ficheExemple())),
+      await imprimerLaVierge(),
+    ]) {
+      expect(tout).not.toMatch(/RCCM|Société Anonyme|investinsenegal/);
+    }
+  });
+
   it('la version de l’agent s’arrête à la validation ; la complète porte la partie réservée', async () => {
     const agent = await imprimer(ficheExemple({ reservee: null }));
     expect(agent.tout).toContain('VALIDATION ET SUIVI');
@@ -337,7 +348,8 @@ describe('la fiche en PDF', () => {
     const polices = policesDe(pdf);
     expect(polices).toContain('Raleway-Regular');
     expect(polices).toContain('Raleway-Bold');
-    expect(polices).toContain('Exo-Regular');
+    // Exo n'écrivait que le pied de page, retiré (ADR-0337).
+    expect(polices).not.toContain('Exo-Regular');
   });
 
   it('chaque page porte l’en-tête du modèle et son numéro sur le total', async () => {
@@ -849,6 +861,18 @@ describe('les notes des compétences, sur 100 (ADR-0322)', () => {
     expect(somme(manageriales)).toBe(20);
   });
 
+  it('la fiche affiche le poids en pour cent : 6 devient 60 %, sans changer la note (ADR-0336)', () => {
+    expect(
+      [2, 3, 4, 5, 6].map((coefficient) => poidsDeLaCompetence({ coefficient } as Competence)),
+    ).toEqual([20, 30, 40, 50, 60]);
+    // Les poids et les coefficients donnent la même moyenne.
+    const niveaux = { ...partout('A', dix), organisation: 'C', imprevus: 'D' } as const;
+    const avecLesPoids =
+      dix.reduce((t, c) => t + POINTS_DU_NIVEAU[niveaux[c.cle]!] * poidsDeLaCompetence(c), 0) /
+      dix.reduce((t, c) => t + poidsDeLaCompetence(c), 0);
+    expect(noteSur100(dix, niveaux)).toBeCloseTo(avecLesPoids, 10);
+  });
+
   it('A vaut 100, B 75, C 50, D 25 ; chaque compétence compte selon son coefficient', () => {
     expect(POINTS_DU_NIVEAU).toEqual({ A: 100, B: 75, C: 50, D: 25 });
     expect(noteSur100(dix, partout('A'))).toBe(100);
@@ -887,9 +911,14 @@ describe('les notes des compétences, sur 100 (ADR-0322)', () => {
     expect(sansN1[0]!.lignes.every((l) => l.agent === 50 && l.n1 === null)).toBe(true);
   });
 
-  it('le PDF porte le relevé : les coefficients, les points et les notes sur 100', async () => {
+  it('le PDF porte le relevé : les poids, les points et les notes sur 100', async () => {
     const complete = await imprimer(ficheExemple());
-    expect(complete.textes).toContain('COEFFICIENT');
+    // Le poids de chaque compétence en pour cent, plus le coefficient (ADR-0336) :
+    // 20 %, 30 % et 50 % ne viennent que du relevé des compétences.
+    expect(complete.textes).not.toContain('COEFFICIENT');
+    expect(complete.textes).toEqual(
+      expect.arrayContaining(['20\u00a0%', '30\u00a0%', '50\u00a0%']),
+    );
     expect(complete.textes).toContain('Note des compétences tech. et soft skills');
     expect(complete.textes).toContain('91,25 / 100');
     expect(complete.textes).toContain('85,63 / 100');
@@ -915,13 +944,15 @@ describe('les notes des compétences, sur 100 (ADR-0322)', () => {
     );
     expect(manager.textes).toContain('Note des capacités managériales');
     expect(manager.textes).toEqual(expect.arrayContaining(['100 / 100', '75 / 100']));
-    // La fiche vierge : les coefficients imprimés, les quatre notes à écrire,
+    // La fiche vierge : les poids imprimés, les quatre notes à écrire,
     // en plus des deux moyennes des objectifs (ADR-0323).
     const vierge = await imprimerLaVierge();
     expect(vierge.textes).toEqual(
       expect.arrayContaining([
         'Note des compétences tech. et soft skills',
         'Note des capacités managériales',
+        '20\u00a0%',
+        '60\u00a0%',
       ]),
     );
     expect(vierge.textes.filter((t) => t === '/ 100')).toHaveLength(4 + 2 + 4);
@@ -929,6 +960,15 @@ describe('les notes des compétences, sur 100 (ADR-0322)', () => {
 });
 
 describe('la note obtenue, dans la synthèse (ADR-0323)', () => {
+  it('la fiche vierge porte les poids, et ceux des autres cas sous le tableau (ADR-0337)', async () => {
+    const vierge = await imprimerLaVierge();
+    expect(vierge.textes).toEqual(expect.arrayContaining(['60\u00a0% ou 45\u00a0%', '15\u00a0%']));
+    expect(vierge.tout).toContain(
+      '45\u00a0% et 15\u00a0% pour un agent qui encadre une équipe. Sans objectifs\u00a0: ' +
+        '100\u00a0% pour les compétences, ou 75\u00a0% et 25\u00a0% avec une équipe.',
+    );
+  });
+
   it('le poids de chaque part : avec ou sans objectifs, avec ou sans équipe', () => {
     expect(poidsDeLaNote(true, false)).toEqual({ objectifs: 40, competences: 60 });
     expect(poidsDeLaNote(true, true)).toEqual({ objectifs: 40, competences: 45, manageriales: 15 });
@@ -1029,7 +1069,7 @@ describe('la note obtenue, dans la synthèse (ADR-0323)', () => {
     expect(noteDeLAgent(d.objectifs, d.auto, true).note).toBeNull();
   });
 
-  it('le PDF la porte avant le bilan global ; la fiche vierge laisse la place de l’écrire', async () => {
+  it('le PDF la porte avant le bilan global ; la fiche vierge, ses poids et la place d’écrire', async () => {
     const { textes } = await imprimer(ficheExemple());
     expect(textes.filter((t) => t === 'Note obtenue')).toHaveLength(2);
     expect(textes.indexOf('Note obtenue')).toBeGreaterThan(
@@ -1041,6 +1081,7 @@ describe('la note obtenue, dans la synthèse (ADR-0323)', () => {
     const vierge = await imprimerLaVierge();
     expect(vierge.textes.filter((t) => t === 'Note obtenue')).toHaveLength(2);
     expect(vierge.textes).toContain('Capacités managériales');
-    expect(vierge.textes.filter((t) => t === '%')).toHaveLength(3);
+    // Les poids sont imprimés (ADR-0337) : plus de « % » seul, devant un blanc.
+    expect(vierge.textes).not.toContain('%');
   });
 });

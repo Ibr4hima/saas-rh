@@ -208,7 +208,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0200](0200-lois-hors-de-mon-espace.md)               | « Lois & Règlementations » se retire de Mon espace, pour l'instant                      | acceptée                                    |
 | [0201](0201-cni-seule-piece-du-dossier.md)            | La pièce d'identité d'un dossier est la CNI, et seulement elle                          | acceptée, précisée par 0202                 |
 | [0202](0202-cni-rib-et-domiciliation-sur-la-fiche.md) | La fiche d'un agent : CNI et RIB en chiffres groupés, domiciliation par oui ou par non  | acceptée                                    |
-| [0203](0203-documents-en-noir-ancien-pied.md)         | Les documents de la DCH en noir, l'ancien pied de page de l'APIX remis au propre        | acceptée                                    |
+| [0203](0203-documents-en-noir-ancien-pied.md)         | Les documents de la DCH en noir, l'ancien pied de page de l'APIX remis au propre        | acceptée, révisée par 0337                  |
 | [0204](0204-connexion-par-code.md)                    | La connexion par code : nom de famille, adresse professionnelle, code reçu par email    | compl. 0210, 0246, 0247, rév. 0229, 0321    |
 | [0205](0205-fiche-d-entretien-annuel.md)              | La fiche d'entretien annuel d'évaluation S1/EN05 : son texte corrigé et son PDF         | acceptée, révisée 7 fois, de 0206 à 0324    |
 | [0206](0206-fiche-a-l-en-tete-du-modele.md)           | La fiche d'entretien à l'en-tête du modèle, avec le bleu et l'orange de l'APIX          | acceptée, couleurs retouchées : 0207        |
@@ -327,8 +327,8 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0319](0319-annees-passees-depuis-le-suivi.md)        | La DCH relit les années passées d'un agent depuis le suivi                              | acceptée                                    |
 | [0320](0320-une-phrase-au-moins.md)                   | Une phrase au moins : vécu de l'année, avenir professionnel, bilan général du N+1       | acceptée                                    |
 | [0321](0321-mot-de-passe-apres-le-code.md)            | Connexion : le code une fois, puis le mot de passe ; la clé d'accès facultative         | acceptée                                    |
-| [0322](0322-notes-des-competences-sur-100.md)         | Compétences : coefficients de 2 à 6, note sur 100, note à part pour le management       | acceptée, complétée par 0323                |
-| [0323](0323-objectifs-sur-100-et-note-obtenue.md)     | Objectifs notés sur 100, arrondi à 50, et la note obtenue dans la synthèse              | acceptée, révisée par 0324                  |
+| [0322](0322-notes-des-competences-sur-100.md)         | Compétences : coefficients de 2 à 6, note sur 100, note à part pour le management       | acceptée, compl. 0323 et 0336               |
+| [0323](0323-objectifs-sur-100-et-note-obtenue.md)     | Objectifs notés sur 100, arrondi à 50, et la note obtenue dans la synthèse              | acceptée, rév. 0324, compl. 0337            |
 | [0324](0324-objectifs-excellent-a-insuffisant.md)     | Objectifs : Excellent, Bien, Passable, Insuffisant ; fiche sans indicateurs ni échelle  | acceptée, révisée par 0325                  |
 | [0325](0325-objectifs-sans-indicateur-de-reussite.md) | La fixation des objectifs sans indicateur de réussite : l'objectif dit sa mesure        | acceptée                                    |
 | [0326](0326-evaluation-des-n1-anonyme.md)             | L'évaluation des N+1, anonyme, ouverte par la DCH ; le bouton « Synthèse » du suivi     | acceptée, rév. 0327 et 0328, compl. 0332    |
@@ -337,6 +337,9 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0329](0329-brouillon-de-l-evaluation-du-n1.md)       | Évaluer son N+1 se reprend : brouillon dans le navigateur, sans phrase d'introduction   | acceptée, révisée par 0330                  |
 | [0330](0330-competences-du-n1-pour-chaque-agent.md)   | Évaluer son N+1 : des compétences qui parlent à chaque agent, tous les totaux à la DCH  | acceptée, compl. 0331                       |
 | [0331](0331-merci-de-l-evaluation-du-n1.md)           | Le merci de l'évaluation du N+1, sans phrase                                            | acceptée                                    |
-| [0332](0332-synthese-des-evaluations.md)              | Synthèse des évaluations : compétences, écarts, avis sur les N+1, agents à accompagner  | acceptée, compl. 0333, révisée par 0334     |
+| [0332](0332-synthese-des-evaluations.md)              | Synthèse des évaluations : compétences, écarts, avis sur les N+1, agents à accompagner  | acceptée, compl. 0333, rév. 0334 et 0335    |
 | [0333](0333-simuler-une-campagne.md)                  | Simuler une campagne complète en local : pnpm campagne:simuler                          | acceptée                                    |
-| [0334](0334-synthese-en-cinq-onglets.md)              | Synthèse des évaluations simplifiée : cinq onglets, des barres simples                  | acceptée                                    |
+| [0334](0334-synthese-en-cinq-onglets.md)              | Synthèse des évaluations simplifiée : cinq onglets, des barres simples                  | acceptée, révisée par 0335                  |
+| [0335](0335-seuils-valoriser-accompagner.md)          | À valoriser au-dessus de 90, à accompagner sous 60 : la note obtenue seule              | acceptée                                    |
+| [0336](0336-poids-des-competences.md)                 | Le poids des compétences en pour cent : 60 % au lieu du coefficient 6                   | acceptée                                    |
+| [0337](0337-fiche-sans-pied-et-poids-vierge.md)       | La fiche en PDF sans pied de page ; la fiche vierge porte les poids de la note obtenue  | acceptée                                    |

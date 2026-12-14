@@ -34,10 +34,10 @@ export function moyenne(valeurs: readonly (number | null | undefined)[]): number
 export const totalDes = (comptes: ComptesDesNiveaux) =>
   NIVEAUX.reduce((n, niveau) => n + comptes[niveau], 0);
 
-/** À valoriser : une note obtenue plus proche d'Excellent que de Satisfaisant. */
-export const SEUIL_A_VALORISER = 87.5;
-/** À accompagner : une note obtenue plus proche d'À améliorer que de Satisfaisant. */
-export const SEUIL_A_ACCOMPAGNER = 62.5;
+/** À valoriser : une note obtenue supérieure à 90 (ADR-0335). */
+export const SEUIL_A_VALORISER = 90;
+/** À accompagner : une note obtenue inférieure à 60 (ADR-0335). */
+export const SEUIL_A_ACCOMPAGNER = 60;
 /** À cinq points près, l'agent et le N+1 s'accordent. */
 export const ECART_PROCHE = 5;
 
@@ -223,38 +223,17 @@ export function sensDesEcarts(fiches: readonly FicheDeLaSynthese[]): Record<Sens
   return sens;
 }
 
-/** Les fiches à valoriser, de la meilleure note à la moins bonne. */
+/** Les fiches à valoriser, note obtenue supérieure à 90, de la meilleure à la moins bonne. */
 export const aValoriser = (fiches: readonly FicheDeLaSynthese[]) =>
   fiches
-    .filter((f) => f.note.n1 !== null && f.note.n1 >= SEUIL_A_VALORISER)
+    .filter((f) => f.note.n1 !== null && f.note.n1 > SEUIL_A_VALORISER)
     .sort((a, b) => b.note.n1! - a.note.n1!);
 
-/** Pourquoi accompagner un agent : sa note, ses objectifs, ses compétences non acceptables. */
-export function raisonsDAccompagner(f: FicheDeLaSynthese): string[] {
-  const raisons: string[] = [];
-  if (f.note.n1 !== null && f.note.n1 < SEUIL_A_ACCOMPAGNER) raisons.push('Note sous 62,5');
-  const objectifs = f.parts.objectifs?.n1;
-  if (objectifs != null && objectifs < MOYENNE_D_ATTEINTE) raisons.push('Objectifs non atteints');
-  const nonAcceptables = Object.values(f.niveaux.n1).filter((n) => n === 'D').length;
-  if (nonAcceptables > 0) {
-    raisons.push(
-      nonAcceptables === 1
-        ? 'Une compétence non acceptable'
-        : `${nonAcceptables} compétences non acceptables`,
-    );
-  }
-  return raisons;
-}
-
-/** Les fiches à accompagner, de la note la plus basse à la plus haute. */
+/** Les fiches à accompagner, note obtenue inférieure à 60, de la plus basse à la plus haute. */
 export const aAccompagner = (fiches: readonly FicheDeLaSynthese[]) =>
   fiches
-    .filter((f) => raisonsDAccompagner(f).length > 0)
-    .sort((a, b) => (a.note.n1 ?? 0) - (b.note.n1 ?? 0));
-
-/** Le nombre de compétences qu'un N+1 a jugées excellentes sur une fiche. */
-export const excellentes = (f: FicheDeLaSynthese) =>
-  Object.values(f.niveaux.n1).filter((n) => n === 'A').length;
+    .filter((f) => f.note.n1 !== null && f.note.n1 < SEUIL_A_ACCOMPAGNER)
+    .sort((a, b) => a.note.n1! - b.note.n1!);
 
 // ──────────────────────────────────────────────── les nombres en lettres
 

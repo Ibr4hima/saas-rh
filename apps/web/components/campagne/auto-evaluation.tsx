@@ -534,7 +534,7 @@ export function GrilleDesCompetences({
           );
         })}
       </ol>
-      {/* Les points, les coefficients et les notes sur 100 (ADR-0322). */}
+      {/* Les points, les poids et les notes sur 100 (ADR-0322, ADR-0336). */}
       <ReleveDesCompetences
         encadreUneEquipe={encadreUneEquipe}
         niveaux={niveaux}

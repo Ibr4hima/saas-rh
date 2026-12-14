@@ -18,7 +18,9 @@ import {
   noteObtenue,
   PARTS_DE_LA_NOTE,
   partieReserveeVide,
+  poidsDeLaNote,
   POINTS_DE_LA_NOTE,
+  poidsDeLaCompetence,
   poidsEnChiffres,
   PERSONNELS_DE_LA_FICHE,
   pointsDuBilan,
@@ -37,16 +39,15 @@ import {
   type Niveau,
   type NoteDObjectif,
   type ObjectifEvalue,
+  type PartDeLaNote,
   type PartieReservee,
   type PersonnelDeLaFiche,
 } from '@teranga/contracts';
 import {
   chiffresAlignes,
-  dessinerPiedDePage,
   ENCRE,
   ENTETE,
   enregistrerPolices,
-  HAUT_DU_PIED,
   police,
   type Coupe,
   type Famille,
@@ -57,7 +58,8 @@ import {
 
    Chaque page porte l'en-tête du modèle de la DCH : « DCH », le titre de la
    fiche, puis le bloc de la République, la référence de la fiche et le
-   numéro de la page. En pied, les mentions de la société (ADR-0203).
+   numéro de la page. Pas de pied de page : sa place va au contenu
+   (ADR-0337).
 
    Le texte est noir. Le bleu et l'orange de l'APIX viennent par touches,
    là où l'œil doit s'arrêter : le numéro et le titre de chaque section en
@@ -163,8 +165,8 @@ const CARTOUCHE = { haut: 28, dch: 15, titre: 23, bloc: 54 } as const;
 const BAS_DU_CARTOUCHE = CARTOUCHE.haut + CARTOUCHE.dch + CARTOUCHE.titre + CARTOUCHE.bloc;
 /** Le haut du texte, à l'air de l'en-tête. */
 const HAUT_DU_TEXTE = BAS_DU_CARTOUCHE + 30;
-/** Ce que le pied réserve en bas de chaque page : les mentions et leur air. */
-const RESERVE_DU_PIED = 841.89 - HAUT_DU_PIED + 20;
+/** Le blanc du bas de chaque page : la fiche n'a pas de pied de page (ADR-0337). */
+const BAS_DE_PAGE = 36;
 
 const CORPS = 9.5;
 const INTERLIGNE = 3.4;
@@ -321,7 +323,7 @@ class Composition {
   }
 
   get bas(): number {
-    return this.doc.page.height - RESERVE_DU_PIED;
+    return this.doc.page.height - BAS_DE_PAGE;
   }
 
   /** Une police, un corps et une couleur, pour écrire ou mesurer. */
@@ -1070,12 +1072,11 @@ async function composer(d: DonneesDeLaFiche, vierge: boolean, agentSeul = false)
     if (d.reservee) partieReservee(f, d, d.reservee);
   }
 
-  // L'en-tête et le pied de chaque page, une fois le nombre de pages connu.
+  // L'en-tête de chaque page, une fois le nombre de pages connu.
   const pages = doc.bufferedPageRange();
   for (let i = 0; i < pages.count; i++) {
     doc.switchToPage(pages.start + i);
     cartouche(f, d, i + 1, pages.count);
-    pied(doc);
   }
   doc.end();
   return fini;
@@ -1201,12 +1202,6 @@ function cartouche(f: Composition, d: DonneesDeLaFiche, page: number, total: num
     f.style(s);
     x += doc.widthOfString(t);
   }
-}
-
-/** Le pied de chaque page : les mentions de la société. */
-function pied(doc: Doc): void {
-  const { width: largeur, height: hauteur } = doc.page;
-  dessinerPiedDePage(doc, null, { largeur, hauteur });
 }
 
 // ──────────────────────────────────────────────── 1. Identification
@@ -1622,11 +1617,11 @@ function competences(f: Composition, d: DonneesDeLaFiche): void {
 /**
  * Le relevé des notes des compétences (ADR-0322), sous leur grille, comme
  * celui des objectifs : les points de chaque compétence (A 100, B 75, C 50,
- * D 25) et son coefficient, puis la note sur 100 de son groupe ; les
+ * D 25) et son poids en pour cent (ADR-0336), puis la note sur 100 de son groupe ; les
  * capacités managériales ont la leur. La fiche complète porte
  * l'auto-évaluation et le N+1 ; la partie de l'agent, sa note seule ; une
  * fiche d'avant l'auto-évaluation des compétences (ADR-0297), la colonne du
- * N+1 seulement. Sur la fiche vierge, les coefficients, et la place d'écrire
+ * N+1 seulement. Sur la fiche vierge, les poids, et la place d'écrire
  * le reste.
  */
 function releveDesNotesDesCompetences(f: Composition, d: DonneesDeLaFiche): void {
@@ -1639,11 +1634,11 @@ function releveDesNotesDesCompetences(f: Composition, d: DonneesDeLaFiche): void
           f,
           ['N°', 0.35],
           ['Compétence', 3.9],
-          ['Coefficient', 1],
+          ['Poids', 1],
           ['Auto-évaluation', 1.25],
           ['N+1', 1.25],
         )
-      : colonnes(f, ['N°', 0.35], ['Compétence', 4.5], ['Coefficient', 1], ['Note', 1.25])
+      : colonnes(f, ['N°', 0.35], ['Compétence', 4.5], ['Poids', 1], ['Note', 1.25])
   ).map((c, i) => (i >= 2 ? { ...c, centre: true } : c));
   const sNote: Style = { coupe: 'bold' };
   const surCent = `/ ${NOTE_SUR}`;
@@ -1675,7 +1670,7 @@ function releveDesNotesDesCompetences(f: Composition, d: DonneesDeLaFiche): void
       ...g.lignes.map((l) => [
         f.intitule(String(l.rang)),
         f.texte(typographie(l.competence.intitule)),
-        f.chiffre(String(l.competence.coefficient)),
+        f.chiffre(poidsEnChiffres(poidsDeLaCompetence(l.competence))),
         points(l.agent),
         ...(deux ? [points(l.n1)] : []),
       ]),
@@ -1740,15 +1735,16 @@ function synthese(f: Composition, d: DonneesDeLaFiche): void {
   // n'a pas de numéro (ADR-0293).
   f.sousSection('', 'Note obtenue', hNote);
   f.tableau(note.colonnes, note.lignes);
+  if (f.vierge) f.mention(poidsDesAutresCas(), 6);
   f.sousSection('', 'Bilan global', hBilan);
   f.cles(bilanGlobal);
 }
 
 /**
  * La note obtenue (ADR-0323) : chaque part, son poids et sa note, puis la
- * note obtenue, sur 100. Sur la fiche vierge, les trois parts, et la place
- * d'écrire poids et notes : ils changent selon que l'agent a des objectifs
- * et encadre une équipe.
+ * note obtenue, sur 100. Sur la fiche vierge, les trois parts avec leurs
+ * poids, ceux d'un agent qui a des objectifs, et la place d'écrire les
+ * notes (ADR-0337).
  */
 function tableauDeLaNoteObtenue(
   f: Composition,
@@ -1767,12 +1763,20 @@ function tableauDeLaNoteObtenue(
   const enChiffres = (n: number | null) =>
     f.chiffre(`${n === null ? '…' : moyenneEnChiffres(n)} ${surCent}`, sNote);
   if (f.vierge) {
+    // Les compétences pèsent 60 %, ou 45 % quand l'agent encadre une équipe.
+    const sansEquipe = poidsDeLaNote(true, false);
+    const avecEquipe = poidsDeLaNote(true, true);
+    const poids: Record<PartDeLaNote, string> = {
+      objectifs: poidsEnChiffres(avecEquipe.objectifs!),
+      competences: `${poidsEnChiffres(sansEquipe.competences!)} ou ${poidsEnChiffres(avecEquipe.competences!)}`,
+      manageriales: poidsEnChiffres(avecEquipe.manageriales!),
+    };
     return {
       colonnes: cols,
       lignes: [
         ...PARTS_DE_LA_NOTE.map((part) => [
           f.texte(LIBELLES_DES_PARTS[part]),
-          aEcrire('%'),
+          f.chiffre(poids[part]),
           aEcrire(surCent),
         ]),
         [{ ...f.intitule('Note obtenue'), colonnes: 2 }, aEcrire(surCent)],
@@ -1791,6 +1795,22 @@ function tableauDeLaNoteObtenue(
       [{ ...f.intitule('Note obtenue'), colonnes: 2 }, enChiffres(note)],
     ],
   };
+}
+
+/**
+ * Sous la note obtenue de la fiche vierge, les poids des autres cas : avec
+ * une équipe à encadrer, et sans objectifs (ADR-0337).
+ */
+function poidsDesAutresCas(): string {
+  const avecEquipe = poidsDeLaNote(true, true);
+  const seules = poidsDeLaNote(false, false);
+  const seulesAvecEquipe = poidsDeLaNote(false, true);
+  return (
+    `${poidsEnChiffres(avecEquipe.competences!)} et ${poidsEnChiffres(avecEquipe.manageriales!)} ` +
+    'pour un agent qui encadre une équipe. Sans objectifs\u00a0: ' +
+    `${poidsEnChiffres(seules.competences!)} pour les compétences, ou ` +
+    `${poidsEnChiffres(seulesAvecEquipe.competences!)} et ${poidsEnChiffres(seulesAvecEquipe.manageriales!)} avec une équipe.`
+  );
 }
 
 // ──────────────────────────────────────────────── 5. Besoins en formation

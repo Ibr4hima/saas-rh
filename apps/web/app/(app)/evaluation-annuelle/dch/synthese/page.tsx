@@ -15,7 +15,7 @@ import {
   type PersonnelDeLaFiche,
   type SyntheseDesEvaluations,
 } from '@teranga/contracts';
-import { Badge, Card, EmptyState, Select, Skeleton } from '@teranga/ui';
+import { Card, EmptyState, Select, Skeleton } from '@teranga/ui';
 import { BandeauDePage } from '../../../../../components/campagne/charte';
 import { RetourALAccueil } from '../../../../../components/campagne/fiche';
 import {
@@ -46,14 +46,12 @@ import {
   directionDe,
   directionsDes,
   ECART_PROCHE,
-  excellentes,
   filtrer,
   groupesDesDirections,
   groupesDuPersonnel,
   lignesDeLAvisDesAgents,
   lignesDesCompetences,
   partiesComparees,
-  raisonsDAccompagner,
   sensDesEcarts,
   totalDes,
   type Groupe,
@@ -327,13 +325,13 @@ function VueDEnsemble({
           label="À valoriser"
           valeur={String(valoriser)}
           unite={valoriser > 1 ? 'agents' : 'agent'}
-          detail="Note de 87,5 et plus"
+          detail="Note supérieure à 90"
         />
         <Tuile
           label="À accompagner"
           valeur={String(accompagner)}
           unite={accompagner > 1 ? 'agents' : 'agent'}
-          detail="Note sous 62,5 ou points à travailler"
+          detail="Note inférieure à 60"
         />
       </div>
       <CarteDuGraphe titre="Note obtenue par direction">
@@ -625,33 +623,16 @@ function OngletDesAgents({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
       <ListeDAgents
         titre="À valoriser"
         icone="workspace_premium"
-        critere="Note obtenue de 87,5 et plus"
+        critere="Note obtenue supérieure à 90"
         fiches={aValoriser(fiches)}
-        vide="Aucune note obtenue de 87,5 ou plus"
-        detail={(f) => {
-          const n = excellentes(f);
-          return n === 0
-            ? null
-            : n === 1
-              ? 'Une compétence excellente'
-              : `${n} compétences excellentes`;
-        }}
+        vide="Aucune note obtenue supérieure à 90"
       />
       <ListeDAgents
         titre="À accompagner"
         icone="flag"
-        critere="Note sous 62,5, objectifs non atteints ou compétence non acceptable"
+        critere="Note obtenue inférieure à 60"
         fiches={aAccompagner(fiches)}
-        vide="Aucun agent à accompagner"
-        detail={(f) => (
-          <span className="flex flex-wrap gap-1.5">
-            {raisonsDAccompagner(f).map((r) => (
-              <Badge key={r} tone="orange" size="sm">
-                {r}
-              </Badge>
-            ))}
-          </span>
-        )}
+        vide="Aucune note obtenue inférieure à 60"
       />
     </div>
   );
@@ -664,14 +645,12 @@ function ListeDAgents({
   critere,
   fiches,
   vide,
-  detail,
 }: {
   titre: string;
   icone: IconName;
   critere: string;
   fiches: readonly FicheDeLaSynthese[];
   vide: string;
-  detail: (f: FicheDeLaSynthese) => React.ReactNode;
 }) {
   const [tout, setTout] = useState(false);
   const visibles = tout ? fiches : fiches.slice(0, 6);
@@ -709,9 +688,6 @@ function ListeDAgents({
                   {f.poste ? `${f.poste} · ` : ''}
                   {directionDe(f)}
                 </p>
-                <div className="mt-1.5 text-[12px] leading-snug text-ink-muted empty:hidden">
-                  {detail(f)}
-                </div>
               </div>
               <span className="shrink-0 font-titre text-[24px] leading-none text-ink-strong">
                 {f.note.n1 !== null ? chiffre(f.note.n1) : null}
