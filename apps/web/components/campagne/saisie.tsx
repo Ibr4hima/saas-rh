@@ -10,14 +10,14 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { longueurDUneReponse, NIVEAUX, type Niveau } from '@teranga/contracts';
+import { longueurDUneReponse, NIVEAUX, POINTS_DU_NIVEAU, type Niveau } from '@teranga/contracts';
 import { Button, cn, Textarea } from '@teranga/ui';
 import { ApiError } from '../../lib/api';
 import { Modal } from '../modal';
 
 /*
    Les briques de saisie des fiches de la campagne : les niveaux de A à D, à
-   cocher ou en lecture, la zone de texte qui grandit, la fenêtre qui fait
+   cocher ou en lecture, dits de 4 à 1 dans la fiche (ADR-0338), la zone de texte qui grandit, la fenêtre qui fait
    confirmer un geste, et les messages d'erreur. Elles viennent des écrans
    de l'ancienne grille d'évaluation, retirée (ADR-0316).
 */
@@ -50,11 +50,17 @@ const COULEURS_DU_NIVEAU: Record<Niveau, { choix: string; pastille: string; text
 };
 
 /**
+ * Le chiffre de chaque niveau dans sa pastille, de 4 pour A à 1 pour D : les
+ * notes d'objectif et les niveaux des compétences se disent ainsi (ADR-0338).
+ */
+export const CHIFFRES_DES_NIVEAUX = Object.fromEntries(
+  NIVEAUX.map((n) => [n, String(POINTS_DU_NIVEAU[n])]),
+) as Record<Niveau, string>;
+
+/**
  * Les quatre niveaux, A à D, à cocher : chacun avec ce qu'il veut dire. Avec
- * `marques`, la pastille porte autre chose que la lettre : les points d'une
- * note d'objectif, de 100 à 25 (ADR-0323), aux couleurs de A à D. Ronde pour
- * une lettre, elle s'allonge pour les points, de la même largeur pour les
- * quatre.
+ * `marques`, la pastille porte autre chose que la lettre : le chiffre d'une
+ * note, de 4 à 1 (ADR-0338), aux couleurs de A à D.
  */
 export const ChoixDeNiveau = memo(function ChoixDeNiveau({
   legende,
@@ -82,8 +88,8 @@ export const ChoixDeNiveau = memo(function ChoixDeNiveau({
     // elle débordait de la zone qui défile et faisait défiler la page entière.
     // `@container` : les quatre niveaux courts se mettent sur une ligne selon
     // la place de leur zone, pas celle de l'écran ; dans une colonne étroite,
-    // ils passent deux par deux, puis l'un sous l'autre sous 17,5 rem, où
-    // « Insuffisant » ne tient plus à côté de sa pastille de points (ADR-0324).
+    // ils passent deux par deux plutôt que de couper « Partiellement », puis
+    // l'un sous l'autre sous 17,5 rem.
     <fieldset className="relative min-w-0 @container">
       <legend className="sr-only">{legende}</legend>
       <div
@@ -126,8 +132,7 @@ export const ChoixDeNiveau = memo(function ChoixDeNiveau({
               />
               <span
                 className={cn(
-                  'flex h-6 shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold transition-colors duration-150',
-                  marques ? 'w-9' : 'w-6',
+                  'flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold transition-colors duration-150',
                   choisi ? COULEURS_DU_NIVEAU[n].pastille : 'bg-line-soft text-ink-strong',
                 )}
               >
@@ -151,8 +156,8 @@ export const ChoixDeNiveau = memo(function ChoixDeNiveau({
 
 /**
  * Un niveau donné, en lecture : la lettre dans sa pastille, puis ce qu'elle
- * veut dire. Avec `marque`, la pastille porte les points d'une note d'objectif
- * (ADR-0323).
+ * veut dire. Avec `marque`, la pastille porte le chiffre d'une note, de 4 à 1
+ * (ADR-0338).
  */
 export function NiveauDonne({
   niveau,
@@ -168,8 +173,7 @@ export function NiveauDonne({
     <span className="flex items-start gap-2.5">
       <span
         className={cn(
-          'flex h-6 shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold',
-          marque ? 'w-9' : 'w-6',
+          'flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold',
           COULEURS_DU_NIVEAU[niveau].pastille,
         )}
       >

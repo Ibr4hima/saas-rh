@@ -1,15 +1,20 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { NIVEAUX_DE_COMPETENCE, type ComptesDesNiveaux, type Niveau } from '@teranga/contracts';
+import {
+  NIVEAUX_DE_COMPETENCE,
+  NOTE_SUR,
+  type ComptesDesNiveaux,
+  type Niveau,
+} from '@teranga/contracts';
 import { cn } from '@teranga/ui';
 import { chiffre, ecartEnChiffres, ecartEntre, pourCent, totalDes } from '../../lib/synthese';
 
 /* ────────────────────────────────────────────────────────────────
    Les graphiques de la synthèse des évaluations (ADR-0332, ADR-0334).
 
-   Deux formes, pas plus. Une barre de note pour une moyenne sur 100 : la
-   piste entière vaut 100, la valeur s'écrit à côté. Une barre de
+   Deux formes, pas plus. Une barre de note pour une moyenne sur 4 : la
+   piste entière vaut 4 (ADR-0338), la valeur s'écrit à côté. Une barre de
    répartition pour les niveaux d'une compétence : Excellent à gauche, Non
    acceptable à droite, sans chiffre dedans. Les nombres restent dans les
    encres du texte ; le détail d'une barre s'ouvre au survol ou au clavier,
@@ -220,7 +225,7 @@ export function Ecart({ valeur, className }: { valeur: number | null; className?
 
 // ──────────────────────────────────────────────── les barres
 
-/** Une note sur 100 en barre : la piste entière vaut 100. */
+/** Une note sur 4 en barre : la piste entière vaut 4 (ADR-0338). */
 export function BarreDeNote({
   valeur,
   couleur = 'bg-chart',
@@ -237,7 +242,7 @@ export function BarreDeNote({
       {valeur !== null && valeur > 0 ? (
         <div
           className={cn('h-full rounded-[4px]', couleur, attenuee && 'opacity-35')}
-          style={{ width: `${Math.min(valeur, 100)}%` }}
+          style={{ width: `${Math.min(valeur / NOTE_SUR, 1) * 100}%` }}
         />
       ) : null}
     </div>
@@ -370,7 +375,7 @@ export interface PartieComparee {
 
 /**
  * Chaque partie de la note en deux barres, l'auto-évaluation au-dessus, le
- * N+1 dessous, et leur écart en points à droite de l'intitulé.
+ * N+1 dessous, et leur écart à droite de l'intitulé.
  */
 export function BarresComparees({ parties }: { parties: readonly PartieComparee[] }) {
   return (

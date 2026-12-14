@@ -932,14 +932,14 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     }
   });
 
-  it('arrondie à 50, de 37,5 à moins de 50, la moyenne ne part pas sans sa justification (ADR-0276, ADR-0323)', async () => {
+  it('arrondie à 2, de 1,5 à moins de 2, la moyenne ne part pas sans sa justification (ADR-0276, ADR-0338)', async () => {
     const v = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
     const [o1, o2] = v.objectifs;
     const erreur = await campagne
       .transmettreEvaluation(session('awa'), agents.ibou, {
         evaluation: {
           ...v.evaluation,
-          // 3 et 1, soit 75 et 25 : 50, rien à arrondir ; 2 et 1, soit 50 et 25 : 37,5.
+          // 3 et 1 : 2, rien à arrondir ; 2 et 1 : 1,5, à justifier.
           objectifs: {
             [o1!.id]: { note: 2, commentaire: '' },
             [o2!.id]: { note: 1, commentaire: '' },
@@ -973,7 +973,7 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
         // L'entretien, confirmé le jour même de l'auto-évaluation (ADR-0265).
         entretienConfirme: true,
         dateDeLEntretien: AUJOURD_HUI,
-        // Un arrondi à 50 demandé sur une moyenne de 75 : il ne part pas (ADR-0276).
+        // Un arrondi à 2 demandé sur une moyenne de 3 : il ne part pas (ADR-0276).
         arrondi: true,
         justificationDeLArrondi: 'Sans objet.',
       },
@@ -3126,7 +3126,7 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
     expect(s.fiches.map((f) => f.nom)).toEqual(['Diop', 'Sall', 'Sarr']);
     const [awa, fatou, moussa] = s.fiches;
 
-    // 0,4 × 87,5 + 0,6 × 100 pour l'agent ; 0,4 × 75 + 0,6 × 75 pour le N+1.
+    // 0,4 × 3,5 + 0,6 × 4 pour l'agent ; 0,4 × 3 + 0,6 × 3 pour le N+1 (ADR-0338).
     expect(moussa).toMatchObject({
       employeeId: agents.moussa,
       poste: 'Gestionnaire de paie',
@@ -3134,8 +3134,8 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       directionNom: 'Direction du Capital Humain',
       personnel: 'cadre',
       encadre: false,
-      note: { agent: 95, n1: 75 },
-      parts: { objectifs: { agent: 87.5, n1: 75 }, competences: { agent: 100, n1: 75 } },
+      note: { agent: 3.8, n1: 3 },
+      parts: { objectifs: { agent: 3.5, n1: 3 }, competences: { agent: 4, n1: 3 } },
     });
     expect(moussa!.niveaux.agent).toEqual(partout(GENERALES, 'A'));
     expect(moussa!.niveaux.n1).toEqual(partout(GENERALES, 'B'));
@@ -3145,17 +3145,17 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       poste: 'Secrétaire',
       direction: 'DCH',
       personnel: 'non_cadre',
-      note: { agent: 50, n1: 75 },
-      parts: { competences: { agent: 50, n1: 75 } },
+      note: { agent: 2, n1: 3 },
+      parts: { competences: { agent: 2, n1: 3 } },
     });
     expect(Object.keys(fatou!.parts)).toEqual(['competences']);
 
-    // Avec une équipe : 0,75 × 75 + 0,25 × 50 chez le N+1.
-    expect(awa).toMatchObject({
-      encadre: true,
-      note: { agent: 100, n1: 68.75 },
-      parts: { competences: { agent: 100, n1: 75 }, manageriales: { agent: 100, n1: 50 } },
-    });
+    // Avec une équipe : une seule note des compétences, sur les quinze,
+    // soit (10 × 3 + 5 × 2) / 15 chez le N+1 (ADR-0338).
+    expect(awa).toMatchObject({ encadre: true, note: { agent: 4 } });
+    expect(awa!.note.n1).toBeCloseTo(40 / 15);
+    expect(Object.keys(awa!.parts)).toEqual(['competences']);
+    expect(awa!.parts.competences!.n1).toBeCloseTo(40 / 15);
     expect(Object.keys(awa!.niveaux.n1)).toHaveLength(GENERALES.length + MANAGERIALES.length);
   });
 
@@ -3198,8 +3198,8 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
         'reponses',
       ]);
     }
-    // En moyenne sur 100 : A vaut 100, B 75, C 50, D 25.
-    expect(moyenneDesComptes(awa!.niveaux.decision)).toBe(75);
+    // En moyenne sur 4 : A vaut 4, B 3, C 2, D 1 (ADR-0338).
+    expect(moyenneDesComptes(awa!.niveaux.decision)).toBe(3);
     expect(moyenneDesComptes({ A: 0, B: 0, C: 0, D: 0 })).toBeNull();
     expect(additionDesComptes([awa!.niveaux.vision, dg!.niveaux.vision])).toEqual({
       A: 1,

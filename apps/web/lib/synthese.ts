@@ -12,6 +12,7 @@ import {
   type FicheDeLaSynthese,
   type ManagerPercu,
   type NotesComparees,
+  type PartDeLaNote,
   type PersonnelDeLaFiche,
 } from '@teranga/contracts';
 
@@ -34,15 +35,18 @@ export function moyenne(valeurs: readonly (number | null | undefined)[]): number
 export const totalDes = (comptes: ComptesDesNiveaux) =>
   NIVEAUX.reduce((n, niveau) => n + comptes[niveau], 0);
 
-/** À valoriser : une note obtenue supérieure à 90 (ADR-0335). */
-export const SEUIL_A_VALORISER = 90;
-/** À accompagner : une note obtenue inférieure à 60 (ADR-0335). */
-export const SEUIL_A_ACCOMPAGNER = 60;
-/** À cinq points près, l'agent et le N+1 s'accordent. */
-export const ECART_PROCHE = 5;
+/**
+ * À valoriser : une note obtenue supérieure à 3,6 sur 4, soit 90 % de la note
+ * (ADR-0335, ADR-0338).
+ */
+export const SEUIL_A_VALORISER = 3.6;
+/** À accompagner : une note obtenue inférieure à 2,4 sur 4, soit 60 % (ADR-0335, ADR-0338). */
+export const SEUIL_A_ACCOMPAGNER = 2.4;
+/** À 0,2 point près, l'agent et le N+1 s'accordent (ADR-0338). */
+export const ECART_PROCHE = 0.2;
 
-/** Une note au dixième, comme elle s'affiche. */
-export const arrondi = (n: number) => Math.round(n * 10) / 10;
+/** Une note au centième, comme elle s'affiche. */
+export const arrondi = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * L'écart entre deux notes : celle de l'agent moins celle du N+1, sur les
@@ -100,7 +104,7 @@ export interface Chiffres {
   auto: number | null;
   /** L'écart entre les deux moyennes. */
   ecart: number | null;
-  /** Les fiches dont la moyenne des objectifs atteint 50, sur celles qui ont des objectifs. */
+  /** Les fiches dont la moyenne des objectifs atteint 2, sur celles qui ont des objectifs. */
   objectifs: { atteints: number; sur: number };
 }
 
@@ -120,7 +124,7 @@ export function chiffresDe(fiches: readonly FicheDeLaSynthese[]): Chiffres {
   };
 }
 
-/** Une compétence : combien de fois chaque niveau, et leur moyenne sur 100. */
+/** Une compétence : combien de fois chaque niveau, et leur moyenne sur 4. */
 export interface LigneDeNiveaux {
   cle: string;
   intitule: string;
@@ -189,7 +193,7 @@ export const groupesDesDirections = (fiches: readonly FicheDeLaSynthese[]): Grou
 export function partiesComparees(
   fiches: readonly FicheDeLaSynthese[],
 ): { cle: string; libelle: string; agent: number | null; n1: number | null }[] {
-  const partie = (p: 'objectifs' | 'competences' | 'manageriales') => ({
+  const partie = (p: PartDeLaNote) => ({
     cle: p,
     libelle: LIBELLES_DES_PARTS[p],
     agent: moyenne(fiches.map((f) => f.parts[p]?.agent)),
@@ -204,7 +208,6 @@ export function partiesComparees(
     },
     partie('objectifs'),
     partie('competences'),
-    partie('manageriales'),
   ].filter((l) => l.agent !== null || l.n1 !== null);
 }
 
@@ -223,13 +226,13 @@ export function sensDesEcarts(fiches: readonly FicheDeLaSynthese[]): Record<Sens
   return sens;
 }
 
-/** Les fiches à valoriser, note obtenue supérieure à 90, de la meilleure à la moins bonne. */
+/** Les fiches à valoriser, note obtenue supérieure à 3,6, de la meilleure à la moins bonne. */
 export const aValoriser = (fiches: readonly FicheDeLaSynthese[]) =>
   fiches
     .filter((f) => f.note.n1 !== null && f.note.n1 > SEUIL_A_VALORISER)
     .sort((a, b) => b.note.n1! - a.note.n1!);
 
-/** Les fiches à accompagner, note obtenue inférieure à 60, de la plus basse à la plus haute. */
+/** Les fiches à accompagner, note obtenue inférieure à 2,4, de la plus basse à la plus haute. */
 export const aAccompagner = (fiches: readonly FicheDeLaSynthese[]) =>
   fiches
     .filter((f) => f.note.n1 !== null && f.note.n1 < SEUIL_A_ACCOMPAGNER)
@@ -237,11 +240,11 @@ export const aAccompagner = (fiches: readonly FicheDeLaSynthese[]) =>
 
 // ──────────────────────────────────────────────── les nombres en lettres
 
-/** Un nombre à la française, au dixième près, sans zéro inutile : « 72,5 », « 80 ». */
-export const chiffre = (n: number, decimales = 1): string =>
+/** Un nombre à la française, au centième près, sans zéro inutile : « 3,25 », « 2,5 », « 3 ». */
+export const chiffre = (n: number, decimales = 2): string =>
   n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: decimales });
 
-/** Un écart signé, avec le vrai signe moins : « +6,9 », « −2,5 », « 0 ». */
+/** Un écart signé, avec le vrai signe moins : « +0,25 », « −0,5 », « 0 ». */
 export function ecartEnChiffres(n: number): string {
   const a = arrondi(n);
   if (a === 0) return '0';

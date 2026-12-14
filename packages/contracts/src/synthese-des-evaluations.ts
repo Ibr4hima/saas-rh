@@ -27,11 +27,11 @@ export interface FicheDeLaSynthese {
   /** La direction en toutes lettres. */
   directionNom: string | null;
   personnel: PersonnelDeLaFiche;
-  /** L'agent encadre une équipe : ses capacités managériales comptent. */
+  /** L'agent encadre une équipe : ses capacités managériales comptent dans la note des compétences. */
   encadre: boolean;
-  /** La note obtenue, sur 100 : celle du N+1, et la même calculée sur l'auto-évaluation. */
+  /** La note obtenue, sur 4 : celle du N+1, et la même calculée sur l'auto-évaluation. */
   note: NotesComparees;
-  /** Les parts de la note qui comptent pour cette fiche, sur 100. */
+  /** Les parts de la note qui comptent pour cette fiche, sur 4. */
   parts: Partial<Record<PartDeLaNote, NotesComparees>>;
   /** Le niveau de chaque compétence de la grille, chez l'agent et chez le N+1. */
   niveaux: {
@@ -71,7 +71,7 @@ export interface SyntheseDesEvaluations {
   managers: ManagerPercu[] | null;
 }
 
-/** La moyenne sur 100 de niveaux comptés : A vaut 100, B 75, C 50, D 25 ; `null` sans niveau. */
+/** La moyenne sur 4 de niveaux comptés : A vaut 4, B 3, C 2, D 1 ; `null` sans niveau. */
 export function moyenneDesComptes(comptes: ComptesDesNiveaux): number | null {
   const total = NIVEAUX.reduce((n, niveau) => n + comptes[niveau], 0);
   if (total === 0) return null;

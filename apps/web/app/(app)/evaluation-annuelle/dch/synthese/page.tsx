@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   momentEnLettres,
   moyenneDesComptes,
+  NOTE_SUR,
   PERSONNELS_DE_LA_FICHE,
   TITRE_DE_LA_FICHE,
   type EvaluationDesN1,
@@ -52,6 +53,8 @@ import {
   lignesDeLAvisDesAgents,
   lignesDesCompetences,
   partiesComparees,
+  SEUIL_A_ACCOMPAGNER,
+  SEUIL_A_VALORISER,
   sensDesEcarts,
   totalDes,
   type Groupe,
@@ -304,7 +307,7 @@ function VueDEnsemble({
         <Tuile
           label="Note obtenue"
           valeur={c.note !== null ? chiffre(c.note) : null}
-          unite="/ 100"
+          unite={`/ ${NOTE_SUR}`}
           detail={`Moyenne sur ${pluriel(c.fiches, 'fiche')}`}
         />
         <Tuile
@@ -325,13 +328,13 @@ function VueDEnsemble({
           label="À valoriser"
           valeur={String(valoriser)}
           unite={valoriser > 1 ? 'agents' : 'agent'}
-          detail="Note supérieure à 90"
+          detail={`Note supérieure à ${chiffre(SEUIL_A_VALORISER)}`}
         />
         <Tuile
           label="À accompagner"
           valeur={String(accompagner)}
           unite={accompagner > 1 ? 'agents' : 'agent'}
-          detail="Note inférieure à 60"
+          detail={`Note inférieure à ${chiffre(SEUIL_A_ACCOMPAGNER)}`}
         />
       </div>
       <CarteDuGraphe titre="Note obtenue par direction">
@@ -458,21 +461,21 @@ function OngletDeLAutoEvaluation({ fiches }: { fiches: readonly FicheDeLaSynthes
           <Compte
             valeur={sens.plus_haut}
             libelle="Se notent plus haut"
-            detail={`De plus de ${ECART_PROCHE} points`}
+            detail={`De plus de ${chiffre(ECART_PROCHE)} point`}
           />
           <Compte
             valeur={sens.proche}
             libelle="S’accordent"
-            detail={`À ${ECART_PROCHE} points près`}
+            detail={`À ${chiffre(ECART_PROCHE)} point près`}
           />
           <Compte
             valeur={sens.plus_bas}
             libelle="Se notent plus bas"
-            detail={`De plus de ${ECART_PROCHE} points`}
+            detail={`De plus de ${chiffre(ECART_PROCHE)} point`}
           />
         </dl>
       </CarteDuGraphe>
-      <CarteDuGraphe titre="En moyenne, sur 100" aCote={<LegendeAutoEtN1 />}>
+      <CarteDuGraphe titre={`En moyenne, sur ${NOTE_SUR}`} aCote={<LegendeAutoEtN1 />}>
         <BarresComparees parties={partiesComparees(fiches)} />
         <p className="border-t border-line-soft pt-3 text-[12px] leading-snug text-ink-muted">
           L’écart se compte en points : la note de l’auto-évaluation moins celle du N+1.
@@ -623,16 +626,16 @@ function OngletDesAgents({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
       <ListeDAgents
         titre="À valoriser"
         icone="workspace_premium"
-        critere="Note obtenue supérieure à 90"
+        critere={`Note obtenue supérieure à ${chiffre(SEUIL_A_VALORISER)}`}
         fiches={aValoriser(fiches)}
-        vide="Aucune note obtenue supérieure à 90"
+        vide={`Aucune note obtenue supérieure à ${chiffre(SEUIL_A_VALORISER)}`}
       />
       <ListeDAgents
         titre="À accompagner"
         icone="flag"
-        critere="Note obtenue inférieure à 60"
+        critere={`Note obtenue inférieure à ${chiffre(SEUIL_A_ACCOMPAGNER)}`}
         fiches={aAccompagner(fiches)}
-        vide="Aucune note obtenue inférieure à 60"
+        vide={`Aucune note obtenue inférieure à ${chiffre(SEUIL_A_ACCOMPAGNER)}`}
       />
     </div>
   );

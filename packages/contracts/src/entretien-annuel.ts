@@ -25,44 +25,40 @@ export const REFERENCE_DE_LA_FICHE = {
 
 export const TITRE_DE_LA_FICHE = 'Fiche d’entretien annuel d’évaluation';
 
-// ──────────────────────────────────────────────── les notes des objectifs (ADR-0275, ADR-0276, ADR-0323, ADR-0324)
+// ──────────────────────────────────────────────── les notes des objectifs (ADR-0275, ADR-0276, ADR-0338)
 
 /**
  * Les notes d'un objectif, de la meilleure à la plus basse : l'agent et le
- * N+1 notent chaque objectif (ADR-0276), à la place des lettres A à D. La
- * base garde le rang de la note, de 4 à 1 ; elle se dit en points, de 100 à
- * 25 (ADR-0323), comme les niveaux des compétences.
+ * N+1 notent chaque objectif de 1 à 4 (ADR-0276, ADR-0338), à la place des
+ * lettres A à D.
  */
 export const NOTES_D_OBJECTIF = [4, 3, 2, 1] as const;
 export type NoteDObjectif = (typeof NOTES_D_OBJECTIF)[number];
 
-/** Ce que vaut chaque note, sur 100 : 100, 75, 50, puis 25 (ADR-0323). */
-export const POINTS_DE_LA_NOTE: Record<NoteDObjectif, number> = { 4: 100, 3: 75, 2: 50, 1: 25 };
+/**
+ * Les notes et leurs moyennes se lisent sur 4, celles des objectifs comme
+ * celles des compétences (ADR-0338).
+ */
+export const NOTE_SUR = 4;
 
-/** Les notes et leurs moyennes se lisent sur 100, celles des compétences comme celles des objectifs. */
-export const NOTE_SUR = 100;
+/** La moyenne à partir de laquelle l'agent atteint ses objectifs de l'année : 2 sur 4. */
+export const MOYENNE_D_ATTEINTE = 2;
 
-/** La moyenne à partir de laquelle l'agent atteint ses objectifs de l'année : 50 sur 100. */
-export const MOYENNE_D_ATTEINTE = 50;
+/** À partir de cette moyenne, et en dessous de 2, le N+1 peut l'arrondir à 2. */
+export const SEUIL_DE_L_ARRONDI = 1.5;
 
-/** À partir de cette moyenne, et en dessous de 50, le N+1 peut l'arrondir à 50. */
-export const SEUIL_DE_L_ARRONDI = 37.5;
-
-/** Ce que dit chaque note d'un objectif, d'Excellent à Insuffisant (ADR-0324). */
+/** Ce que dit chaque note d'un objectif, de Dépassé à Non réalisé (ADR-0338). */
 export const NOTES_D_ATTEINTE: Record<NoteDObjectif, string> = {
-  4: 'Excellent',
-  3: 'Bien',
-  2: 'Passable',
-  1: 'Insuffisant',
+  4: 'Dépassé',
+  3: 'Réalisé',
+  2: 'Partiellement réalisé',
+  1: 'Non réalisé',
 };
 
 /** La note de chaque lettre d'avant les notes : A vaut 4, B 3, C 2, D 1. */
 export const NOTE_DE_LA_LETTRE: Record<Niveau, NoteDObjectif> = { A: 4, B: 3, C: 2, D: 1 };
 
-/**
- * Vrai si une moyenne peut s'arrondir à 50 : de 37,5 à moins de 50, comme
- * de 1,5 à moins de 2 avant les points (ADR-0276, ADR-0323).
- */
+/** Vrai si une moyenne peut s'arrondir à 2 : de 1,5 à moins de 2 (ADR-0276). */
 export const arrondiPossible = (moyenne: number | null): boolean =>
   moyenne !== null && moyenne >= SEUIL_DE_L_ARRONDI && moyenne < MOYENNE_D_ATTEINTE;
 
@@ -81,18 +77,17 @@ function avecSaNote(appreciation: unknown): unknown {
 }
 
 /**
- * La moyenne de notes d'objectifs, en points sur 100 : `null` sans objectif,
- * et tant qu'une note manque.
+ * La moyenne de notes d'objectifs, sur 4 : `null` sans objectif, et tant
+ * qu'une note manque.
  */
 export function moyenneDesNotes(notes: readonly (NoteDObjectif | null)[]): number | null {
   if (notes.length === 0 || notes.some((n) => n === null)) return null;
-  const points = notes.reduce<number>((total, n) => total + (n ? POINTS_DE_LA_NOTE[n] : 0), 0);
-  return points / notes.length;
+  return notes.reduce<number>((total, n) => total + (n ?? 0), 0) / notes.length;
 }
 
 /**
  * Une moyenne à la française, au centième près et sans zéro inutile :
- * « 75 », « 62,5 », « 41,67 » (ADR-0277).
+ * « 3 », « 2,5 », « 1,67 » (ADR-0277).
  */
 export const moyenneEnChiffres = (moyenne: number): string =>
   String(Math.round(moyenne * 100) / 100).replace('.', ',');
@@ -125,15 +120,9 @@ export const CLES_DE_COMPETENCE = [
 ] as const;
 export type CleDeCompetence = (typeof CLES_DE_COMPETENCE)[number];
 
-/** Les coefficients d'une compétence, de 2 à 6 : elles ne se valent pas (ADR-0322). */
-export const COEFFICIENTS = [2, 3, 4, 5, 6] as const;
-export type Coefficient = (typeof COEFFICIENTS)[number];
-
 export interface Competence {
   cle: CleDeCompetence;
   intitule: string;
-  /** Son poids dans la note sur 100 de son groupe (ADR-0322). */
-  coefficient: Coefficient;
   /** Ce que veut dire chaque niveau pour cette compétence. */
   niveaux: Record<Niveau, string>;
   /**
@@ -147,23 +136,13 @@ export interface Competence {
 
 /**
  * Les quinze compétences, dans l'ordre de la grille : les dix de tout le
- * personnel, puis les cinq compétences managériales (ADR-0295).
- *
- * Le coefficient suit ce que la compétence pèse dans les résultats
- * (ADR-0322) : 6 pour le cœur du poste, ce que l'agent sait et produit ; 5
- * pour ce qui rend ces résultats fiables ; 4 pour la manière de travailler ;
- * 3 pour ce que l'agent apporte au-delà de son poste ; 2 pour le socle
- * attendu de tout le personnel, ou ce qui ne se présente qu'à l'occasion.
- * Deux compétences par coefficient, 40 en tout. Côté management, un
- * coefficient chacune, 20 en tout : l'exemplarité pèse le moins, la grille
- * de tout le personnel en note déjà une part (engagement, responsabilités,
- * assiduité).
+ * personnel, puis les cinq compétences managériales (ADR-0295). Toutes se
+ * valent dans la note des compétences (ADR-0338).
  */
 export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'connaissances',
     intitule: 'Connaissances techniques et pratiques',
-    coefficient: 6,
     niveaux: {
       A: 'Maîtrise parfaitement son travail.',
       B: 'Maîtrise ses tâches avec compétence.',
@@ -180,7 +159,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'qualite',
     intitule: 'Qualité du travail',
-    coefficient: 6,
     niveaux: {
       A: 'Travail irréprochable et constant.',
       B: 'Travail satisfaisant et de qualité.',
@@ -197,7 +175,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'organisation',
     intitule: 'Organisation et planification',
-    coefficient: 4,
     niveaux: {
       A: 'Organise parfaitement son travail et anticipe.',
       B: 'Organise son travail et respecte les délais.',
@@ -214,7 +191,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'initiative',
     intitule: 'Sens de l’initiative',
-    coefficient: 3,
     niveaux: {
       A: 'Prend des initiatives et des décisions judicieuses.',
       B: 'Prend souvent de bonnes initiatives.',
@@ -231,7 +207,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'engagement',
     intitule: 'Engagement et motivation',
-    coefficient: 4,
     niveaux: {
       A: 'Ne ménage ni son temps ni ses efforts.',
       B: 'Fait des efforts pour mener à bien ses tâches.',
@@ -248,7 +223,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'equipe',
     intitule: 'Esprit d’équipe',
-    coefficient: 3,
     niveaux: {
       A: 'Excellent esprit d’équipe, collaboration sans faille.',
       B: 'Collabore bien avec ses collègues et sa hiérarchie.',
@@ -265,7 +239,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'responsabilite',
     intitule: 'Sens des responsabilités et fiabilité',
-    coefficient: 5,
     niveaux: {
       A: 'Assume pleinement ses responsabilités, grande fiabilité.',
       B: 'Assume correctement ses responsabilités.',
@@ -282,7 +255,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'imprevus',
     intitule: 'Capacité à faire face aux imprévus',
-    coefficient: 2,
     niveaux: {
       A: 'Anticipe les imprévus avant qu’ils ne surviennent.',
       B: 'Gère efficacement les imprévus lorsqu’ils se présentent.',
@@ -299,7 +271,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'assiduite',
     intitule: 'Ponctualité, absentéisme et assiduité',
-    coefficient: 2,
     niveaux: {
       A: 'Assiduité et ponctualité remarquables, ne quitte son lieu de travail qu’exceptionnellement.',
       B: 'Absences et retards rares, assiduité et ponctualité constantes.',
@@ -316,7 +287,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'resolution',
     intitule: 'Capacité de résolution de problèmes',
-    coefficient: 5,
     niveaux: {
       A: 'Identifie la cause profonde du problème, propose des solutions innovantes.',
       B: 'Autonome dans la résolution de la plupart des problèmes de son domaine d’expertise.',
@@ -335,7 +305,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'management',
     intitule: 'Management et prise de décision',
-    coefficient: 6,
     niveaux: {
       A: 'Très fort ascendant, aptitude naturelle à diriger. Décide rapidement et à bon escient, assume ses décisions.',
       B: 'Son autorité est acceptée, se fait obéir. Prend les décisions nécessaires dans les délais.',
@@ -353,7 +322,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'accompagnement',
     intitule: 'Développement professionnel – Accompagnement et feedback',
-    coefficient: 5,
     niveaux: {
       A: 'Accompagne activement chaque collaborateur, donne des retours réguliers, constructifs et justes.',
       B: 'Accompagne ses collaborateurs et donne des retours lorsque c’est nécessaire.',
@@ -371,7 +339,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'delegation',
     intitule: 'Délégation',
-    coefficient: 3,
     niveaux: {
       A: 'Délègue judicieusement selon les compétences de chaque personne et assure le suivi.',
       B: 'Délègue correctement les tâches courantes.',
@@ -389,7 +356,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'cohesion',
     intitule: 'Motivation et cohésion d’équipe',
-    coefficient: 4,
     niveaux: {
       A: 'Crée une forte dynamique collective, l’équipe est soudée et engagée.',
       B: 'Maintient un bon climat de travail.',
@@ -407,7 +373,6 @@ export const COMPETENCES: readonly Competence[] = [
   {
     cle: 'exemplarite',
     intitule: 'Exemplarité',
-    coefficient: 2,
     niveaux: {
       A: 'Modèle pour son équipe dans son comportement et son engagement.',
       B: 'Adopte un comportement cohérent avec ce qui est demandé à son équipe.',
@@ -458,54 +423,38 @@ export function pointsDuBilan(
   return points;
 }
 
-// ──────────────────────────────────────────────── les notes sur 100 (ADR-0322)
+// ──────────────────────────────────────────────── la note des compétences (ADR-0322, ADR-0338)
 
-/** Ce que vaut chaque lettre, sur 100. */
-export const POINTS_DU_NIVEAU: Record<Niveau, number> = { A: 100, B: 75, C: 50, D: 25 };
+/** Ce que vaut chaque lettre, sur 4 : A 4, B 3, C 2, D 1 (ADR-0338). */
+export const POINTS_DU_NIVEAU: Record<Niveau, number> = { A: 4, B: 3, C: 2, D: 1 };
 
 /**
- * Les deux notes de la grille : celle des dix compétences de tout le
- * personnel, et, à part, celle des capacités managériales, quand l'agent
- * encadre une équipe.
+ * Le nom de la note des compétences, au bas de leur relevé : une seule note,
+ * celle des dix compétences de tout le personnel, ou des quinze quand
+ * l'agent encadre une équipe (ADR-0338).
  */
-export const NOTES_DE_LA_GRILLE = ['competences', 'manageriales'] as const;
-export type NoteDeLaGrille = (typeof NOTES_DE_LA_GRILLE)[number];
-
-export const LIBELLES_DES_NOTES: Record<NoteDeLaGrille, string> = {
-  competences: 'Note des compétences tech. et soft skills',
-  manageriales: 'Note des capacités managériales',
-};
+export const LIBELLE_DE_LA_NOTE_DES_COMPETENCES = 'Note des compétences tech. et soft skills';
 
 type NiveauxDesCompetences = Partial<Record<CleDeCompetence, Niveau | null>>;
 
 /**
- * La note sur 100 d'un groupe de compétences : la moyenne des points de
- * leurs niveaux, chacun compté autant de fois que son coefficient. `null`
- * tant qu'une compétence du groupe n'est pas notée.
+ * La note des compétences, sur 4 : la moyenne des points de leurs niveaux,
+ * chaque compétence comptant autant que les autres (ADR-0338). `null` tant
+ * qu'une compétence n'est pas notée.
  */
-export function noteSur100(
-  groupe: readonly Competence[],
+export function noteDesCompetences(
+  competences: readonly Competence[],
   niveaux: NiveauxDesCompetences,
 ): number | null {
+  if (competences.length === 0) return null;
   let points = 0;
-  let coefficients = 0;
-  for (const c of groupe) {
+  for (const c of competences) {
     const niveau = niveaux[c.cle];
     if (!niveau) return null;
-    points += POINTS_DU_NIVEAU[niveau] * c.coefficient;
-    coefficients += c.coefficient;
+    points += POINTS_DU_NIVEAU[niveau];
   }
-  return coefficients > 0 ? points / coefficients : null;
+  return points / competences.length;
 }
-
-/**
- * Le poids d'une compétence, tel que la fiche l'affiche (ADR-0336) : son
- * coefficient en pour cent, 6 devenant 60 %. Les notes se calculent
- * toujours avec les coefficients : les multiplier tous par dix ne change
- * aucune moyenne.
- */
-export const poidsDeLaCompetence = (c: Pick<Competence, 'coefficient'>): number =>
-  c.coefficient * 10;
 
 /** Une ligne du relevé des compétences : les points de l'agent et du N+1. */
 export interface LigneDesCompetences {
@@ -516,39 +465,31 @@ export interface LigneDesCompetences {
   n1: number | null;
 }
 
-/** Un groupe du relevé, ses lignes, et sa note sur 100 chez l'agent et chez le N+1. */
-export interface GroupeDuReleve {
-  note: NoteDeLaGrille;
-  lignes: LigneDesCompetences[];
-  notes: { agent: number | null; n1: number | null };
-}
-
 /**
- * Le relevé des notes des compétences (ADR-0322) : les points de chaque
- * compétence, puis la note sur 100 de son groupe, chez l'agent et, avec
- * `n1`, chez le N+1. Les capacités managériales font leur propre groupe,
- * quand l'agent encadre une équipe.
+ * Le relevé des notes des compétences (ADR-0322, ADR-0338) : les points de
+ * chaque compétence, puis la note des compétences, chez l'agent et, avec
+ * `n1`, chez le N+1. Quand l'agent encadre une équipe, les capacités
+ * managériales suivent les dix autres et comptent dans la même note.
  */
 export function releveDesCompetences(
   agent: NiveauxDesCompetences,
   n1: NiveauxDesCompetences | null,
   encadreUneEquipe: boolean,
-): GroupeDuReleve[] {
+): { lignes: LigneDesCompetences[]; notes: { agent: number | null; n1: number | null } } {
   const liste = competencesDe(encadreUneEquipe);
   const points = (niveau: Niveau | null | undefined) => (niveau ? POINTS_DU_NIVEAU[niveau] : null);
-  return NOTES_DE_LA_GRILLE.map((note) => {
-    const groupe = liste.filter((c) => (note === 'manageriales') === Boolean(c.manageriale));
-    return {
-      note,
-      lignes: groupe.map((competence) => ({
-        competence,
-        rang: liste.indexOf(competence) + 1,
-        agent: points(agent[competence.cle]),
-        n1: n1 ? points(n1[competence.cle]) : null,
-      })),
-      notes: { agent: noteSur100(groupe, agent), n1: n1 ? noteSur100(groupe, n1) : null },
-    };
-  }).filter((g) => g.lignes.length > 0);
+  return {
+    lignes: liste.map((competence, i) => ({
+      competence,
+      rang: i + 1,
+      agent: points(agent[competence.cle]),
+      n1: n1 ? points(n1[competence.cle]) : null,
+    })),
+    notes: {
+      agent: noteDesCompetences(liste, agent),
+      n1: n1 ? noteDesCompetences(liste, n1) : null,
+    },
+  };
 }
 
 export const PERSONNELS_DE_LA_FICHE = ['cadre', 'non_cadre'] as const;
@@ -696,7 +637,7 @@ export const objectifEvalueSchema = z.object({
 });
 export type ObjectifEvalue = z.infer<typeof objectifEvalueSchema>;
 
-/** Ce que l'agent dit d'un objectif : sa note, de 4 à 1, dite de 100 à 25 (ADR-0323), ses résultats. */
+/** Ce que l'agent dit d'un objectif : sa note, de 4 à 1 (ADR-0276, ADR-0338), ses résultats. */
 export const appreciationDeLAgentSchema = z.preprocess(
   avecSaNote,
   z.object({
@@ -707,7 +648,7 @@ export const appreciationDeLAgentSchema = z.preprocess(
 );
 export type AppreciationDeLAgent = z.infer<typeof appreciationDeLAgentSchema>;
 
-/** Ce que le N+1 retient d'un objectif, après l'entretien : sa note, de 4 à 1, dite de 100 à 25 (ADR-0323). */
+/** Ce que le N+1 retient d'un objectif, après l'entretien : sa note, de 4 à 1 (ADR-0276, ADR-0338). */
 export const appreciationDuN1Schema = z.preprocess(
   avecSaNote,
   z.object({
@@ -831,9 +772,9 @@ export const evaluationDuN1Schema = z.object({
    */
   dateDeLEntretien: z.iso.date().nullable().default(null),
   /**
-   * La moyenne des objectifs arrondie à 50 par le N+1, quand elle va de 37,5
-   * à moins de 50, et pourquoi : la justification est obligatoire (ADR-0276,
-   * ADR-0323).
+   * La moyenne des objectifs arrondie à 2 par le N+1, quand elle va de 1,5
+   * à moins de 2, et pourquoi : la justification est obligatoire (ADR-0276,
+   * ADR-0338).
    */
   arrondi: z.boolean().default(false),
   justificationDeLArrondi: texte.default(''),
@@ -987,7 +928,7 @@ export function autoEvaluationTransmise(auto: AutoEvaluation): AutoEvaluation {
 /**
  * Ce qui manque à l'évaluation du N+1 pour partir à l'agent (ADR-0216), dans
  * l'ordre de la fiche : la note de chaque objectif (ADR-0275), la
- * justification d'une moyenne arrondie à 50 (ADR-0276), chaque compétence
+ * justification d'une moyenne arrondie à 2 (ADR-0276), chaque compétence
  * (les compétences managériales comprises quand l'agent encadre une équipe,
  * ADR-0295), la synthèse générale de la partie réservée et son bilan
  * général, en une phrase au moins (ADR-0320), puis l'entretien : sa
@@ -1009,7 +950,7 @@ export function ceQuiManqueALEvaluationDuN1(
       manque.push(`la note de l’objectif ${i + 1}`);
     }
   });
-  // Arrondie à 50, la moyenne demande pourquoi (ADR-0276).
+  // Arrondie à 2, la moyenne demande pourquoi (ADR-0276).
   if (arrondiDeLEvaluation(evaluation, objectifs) && !evaluation.justificationDeLArrondi.trim()) {
     manque.push('la justification de l’arrondi');
   }
@@ -1100,8 +1041,8 @@ export const moyenneDuN1 = (
 ): number | null => moyenneDesNotes(objectifs.map((o) => evaluation.objectifs[o.id]?.note ?? null));
 
 /**
- * Vrai si la moyenne du N+1 est arrondie à 50 : le N+1 l'a demandé, et la
- * moyenne va de 37,5 à moins de 50. Hors de là, la demande reste sans effet.
+ * Vrai si la moyenne du N+1 est arrondie à 2 : le N+1 l'a demandé, et la
+ * moyenne va de 1,5 à moins de 2. Hors de là, la demande reste sans effet.
  */
 export const arrondiDeLEvaluation = (
   evaluation: EvaluationDuN1,
@@ -1131,8 +1072,8 @@ export interface LigneDuReleve {
 /**
  * Le relevé des notes obtenues, comme celui de l'ancienne grille du
  * personnel non cadre : la note de chaque objectif, à l'auto-évaluation et
- * chez le N+1, puis la moyenne de chaque colonne, sur 100 (ADR-0323). Celle
- * du N+1, arrondie à 50, devient la moyenne retenue (ADR-0276). Sans
+ * chez le N+1, puis la moyenne de chaque colonne, sur 4 (ADR-0338). Celle
+ * du N+1, arrondie à 2, devient la moyenne retenue (ADR-0276). Sans
  * `evaluation`, la partie de l'agent seule.
  */
 export function releveDesObjectifs(
@@ -1142,7 +1083,7 @@ export function releveDesObjectifs(
 ): {
   lignes: LigneDuReleve[];
   moyennes: { agent: number | null; n1: number | null };
-  /** La moyenne du N+1 arrondie à 50 ; `false` sans arrondi. */
+  /** La moyenne du N+1 arrondie à 2 ; `false` sans arrondi. */
   arrondi: boolean;
 } {
   const lignes = objectifs.map((objectif) => ({
@@ -1160,37 +1101,27 @@ export function releveDesObjectifs(
   };
 }
 
-// ──────────────────────────────────────────────── la note obtenue (ADR-0323)
+// ──────────────────────────────────────────────── la note obtenue (ADR-0323, ADR-0338)
 
 /** Les parts de la note obtenue, dans l'ordre de la fiche. */
-export const PARTS_DE_LA_NOTE = ['objectifs', 'competences', 'manageriales'] as const;
+export const PARTS_DE_LA_NOTE = ['objectifs', 'competences'] as const;
 export type PartDeLaNote = (typeof PARTS_DE_LA_NOTE)[number];
 
 export const LIBELLES_DES_PARTS: Record<PartDeLaNote, string> = {
   objectifs: 'Objectifs',
   competences: 'Compétences techniques et soft skills',
-  manageriales: 'Capacités managériales',
 };
 
 /**
- * Le poids de chaque part dans la note obtenue, en pour cent (ADR-0323) :
- * avec des objectifs, 40 pour les objectifs et 60 pour les compétences, ou
- * 45 et 15 pour les capacités managériales quand l'agent encadre une équipe ;
- * sans objectif, 100 pour les compétences, ou 75 et 25.
+ * Le poids de chaque part dans la note obtenue, en pour cent (ADR-0323,
+ * ADR-0338) : avec des objectifs, 40 pour les objectifs et 60 pour les
+ * compétences ; sans objectif, 100 pour les compétences. Les capacités
+ * managériales comptent dans la note des compétences.
  */
-export function poidsDeLaNote(
-  avecObjectifs: boolean,
-  encadreUneEquipe: boolean,
-): Partial<Record<PartDeLaNote, number>> {
-  if (avecObjectifs) {
-    return encadreUneEquipe
-      ? { objectifs: 40, competences: 45, manageriales: 15 }
-      : { objectifs: 40, competences: 60 };
-  }
-  return encadreUneEquipe ? { competences: 75, manageriales: 25 } : { competences: 100 };
-}
+export const poidsDeLaNote = (avecObjectifs: boolean): Partial<Record<PartDeLaNote, number>> =>
+  avecObjectifs ? { objectifs: 40, competences: 60 } : { competences: 100 };
 
-/** Une part de la note obtenue : sa note sur 100, et son poids en pour cent. */
+/** Une part de la note obtenue : sa note sur 4, et son poids en pour cent. */
 export interface PartObtenue {
   part: PartDeLaNote;
   note: number | null;
@@ -1198,11 +1129,11 @@ export interface PartObtenue {
 }
 
 /**
- * La note obtenue, sur 100, dans la synthèse de l'évaluation (ADR-0323) : la
- * moyenne des objectifs chez le N+1, la moyenne retenue quand elle est
- * arrondie à 50 ; la note des compétences ; celle des capacités managériales
- * quand l'agent encadre une équipe. Chacune compte selon son poids. `null`
- * tant qu'une part attend sa note.
+ * La note obtenue, sur 4, dans la synthèse de l'évaluation (ADR-0323,
+ * ADR-0338) : la moyenne des objectifs chez le N+1, la moyenne retenue
+ * quand elle est arrondie à 2, puis la note des compétences, capacités
+ * managériales comprises quand l'agent encadre une équipe. Chacune compte
+ * selon son poids. `null` tant qu'une part attend sa note.
  */
 export function noteObtenue(
   objectifs: readonly ObjectifEvalue[],
@@ -1214,17 +1145,9 @@ export function noteObtenue(
       objectifs: arrondiDeLEvaluation(evaluation, objectifs)
         ? MOYENNE_D_ATTEINTE
         : moyenneDuN1(evaluation, objectifs),
-      competences: noteSur100(
-        COMPETENCES.filter((c) => !c.manageriale),
-        evaluation.competences,
-      ),
-      manageriales: noteSur100(
-        COMPETENCES.filter((c) => c.manageriale),
-        evaluation.competences,
-      ),
+      competences: noteDesCompetences(competencesDe(encadreUneEquipe), evaluation.competences),
     },
     objectifs.length > 0,
-    encadreUneEquipe,
   );
 }
 
@@ -1241,17 +1164,9 @@ export function noteDeLAgent(
   return noteDesParts(
     {
       objectifs: moyenneDesNotes(objectifs.map((o) => auto.objectifs[o.id]?.note ?? null)),
-      competences: noteSur100(
-        COMPETENCES.filter((c) => !c.manageriale),
-        auto.competences,
-      ),
-      manageriales: noteSur100(
-        COMPETENCES.filter((c) => c.manageriale),
-        auto.competences,
-      ),
+      competences: noteDesCompetences(competencesDe(encadreUneEquipe), auto.competences),
     },
     objectifs.length > 0,
-    encadreUneEquipe,
   );
 }
 
@@ -1259,9 +1174,8 @@ export function noteDeLAgent(
 function noteDesParts(
   notes: Record<PartDeLaNote, number | null>,
   avecObjectifs: boolean,
-  encadreUneEquipe: boolean,
 ): { parts: PartObtenue[]; note: number | null } {
-  const poids = poidsDeLaNote(avecObjectifs, encadreUneEquipe);
+  const poids = poidsDeLaNote(avecObjectifs);
   const parts = PARTS_DE_LA_NOTE.flatMap((part) => {
     const p = poids[part];
     return p === undefined ? [] : [{ part, note: notes[part], poids: p }];

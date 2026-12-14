@@ -20,7 +20,7 @@ import {
 } from '@teranga/contracts';
 import { Card, cn, Field } from '@teranga/ui';
 import { insecables } from '../../lib/mots';
-import { ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from './saisie';
+import { CHIFFRES_DES_NIVEAUX, ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from './saisie';
 import { type IconName } from '../icons';
 import { OuiNon } from '../saisie-de-fiche';
 import { TitreDeSection } from './charte';
@@ -443,12 +443,17 @@ export function SaisieDeLAuto({
 
 // ──────────────────────────────────────────────── les compétences (ADR-0297)
 
-/** L'échelle des compétences, comme les colonnes de la fiche : « A Excellent »… */
+/** L'échelle des compétences, comme les colonnes de la fiche : « 4 Excellent »… (ADR-0338) */
 export function Echelle() {
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1.5">
       {NIVEAUX.map((n) => (
-        <NiveauDonne key={n} niveau={n} libelle={NIVEAUX_DE_COMPETENCE[n]} />
+        <NiveauDonne
+          key={n}
+          niveau={n}
+          libelle={NIVEAUX_DE_COMPETENCE[n]}
+          marque={CHIFFRES_DES_NIVEAUX[n]}
+        />
       ))}
     </div>
   );
@@ -466,8 +471,8 @@ type NiveauxDesCompetences = Partial<Record<CleDeCompetence, Niveau | null>>;
  * équipe (ADR-0295). L'agent la remplit avec ses phrases, à la première
  * personne, le N+1 avec les siennes (ADR-0297) ; chez le N+1, chaque
  * compétence rappelle le niveau que l'agent s'est donné. Pendant la saisie,
- * chaque compétence est obligatoire, marquée d'un astérisque. Sous la
- * grille, le relevé des notes sur 100 (ADR-0322).
+ * chaque compétence est obligatoire, marquée d'un astérisque. Les niveaux
+ * se disent de 4 à 1 (ADR-0338). Sous la grille, le relevé des notes, sur 4.
  */
 export function GrilleDesCompetences({
   qui,
@@ -516,7 +521,11 @@ export function GrilleDesCompetences({
                 {deLAgent ? (
                   <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span className="text-[12px] text-ink-muted">Auto-évaluation de l’agent</span>
-                    <NiveauDonne niveau={deLAgent} libelle={NIVEAUX_DE_COMPETENCE[deLAgent]} />
+                    <NiveauDonne
+                      niveau={deLAgent}
+                      libelle={NIVEAUX_DE_COMPETENCE[deLAgent]}
+                      marque={CHIFFRES_DES_NIVEAUX[deLAgent]}
+                    />
                   </div>
                 ) : null}
               </div>
@@ -525,16 +534,21 @@ export function GrilleDesCompetences({
                   legende={c.intitule}
                   valeur={niveau}
                   libelles={phrases(c)}
+                  marques={CHIFFRES_DES_NIVEAUX}
                   onChange={(n) => onChange(c.cle, n)}
                 />
               ) : (
-                <NiveauDonne niveau={niveau} libelle={niveau ? phrases(c)[niveau] : undefined} />
+                <NiveauDonne
+                  niveau={niveau}
+                  libelle={niveau ? phrases(c)[niveau] : undefined}
+                  marque={niveau ? CHIFFRES_DES_NIVEAUX[niveau] : undefined}
+                />
               )}
             </li>
           );
         })}
       </ol>
-      {/* Les points, les poids et les notes sur 100 (ADR-0322, ADR-0336). */}
+      {/* Les points et la note des compétences, sur 4 (ADR-0338). */}
       <ReleveDesCompetences
         encadreUneEquipe={encadreUneEquipe}
         niveaux={niveaux}
