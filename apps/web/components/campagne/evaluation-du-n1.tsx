@@ -345,10 +345,7 @@ function Resultats({
                 <EnTeteDeLObjectif objectif={o} rang={i + 1} />
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   <Volet titre="Auto-évaluation de l’agent" lecture>
-                    <AppreciationDeLAgentEnLecture
-                      appreciation={auto.objectifs[o.id]}
-                      colonnes={false}
-                    />
+                    <AppreciationDeLAgentEnLecture appreciation={auto.objectifs[o.id]} />
                   </Volet>
                   <Volet titre="Appréciation du N+1">
                     {onChange ? (
@@ -361,8 +358,11 @@ function Resultats({
                             onChange={(note) => changer(o.id, { note })}
                           />
                         </div>
+                        {/* Obligatoire, en une phrase au moins (ADR-0339). */}
                         <Question
                           question="Commentaire"
+                          requise
+                          min={UNE_PHRASE}
                           valeur={n1.commentaire}
                           onChange={(commentaire) => changer(o.id, { commentaire })}
                         />
@@ -383,7 +383,7 @@ function Resultats({
           })}
         </ol>
       )}
-      {/* Les notes de l'agent et du N+1, leurs moyennes, et l'arrondi à 50 (ADR-0276, ADR-0323). */}
+      {/* Les notes de l'agent et du N+1, leurs moyennes, et l'arrondi à 2 (ADR-0276, ADR-0338). */}
       <ReleveDesNotes
         objectifs={objectifs}
         auto={auto}

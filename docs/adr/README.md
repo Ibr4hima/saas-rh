@@ -220,8 +220,8 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0212](0212-barre-de-la-campagne.md)                  | La barre de la campagne, son titre en grand ; la connexion des agents par code          | acceptée, compl. (0219), rév. (0231, 0321)  |
 | [0213](0213-fond-clair-fafafa.md)                     | Le fond clair de l'application revient à #FAFAFA                                        | acceptée                                    |
 | [0214](0214-bouton-m-auto-evaluer.md)                 | Le bouton M'auto-évaluer et la coche bleue de l'auto-évaluation faite                   | complétée 0217, révisée 0220, 0226, 0227    |
-| [0215](0215-formulaire-d-auto-evaluation.md)          | Le formulaire d'auto-évaluation de la campagne, sur la fiche S1/EN05                    | compl. 0216/0280, rév. 7 fois (0233 à 0325) |
-| [0216](0216-evaluation-par-le-n1.md)                  | L'évaluation par le N+1 sur la fiche S1/EN05, à côté de l'auto-évaluation de l'agent    | compl. 0217, révisée 9 fois, de 0226 à 0295 |
+| [0215](0215-formulaire-d-auto-evaluation.md)          | Le formulaire d'auto-évaluation de la campagne, sur la fiche S1/EN05                    | compl. 0216/0280, rév. 8 fois (0233 à 0339) |
+| [0216](0216-evaluation-par-le-n1.md)                  | L'évaluation par le N+1 sur la fiche S1/EN05, à côté de l'auto-évaluation de l'agent    | compl. 0217, rév. 10 fois, de 0226 à 0339   |
 | [0217](0217-validation-par-l-agent.md)                | La validation de l'évaluation par l'agent, ou son renvoi au N+1 avec un mot             | compl. 0218/0268, rév. 0220 à 0294 (6 fois) |
 | [0218](0218-commentaires-du-n2.md)                    | Les commentaires du N+2, sur la fiche validée par l'agent, transmis au N+1              | compl. 0221, révisée 7 fois, de 0226 à 0289 |
 | [0219](0219-date-dans-la-barre-de-la-campagne.md)     | La date du jour dans la barre de la campagne, sans le calendrier des jours fériés       | acceptée, révisée par 0243                  |
@@ -325,7 +325,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0317](0317-fiches-des-annees-passees.md)             | L'agent et la DCH relisent les fiches des années passées, le N+1 non                    | acceptée, complétée par 0319                |
 | [0318](0318-suivi-fige-a-la-transmission.md)          | Le suivi lit la direction et l'évaluateur figés, même unité renommée ou supprimée       | acceptée                                    |
 | [0319](0319-annees-passees-depuis-le-suivi.md)        | La DCH relit les années passées d'un agent depuis le suivi                              | acceptée                                    |
-| [0320](0320-une-phrase-au-moins.md)                   | Une phrase au moins : vécu de l'année, avenir professionnel, bilan général du N+1       | acceptée                                    |
+| [0320](0320-une-phrase-au-moins.md)                   | Une phrase au moins : vécu de l'année, avenir professionnel, bilan général du N+1       | acceptée, complétée par 0339                |
 | [0321](0321-mot-de-passe-apres-le-code.md)            | Connexion : le code une fois, puis le mot de passe ; la clé d'accès facultative         | acceptée                                    |
 | [0322](0322-notes-des-competences-sur-100.md)         | Compétences : coefficients de 2 à 6, note sur 100, note à part pour le management       | acceptée, compl. 0323 et 0336, rév. 0338    |
 | [0323](0323-objectifs-sur-100-et-note-obtenue.md)     | Objectifs notés sur 100, arrondi à 50, et la note obtenue dans la synthèse              | acceptée, rév. 0324 et 0338, compl. 0337    |
@@ -343,4 +343,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0335](0335-seuils-valoriser-accompagner.md)          | À valoriser au-dessus de 90, à accompagner sous 60 : la note obtenue seule              | acceptée, révisée par 0338                  |
 | [0336](0336-poids-des-competences.md)                 | Le poids des compétences en pour cent : 60 % au lieu du coefficient 6                   | remplacée par 0338                          |
 | [0337](0337-fiche-sans-pied-et-poids-vierge.md)       | La fiche en PDF sans pied de page ; la fiche vierge porte les poids de la note obtenue  | acceptée, révisée par 0338                  |
-| [0338](0338-notes-sur-4-sans-poids.md)                | Notes sur 4 : objectifs de Dépassé à Non réalisé ; compétences de 4 à 1, sans poids     | acceptée                                    |
+| [0338](0338-notes-sur-4-sans-poids.md)                | Notes sur 4 : objectifs de Dépassé à Non réalisé ; compétences de 4 à 1, sans poids     | acceptée, révisée par 0339                  |
+| [0339](0339-commentaires-des-objectifs.md)            | Note 3 « Atteint » ; l'agent ne commente plus ses objectifs, le N+1 en une phrase       | acceptée                                    |

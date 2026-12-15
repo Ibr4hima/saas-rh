@@ -370,6 +370,9 @@ describe('la fiche d’un agent, ouverte depuis sa carte', () => {
   });
 });
 
+/** Le commentaire du N+1 sur un objectif, en une phrase au moins (ADR-0339). */
+const COMMENTAIRE_DU_N1 = 'Objectif tenu, dans les délais fixés en début d’année.';
+
 describe('l’auto-évaluation (ADR-0215)', () => {
   const OBJ1 = randomUUID();
   const OBJ2 = randomUUID();
@@ -377,9 +380,9 @@ describe('l’auto-évaluation (ADR-0215)', () => {
     ...autoEvaluationVide(),
     vecu: 'Une année chargée, avec la reprise des dossiers.',
     objectifs: {
-      [OBJ1]: { note: 3, resultats: '', commentaire: '' },
+      [OBJ1]: { note: 3, resultats: '' },
       // Un objectif qui n'est pas sur la fiche : il ne s'enregistre pas.
-      [randomUUID()]: { note: 4, resultats: 'Hors fiche.', commentaire: '' },
+      [randomUUID()]: { note: 4, resultats: 'Hors fiche.' },
     },
   };
   const complete: AutoEvaluation = {
@@ -388,12 +391,8 @@ describe('l’auto-évaluation (ADR-0215)', () => {
     aDesDifficultes: false,
     difficultes: 'Une liste écrite avant le non.',
     objectifs: {
-      [OBJ1]: { note: 3, resultats: 'Délai de 48 heures tenu.', commentaire: '' },
-      [OBJ2]: {
-        note: 2,
-        resultats: 'Deux tiers des dossiers à jour.',
-        commentaire: 'Archives.',
-      },
+      [OBJ1]: { note: 3, resultats: 'Délai de 48 heures tenu.' },
+      [OBJ2]: { note: 2, resultats: 'Deux tiers des dossiers à jour, archives comprises.' },
     },
     avenir: 'Rester au service du personnel.',
     // Une puce vide et un tiret collé : la liste part sans eux.
@@ -831,8 +830,9 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     const ecriture = (entretien: Partial<EvaluationDuN1>): EcritureDeLEvaluation => ({
       evaluation: {
         ...v.evaluation,
+        // Un commentaire d'une phrase au moins sur chaque objectif (ADR-0339).
         objectifs: Object.fromEntries(
-          v.objectifs.map((o) => [o.id, { note: 3 as const, commentaire: '' }]),
+          v.objectifs.map((o) => [o.id, { note: 3 as const, commentaire: COMMENTAIRE_DU_N1 }]),
         ),
         competences: competencesB(false),
         ...entretien,
@@ -932,6 +932,28 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     }
   });
 
+  it('ne part pas sans le commentaire du N+1 sur chaque objectif, en une phrase au moins (ADR-0339)', async () => {
+    const v = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
+    const [o1, o2] = v.objectifs;
+    const erreur = await campagne
+      .transmettreEvaluation(session('awa'), agents.ibou, {
+        evaluation: {
+          ...v.evaluation,
+          objectifs: {
+            [o1!.id]: { note: 3, commentaire: 'Délai tenu.' },
+            [o2!.id]: { note: 3, commentaire: COMMENTAIRE_DU_N1 },
+          },
+        },
+        reservee: v.reservee,
+      })
+      .then(
+        () => null,
+        (e: { problem: { detail: string } }) => e.problem,
+      );
+    expect(erreur?.detail).toContain('le commentaire de l’objectif 1');
+    expect(erreur?.detail).not.toContain('le commentaire de l’objectif 2');
+  });
+
   it('arrondie à 2, de 1,5 à moins de 2, la moyenne ne part pas sans sa justification (ADR-0276, ADR-0338)', async () => {
     const v = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
     const [o1, o2] = v.objectifs;
@@ -961,8 +983,9 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     const complete: EcritureDeLEvaluation = {
       evaluation: {
         ...v.evaluation,
+        // Un commentaire d'une phrase au moins sur chaque objectif (ADR-0339).
         objectifs: Object.fromEntries(
-          v.objectifs.map((o) => [o.id, { note: 3 as const, commentaire: '' }]),
+          v.objectifs.map((o) => [o.id, { note: 3 as const, commentaire: COMMENTAIRE_DU_N1 }]),
         ),
         competences: competencesB(false),
         // Une ligne ajoutée puis laissée vide ne part pas.
@@ -2665,14 +2688,15 @@ describe('les notes des objectifs (ADR-0275)', () => {
         JSON.stringify({
           ...autoEvaluationVide(),
           objectifs: {
-            [o1!]: { niveau: 'A', resultats: 'Fait.', commentaire: '' },
+            [o1!]: { niveau: 'A', resultats: 'Fait.', commentaire: 'Écrit avant.' },
             [o2!]: { niveau: 'D', resultats: 'Pas encore.', commentaire: '' },
           },
         }),
       ],
     );
     const { auto } = await campagne.monAuto(session('ibou'));
-    expect(auto.objectifs[o1!]).toEqual({ note: 4, resultats: 'Fait.', commentaire: '' });
+    // La lettre se relit en note ; le commentaire écrit avant ne se relit plus (ADR-0339).
+    expect(auto.objectifs[o1!]).toEqual({ note: 4, resultats: 'Fait.' });
     expect(auto.objectifs[o2!]?.note).toBe(1);
   });
 });
@@ -3056,8 +3080,8 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       objectifs,
       auto: {
         objectifs: {
-          [O1]: { note: 4, resultats: '', commentaire: '' },
-          [O2]: { note: 3, resultats: '', commentaire: '' },
+          [O1]: { note: 4, resultats: '' },
+          [O2]: { note: 3, resultats: '' },
         },
         // Une capacité managériale notée hors de sa grille ne compte pas.
         competences: { ...partout(GENERALES, 'A'), management: 'A' },

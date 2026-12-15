@@ -201,7 +201,7 @@ const VIERGE = {
   reponse: 4,
   /** Un commentaire, les points forts, les points faibles. */
   commentaire: 4,
-  /** Les résultats et les commentaires d'un objectif. */
+  /** Les résultats obtenus d'un objectif, et le commentaire du N+1. */
   objectif: 2,
 } as const;
 
@@ -1343,8 +1343,9 @@ function lignesQuiRestent(f: Composition, titre: number): number {
 
 /**
  * Un objectif : son intitulé, sans ses indicateurs (ADR-0324),
- * l'auto-évaluation de l'agent, puis l'appréciation du N+1, sauf sur la
- * partie de l'agent seule. Sa hauteur, et de quoi le poser, d'un seul tenant
+ * l'auto-évaluation de l'agent, sa note et ses résultats obtenus, sans
+ * commentaire (ADR-0339), puis l'appréciation du N+1, sauf sur la partie de
+ * l'agent seule. Sa hauteur, et de quoi le poser, d'un seul tenant
  * sur sa page quand il y tient. Sur la fiche vierge (`o` à null), l'intitulé
  * s'écrit aussi à la main.
  */
@@ -1364,7 +1365,6 @@ function objectif(
   const deLAgent: [string, Cellule][] = [
     ['Note', note(agent?.note ?? null)],
     ['Résultats obtenus', f.saisie(agent?.resultats ?? '', VIERGE.objectif)],
-    ['Commentaire', f.saisie(agent?.commentaire ?? '', VIERGE.objectif)],
   ];
   const duN1: [string, Cellule][] = [
     ['Note', note(n1?.note ?? null)],

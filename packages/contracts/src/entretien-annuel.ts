@@ -47,10 +47,10 @@ export const MOYENNE_D_ATTEINTE = 2;
 /** À partir de cette moyenne, et en dessous de 2, le N+1 peut l'arrondir à 2. */
 export const SEUIL_DE_L_ARRONDI = 1.5;
 
-/** Ce que dit chaque note d'un objectif, de Dépassé à Non réalisé (ADR-0338). */
+/** Ce que dit chaque note d'un objectif, de Dépassé à Non réalisé (ADR-0338, ADR-0339). */
 export const NOTES_D_ATTEINTE: Record<NoteDObjectif, string> = {
   4: 'Dépassé',
-  3: 'Réalisé',
+  3: 'Atteint',
   2: 'Partiellement réalisé',
   1: 'Non réalisé',
 };
@@ -588,8 +588,9 @@ export const LONGUEURS_DE_LA_FICHE = {
 
 /**
  * Une réponse en une phrase au moins (ADR-0320) : le vécu de l'année,
- * l'avenir professionnel et le bilan général du N+1 demandent 30
- * caractères. « RAS » ou un tiret ne suffisent plus.
+ * l'avenir professionnel, le bilan général du N+1 et son commentaire sur
+ * chaque objectif (ADR-0339) demandent 30 caractères. « RAS » ou un tiret
+ * ne suffisent plus.
  */
 export const UNE_PHRASE = 30;
 
@@ -637,18 +638,25 @@ export const objectifEvalueSchema = z.object({
 });
 export type ObjectifEvalue = z.infer<typeof objectifEvalueSchema>;
 
-/** Ce que l'agent dit d'un objectif : sa note, de 4 à 1 (ADR-0276, ADR-0338), ses résultats. */
+/**
+ * Ce que l'agent dit d'un objectif : sa note, de 4 à 1 (ADR-0276, ADR-0338),
+ * et ses résultats obtenus. Plus de commentaire (ADR-0339) : celui d'une
+ * auto-évaluation écrite avant ne se relit plus.
+ */
 export const appreciationDeLAgentSchema = z.preprocess(
   avecSaNote,
   z.object({
     note: noteDObjectifSchema.nullable(),
     resultats: texte,
-    commentaire: texte,
   }),
 );
 export type AppreciationDeLAgent = z.infer<typeof appreciationDeLAgentSchema>;
 
-/** Ce que le N+1 retient d'un objectif, après l'entretien : sa note, de 4 à 1 (ADR-0276, ADR-0338). */
+/**
+ * Ce que le N+1 retient d'un objectif, après l'entretien : sa note, de 4 à 1
+ * (ADR-0276, ADR-0338), et son commentaire, obligatoire, en une phrase au
+ * moins (ADR-0339).
+ */
 export const appreciationDuN1Schema = z.preprocess(
   avecSaNote,
   z.object({
@@ -833,9 +841,9 @@ export const commentairesValides = (c: CommentairesDeLAgent): CommentairesDeLAge
  * niveau de chaque compétence de sa grille, les managériales comprises quand
  * l'agent encadre une équipe (ADR-0297), puis les quatre questions des
  * préoccupations et des souhaits. Une question à choix demande oui ou non,
- * et, si oui, une puce au moins. Les commentaires, les autres réalisations
- * et les autres commentaires se remplissent s'il y a lieu. L'écran et l'API
- * appliquent la même règle.
+ * et, si oui, une puce au moins. Les autres réalisations et les autres
+ * commentaires se remplissent s'il y a lieu. L'écran et l'API appliquent la
+ * même règle.
  */
 export function ceQuiManqueALAutoEvaluation(
   auto: AutoEvaluation,
@@ -927,8 +935,9 @@ export function autoEvaluationTransmise(auto: AutoEvaluation): AutoEvaluation {
 
 /**
  * Ce qui manque à l'évaluation du N+1 pour partir à l'agent (ADR-0216), dans
- * l'ordre de la fiche : la note de chaque objectif (ADR-0275), la
- * justification d'une moyenne arrondie à 2 (ADR-0276), chaque compétence
+ * l'ordre de la fiche : la note de chaque objectif (ADR-0275) et son
+ * commentaire, en une phrase au moins (ADR-0339), la justification d'une
+ * moyenne arrondie à 2 (ADR-0276), chaque compétence
  * (les compétences managériales comprises quand l'agent encadre une équipe,
  * ADR-0295), la synthèse générale de la partie réservée et son bilan
  * général, en une phrase au moins (ADR-0320), puis l'entretien : sa
@@ -946,9 +955,9 @@ export function ceQuiManqueALEvaluationDuN1(
 ): string[] {
   const manque: string[] = [];
   objectifs.forEach((o, i) => {
-    if ((evaluation.objectifs[o.id]?.note ?? null) === null) {
-      manque.push(`la note de l’objectif ${i + 1}`);
-    }
+    const a = evaluation.objectifs[o.id];
+    if ((a?.note ?? null) === null) manque.push(`la note de l’objectif ${i + 1}`);
+    if (!faitUnePhrase(a?.commentaire ?? '')) manque.push(`le commentaire de l’objectif ${i + 1}`);
   });
   // Arrondie à 2, la moyenne demande pourquoi (ADR-0276).
   if (arrondiDeLEvaluation(evaluation, objectifs) && !evaluation.justificationDeLArrondi.trim()) {

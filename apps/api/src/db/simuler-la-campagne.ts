@@ -192,8 +192,9 @@ const RESULTATS: Record<NoteDObjectif, string> = {
   1: 'Peu avancé : les priorités ont changé en cours d’année.',
 };
 
+/** Une phrase au moins par objectif, comme l'écran la demande au N+1 (ADR-0339). */
 const COMMENTAIRES_DU_N1: Record<NoteDObjectif, string> = {
-  4: 'Résultat remarquable.',
+  4: 'Résultat remarquable, au-delà de ce qui était prévu.',
   3: 'Résultat conforme aux attentes.',
   2: 'Résultat à consolider l’an prochain.',
   1: 'Objectif à reprendre avec un appui.',
@@ -379,7 +380,7 @@ async function simulerDans(
         objectifs: Object.fromEntries(
           objectifs.map((o, i) => [
             o.id,
-            { note: notesDeLAgent[i]!, resultats: RESULTATS[notesDeLAgent[i]!], commentaire: '' },
+            { note: notesDeLAgent[i]!, resultats: RESULTATS[notesDeLAgent[i]!] },
           ]),
         ),
         autresRealisations: 'Appui à l’organisation d’un événement de la direction.',

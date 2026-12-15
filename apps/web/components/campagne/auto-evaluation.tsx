@@ -85,11 +85,7 @@ const SOUHAITS: readonly QuestionDeLaFiche[] = [
   { cle: 'autresCommentaires', question: 'Autres commentaires', requise: false, enPuces: false },
 ];
 
-const appreciationVide = (): AppreciationDeLAgent => ({
-  note: null,
-  resultats: '',
-  commentaire: '',
-});
+const appreciationVide = (): AppreciationDeLAgent => ({ note: null, resultats: '' });
 
 /**
  * Une partie de la fiche : son titre en Anton, comme les sections de
@@ -391,19 +387,13 @@ export function SaisieDeLAuto({
                       onChange={(note) => changer({ note })}
                     />
                   </div>
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    <Question
-                      question="Résultats obtenus"
-                      requise
-                      valeur={a.resultats}
-                      onChange={(resultats) => changer({ resultats })}
-                    />
-                    <Question
-                      question="Commentaire"
-                      valeur={a.commentaire}
-                      onChange={(commentaire) => changer({ commentaire })}
-                    />
-                  </div>
+                  {/* Plus de commentaire par objectif : les résultats obtenus suffisent (ADR-0339). */}
+                  <Question
+                    question="Résultats obtenus"
+                    requise
+                    valeur={a.resultats}
+                    onChange={(resultats) => changer({ resultats })}
+                  />
                 </li>
               );
             })}
@@ -655,14 +645,11 @@ export function RecapitulatifEnLecture({ auto, qui }: { auto: AutoEvaluation; qu
   );
 }
 
-/** Ce que l'agent dit d'un objectif, en lecture : la note, les résultats obtenus, le commentaire. */
+/** Ce que l'agent dit d'un objectif, en lecture : la note, puis les résultats obtenus (ADR-0339). */
 export function AppreciationDeLAgentEnLecture({
   appreciation,
-  colonnes = true,
 }: {
   appreciation: AppreciationDeLAgent | undefined;
-  /** Les résultats et le commentaire côte à côte sur un grand écran. */
-  colonnes?: boolean;
 }) {
   const a = appreciation ?? appreciationVide();
   return (
@@ -671,10 +658,7 @@ export function AppreciationDeLAgentEnLecture({
         <p className="mb-1.5 text-[12.5px] font-semibold text-ink-muted">Note</p>
         <NoteDonnee note={a.note} />
       </div>
-      <div className={cn('grid grid-cols-1 gap-4', colonnes && 'lg:grid-cols-2')}>
-        <Reponse question="Résultats obtenus" texte={a.resultats} />
-        <Reponse question="Commentaire" texte={a.commentaire} />
-      </div>
+      <Reponse question="Résultats obtenus" texte={a.resultats} />
     </div>
   );
 }

@@ -53,17 +53,14 @@ export function ficheExemple(o: Partial<DonneesDeLaFiche> = {}): DonneesDeLaFich
         [O1]: {
           note: 4,
           resultats: 'Quatre tableaux publiés, en moyenne 9 jours après la fin du trimestre.',
-          commentaire: 'Le nouveau circuit de collecte a fait gagner une semaine.',
         },
         [O2]: {
           note: 3,
           resultats: 'Rapport remis le 25 septembre, validé le 10 octobre.',
-          commentaire: 'La validation a pris plus de temps que prévu.',
         },
         [O3]: {
           note: 2,
           resultats: 'Une session tenue sur deux.',
-          commentaire: 'La seconde session a été reportée faute de salle disponible.',
         },
       },
       autresRealisations:

@@ -126,8 +126,8 @@ describe('la fiche en PDF', () => {
   it('la partie de l’agent seule : sa grille, ni le N+1, ni les validations (ADR-0241, ADR-0297)', async () => {
     const agent = await capter(() => ficheDeLAgentPdf(ficheExemple()));
     const complete = await imprimer(ficheExemple());
-    // L'auto-évaluation d'un objectif, et les souhaits.
-    expect(agent.tout).toContain('Le nouveau circuit de collecte a fait gagner une semaine.');
+    // L'auto-évaluation d'un objectif, ses résultats obtenus, et les souhaits.
+    expect(agent.tout).toContain('Quatre tableaux publiés, en moyenne 9');
     expect(agent.tout).toContain('Évoluer vers la gestion de projets');
     // Sa grille des compétences, à la première personne, sans colonne du N+1.
     expect(agent.textes).toContain('ÉVALUATION DES COMPÉTENCES ET DES PERFORMANCES');
@@ -146,6 +146,18 @@ describe('la fiche en PDF', () => {
     expect(sans.textes).not.toContain('OBJECTIF 1');
     const agent = await capter(() => ficheDeLAgentPdf(ficheExemple({ objectifs: [] })));
     expect(agent.tout).toContain('Aucun objectif n’a été fixé pour cette année.');
+  });
+
+  it('l’agent sans commentaire sur ses objectifs ; le N+1 garde le sien (ADR-0339)', async () => {
+    const d = ficheExemple();
+    const fois = (textes: string[]) => textes.filter((x) => x === 'Commentaire').length;
+    // Un commentaire par objectif, celui du N+1 : trois objectifs, trois commentaires.
+    expect(fois((await imprimer(d)).textes)).toBe(d.objectifs.length);
+    expect(fois((await capter(() => ficheDeLAgentPdf(d))).textes)).toBe(0);
+    expect(fois((await imprimerLaVierge()).textes)).toBe(3);
+    expect((await imprimer(d)).tout).toContain(
+      d.evaluation.objectifs[d.objectifs[0]!.id]!.commentaire,
+    );
   });
 
   it('ni échelle ni indicateurs, sur la fiche remplie comme sur la vierge (ADR-0324)', async () => {
@@ -433,7 +445,7 @@ describe('la fiche en PDF', () => {
         competencesInexploitees: texte,
         autresCommentaires: texte,
         objectifs: Object.fromEntries(
-          objectifs.map((o) => [o.id, { note: 3 as const, resultats: texte, commentaire: texte }]),
+          objectifs.map((o) => [o.id, { note: 3 as const, resultats: texte }]),
         ),
       },
       evaluation: {
@@ -598,6 +610,54 @@ describe('une phrase au moins (ADR-0320)', () => {
     expect(manque(PHRASE, PHRASE)).toEqual([]);
   });
 
+  it('le N+1 : le commentaire de chaque objectif, juste après sa note (ADR-0339)', () => {
+    const d = ficheExemple();
+    const [o1] = d.objectifs;
+    const manque = (commentaires: readonly string[]) =>
+      ceQuiManqueALEvaluationDuN1(
+        {
+          ...d.evaluation,
+          objectifs: Object.fromEntries(
+            d.objectifs.map((o, i) => [o.id, { note: 3 as const, commentaire: commentaires[i]! }]),
+          ),
+        },
+        d.reservee!,
+        d.objectifs,
+        d.encadreUneEquipe,
+      );
+    expect(manque([PHRASE, PHRASE, PHRASE])).toEqual([]);
+    expect(manque(['', 'RAS', COURTE])).toEqual([
+      'le commentaire de l’objectif 1',
+      'le commentaire de l’objectif 2',
+      'le commentaire de l’objectif 3',
+    ]);
+    // Sans note ni commentaire : la note d'abord, puis le commentaire.
+    const vide = ceQuiManqueALEvaluationDuN1(
+      { ...d.evaluation, objectifs: { [o1!.id]: { note: 4, commentaire: PHRASE } } },
+      d.reservee!,
+      d.objectifs,
+      d.encadreUneEquipe,
+    );
+    expect(vide.slice(0, 4)).toEqual([
+      'la note de l’objectif 2',
+      'le commentaire de l’objectif 2',
+      'la note de l’objectif 3',
+      'le commentaire de l’objectif 3',
+    ]);
+  });
+
+  it('l’agent ne commente plus ses objectifs : ses résultats obtenus suffisent (ADR-0339)', () => {
+    const { auto, objectifs } = ficheExemple();
+    expect(ceQuiManqueALAutoEvaluation(auto, objectifs, false)).toEqual([]);
+    const lue = autoEvaluationSchema.parse({
+      ...auto,
+      objectifs: {
+        [objectifs[0]!.id]: { note: 4, resultats: 'Fait.', commentaire: 'Écrit avant.' },
+      },
+    });
+    expect(lue.objectifs[objectifs[0]!.id]).toEqual({ note: 4, resultats: 'Fait.' });
+  });
+
   it('le N+1 : le bilan général, après la synthèse générale', () => {
     const d = ficheExemple();
     const manque = (observations: string) =>
@@ -739,9 +799,10 @@ describe('les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276, ADR-0338)', ()
   it('les lettres d’avant se relisent en notes : A 4, B 3, C 2, D 1', () => {
     const auto = autoEvaluationSchema.parse({
       ...autoEvaluationVide(),
-      objectifs: { [id]: { niveau: 'A', resultats: '', commentaire: '' } },
+      objectifs: { [id]: { niveau: 'A', resultats: '', commentaire: 'Écrit avant.' } },
     });
-    expect(auto.objectifs[id]).toEqual({ note: 4, resultats: '', commentaire: '' });
+    // Le commentaire de l'agent écrit avant ne se relit plus (ADR-0339).
+    expect(auto.objectifs[id]).toEqual({ note: 4, resultats: '' });
     for (const [lettre, note] of [
       ['B', 3],
       ['C', 2],
@@ -759,10 +820,10 @@ describe('les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276, ADR-0338)', ()
     }
   });
 
-  it('les libellés d’avant les points : Dépassé, Réalisé, Partiellement réalisé, Non réalisé', () => {
+  it('les libellés : Dépassé, Atteint, Partiellement réalisé, Non réalisé (ADR-0339)', () => {
     expect(NOTES_D_ATTEINTE).toEqual({
       4: 'Dépassé',
-      3: 'Réalisé',
+      3: 'Atteint',
       2: 'Partiellement réalisé',
       1: 'Non réalisé',
     });
@@ -841,11 +902,13 @@ describe('les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276, ADR-0338)', ()
     expect(textes).toContain('Moyenne');
     // La moyenne de l'agent, celle du N+1, et la part des objectifs dans la note obtenue.
     expect(textes.filter((t) => t === '3 / 4')).toHaveLength(3);
-    // Les notes de l'agent et du N+1 : 4 Dépassé, 3 Réalisé, 2 Partiellement réalisé.
+    // Les notes de l'agent et du N+1 : 4 Dépassé, 3 Atteint, 2 Partiellement réalisé.
     expect(textes).toEqual(
-      expect.arrayContaining(['4', 'Dépassé', '3', 'Réalisé', '2', 'Partiellement réalisé']),
+      expect.arrayContaining(['4', 'Dépassé', '3', 'Atteint', '2', 'Partiellement réalisé']),
     );
-    for (const avant of ['Bien', 'Passable', 'Insuffisant']) expect(textes).not.toContain(avant);
+    for (const avant of ['Bien', 'Passable', 'Insuffisant', 'Réalisé']) {
+      expect(textes).not.toContain(avant);
+    }
     expect(textes).not.toContain('Moyenne retenue');
     // Arrondie à 2 : la moyenne retenue, et pourquoi.
     const arrondie = await imprimer(noteeParLeN1([2, 2, 1], true, 'Six mois d’arrêt maladie.'));
@@ -866,7 +929,7 @@ describe('les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276, ADR-0338)', ()
     // Le chiffre de chaque note et ce qu'elle veut dire, à cocher.
     expect(vierge.textes).toEqual(expect.arrayContaining(['4  ', '3  ', '2  ', '1  ']));
     expect(vierge.textes).toEqual(
-      expect.arrayContaining(['Dépassé', 'Réalisé', 'Partiellement réalisé', 'Non réalisé']),
+      expect.arrayContaining(['Dépassé', 'Atteint', 'Partiellement réalisé', 'Non réalisé']),
     );
     // Sans objectif, pas de relevé des objectifs (ADR-0275) : reste celui des
     // compétences (ADR-0322).
@@ -1082,10 +1145,7 @@ describe('la note obtenue, dans la synthèse (ADR-0323, ADR-0338)', () => {
     const basse = {
       ...d.auto,
       objectifs: Object.fromEntries(
-        d.objectifs.map((o, i) => [
-          o.id,
-          { note: ([2, 2, 1] as const)[i]!, resultats: '', commentaire: '' },
-        ]),
+        d.objectifs.map((o, i) => [o.id, { note: ([2, 2, 1] as const)[i]!, resultats: '' }]),
       ),
     };
     expect(noteDeLAgent(d.objectifs, basse, false).parts[0]!.note).toBeCloseTo(5 / 3);
