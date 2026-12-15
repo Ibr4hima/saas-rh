@@ -27,7 +27,7 @@ export interface FicheDeLaSynthese {
   /** La direction en toutes lettres. */
   directionNom: string | null;
   personnel: PersonnelDeLaFiche;
-  /** L'agent encadre une équipe : ses capacités managériales comptent dans la note des compétences. */
+  /** L'agent encadre une équipe : ses capacités managériales comptent à part dans la note obtenue. */
   encadre: boolean;
   /** La note obtenue, sur 4 : celle du N+1, et la même calculée sur l'auto-évaluation. */
   note: NotesComparees;

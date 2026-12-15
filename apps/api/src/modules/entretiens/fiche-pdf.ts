@@ -38,6 +38,7 @@ import {
   type Niveau,
   type NoteDObjectif,
   type ObjectifEvalue,
+  type PartDeLaNote,
   type PartieReservee,
   type PersonnelDeLaFiche,
 } from '@teranga/contracts';
@@ -1701,16 +1702,16 @@ function synthese(f: Composition, d: DonneesDeLaFiche): void {
   // n'a pas de numéro (ADR-0293).
   f.sousSection('', 'Note obtenue', hNote);
   f.tableau(note.colonnes, note.lignes);
-  if (f.vierge) f.mention(poidsSansObjectifs(), 6);
+  if (f.vierge) f.mention(poidsDesAutresCas(), 6);
   f.sousSection('', 'Bilan global', hBilan);
   f.cles(bilanGlobal);
 }
 
 /**
- * La note obtenue (ADR-0323, ADR-0338) : chaque part, son poids et sa note,
- * puis la note obtenue, sur 4. Sur la fiche vierge, les deux parts avec
- * leurs poids, ceux d'un agent qui a des objectifs, et la place d'écrire les
- * notes (ADR-0337).
+ * La note obtenue (ADR-0323, ADR-0340) : chaque part, son poids et sa note,
+ * puis la note obtenue, sur 4 ; les capacités managériales font leur part
+ * quand l'agent encadre une équipe. Sur la fiche vierge, les trois parts
+ * avec leurs poids, et la place d'écrire les notes (ADR-0337).
  */
 function tableauDeLaNoteObtenue(
   f: Composition,
@@ -1729,13 +1730,22 @@ function tableauDeLaNoteObtenue(
   const enChiffres = (n: number | null) =>
     f.chiffre(`${n === null ? '…' : moyenneEnChiffres(n)} ${surQuatre}`, sNote);
   if (f.vierge) {
-    const poids = poidsDeLaNote(true);
+    // Avec des objectifs : un poids, ou deux quand il change avec l'équipe à encadrer.
+    const sansEquipe = poidsDeLaNote(true, false);
+    const avecEquipe = poidsDeLaNote(true, true);
+    const poids = (part: PartDeLaNote): string => {
+      const [sans, avec] = [sansEquipe[part], avecEquipe[part]];
+      if (sans === undefined) return poidsEnChiffres(avec!);
+      return sans === avec || avec === undefined
+        ? poidsEnChiffres(sans)
+        : `${poidsEnChiffres(sans)} ou ${poidsEnChiffres(avec)}`;
+    };
     return {
       colonnes: cols,
       lignes: [
         ...PARTS_DE_LA_NOTE.map((part) => [
           f.texte(LIBELLES_DES_PARTS[part]),
-          f.chiffre(poidsEnChiffres(poids[part]!)),
+          f.chiffre(poids(part)),
           aEcrireSurQuatre,
         ]),
         [{ ...f.intitule('Note obtenue'), colonnes: 2 }, aEcrireSurQuatre],
@@ -1756,9 +1766,23 @@ function tableauDeLaNoteObtenue(
   };
 }
 
-/** Sous la note obtenue de la fiche vierge, le poids des compétences sans objectifs (ADR-0337). */
-const poidsSansObjectifs = (): string =>
-  `Sans objectifs\u00a0: ${poidsEnChiffres(poidsDeLaNote(false).competences!)} pour les compétences.`;
+/**
+ * Sous la note obtenue de la fiche vierge, les poids des autres cas : avec
+ * une équipe à encadrer, et sans objectifs (ADR-0337, ADR-0340).
+ */
+function poidsDesAutresCas(): string {
+  const avecEquipe = poidsDeLaNote(true, true);
+  const seules = poidsDeLaNote(false, false);
+  const seulesAvecEquipe = poidsDeLaNote(false, true);
+  return (
+    `${poidsEnChiffres(avecEquipe.objectifs!)} pour les objectifs et ` +
+    `${poidsEnChiffres(avecEquipe.manageriales!)} pour les capacités managériales ` +
+    'quand l’agent encadre une équipe. Sans objectifs\u00a0: ' +
+    `${poidsEnChiffres(seules.competences!)} pour les compétences, ou ` +
+    `${poidsEnChiffres(seulesAvecEquipe.competences!)} et ` +
+    `${poidsEnChiffres(seulesAvecEquipe.manageriales!)} avec une équipe.`
+  );
+}
 
 // ──────────────────────────────────────────────── 5. Besoins en formation
 

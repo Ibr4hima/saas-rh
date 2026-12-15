@@ -322,10 +322,11 @@ export function ReleveDesCompetences({
 }
 
 /**
- * La note obtenue, dans la synthèse de l'évaluation (ADR-0323, ADR-0338) :
- * chaque part, son poids et sa note, puis la note obtenue, sur 4, une fois
- * chaque part notée ; avant, des points de suspension tiennent la place.
- * Elle suit la saisie du N+1.
+ * La note obtenue, dans la synthèse de l'évaluation (ADR-0323, ADR-0340) :
+ * chaque part, son poids et sa note, les capacités managériales à part quand
+ * l'agent encadre une équipe, puis la note obtenue, sur 4, une fois chaque
+ * part notée ; avant, des points de suspension tiennent la place. Elle suit
+ * la saisie du N+1.
  */
 export function NoteObtenue({
   objectifs,

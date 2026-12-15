@@ -3150,7 +3150,7 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
     expect(s.fiches.map((f) => f.nom)).toEqual(['Diop', 'Sall', 'Sarr']);
     const [awa, fatou, moussa] = s.fiches;
 
-    // 0,4 × 3,5 + 0,6 × 4 pour l'agent ; 0,4 × 3 + 0,6 × 3 pour le N+1 (ADR-0338).
+    // 0,6 × 3,5 + 0,4 × 4 pour l'agent ; 0,6 × 3 + 0,4 × 3 pour le N+1 (ADR-0340).
     expect(moussa).toMatchObject({
       employeeId: agents.moussa,
       poste: 'Gestionnaire de paie',
@@ -3158,7 +3158,7 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       directionNom: 'Direction du Capital Humain',
       personnel: 'cadre',
       encadre: false,
-      note: { agent: 3.8, n1: 3 },
+      note: { agent: 3.7, n1: 3 },
       parts: { objectifs: { agent: 3.5, n1: 3 }, competences: { agent: 4, n1: 3 } },
     });
     expect(moussa!.niveaux.agent).toEqual(partout(GENERALES, 'A'));
@@ -3174,12 +3174,14 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
     });
     expect(Object.keys(fatou!.parts)).toEqual(['competences']);
 
-    // Avec une équipe : une seule note des compétences, sur les quinze,
-    // soit (10 × 3 + 5 × 2) / 15 chez le N+1 (ADR-0338).
-    expect(awa).toMatchObject({ encadre: true, note: { agent: 4 } });
-    expect(awa!.note.n1).toBeCloseTo(40 / 15);
-    expect(Object.keys(awa!.parts)).toEqual(['competences']);
-    expect(awa!.parts.competences!.n1).toBeCloseTo(40 / 15);
+    // Avec une équipe et sans objectif : les compétences pour 67 %, les
+    // capacités managériales à part pour 33 % (ADR-0340).
+    expect(awa).toMatchObject({
+      encadre: true,
+      note: { agent: 4 },
+      parts: { competences: { agent: 4, n1: 3 }, manageriales: { agent: 4, n1: 2 } },
+    });
+    expect(awa!.note.n1).toBeCloseTo(0.67 * 3 + 0.33 * 2);
     expect(Object.keys(awa!.niveaux.n1)).toHaveLength(GENERALES.length + MANAGERIALES.length);
   });
 

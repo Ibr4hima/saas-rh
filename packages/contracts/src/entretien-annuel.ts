@@ -1110,25 +1110,37 @@ export function releveDesObjectifs(
   };
 }
 
-// ──────────────────────────────────────────────── la note obtenue (ADR-0323, ADR-0338)
+// ──────────────────────────────────────────────── la note obtenue (ADR-0323, ADR-0340)
 
 /** Les parts de la note obtenue, dans l'ordre de la fiche. */
-export const PARTS_DE_LA_NOTE = ['objectifs', 'competences'] as const;
+export const PARTS_DE_LA_NOTE = ['objectifs', 'competences', 'manageriales'] as const;
 export type PartDeLaNote = (typeof PARTS_DE_LA_NOTE)[number];
 
 export const LIBELLES_DES_PARTS: Record<PartDeLaNote, string> = {
   objectifs: 'Objectifs',
   competences: 'Compétences techniques et soft skills',
+  manageriales: 'Capacités managériales',
 };
 
 /**
- * Le poids de chaque part dans la note obtenue, en pour cent (ADR-0323,
- * ADR-0338) : avec des objectifs, 40 pour les objectifs et 60 pour les
- * compétences ; sans objectif, 100 pour les compétences. Les capacités
- * managériales comptent dans la note des compétences.
+ * Le poids de chaque part dans la note obtenue, en pour cent (ADR-0340) :
+ * avec des objectifs, 60 pour les objectifs et 40 pour les compétences ;
+ * quand l'agent encadre une équipe, 40 pour les objectifs, 40 pour les
+ * compétences et 20 pour les capacités managériales. Sans objectif, les
+ * compétences comptent seules, ou pour 67 avec 33 pour les capacités
+ * managériales : le rapport de 40 à 20, arrondi.
  */
-export const poidsDeLaNote = (avecObjectifs: boolean): Partial<Record<PartDeLaNote, number>> =>
-  avecObjectifs ? { objectifs: 40, competences: 60 } : { competences: 100 };
+export function poidsDeLaNote(
+  avecObjectifs: boolean,
+  encadreUneEquipe: boolean,
+): Partial<Record<PartDeLaNote, number>> {
+  if (avecObjectifs) {
+    return encadreUneEquipe
+      ? { objectifs: 40, competences: 40, manageriales: 20 }
+      : { objectifs: 60, competences: 40 };
+  }
+  return encadreUneEquipe ? { competences: 67, manageriales: 33 } : { competences: 100 };
+}
 
 /** Une part de la note obtenue : sa note sur 4, et son poids en pour cent. */
 export interface PartObtenue {
@@ -1137,12 +1149,18 @@ export interface PartObtenue {
   poids: number;
 }
 
+/** Les dix compétences de tout le personnel, et les cinq capacités managériales. */
+const COMPETENCES_GENERALES = COMPETENCES.filter((c) => !c.manageriale);
+const CAPACITES_MANAGERIALES = COMPETENCES.filter((c) => c.manageriale);
+
 /**
  * La note obtenue, sur 4, dans la synthèse de l'évaluation (ADR-0323,
- * ADR-0338) : la moyenne des objectifs chez le N+1, la moyenne retenue
- * quand elle est arrondie à 2, puis la note des compétences, capacités
- * managériales comprises quand l'agent encadre une équipe. Chacune compte
- * selon son poids. `null` tant qu'une part attend sa note.
+ * ADR-0340) : la moyenne des objectifs chez le N+1, la moyenne retenue
+ * quand elle est arrondie à 2 ; la note des dix compétences de tout le
+ * personnel ; puis, à part, celle des cinq capacités managériales quand
+ * l'agent encadre une équipe. Sous la grille, le relevé garde une seule
+ * note pour les quinze (ADR-0338). Chaque part compte selon son poids.
+ * `null` tant qu'une part attend sa note.
  */
 export function noteObtenue(
   objectifs: readonly ObjectifEvalue[],
@@ -1154,9 +1172,11 @@ export function noteObtenue(
       objectifs: arrondiDeLEvaluation(evaluation, objectifs)
         ? MOYENNE_D_ATTEINTE
         : moyenneDuN1(evaluation, objectifs),
-      competences: noteDesCompetences(competencesDe(encadreUneEquipe), evaluation.competences),
+      competences: noteDesCompetences(COMPETENCES_GENERALES, evaluation.competences),
+      manageriales: noteDesCompetences(CAPACITES_MANAGERIALES, evaluation.competences),
     },
     objectifs.length > 0,
+    encadreUneEquipe,
   );
 }
 
@@ -1173,9 +1193,11 @@ export function noteDeLAgent(
   return noteDesParts(
     {
       objectifs: moyenneDesNotes(objectifs.map((o) => auto.objectifs[o.id]?.note ?? null)),
-      competences: noteDesCompetences(competencesDe(encadreUneEquipe), auto.competences),
+      competences: noteDesCompetences(COMPETENCES_GENERALES, auto.competences),
+      manageriales: noteDesCompetences(CAPACITES_MANAGERIALES, auto.competences),
     },
     objectifs.length > 0,
+    encadreUneEquipe,
   );
 }
 
@@ -1183,8 +1205,9 @@ export function noteDeLAgent(
 function noteDesParts(
   notes: Record<PartDeLaNote, number | null>,
   avecObjectifs: boolean,
+  encadreUneEquipe: boolean,
 ): { parts: PartObtenue[]; note: number | null } {
-  const poids = poidsDeLaNote(avecObjectifs);
+  const poids = poidsDeLaNote(avecObjectifs, encadreUneEquipe);
   const parts = PARTS_DE_LA_NOTE.flatMap((part) => {
     const p = poids[part];
     return p === undefined ? [] : [{ part, note: notes[part], poids: p }];

@@ -208,6 +208,8 @@ export function partiesComparees(
     },
     partie('objectifs'),
     partie('competences'),
+    // À part, pour les agents qui encadrent une équipe (ADR-0340).
+    partie('manageriales'),
   ].filter((l) => l.agent !== null || l.n1 !== null);
 }
 
