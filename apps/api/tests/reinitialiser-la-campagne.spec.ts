@@ -3,8 +3,9 @@
  * blanc rien ne bouge ; confirmé, ce que la campagne a écrit s'en va, les
  * objectifs et l'évaluateur choisi restent, et ni une autre année ni
  * l'organisation voisine ne sont touchées. Avec toutes les fiches,
- * l'évaluation des N+1 de l'année repart de zéro, ses dates gardées ; avec
- * --agent, elle ne bouge pas (ADR-0343).
+ * l'évaluation des capacités managériales de l'année repart de zéro,
+ * brouillons compris ; avec --agent, elle ne bouge pas (ADR-0343,
+ * ADR-0344).
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Client, Pool } from 'pg';
@@ -31,22 +32,21 @@ const agents: Record<'awa' | 'moussa' | 'fatou' | 'cheikh' | 'voisin', string> =
 };
 const fiches = { awa: randomUUID(), awa2025: randomUUID(), moussa: randomUUID() };
 const compteDeMoussa = randomUUID();
-// Les réponses anonymes de l'évaluation des N+1 : une empreinte de 32 octets
-// par participation, des comptes chiffrés par N+1 (ADR-0328).
+// Les réponses anonymes de l'évaluation des capacités managériales : une
+// ligne par agent sous une empreinte de 32 octets, brouillon ou envoyée, et
+// des comptes chiffrés par personne évaluée (ADR-0328, ADR-0344).
 const empreinte = () => randomBytes(32);
-const COMPTES = Buffer.from('comptes chiffrés');
-const lignesDesN1 = async (tenant: string, annee: number) =>
+const CHIFFRE = Buffer.from('chiffré');
+const lignesDesDirecteurs = async (tenant: string, annee: number) =>
   (
     await raw(
-      `SELECT (SELECT count(*)::int FROM evaluation_des_n1_participations
+      `SELECT (SELECT count(*)::int FROM evaluation_des_directeurs_reponses
                 WHERE tenant_id = $1 AND annee = $2) AS reponses,
-              (SELECT count(*)::int FROM evaluation_des_n1_resultats
-                WHERE tenant_id = $1 AND annee = $2) AS n1,
-              (SELECT count(*)::int FROM evaluation_des_n1_periodes
-                WHERE tenant_id = $1 AND annee = $2) AS periode`,
+              (SELECT count(*)::int FROM evaluation_des_directeurs_resultats
+                WHERE tenant_id = $1 AND annee = $2) AS directeurs`,
       [tenant, annee],
     )
-  ).rows[0] as { reponses: number; n1: number; periode: number };
+  ).rows[0] as { reponses: number; directeurs: number };
 const fiche = async (id: string) =>
   (await raw(`SELECT * FROM fiches_entretien WHERE id = $1`, [id])).rows[0] as Record<
     string,
@@ -120,34 +120,31 @@ beforeAll(async () => {
      VALUES ($1,$2,$3,$4,'{"bilan":"Voisine."}')`,
     [randomUUID(), voisinId, agents.voisin, ANNEE],
   );
-  // L'évaluation des N+1, ouverte : deux agents ont évalué Cheikh Mbaye
-  // cette année, un l'année d'avant ; la voisine a sa réponse.
-  for (const [tenant, annee, n1] of [
+  // Cette année, deux agents ont évalué Cheikh Mbaye et un troisième a un
+  // brouillon ; un agent l'année d'avant ; la voisine a sa réponse.
+  for (const [tenant, annee, directeur] of [
     [tenantId, ANNEE, agents.cheikh],
     [tenantId, 2025, agents.cheikh],
     [voisinId, ANNEE, agents.voisin],
   ] as const) {
     await raw(
-      `INSERT INTO evaluation_des_n1_periodes (id, tenant_id, annee, ouverture, fermeture)
-       VALUES ($1,$2,$3, now() - interval '1 day', now() + interval '1 day')`,
-      [randomUUID(), tenant, annee],
-    );
-    await raw(
-      `INSERT INTO evaluation_des_n1_resultats (tenant_id, annee, n1_employee_id, comptes)
+      `INSERT INTO evaluation_des_directeurs_resultats
+              (tenant_id, annee, directeur_employee_id, comptes)
        VALUES ($1,$2,$3,$4)`,
-      [tenant, annee, n1, COMPTES],
+      [tenant, annee, directeur, CHIFFRE],
     );
   }
-  for (const [tenant, annee] of [
-    [tenantId, ANNEE],
-    [tenantId, ANNEE],
-    [tenantId, 2025],
-    [voisinId, ANNEE],
+  for (const [tenant, annee, envoyee] of [
+    [tenantId, ANNEE, true],
+    [tenantId, ANNEE, true],
+    [tenantId, ANNEE, false],
+    [tenantId, 2025, true],
+    [voisinId, ANNEE, true],
   ] as const) {
     await raw(
-      `INSERT INTO evaluation_des_n1_participations (tenant_id, annee, empreinte)
-       VALUES ($1,$2,$3)`,
-      [tenant, annee, empreinte()],
+      `INSERT INTO evaluation_des_directeurs_reponses (tenant_id, annee, empreinte, reponse, envoyee)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [tenant, annee, empreinte(), CHIFFRE, envoyee],
     );
   }
 });
@@ -155,9 +152,8 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const t of [tenantId, voisinId]) {
     for (const table of [
-      'evaluation_des_n1_participations',
-      'evaluation_des_n1_resultats',
-      'evaluation_des_n1_periodes',
+      'evaluation_des_directeurs_reponses',
+      'evaluation_des_directeurs_resultats',
       'fiches_entretien',
       'employees',
       'persons',
@@ -189,13 +185,13 @@ describe('remettre à zéro les fiches de la campagne', () => {
           etape: 'auto-évaluation commencée',
         },
       ],
-      // Les deux réponses de l'année, sur les comptes de Cheikh Mbaye.
-      evaluationDesN1: { reponses: 2, n1: 1 },
+      // Les deux réponses de l'année et un brouillon, sur les comptes de Cheikh Mbaye.
+      evaluationDesDirecteurs: { reponses: 2, brouillons: 1, directeurs: 1 },
       applique: false,
     });
     expect((await fiche(fiches.awa)).transmise_dch_le).not.toBeNull();
     expect((await fiche(fiches.moussa)).auto).not.toBeNull();
-    expect(await lignesDesN1(tenantId, ANNEE)).toEqual({ reponses: 2, n1: 1, periode: 1 });
+    expect(await lignesDesDirecteurs(tenantId, ANNEE)).toEqual({ reponses: 3, directeurs: 1 });
   });
 
   it('avec --agent, ne remet à zéro que la fiche de cet agent, et garde ses objectifs', async () => {
@@ -205,10 +201,10 @@ describe('remettre à zéro les fiches de la campagne', () => {
       appliquer: true,
     });
     expect(bilan.fiches.map((f) => f.matricule)).toEqual(['CAMP-AWA']);
-    // Anonyme, la réponse d'Awa Diop ne se retire pas des comptes : l'évaluation
-    // des N+1 ne bouge pas.
-    expect(bilan.evaluationDesN1).toBeNull();
-    expect(await lignesDesN1(tenantId, ANNEE)).toEqual({ reponses: 2, n1: 1, periode: 1 });
+    // Envoyée, la réponse d'Awa Diop compte déjà : l'évaluation des capacités
+    // managériales ne bouge pas.
+    expect(bilan.evaluationDesDirecteurs).toBeNull();
+    expect(await lignesDesDirecteurs(tenantId, ANNEE)).toEqual({ reponses: 3, directeurs: 1 });
     const awa = await fiche(fiches.awa);
     for (const colonne of [
       'auto',
@@ -256,12 +252,13 @@ describe('remettre à zéro les fiches de la campagne', () => {
     });
     expect(bilan.fiches.map((f) => f.matricule)).toEqual(['CAMP-MOUSSA']);
     expect((await fiche(fiches.moussa)).auto).toBeNull();
-    // L'évaluation des N+1 de l'année repart de zéro ; ses dates restent, et
-    // ni l'année d'avant ni la voisine ne bougent (ADR-0343).
-    expect(bilan.evaluationDesN1).toEqual({ reponses: 2, n1: 1 });
-    expect(await lignesDesN1(tenantId, ANNEE)).toEqual({ reponses: 0, n1: 0, periode: 1 });
-    expect(await lignesDesN1(tenantId, 2025)).toEqual({ reponses: 1, n1: 1, periode: 1 });
-    expect(await lignesDesN1(voisinId, ANNEE)).toEqual({ reponses: 1, n1: 1, periode: 1 });
+    // L'évaluation des capacités managériales de l'année repart de zéro,
+    // brouillon compris ; ni l'année d'avant ni la voisine ne bougent
+    // (ADR-0343, ADR-0344).
+    expect(bilan.evaluationDesDirecteurs).toEqual({ reponses: 2, brouillons: 1, directeurs: 1 });
+    expect(await lignesDesDirecteurs(tenantId, ANNEE)).toEqual({ reponses: 0, directeurs: 0 });
+    expect(await lignesDesDirecteurs(tenantId, 2025)).toEqual({ reponses: 1, directeurs: 1 });
+    expect(await lignesDesDirecteurs(voisinId, ANNEE)).toEqual({ reponses: 1, directeurs: 1 });
     const voisine = await raw(
       `SELECT count(*)::int AS n FROM fiches_entretien WHERE tenant_id = $1 AND auto IS NOT NULL`,
       [voisinId],
@@ -273,7 +270,7 @@ describe('remettre à zéro les fiches de la campagne', () => {
       appliquer: true,
     });
     expect(encore.fiches).toEqual([]);
-    expect(encore.evaluationDesN1).toEqual({ reponses: 0, n1: 0 });
+    expect(encore.evaluationDesDirecteurs).toEqual({ reponses: 0, brouillons: 0, directeurs: 0 });
   });
 
   it('refuse une adresse qui ne correspond à aucun agent', async () => {

@@ -12,10 +12,12 @@ import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   autoEvaluationVide,
+  CLES_DE_L_EVALUATION_DU_DIRECTEUR,
   competencesDe,
   dateEnLettres,
   evaluationDuN1Vide,
   type AutoEvaluation,
+  type ReponsesAuDirecteur,
   type EcritureDeLEvaluation,
   type SessionUser,
 } from '@teranga/contracts';
@@ -99,6 +101,14 @@ const competencesB = () =>
   ) as AutoEvaluation['competences'];
 
 /** Une auto-évaluation complète, pour un agent sans objectifs ni équipe. */
+/**
+ * La dernière partie de l'auto-évaluation : le service des agents relève de
+ * la Direction générale, l'agent évalue le DG (ADR-0344).
+ */
+const DIRECTEUR = Object.fromEntries(
+  CLES_DE_L_EVALUATION_DU_DIRECTEUR.map((cle) => [cle, 'B']),
+) as ReponsesAuDirecteur['niveaux'];
+
 const AUTO: AutoEvaluation = {
   ...autoEvaluationVide(),
   vecu: 'Une année bien remplie, avec de nouveaux dossiers.',
@@ -223,7 +233,7 @@ afterAll(async () => {
 
 describe('les courriels d’étape (ADR-0299)', () => {
   it('l’auto-évaluation transmise : le N+1 est prévenu, avec le lien de la fiche', async () => {
-    await campagne.transmettreMonAuto(session('moussa'), AUTO);
+    await campagne.transmettreMonAuto(session('moussa'), AUTO, DIRECTEUR);
     const [c, ...autres] = await envoyer();
     expect(autres).toEqual([]);
     expect(c).toMatchObject({
@@ -242,13 +252,13 @@ describe('les courriels d’étape (ADR-0299)', () => {
 
   it('reprise avant le départ, rien ne part ; transmise à nouveau, un seul courriel le dit', async () => {
     await campagne.reprendreMonAuto(session('moussa'));
-    await campagne.transmettreMonAuto(session('moussa'), AUTO);
+    await campagne.transmettreMonAuto(session('moussa'), AUTO, DIRECTEUR);
     // Reprise encore, avant l'envoi : le courriel n'a plus lieu d'être.
     await campagne.reprendreMonAuto(session('moussa'));
     expect(await envoyer()).toEqual([]);
     expect((await enFile()).at(-1)).toMatchObject({ kind: 'auto_transmise', status: 'cancelled' });
 
-    await campagne.transmettreMonAuto(session('moussa'), AUTO);
+    await campagne.transmettreMonAuto(session('moussa'), AUTO, DIRECTEUR);
     const envoyes = await envoyer();
     expect(envoyes.map((c) => [c.to, c.subject])).toEqual([
       [ADRESSES.awa, 'Moussa Sarr vous a transmis à nouveau son auto-évaluation'],
@@ -311,7 +321,7 @@ describe('les courriels d’étape (ADR-0299)', () => {
   });
 
   it('une fiche remise à zéro avant le départ : rien ne part', async () => {
-    await campagne.transmettreMonAuto(session('fatou'), AUTO);
+    await campagne.transmettreMonAuto(session('fatou'), AUTO, DIRECTEUR);
     await campagne.remettreAZero(session('admin'), agents.fatou);
     expect(await envoyer()).toEqual([]);
     expect((await enFile()).at(-1)).toMatchObject({
@@ -325,7 +335,7 @@ describe('les courriels d’étape (ADR-0299)', () => {
     await raw(`UPDATE employees SET work_email = NULL WHERE id = $1`, [agents.awa]);
     try {
       const avant = (await enFile()).length;
-      const v = await campagne.transmettreMonAuto(session('fatou'), AUTO);
+      const v = await campagne.transmettreMonAuto(session('fatou'), AUTO, DIRECTEUR);
       expect(v.etat).toBe('transmise');
       expect(await enFile()).toHaveLength(avant);
     } finally {
@@ -337,7 +347,7 @@ describe('les courriels d’étape (ADR-0299)', () => {
     const sansCourriel = new CampagneService(db);
     await campagne.remettreAZero(session('admin'), agents.fatou);
     const avant = (await enFile()).length;
-    await sansCourriel.transmettreMonAuto(session('fatou'), AUTO);
+    await sansCourriel.transmettreMonAuto(session('fatou'), AUTO, DIRECTEUR);
     expect(await enFile()).toHaveLength(avant);
   });
 });

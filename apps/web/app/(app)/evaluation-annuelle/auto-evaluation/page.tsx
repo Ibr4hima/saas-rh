@@ -5,7 +5,10 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ceQuiManqueALAutoEvaluation,
+  ceQuiManqueALEvaluationDuDirecteur,
+  COMPETENCES_DU_DIRECTEUR,
   dateEnLettres,
+  intituleDeLEvaluationDuDirecteur,
   nomDeLAutoEvaluation,
   reponsesObligatoiresDeLAuto,
   type AccueilDeLaCampagne,
@@ -32,6 +35,10 @@ import {
 import { Repere } from '../../../../components/fiche';
 import { ApercuEnPdf, TelechargerApresApercu } from '../../../../components/campagne/apercu';
 import { BandeauDePage } from '../../../../components/campagne/charte';
+import {
+  EvaluationDuDirecteur,
+  useBrouillonDuDirecteur,
+} from '../../../../components/campagne/evaluation-du-directeur';
 import { Confirmation, messageDe } from '../../../../components/campagne/saisie';
 import { Icon } from '../../../../components/icons';
 import { api, ApiError } from '../../../../lib/api';
@@ -54,6 +61,12 @@ import { ACCUEIL_DE_LA_CAMPAGNE, CLE_CAMPAGNE } from '../../../../lib/campagne';
    gauche de la date, l'ouvre en PDF dans une fenêtre, d'où elle s'enregistre
    (ADR-0303). Sans auto-évaluation à faire (au sommet de l'organigramme, en
    stage), la page renvoie à l'accueil.
+
+   Après les cartes de la fiche, la dernière partie : l'évaluation des
+   capacités managériales de la personne qui dirige la direction (ADR-0344).
+   Elle part avec la transmission, de façon anonyme, à la DCH ; ni la fiche
+   ni le PDF ne la portent, le N+1 ne la reçoit pas. Envoyée, elle se relit
+   ici.
    ──────────────────────────────────────────────────────────────── */
 
 const CHEMIN = '/campagne/auto-evaluation';
@@ -137,8 +150,17 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
   // Validée, la saisie se replie : la fiche s'affiche en PDF (ADR-0241).
   const [validee, setValidee] = useState(false);
   const transmise = vue.etat === 'transmise';
-  const manque = ceQuiManqueALAutoEvaluation(auto, vue.objectifs, vue.encadreUneEquipe);
-  const total = reponsesObligatoiresDeLAuto(vue.objectifs, vue.encadreUneEquipe);
+  // La dernière partie, à remplir tant qu'elle n'est pas partie (ADR-0344).
+  const directeur = vue.directeur;
+  const aEvaluer = vue.modifiable && directeur !== null && !directeur.envoyee;
+  const brouillon = useBrouillonDuDirecteur(`${CHEMIN}/directeur`, directeur?.niveaux ?? {});
+  const manque = [
+    ...ceQuiManqueALAutoEvaluation(auto, vue.objectifs, vue.encadreUneEquipe),
+    ...(aEvaluer ? ceQuiManqueALEvaluationDuDirecteur(brouillon.niveaux) : []),
+  ];
+  const total =
+    reponsesObligatoiresDeLAuto(vue.objectifs, vue.encadreUneEquipe) +
+    (directeur ? COMPETENCES_DU_DIRECTEUR.length : 0);
   const n1 = vue.evaluateur;
   const fin = vue.periode ? (vue.periode.autoAu ?? vue.periode.au) : null;
   /** Valider, ou revenir à la saisie : la page repart de son haut. */
@@ -149,9 +171,13 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
   const transmettre = useMutation({
     mutationFn: async () => {
       await vider();
+      await brouillon.attendre();
+      // La dernière partie part avec elle, de son côté (ADR-0344).
       return api<MonAutoEvaluation>(`${CHEMIN}/transmission`, {
         method: 'POST',
-        body: { auto: contenu() },
+        body: aEvaluer
+          ? { auto: contenu(), directeur: { niveaux: brouillon.contenu() } }
+          : { auto: contenu() },
       });
     },
     onSuccess: async (v) => {
@@ -235,22 +261,40 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
       {vue.modifiable ? (
         <>
           {validee ? (
-            // La partie de l'agent, en PDF ; « Modifier » se tient sur le
-            // bandeau et dans la barre (ADR-0242).
-            <ApercuEnPdf
-              chemin={`${CHEMIN}/apercu`}
-              corps={{ auto }}
-              cle={CLE_AUTO}
-              titre={`Mon auto-évaluation ${vue.annee}`}
-            />
+            <>
+              {/* La partie de l'agent, en PDF ; « Modifier » se tient sur le
+                  bandeau et dans la barre (ADR-0242). */}
+              <ApercuEnPdf
+                chemin={`${CHEMIN}/apercu`}
+                corps={{ auto }}
+                cle={CLE_AUTO}
+                titre={`Mon auto-évaluation ${vue.annee}`}
+              />
+              {directeur ? (
+                <p className="flex items-start gap-2 text-[12.5px] leading-relaxed text-ink-muted">
+                  <Icon name="lock" size={16} className="mt-0.5 shrink-0" />
+                  {`L’${intituleDeLEvaluationDuDirecteur(directeur.genre).replace(/^É/, 'é')} n’est pas dans la fiche : elle part à la DCH, de façon anonyme.`}
+                </p>
+              ) : null}
+            </>
           ) : (
-            <SaisieDeLAuto
-              annee={vue.annee}
-              objectifs={vue.objectifs}
-              encadreUneEquipe={vue.encadreUneEquipe}
-              auto={auto}
-              onChange={changer}
-            />
+            <>
+              <SaisieDeLAuto
+                annee={vue.annee}
+                objectifs={vue.objectifs}
+                encadreUneEquipe={vue.encadreUneEquipe}
+                auto={auto}
+                onChange={changer}
+              />
+              {directeur ? (
+                <EvaluationDuDirecteur
+                  directeur={directeur}
+                  niveaux={aEvaluer ? brouillon.niveaux : directeur.niveaux}
+                  onChange={aEvaluer ? brouillon.changer : undefined}
+                  erreur={aEvaluer ? brouillon.erreur : null}
+                />
+              ) : null}
+            </>
           )}
           <BarreDeTransmission
             etat={etat}
@@ -278,12 +322,18 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
           />
         </>
       ) : (
-        <AutoEvaluationEnLecture
-          annee={vue.annee}
-          objectifs={vue.objectifs}
-          encadreUneEquipe={vue.encadreUneEquipe}
-          auto={vue.auto}
-        />
+        <>
+          <AutoEvaluationEnLecture
+            annee={vue.annee}
+            objectifs={vue.objectifs}
+            encadreUneEquipe={vue.encadreUneEquipe}
+            auto={vue.auto}
+          />
+          {/* Envoyée, la dernière partie se relit, sans plus changer (ADR-0344). */}
+          {directeur?.envoyee ? (
+            <EvaluationDuDirecteur directeur={directeur} niveaux={directeur.niveaux} />
+          ) : null}
+        </>
       )}
 
       {confirmer ? (
@@ -307,6 +357,11 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
           )}
           . Vous pourrez encore la modifier{fin ? ` jusqu’au ${dateEnLettres(fin)}` : ''}, tant que
           votre N+1 n’aura pas commencé votre évaluation.
+          {aEvaluer && directeur ? (
+            <span className="mt-2.5 block">
+              {`L’${intituleDeLEvaluationDuDirecteur(directeur.genre).replace(/^É/, 'é')} part en même temps à la DCH, de façon anonyme : votre N+1 ne la reçoit pas, et elle ne pourra plus être modifiée.`}
+            </span>
+          ) : null}
         </Confirmation>
       ) : null}
 

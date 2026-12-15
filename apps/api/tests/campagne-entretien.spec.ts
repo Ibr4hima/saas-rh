@@ -15,11 +15,13 @@ import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   autoEvaluationVide,
+  CLES_DE_L_EVALUATION_DU_DIRECTEUR,
   competencesDe,
   evaluationDuN1Vide,
   planificationDeLEntretienSchema,
   premierDuMois,
   type AutoEvaluation,
+  type ReponsesAuDirecteur,
   type PlanificationDeLEntretien,
   type SessionUser,
 } from '@teranga/contracts';
@@ -110,6 +112,14 @@ const competencesB = () =>
     competencesDe(false).map((c) => [c.cle, 'B']),
   ) as AutoEvaluation['competences'];
 
+/**
+ * La dernière partie de l'auto-évaluation : le service des agents relève de
+ * la Direction générale, l'agent évalue le DG (ADR-0344).
+ */
+const DIRECTEUR = Object.fromEntries(
+  CLES_DE_L_EVALUATION_DU_DIRECTEUR.map((cle) => [cle, 'B']),
+) as ReponsesAuDirecteur['niveaux'];
+
 const AUTO: AutoEvaluation = {
   ...autoEvaluationVide(),
   vecu: 'Une année bien remplie, avec de nouveaux dossiers.',
@@ -184,8 +194,8 @@ beforeAll(async () => {
   );
   // Moussa Sarr et Ibou Ndiaye ont transmis leur auto-évaluation ; Fatou Sall, non.
   const sansCourriel = new CampagneService(db);
-  await sansCourriel.transmettreMonAuto(session('moussa'), AUTO);
-  await sansCourriel.transmettreMonAuto(session('ibou'), AUTO);
+  await sansCourriel.transmettreMonAuto(session('moussa'), AUTO, DIRECTEUR);
+  await sansCourriel.transmettreMonAuto(session('ibou'), AUTO, DIRECTEUR);
 });
 
 beforeEach(() => {

@@ -1,7 +1,7 @@
 import {
   additionDesComptes,
   COMPETENCES,
-  COMPETENCES_DU_N1,
+  COMPETENCES_DU_DIRECTEUR,
   LIBELLES_DES_PARTS,
   LIBELLES_DU_PERSONNEL,
   MOYENNE_D_ATTEINTE,
@@ -10,7 +10,7 @@ import {
   PERSONNELS_DE_LA_FICHE,
   type ComptesDesNiveaux,
   type FicheDeLaSynthese,
-  type ManagerPercu,
+  type DirecteurPercu,
   type NotesComparees,
   type PartDeLaNote,
   type PersonnelDeLaFiche,
@@ -150,17 +150,21 @@ export function lignesDesCompetences(
     .sort((a, b) => (b.moyenne ?? 0) - (a.moyenne ?? 0));
 }
 
-/** Les sept compétences de l'évaluation des N+1, sur l'ensemble des N+1, de la mieux à la moins bien vue. */
-export function lignesDeLAvisDesAgents(managers: readonly ManagerPercu[]): LigneDeNiveaux[] {
-  return COMPETENCES_DU_N1.map((c) => {
-    const comptes = additionDesComptes(managers.map((m) => m.niveaux[c.cle]));
+/**
+ * Les sept compétences d'une personne évaluée par les agents de sa
+ * direction (ADR-0344), dans l'ordre de l'évaluation : d'une carte à
+ * l'autre, chaque compétence garde sa place.
+ */
+export function lignesDuDirecteur(d: DirecteurPercu): LigneDeNiveaux[] {
+  return COMPETENCES_DU_DIRECTEUR.map((c) => {
+    const comptes = d.niveaux[c.cle];
     return { cle: c.cle, intitule: c.intitule, comptes, moyenne: moyenneDesComptes(comptes) };
-  }).sort((a, b) => (b.moyenne ?? 0) - (a.moyenne ?? 0));
+  });
 }
 
-/** Toutes les réponses reçues par un N+1, ses sept compétences réunies. */
-export const comptesDuN1 = (m: ManagerPercu): ComptesDesNiveaux =>
-  additionDesComptes(COMPETENCES_DU_N1.map((c) => m.niveaux[c.cle]));
+/** Toutes les réponses reçues par une personne évaluée, ses sept compétences réunies. */
+export const comptesDuDirecteur = (d: DirecteurPercu): ComptesDesNiveaux =>
+  additionDesComptes(COMPETENCES_DU_DIRECTEUR.map((c) => d.niveaux[c.cle]));
 
 /** Un groupe de fiches, et ses grands nombres : une direction, une catégorie de personnel. */
 export interface Groupe {

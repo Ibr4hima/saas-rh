@@ -17,6 +17,7 @@ import {
 import type { Response } from 'express';
 import {
   anneeDEvaluationSchema,
+  brouillonDuDirecteurSchema,
   choixDeLEvaluateurSchema,
   commentairesDeLAgentSchema,
   datesDeLaCampagneSchema,
@@ -25,11 +26,11 @@ import {
   ecritureDeLEvaluationSchema,
   ecritureDesCommentairesSchema,
   ecritureDesObjectifsSchema,
-  periodeDeLEvaluationDesN1Schema,
   planificationDeLEntretienSchema,
-  reponsesAuN1Schema,
+  transmissionDeLAutoSchema,
   transmissionDeLEvaluationSchema,
   type AnneeDEvaluation,
+  type BrouillonDuDirecteur,
   type ChoixDeLEvaluateur,
   type CommentairesDeLAgent,
   type DatesDeLaCampagne,
@@ -38,9 +39,8 @@ import {
   type EcritureDeLEvaluation,
   type EcritureDesCommentaires,
   type EcritureDesObjectifs,
-  type PeriodeDeLEvaluationDesN1,
   type PlanificationDeLEntretien,
-  type ReponsesAuN1,
+  type TransmissionDeLAuto,
   type TransmissionDeLEvaluation,
 } from '@teranga/contracts';
 import { contentDisposition } from '../../common/telechargement';
@@ -59,9 +59,9 @@ import { CampagneService } from './campagne.service';
  * transmises demandent l'habilitation « Tableau de bord » ; les dates de
  * l'évaluation et le choix des évaluateurs, un compte d'administration
  * (ADR-0222). Les objectifs de l'année, une fois leur fixation ouverte,
- * s'écrivent par le N+1 de l'organigramme seulement (ADR-0274). L'évaluation
- * des N+1 s'ouvre et se ferme par la personne qui dirige la DCH (ADR-0326) ;
- * chaque agent y évalue son N+1, une fois, sans y laisser son nom (ADR-0328).
+ * s'écrivent par le N+1 de l'organigramme seulement (ADR-0274). Dans son
+ * auto-évaluation, chaque agent évalue la personne qui dirige sa direction,
+ * une fois, sans y laisser son nom (ADR-0328, ADR-0344).
  */
 @Controller('campagne')
 @UseGuards(SessionGuard, AccesGuard)
@@ -73,19 +73,6 @@ export class CampagneController {
   @Get()
   accueil(@Req() req: AuthenticatedRequest) {
     return this.campagne.accueil(req.sessionUser);
-  }
-
-  /**
-   * L'évaluation de son N+1, pendant l'évaluation des N+1 : envoyée en une
-   * fois, anonyme, une par année (ADR-0328).
-   */
-  @Post('mon-n1')
-  @HttpCode(200)
-  evaluerMonN1(
-    @Req() req: AuthenticatedRequest,
-    @Body(new ZodValidationPipe(reponsesAuN1Schema)) body: ReponsesAuN1,
-  ) {
-    return this.campagne.evaluerMonN1(req.sessionUser, body);
   }
 
   /** Un agent de l'équipe : la page ne s'ouvre qu'à son évaluateur. */
@@ -293,25 +280,6 @@ export class CampagneController {
   }
 
   /**
-   * L'évaluation des N+1 de l'année : son ouverture et sa fermeture, au jour
-   * et à l'heure de l'organisation (ADR-0326).
-   */
-  @Put('dch/evaluation-des-n1')
-  fixerLEvaluationDesN1(
-    @Req() req: AuthenticatedRequest,
-    @Body(new ZodValidationPipe(periodeDeLEvaluationDesN1Schema)) body: PeriodeDeLEvaluationDesN1,
-  ) {
-    return this.campagne.fixerLEvaluationDesN1(req.sessionUser, body);
-  }
-
-  /** L'évaluation des N+1 fermée tout de suite, ou son ouverture programmée annulée. */
-  @Post('dch/evaluation-des-n1/fermeture')
-  @HttpCode(200)
-  fermerLEvaluationDesN1(@Req() req: AuthenticatedRequest) {
-    return this.campagne.fermerLEvaluationDesN1(req.sessionUser);
-  }
-
-  /**
    * La fiche d'un agent, une fois transmise à la DCH, en entier ; « ?annee=2026 »
    * pour une autre année que celle de la campagne (ADR-0313).
    */
@@ -496,14 +464,30 @@ export class CampagneController {
     res.end(pdf);
   }
 
-  /** Son auto-évaluation, complète, transmise au N+1. */
+  /**
+   * Le brouillon de l'évaluation de la personne qui dirige sa direction, la
+   * dernière partie de l'auto-évaluation, au fil des choix (ADR-0344).
+   */
+  @Put('auto-evaluation/directeur')
+  enregistrerMonDirecteur(
+    @Req() req: AuthenticatedRequest,
+    @Body(new ZodValidationPipe(brouillonDuDirecteurSchema)) body: BrouillonDuDirecteur,
+  ) {
+    return this.campagne.enregistrerMonDirecteur(req.sessionUser, body);
+  }
+
+  /**
+   * Son auto-évaluation, complète, transmise au N+1 ; l'évaluation de la
+   * personne qui dirige sa direction part avec elle, de façon anonyme
+   * (ADR-0344).
+   */
   @Post('auto-evaluation/transmission')
   @HttpCode(200)
   transmettre(
     @Req() req: AuthenticatedRequest,
-    @Body(new ZodValidationPipe(ecritureDeLAutoSchema)) body: EcritureDeLAuto,
+    @Body(new ZodValidationPipe(transmissionDeLAutoSchema)) body: TransmissionDeLAuto,
   ) {
-    return this.campagne.transmettreMonAuto(req.sessionUser, body.auto);
+    return this.campagne.transmettreMonAuto(req.sessionUser, body.auto, body.directeur?.niveaux);
   }
 
   /**

@@ -692,7 +692,8 @@ export const autoEvaluationSchema = z.object({
   aDesCompetencesInexploitees: z.boolean().nullable(),
   /** En puces, si oui. */
   competencesInexploitees: texte,
-  autresCommentaires: texte,
+  // « Autres commentaires » n'est plus demandé (ADR-0345) : celui d'une
+  // auto-évaluation écrite avant ne se relit plus.
 });
 export type AutoEvaluation = z.infer<typeof autoEvaluationSchema>;
 
@@ -1010,7 +1011,6 @@ export const autoEvaluationVide = (): AutoEvaluation => ({
   contraintes: '',
   aDesCompetencesInexploitees: null,
   competencesInexploitees: '',
-  autresCommentaires: '',
 });
 
 export const evaluationDuN1Vide = (): EvaluationDuN1 => ({

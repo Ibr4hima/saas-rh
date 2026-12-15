@@ -363,9 +363,16 @@ describe('la fiche en PDF', () => {
   });
 
   it('un champ vide s’imprime « Néant »', async () => {
-    const { textes } = await imprimer(ficheExemple());
-    // « Autres commentaires » est vide dans l'exemple.
+    const base = ficheExemple();
+    const { textes } = await imprimer({ ...base, auto: { ...base.auto, autresRealisations: '' } });
     expect(textes).toContain('Néant');
+  });
+
+  it('les préoccupations et souhaits s’impriment sans « Autres commentaires » (ADR-0345)', async () => {
+    for (const { textes } of [await imprimer(ficheExemple()), await imprimerLaVierge()]) {
+      expect(textes.join(' ').toLowerCase()).toContain('préoccupations et souhaits');
+      expect(textes.join(' ')).not.toContain('Autres commentaires');
+    }
   });
 
   it('le noir, avec le bleu et l’orange de l’APIX par touches ; les polices de la DCH', async () => {
@@ -443,7 +450,6 @@ describe('la fiche en PDF', () => {
         missions: texte,
         contraintes: texte,
         competencesInexploitees: texte,
-        autresCommentaires: texte,
         objectifs: Object.fromEntries(
           objectifs.map((o) => [o.id, { note: 3 as const, resultats: texte }]),
         ),

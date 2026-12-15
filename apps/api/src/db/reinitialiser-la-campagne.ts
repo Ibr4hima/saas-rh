@@ -2,9 +2,10 @@
  * Remettre à zéro les fiches de la campagne d'une année, pour recommencer
  * après des essais (ADR-0270) : l'auto-évaluation, l'évaluation du N+1 et
  * la partie réservée, la validation de l'agent, les commentaires du N+2 et
- * la transmission à la DCH. Avec toutes les fiches, l'évaluation des N+1 de
- * l'année repart aussi de zéro : ses réponses et les comptes de chaque N+1
- * s'effacent, et les agents peuvent de nouveau évaluer leur N+1 (ADR-0343).
+ * la transmission à la DCH. Avec toutes les fiches, l'évaluation des
+ * capacités managériales de l'année repart aussi de zéro : les réponses des
+ * agents, brouillons compris, et les comptes de chaque personne évaluée
+ * s'effacent (ADR-0343, ADR-0344).
  *
  *   pnpm campagne:reinitialiser                   essai à blanc : rien ne change
  *   pnpm campagne:reinitialiser --confirmer       remet les fiches à zéro
@@ -14,15 +15,15 @@
  *   --organisation <identifiant>                  quand la base en compte plusieurs
  *
  * Gardé : les objectifs de l'année, l'évaluateur choisi par
- * l'administration, les dates de la campagne et de l'évaluation des N+1,
- * les comptes. Le journal d'audit garde la trace de la remise à zéro, avec
- * ce que la fiche contenait ; les réponses anonymes de l'évaluation des N+1
- * n'y passent pas (ADR-0328). Le bouton « Remettre à zéro » de
- * l'administration efface la même chose, une fiche à la fois (ADR-0271).
+ * l'administration, les dates de la campagne, les comptes. Le journal
+ * d'audit garde la trace de la remise à zéro, avec ce que la fiche
+ * contenait ; les réponses anonymes n'y passent pas (ADR-0328). Le bouton
+ * « Remettre à zéro » de l'administration efface la même chose, une fiche à
+ * la fois (ADR-0271).
  *
- * Avec `--agent`, l'évaluation des N+1 ne bouge pas : anonyme, la réponse
- * d'un agent ne se retrouve pas dans les comptes de son N+1, et effacer sa
- * seule participation permettrait de répondre deux fois.
+ * Avec `--agent`, l'évaluation des capacités managériales ne bouge pas :
+ * envoyée, la réponse de l'agent compte déjà dans les résultats de la
+ * personne évaluée.
  *
  * Tout se joue dans UNE transaction : à blanc, elle s'annule à la fin, et le
  * bilan dit exactement ce que la remise à zéro ferait.
@@ -50,11 +51,12 @@ export interface BilanDeLaRemiseAZero {
   /** Les fiches remises à zéro (ou qui le seraient), par ordre alphabétique. */
   fiches: FicheRemiseAZero[];
   /**
-   * L'évaluation des N+1 de l'année (ADR-0343) : les réponses effacées (ou
-   * qui le seraient), et les N+1 dont les comptes partent avec elles.
+   * L'évaluation des capacités managériales de l'année (ADR-0343,
+   * ADR-0344) : les réponses envoyées et les brouillons effacés (ou qui le
+   * seraient), et les personnes évaluées dont les comptes s'effacent.
    * `null` avec `--agent`, qui n'y touche pas.
    */
-  evaluationDesN1: { reponses: number; n1: number } | null;
+  evaluationDesDirecteurs: { reponses: number; brouillons: number; directeurs: number } | null;
   applique: boolean;
 }
 
@@ -71,8 +73,9 @@ export async function reinitialiserLaCampagne(
     // Pas d'attente silencieuse derrière un verrou : un serveur qui écrit
     // encore sur une fiche le dit tout de suite.
     await client.query(`SET LOCAL lock_timeout = '5s'`);
-    // L'organisation de la transaction : les tables de l'évaluation des N+1
-    // imposent leur cloisonnement même au propriétaire de la base.
+    // L'organisation de la transaction : les tables de l'évaluation des
+    // capacités managériales imposent leur cloisonnement même au
+    // propriétaire de la base.
     await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenantId]);
     // L'agent, par son adresse professionnelle ou celle de son compte : un
     // dossier sans adresse professionnelle se retrouve aussi.
@@ -128,21 +131,25 @@ export async function reinitialiserLaCampagne(
         [rows.map((r) => r.id)],
       );
     }
-    // L'évaluation des N+1 de l'année repart de zéro avec toutes les fiches ;
-    // ses dates restent, comme celles de la campagne (ADR-0343).
-    const efface = async (table: string) =>
-      (
-        await client.query(`DELETE FROM ${table} WHERE tenant_id = $1 AND annee = $2`, [
-          tenantId,
-          annee,
-        ])
-      ).rowCount ?? 0;
-    const evaluationDesN1 = employeeIds
-      ? null
-      : {
-          reponses: await efface('evaluation_des_n1_participations'),
-          n1: await efface('evaluation_des_n1_resultats'),
-        };
+    // L'évaluation des capacités managériales de l'année repart de zéro avec
+    // toutes les fiches (ADR-0343, ADR-0344).
+    let evaluationDesDirecteurs: BilanDeLaRemiseAZero['evaluationDesDirecteurs'] = null;
+    if (!employeeIds) {
+      const { rows: effacees } = await client.query<{ envoyee: boolean }>(
+        `DELETE FROM evaluation_des_directeurs_reponses
+          WHERE tenant_id = $1 AND annee = $2 RETURNING envoyee`,
+        [tenantId, annee],
+      );
+      const comptes = await client.query(
+        `DELETE FROM evaluation_des_directeurs_resultats WHERE tenant_id = $1 AND annee = $2`,
+        [tenantId, annee],
+      );
+      evaluationDesDirecteurs = {
+        reponses: effacees.filter((r) => r.envoyee).length,
+        brouillons: effacees.filter((r) => !r.envoyee).length,
+        directeurs: comptes.rowCount ?? 0,
+      };
+    }
     await client.query(appliquer ? 'COMMIT' : 'ROLLBACK');
     return {
       annee,
@@ -152,7 +159,7 @@ export async function reinitialiserLaCampagne(
         nom: r.nom,
         etape: enMinuscule(LIBELLES_DE_L_AVANCEMENT[r.avancement]),
       })),
-      evaluationDesN1,
+      evaluationDesDirecteurs,
       applique: appliquer,
     };
   } catch (err) {
@@ -216,13 +223,14 @@ async function principal(): Promise<void> {
       agent,
       appliquer,
     });
-    const n1 = bilan.evaluationDesN1;
-    const reponsesDesN1 = n1 !== null && (n1.reponses > 0 || n1.n1 > 0);
-    if (bilan.fiches.length === 0 && !reponsesDesN1) {
+    const d = bilan.evaluationDesDirecteurs;
+    const reponsesDesDirecteurs =
+      d !== null && (d.reponses > 0 || d.brouillons > 0 || d.directeurs > 0);
+    if (bilan.fiches.length === 0 && !reponsesDesDirecteurs) {
       console.log(
         agent
           ? 'Rien à remettre à zéro : aucune fiche n’a été commencée.'
-          : 'Rien à remettre à zéro : aucune fiche n’a été commencée, et personne n’a évalué son N+1.',
+          : 'Rien à remettre à zéro : aucune fiche n’a été commencée, et personne n’a évalué la personne qui dirige sa direction.',
       );
       return;
     }
@@ -235,18 +243,28 @@ async function principal(): Promise<void> {
         console.log(`  ${f.matricule.padEnd(largeur)}  ${f.prenom} ${f.nom}  (${f.etape})`);
       }
     }
-    if (n1 && reponsesDesN1) {
-      const s = n1.reponses > 1 ? 's' : '';
+    if (d && reponsesDesDirecteurs) {
+      const s = d.reponses > 1 ? 's' : '';
+      const b = d.brouillons > 1 ? 's' : '';
+      // « effacées » pour des réponses seules ; avec un brouillon, « effacés ».
+      const effaces =
+        d.brouillons === 0 ? `effacée${s}` : d.reponses + d.brouillons > 1 ? 'effacés' : 'effacé';
+      const personnes =
+        d.directeurs > 1
+          ? `${d.directeurs} personnes évaluées`
+          : `${d.directeurs} personne évaluée`;
       console.log(
-        `\nÉvaluation des N+1 : ${n1.reponses} réponse${s} ${appliquer ? `effacée${s}` : 'à effacer'}, sur les comptes de ${n1.n1} N+1.`,
+        `\nÉvaluation des capacités managériales : ${d.reponses} réponse${s} envoyée${s}` +
+          (d.brouillons > 0 ? ` et ${d.brouillons} brouillon${b}` : '') +
+          ` ${appliquer ? effaces : 'à effacer'}, sur les comptes de ${personnes}.`,
       );
-    } else if (!n1) {
+    } else if (!d) {
       console.log(
-        '\nL’évaluation des N+1 ne bouge pas : anonyme, la réponse d’un agent ne se retire pas des comptes de son N+1. Sans --agent, la remise à zéro l’efface pour toute l’année.',
+        '\nL’évaluation des capacités managériales ne bouge pas : envoyée, la réponse de l’agent compte déjà dans les résultats de la personne évaluée. Sans --agent, la remise à zéro l’efface pour toute l’année.',
       );
     }
     console.log(
-      '\nGardés : les objectifs de l’année, l’évaluateur choisi par l’administration, les dates de la campagne et de l’évaluation des N+1, les comptes. Le journal d’audit garde la trace de la remise à zéro.',
+      '\nGardés : les objectifs de l’année, l’évaluateur choisi par l’administration, les dates de la campagne, les comptes. Le journal d’audit garde la trace de la remise à zéro.',
     );
     const commande = [
       'pnpm campagne:reinitialiser --confirmer',
@@ -256,7 +274,7 @@ async function principal(): Promise<void> {
     ].join(' ');
     const repartent = [
       bilan.fiches.length > 0 ? 'ces fiches repartent de l’auto-évaluation' : null,
-      reponsesDesN1 ? 'l’évaluation des N+1 repart de zéro' : null,
+      reponsesDesDirecteurs ? 'l’évaluation des capacités managériales repart de zéro' : null,
     ]
       .filter(Boolean)
       .join(', et ');

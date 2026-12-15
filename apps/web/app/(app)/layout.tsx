@@ -45,7 +45,6 @@ import {
   ADMINISTRATION_DE_LA_CAMPAGNE,
   enCampagne as estEnCampagne,
   EQUIPE_DE_LA_CAMPAGNE,
-  EVALUER_MON_N1,
   SUIVI_DE_LA_DCH,
   SYNTHESE_DES_EVALUATIONS,
 } from '../../lib/campagne';
@@ -232,7 +231,6 @@ const PAGE_TITLES: Record<string, string> = {
   [EQUIPE_DE_LA_CAMPAGNE]: 'Évaluations',
   [SUIVI_DE_LA_DCH]: 'Suivi des évaluations',
   [SYNTHESE_DES_EVALUATIONS]: 'Synthèse des évaluations',
-  [EVALUER_MON_N1]: 'Évaluer mon N+1',
   [ADMINISTRATION_DE_LA_CAMPAGNE]: 'Administration de la campagne',
   '/moi/dch': 'Absences & Congés',
   '/moi/documents': 'Demander un document',

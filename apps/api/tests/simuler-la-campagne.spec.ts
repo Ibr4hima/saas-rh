@@ -2,9 +2,9 @@
  * Simuler une campagne complète en local (ADR-0333) : à blanc rien ne
  * bouge ; confirmée, chaque fiche à évaluer qui n'est pas commencée va
  * jusqu'à la DCH ou presque, les fiches commencées restent telles quelles,
- * les objectifs existants aussi, l'évaluation des N+1 se remplit puis se
- * ferme, et la synthèse se lit ; rejouée, elle ne refait rien ; annulée,
- * tout repart comme avant. Jamais l'organisation voisine, jamais une base
+ * les objectifs existants aussi, chaque auto-évaluation simulée évalue la
+ * personne qui dirige sa direction (ADR-0344), et la synthèse se lit ;
+ * rejouée, elle ne refait rien ; annulée, tout repart comme avant. Jamais l'organisation voisine, jamais une base
  * distante ni la production.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -143,7 +143,8 @@ beforeAll(async () => {
     [randomUUID(), tenantId, agents.lamine],
   );
   // Moussa Sarr a commencé sa fiche ; celle de Fatou Sall a ses objectifs ;
-  // la voisine a une fiche vierge, et une évaluation des N+1 à elle.
+  // la voisine a une fiche vierge, et une réponse à elle. L'auto-évaluation
+  // de l'année est close : la synthèse montre les directions évaluées.
   await raw(
     `INSERT INTO fiches_entretien (id, tenant_id, employee_id, annee, auto, auto_transmise_le)
      VALUES ($1, $2, $3, $4, '{"vecu": "Une vraie fiche."}', now())`,
@@ -159,8 +160,14 @@ beforeAll(async () => {
     [randomUUID(), voisinId, agents.voisin, ANNEE],
   );
   await raw(
-    `INSERT INTO evaluation_des_n1_participations (tenant_id, annee, empreinte) VALUES ($1, $2, $3)`,
-    [voisinId, ANNEE, randomBytes(32)],
+    `INSERT INTO evaluation_des_directeurs_reponses (tenant_id, annee, empreinte, reponse, envoyee)
+     VALUES ($1, $2, $3, $4, true)`,
+    [voisinId, ANNEE, randomBytes(32), randomBytes(64)],
+  );
+  await raw(
+    `INSERT INTO evaluation_periodes (id, tenant_id, annee, du, auto_au, au)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [randomUUID(), tenantId, ANNEE, `${ANNEE}-01-05`, `${ANNEE}-01-20`, `${ANNEE}-02-15`],
   );
 });
 
@@ -181,13 +188,17 @@ describe('simuler une campagne complète (ADR-0333)', () => {
     expect(b.dejaCommencees).toBe(1);
     expect(b.sansEvaluateur).toBe(1);
     expect(b.objectifsAjoutes).toBe(2);
-    expect(b.evaluationsDesN1).toBeLessThanOrEqual(4);
+    // Awa Diop et Fatou Sall évaluent Mariama Cissé, qui dirige la DCH ;
+    // Mariama Cissé évalue le DG.
+    expect(b.evaluationsDesDirecteurs).toBe(3);
+    expect(b.directeurs).toBe(2);
+    expect(b.resultatsApres).toBeNull();
     expect(b.dchDirigee).toBe(true);
 
     expect(await ficheDe('mariama')).toBeUndefined();
     expect((await ficheDe('fatou'))!.auto).toBeNull();
-    expect(await compte('evaluation_des_n1_participations')).toBe(0);
-    expect(await compte('evaluation_des_n1_periodes')).toBe(0);
+    expect(await compte('evaluation_des_directeurs_reponses')).toBe(0);
+    expect(await compte('evaluation_des_directeurs_resultats')).toBe(0);
   });
 
   it('confirmée, les fiches vont jusqu’à la DCH ou presque, et la synthèse se lit', async () => {
@@ -222,17 +233,13 @@ describe('simuler une campagne complète (ADR-0333)', () => {
     expect((await ficheDe('voisin'))!.auto).toBeNull();
     expect(await ficheDe('ibou')).toBeUndefined();
 
-    // L'évaluation des N+1 : des réponses, et fermée.
-    expect(await compte('evaluation_des_n1_participations')).toBe(simulation.evaluationsDesN1);
-    const { rows } = await raw(
-      `SELECT now() > fermeture AS fermee FROM evaluation_des_n1_periodes
-        WHERE tenant_id = $1 AND annee = $2`,
-      [tenantId, ANNEE],
-    );
-    expect(rows[0].fermee).toBe(true);
+    // Une réponse envoyée par auto-évaluation simulée, sur les comptes de la
+    // personne évaluée.
+    expect(await compte('evaluation_des_directeurs_reponses')).toBe(3);
+    expect(await compte('evaluation_des_directeurs_resultats')).toBe(2);
 
     // La personne qui dirige la DCH lit la synthèse : chaque fiche transmise
-    // a ses deux notes, et les N+1 évalués se lisent.
+    // a ses deux notes, et les personnes évaluées se lisent.
     const campagne = new CampagneService(db);
     const mariama = {
       userId: compteDeMariama,
@@ -246,15 +253,18 @@ describe('simuler une campagne complète (ADR-0333)', () => {
       expect(f.note.n1).not.toBeNull();
       expect(f.note.agent).not.toBeNull();
     }
-    expect(s.managers?.reduce((n, m) => n + m.reponses, 0)).toBe(simulation.evaluationsDesN1);
+    expect(s.directeurs?.map((d) => [d.nom, d.reponses])).toEqual([
+      ['Cissé', 2],
+      ['Mbaye', 1],
+    ]);
   });
 
   it('rejouée, elle ne refait rien : les fiches simulées sont commencées', async () => {
     const b = await simulerLaCampagne(application, tenantId, { annee: ANNEE, appliquer: true });
     expect(b.transmises + b.enChemin).toBe(0);
     expect(b.dejaCommencees).toBe(4);
-    expect(b.evaluationsDesN1).toBe(0);
-    expect(await compte('evaluation_des_n1_participations')).toBe(simulation.evaluationsDesN1);
+    expect(b.evaluationsDesDirecteurs).toBe(0);
+    expect(await compte('evaluation_des_directeurs_reponses')).toBe(3);
   });
 
   it('annulée, tout repart comme avant, sans toucher à la voisine', async () => {
@@ -265,8 +275,8 @@ describe('simuler une campagne complète (ADR-0333)', () => {
     expect(aBlanc).toMatchObject({
       fiches: 3,
       objectifsRetires: 2,
-      participations: simulation.evaluationsDesN1,
-      periode: true,
+      reponses: 3,
+      directeurs: 2,
       applique: false,
     });
     expect((await ficheDe('awa'))!.auto).not.toBeNull();
@@ -283,13 +293,12 @@ describe('simuler une campagne complète (ADR-0333)', () => {
     expect((await ficheDe('fatou'))!.objectifs).toEqual(OBJECTIFS_DE_FATOU);
     expect((await ficheDe('moussa'))!.auto).toEqual({ vecu: 'Une vraie fiche.' });
     for (const table of [
-      'evaluation_des_n1_participations',
-      'evaluation_des_n1_resultats',
-      'evaluation_des_n1_periodes',
+      'evaluation_des_directeurs_reponses',
+      'evaluation_des_directeurs_resultats',
     ]) {
       expect(await compte(table)).toBe(0);
     }
-    expect(await compte('evaluation_des_n1_participations', voisinId)).toBe(1);
+    expect(await compte('evaluation_des_directeurs_reponses', voisinId)).toBe(1);
   });
 
   it('une base locale seulement, et jamais en production', () => {
@@ -318,8 +327,9 @@ describe('simuler une campagne complète (ADR-0333)', () => {
       objectifsAjoutes: 34,
       dejaCommencees: 2,
       sansEvaluateur: 1,
-      evaluationsDesN1: 28,
-      n1: 9,
+      evaluationsDesDirecteurs: 28,
+      directeurs: 9,
+      resultatsApres: '2026-12-31',
       dchDirigee: true,
       applique: false,
     };
@@ -329,7 +339,11 @@ describe('simuler une campagne complète (ADR-0333)', () => {
     expect(aBlanc).toContain('pnpm campagne:reinitialiser --confirmer');
     const fait = lignesDeLaSimulation({ ...bilan, applique: true }, ['--annee', '2026']).join('\n');
     expect(fait).toContain('Fiches simulées : 34, dont 30 transmises à la DCH');
-    expect(fait).toContain('28 évaluations de 9 N+1, puis fermée');
+    expect(fait).toContain(
+      'Évaluation des capacités managériales : 28 évaluations, sur 9 personnes qui dirigent une direction',
+    );
+    expect(fait).toContain('après le 31 décembre 2026');
+    expect(aBlanc).toContain('28 évaluations à ajouter');
     expect(fait).toContain('pnpm campagne:simuler --annuler --confirmer --annee 2026');
     expect(lignesDeLaSimulation({ ...bilan, dchDirigee: false }).join('\n')).toContain(
       'la synthèse ne s’ouvrira pour personne',
@@ -339,11 +353,12 @@ describe('simuler une campagne complète (ADR-0333)', () => {
         annee: ANNEE,
         fiches: 0,
         objectifsRetires: 0,
-        n1: 0,
-        participations: 0,
-        periode: false,
+        directeurs: 0,
+        reponses: 0,
         applique: false,
       }),
-    ).toEqual(['  Rien à annuler : aucune fiche simulée, aucune évaluation des N+1 cette année.']);
+    ).toEqual([
+      '  Rien à annuler : aucune fiche simulée, aucune évaluation des capacités managériales cette année.',
+    ]);
   });
 });

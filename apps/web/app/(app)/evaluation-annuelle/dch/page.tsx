@@ -11,7 +11,6 @@ import {
 } from '@teranga/contracts';
 import { Card, EmptyState, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
 import { ActionDeLaBarre, BoutonDeLaBarre } from '../../../../components/campagne/coque';
-import { BoutonDeLEvaluationDesN1 } from '../../../../components/campagne/evaluation-des-n1';
 import { RetourALAccueil } from '../../../../components/campagne/fiche';
 import { Repere } from '../../../../components/fiche';
 import { BandeauDePage, TitreDeSection } from '../../../../components/campagne/charte';
@@ -38,8 +37,7 @@ import { useMe } from '../../../../lib/hooks';
    (ADR-0319). La page demande l'habilitation « Tableau de bord » ; elle
    s'ouvre depuis le bouton « Suivi des évaluations » de la barre du haut.
    Pour la personne qui dirige la DCH, ce bouton laisse ici la place à
-   « Synthèse des évaluations », et le bandeau porte « Évaluation des N+1 »,
-   qui l'ouvre et la ferme (ADR-0326, ADR-0327).
+   « Synthèse des évaluations » (ADR-0326, ADR-0327).
    ──────────────────────────────────────────────────────────────── */
 
 /** L'auto-évaluation est faite : transmise au N+1 (ADR-0226). */
@@ -118,11 +116,6 @@ export default function SuiviDeLaDCHPage() {
         icone="folder_managed"
         titre="Suivi des évaluations"
         sousTitre={v ? `${TITRE_DE_LA_FICHE} ${v.annee}` : TITRE_DE_LA_FICHE}
-        action={
-          v?.evaluationDesN1 ? (
-            <BoutonDeLEvaluationDesN1 evaluation={v.evaluationDesN1} />
-          ) : undefined
-        }
         reperes={
           v
             ? [

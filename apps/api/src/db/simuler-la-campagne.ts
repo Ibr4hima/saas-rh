@@ -1,9 +1,9 @@
 /**
  * Simuler une campagne d'évaluation complète, pour voir le suivi et la
  * synthèse des évaluations remplis avant la vraie campagne (ADR-0333) :
- * chaque agent à évaluer s'auto-évalue, son évaluateur l'évalue, l'agent
- * valide, la fiche part à la DCH ; puis les agents évaluent leur N+1, et
- * l'évaluation des N+1 se ferme.
+ * chaque agent à évaluer s'auto-évalue, et évalue au passage la personne
+ * qui dirige sa direction (ADR-0344) ; son évaluateur l'évalue, l'agent
+ * valide, la fiche part à la DCH.
  *
  *   pnpm campagne:simuler                           essai à blanc : rien ne change
  *   pnpm campagne:simuler --confirmer               simule la campagne
@@ -18,9 +18,9 @@
  * organisation et la même année donnent toujours la même simulation.
  *
  * L'annulation remet à zéro les fiches que la simulation a écrites, leur
- * retire les objectifs fictifs, et efface l'évaluation des N+1 de l'année,
- * ses réponses et sa période : anonymes, ses réponses ne se distinguent pas
- * de vraies réponses.
+ * retire les objectifs fictifs, et efface les réponses de l'année à
+ * l'évaluation des personnes qui dirigent une direction : anonymes, elles
+ * ne se distinguent pas de vraies réponses.
  *
  * La simulation passe par le rôle de l'application (APP_DATABASE_URL), sous
  * le cloisonnement des organisations, comme le site : le propriétaire de la
@@ -41,14 +41,15 @@ import { v7 as uuidv7 } from 'uuid';
 import {
   autoEvaluationSchema,
   autoEvaluationVide,
-  CLES_DE_L_EVALUATION_DES_N1,
+  CLES_DE_L_EVALUATION_DU_DIRECTEUR,
   competencesDe,
+  dateEnLettres,
   evaluationDuN1Schema,
   evaluationDuN1Vide,
   objectifEvalueSchema,
   partieReserveeSchema,
   type CleDeCompetence,
-  type CleDeLEvaluationDesN1,
+  type CleDeLEvaluationDuDirecteur,
   type Niveau,
   type NoteDObjectif,
   type ObjectifEvalue,
@@ -56,10 +57,11 @@ import {
 import { EncryptionService } from '../common/encryption.service';
 import { loadEnv } from '../config/env';
 import { figerLesFichesTransmises } from '../modules/campagne/campagne.service';
+import { directeurDeLaDirection } from '../modules/campagne/directeur';
 import { evaluable } from '../modules/campagne/evaluable';
 import { EVALUATEUR } from '../modules/campagne/evaluateur';
 import { ficheCommencee, REMISE_A_ZERO } from '../modules/campagne/remise-a-zero';
-import { ajouterLaReponse } from '../modules/campagne/reponses-anonymes';
+import { envoyerLaReponse } from '../modules/campagne/reponses-anonymes';
 import { directionDeLUnite } from '../modules/people/chaine';
 import { LOCAL_HOSTS } from './reset';
 import * as schema from './schema';
@@ -150,7 +152,7 @@ const DECALAGES: Partial<Record<CleDeCompetence, number>> = {
   exemplarite: 0.03,
 };
 
-const DECALAGES_DU_N1: Record<CleDeLEvaluationDesN1, number> = {
+const DECALAGES_DU_DIRECTEUR: Record<CleDeLEvaluationDuDirecteur, number> = {
   vision: 0.02,
   mobilisation: -0.02,
   delegation: -0.05,
@@ -219,9 +221,17 @@ export interface BilanDeLaSimulation {
   dejaCommencees: number;
   /** Les agents sans évaluateur : ni N+1 en activité, ni évaluateur choisi. */
   sansEvaluateur: number;
-  /** L'évaluation des N+1 : les évaluations ajoutées, et les N+1 qu'elles notent. */
-  evaluationsDesN1: number;
-  n1: number;
+  /**
+   * L'évaluation des personnes qui dirigent une direction : les évaluations
+   * ajoutées, et les personnes qu'elles notent (ADR-0344).
+   */
+  evaluationsDesDirecteurs: number;
+  directeurs: number;
+  /**
+   * AAAA-MM-JJ : la fin de l'auto-évaluation, quand elle n'est pas encore
+   * passée ; la synthèse ne montre ces évaluations qu'après. `null` sinon.
+   */
+  resultatsApres: string | null;
   /** Une direction du personnel a son responsable : la synthèse s'ouvre pour cette personne. */
   dchDirigee: boolean;
   applique: boolean;
@@ -233,10 +243,13 @@ export interface BilanDeLAnnulation {
   fiches: number;
   /** Celles dont les objectifs fictifs s'en vont. */
   objectifsRetires: number;
-  /** L'évaluation des N+1 de l'année, effacée : ses comptes, ses participations, sa période. */
-  n1: number;
-  participations: number;
-  periode: boolean;
+  /**
+   * L'évaluation des personnes qui dirigent une direction, effacée pour
+   * l'année : les comptes de chaque personne évaluée, et la réponse de
+   * chaque agent, brouillon ou envoyée.
+   */
+  directeurs: number;
+  reponses: number;
   applique: boolean;
 }
 
@@ -297,18 +310,16 @@ async function simulerDans(
     commencee: boolean;
     objectifs: unknown;
     evaluateur: string | null;
-    n1: string | null;
     direction: string | null;
   }>(sql`
     SELECT e.id, f.id AS fiche_id, COALESCE(${sql.raw(ficheCommencee('f'))}, false) AS commencee,
-           f.objectifs, v.id AS evaluateur, n1.id AS n1,
+           f.objectifs, v.id AS evaluateur,
            ${directionDeLUnite(sql`a.org_unit_id`, 'name')} AS direction
       FROM employees e
       JOIN persons p ON p.id = e.person_id
       LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
       LEFT JOIN employees v ON v.id = ${EVALUATEUR} AND v.status = 'active'
-      LEFT JOIN employees n1 ON n1.id = e.manager_employee_id AND n1.status = 'active'
      WHERE e.tenant_id = ${tenantId} AND ${evaluable(sql`e`)}
      ORDER BY p.family_name, p.given_name`);
 
@@ -319,6 +330,8 @@ async function simulerDans(
   let objectifsAjoutes = 0;
   let dejaCommencees = 0;
   let sansEvaluateur = 0;
+  /** Les agents dont la simulation a transmis l'auto-évaluation. */
+  const autoTransmises: string[] = [];
 
   for (const a of agents) {
     if (a.commencee) {
@@ -464,6 +477,7 @@ async function simulerDans(
        WHERE id = ${ficheId}`);
     if (dchLe) transmises += 1;
     else enChemin += 1;
+    autoTransmises.push(a.id);
   }
 
   // Les fiches parties à la DCH figent l'identité du jour, comme à une
@@ -472,39 +486,38 @@ async function simulerDans(
     if ((await figerLesFichesTransmises(tx, tenantId)) === 0) break;
   }
 
-  // L'évaluation des N+1 : la plupart des agents évaluent leur N+1 de
-  // l'organigramme ; chaque N+1 est vu un peu mieux ou un peu moins bien.
+  // L'évaluation de la personne qui dirige la direction, partie avec
+  // chaque auto-évaluation transmise (ADR-0344) : chaque personne est vue un
+  // peu mieux ou un peu moins bien.
   const enc = new EncryptionService();
-  let evaluationsDesN1 = 0;
-  const n1Evalues = new Set<string>();
-  for (const a of agents) {
-    if (!a.n1 || hasard(a.id, annee, 'repond') >= 0.88) continue;
-    const qualite = borne(normale(0.66, 0.14, a.n1, annee, 'qualite'), 0.3, 0.95);
+  let evaluationsDesDirecteurs = 0;
+  const directeursEvalues = new Set<string>();
+  for (const id of autoTransmises) {
+    const directeur = await directeurDeLaDirection(tx, id);
+    if (!directeur) continue;
+    const qualite = borne(normale(0.66, 0.14, directeur.id, annee, 'qualite'), 0.3, 0.95);
     const niveaux = Object.fromEntries(
-      CLES_DE_L_EVALUATION_DES_N1.map((c) => [
+      CLES_DE_L_EVALUATION_DU_DIRECTEUR.map((c) => [
         c,
-        niveauDe(qualite + DECALAGES_DU_N1[c] + normale(0, 0.1, a.id, annee, c, 'n1')),
+        niveauDe(qualite + DECALAGES_DU_DIRECTEUR[c] + normale(0, 0.1, id, annee, c, 'directeur')),
       ]),
-    ) as Record<CleDeLEvaluationDesN1, Niveau>;
-    const ajoutee = await ajouterLaReponse(tx, enc, {
+    ) as Record<CleDeLEvaluationDuDirecteur, Niveau>;
+    const ajoutee = await envoyerLaReponse(tx, enc, {
       tenantId,
       annee,
-      moi: a.id,
-      n1: a.n1,
+      moi: id,
+      directeur: directeur.id,
       reponses: { niveaux },
     });
     if (ajoutee) {
-      evaluationsDesN1 += 1;
-      n1Evalues.add(a.n1);
+      evaluationsDesDirecteurs += 1;
+      directeursEvalues.add(directeur.id);
     }
   }
-  // Ouverte dix jours, fermée à l'instant : ses comptes se lisent dans la
-  // synthèse (ADR-0330).
-  await tx.execute(sql`
-    INSERT INTO evaluation_des_n1_periodes (id, tenant_id, annee, ouverture, fermeture)
-    VALUES (${uuidv7()}, ${tenantId}, ${annee}, now() - interval '10 days', now() - interval '1 minute')
-    ON CONFLICT (tenant_id, annee) DO UPDATE
-       SET ouverture = EXCLUDED.ouverture, fermeture = EXCLUDED.fermeture, updated_at = now()`);
+  // La synthèse ne les montre qu'une fois l'auto-évaluation close.
+  const { rows: fin } = await tx.execute<{ fin: string }>(sql`
+    SELECT COALESCE(auto_au, au)::text AS fin FROM evaluation_periodes
+     WHERE annee = ${annee} AND CURRENT_DATE <= COALESCE(auto_au, au)`);
 
   const { rows: dch } = await tx.execute<{ dirigee: boolean }>(sql`
     SELECT EXISTS (SELECT 1 FROM org_units
@@ -517,15 +530,17 @@ async function simulerDans(
     objectifsAjoutes,
     dejaCommencees,
     sansEvaluateur,
-    evaluationsDesN1,
-    n1: n1Evalues.size,
+    evaluationsDesDirecteurs,
+    directeurs: directeursEvalues.size,
+    resultatsApres: evaluationsDesDirecteurs > 0 ? (fin[0]?.fin ?? null) : null,
     dchDirigee: dch[0]?.dirigee === true,
   };
 }
 
 /**
  * Efface ce que la simulation a écrit : ses fiches repartent de zéro, sans
- * leurs objectifs fictifs ; l'évaluation des N+1 de l'année s'efface.
+ * leurs objectifs fictifs ; les réponses de l'année à l'évaluation des
+ * personnes qui dirigent une direction s'effacent.
  * `client` : une connexion du propriétaire (DATABASE_URL), qui ignore le
  * cloisonnement des organisations : chaque requête nomme la sienne.
  */
@@ -577,9 +592,8 @@ export async function annulerLaSimulation(
       annee,
       fiches: fiches.length,
       objectifsRetires: sansObjectifs.length,
-      n1: await efface('evaluation_des_n1_resultats'),
-      participations: await efface('evaluation_des_n1_participations'),
-      periode: (await efface('evaluation_des_n1_periodes')) > 0,
+      directeurs: await efface('evaluation_des_directeurs_resultats'),
+      reponses: await efface('evaluation_des_directeurs_reponses'),
       applique: appliquer,
     };
     await client.query(appliquer ? 'COMMIT' : 'ROLLBACK');
@@ -626,11 +640,21 @@ export function lignesDeLaSimulation(b: BilanDeLaSimulation, options: string[] =
     lignes.push(`  Sans évaluateur, pas de fiche simulée : ${pluriel(b.sansEvaluateur, 'agent')}`);
   }
   lignes.push(
-    b.evaluationsDesN1 > 0
-      ? `  Évaluation des N+1 : ${pluriel(b.evaluationsDesN1, 'évaluation')} de ` +
-          `${pluriel(b.n1, 'N+1', 'N+1')}${fait ? '' : ' à ajouter'}, puis fermée`
-      : '  Évaluation des N+1 : aucune évaluation à ajouter, puis fermée',
+    b.evaluationsDesDirecteurs > 0
+      ? `  Évaluation des capacités managériales : ${pluriel(b.evaluationsDesDirecteurs, 'évaluation')}` +
+          `${fait ? '' : ' à ajouter'}, sur ` +
+          pluriel(
+            b.directeurs,
+            'personne qui dirige une direction',
+            'personnes qui dirigent une direction',
+          )
+      : '  Évaluation des capacités managériales : aucune évaluation à ajouter',
   );
+  if (b.resultatsApres) {
+    lignes.push(
+      `  Elles se liront dans la synthèse une fois l’auto-évaluation close, après le ${dateEnLettres(b.resultatsApres)}.`,
+    );
+  }
   if (!b.dchDirigee) {
     lignes.push(
       '',
@@ -659,8 +683,10 @@ export function lignesDeLaSimulation(b: BilanDeLaSimulation, options: string[] =
 /** Le bilan de l'annulation, en lignes. */
 export function lignesDeLAnnulation(b: BilanDeLAnnulation, options: string[] = []): string[] {
   const fait = b.applique;
-  if (b.fiches === 0 && b.participations === 0 && b.n1 === 0 && !b.periode) {
-    return ['  Rien à annuler : aucune fiche simulée, aucune évaluation des N+1 cette année.'];
+  if (b.fiches === 0 && b.reponses === 0 && b.directeurs === 0) {
+    return [
+      '  Rien à annuler : aucune fiche simulée, aucune évaluation des capacités managériales cette année.',
+    ];
   }
   const lignes: string[] = [];
   if (b.fiches > 0) {
@@ -672,9 +698,9 @@ export function lignesDeLAnnulation(b: BilanDeLAnnulation, options: string[] = [
     );
   }
   lignes.push(
-    `  Évaluation des N+1 de l’année ${fait ? 'effacée' : 'à effacer'} : ` +
-      `${pluriel(b.participations, 'évaluation')} de ${pluriel(b.n1, 'N+1', 'N+1')}` +
-      (b.periode ? ', et sa période' : ''),
+    `  Évaluation des capacités managériales de l’année ${fait ? 'effacée' : 'à effacer'} : ` +
+      `${pluriel(b.reponses, 'réponse')}, sur ` +
+      pluriel(b.directeurs, 'personne évaluée', 'personnes évaluées'),
     '',
     fait
       ? 'C’est fait : la campagne repart de zéro pour ces fiches.'

@@ -18,6 +18,8 @@ import {
   dateEnLettres,
   evaluationDuN1Schema,
   evaluationDuN1Vide,
+  intituleDeLEvaluationDuDirecteur,
+  reponsesAuDirecteurSchema,
   noteDeLAgent,
   noteObtenue,
   nomDeLAutoEvaluation,
@@ -43,6 +45,8 @@ import {
   type CommentairesDeLAgent,
   type CommentairesDuN2,
   type DatesDeLaCampagne,
+  type DirecteurAEvaluer,
+  type DirecteurPercu,
   type DatesDesObjectifs,
   type EcritureDeLEvaluation,
   type EtapeDeLaFiche,
@@ -50,23 +54,20 @@ import {
   type EvaluateurDeLAgent,
   type EtatDeLaTransmission,
   type EtatDeLEvaluation,
-  type EtatDeLEvaluationDesN1,
   type EtatDeMonEvaluation,
   type EtatDesCommentaires,
   type EtatDesObjectifs,
   type EvaluationDeLAgent,
-  type EvaluationDesN1,
   type EvaluationDuN1,
   type EvaluationRecue,
   type FicheComplete,
   type FicheAuDossier,
+  type Gender,
   type FichePassee,
   type FichePourLaDCH,
   type FichePourLeN2,
   type MonAutoEvaluation,
   type MonEvaluation,
-  type Moment,
-  type MonN1AEvaluer,
   type Niveau,
   type ObjectifDeLAnneeAVenir,
   type ObjectifEvalue,
@@ -74,9 +75,10 @@ import {
   type ObjectifsDeLAgent,
   type PartieReservee,
   type PeriodeDeLaCampagne,
-  type PeriodeDeLEvaluationDesN1,
-  type ReponsesAuN1,
   type PlanificationDeLEntretien,
+  type ReponsesAuDirecteur,
+  type BrouillonDuDirecteur,
+  type NiveauxDuDirecteur,
   type PeriodeDesObjectifs,
   type PersonneDeLaCampagne,
   type PersonneDesignee,
@@ -98,8 +100,14 @@ import {
   ficheDeLAgentPdf,
   type DonneesDeLaFiche,
 } from '../entretiens/fiche-pdf';
+import { directeurDeLaDirection, personneEvaluee } from './directeur';
 import { evaluable } from './evaluable';
-import { aDejaRepondu, ajouterLaReponse, lireLesComptes } from './reponses-anonymes';
+import {
+  enregistrerMonBrouillon,
+  envoyerLaReponse,
+  lireLesComptes,
+  maReponse,
+} from './reponses-anonymes';
 import { avancementDeLaFiche, ficheCommencee, REMISE_A_ZERO } from './remise-a-zero';
 import { EVALUATEUR } from './evaluateur';
 import { identiteFigeeSchema, type IdentiteFigee } from './identite-figee';
@@ -179,8 +187,8 @@ export class CampagneService {
     @Inject(TenantDb) private readonly db: TenantDb,
     @Inject(ExpediteurCourriels) private readonly expediteur?: ExpediteurCourriels,
     @Inject(CalendriersDesEntretiens) private readonly calendriers?: CalendriersDesEntretiens,
-    // Les réponses à l'évaluation des N+1 s'y chiffrent, et la participation
-    // y prend son empreinte (ADR-0328).
+    // Les réponses à l'évaluation des capacités managériales s'y chiffrent,
+    // et chaque agent y prend son empreinte (ADR-0328, ADR-0344).
     @Inject(EncryptionService) private readonly chiffrement = new EncryptionService(),
   ) {}
 
@@ -212,7 +220,6 @@ export class CampagneService {
           administration: user.role === 'admin',
           objectifs: await objectifsDeLAccueil(tx, null),
           mesFichesPassees: [],
-          evaluationDuN1: null,
         };
       }
       const fiche = await ficheDe(tx, moi, annee);
@@ -234,7 +241,6 @@ export class CampagneService {
         administration: user.role === 'admin',
         objectifs: await objectifsDeLAccueil(tx, moi),
         mesFichesPassees: await fichesPasseesDe(tx, moi, annee),
-        evaluationDuN1: await monN1AEvaluer(tx, this.chiffrement, user.tenantId, moi, annee),
       };
     });
   }
@@ -451,45 +457,13 @@ export class CampagneService {
   /**
    * La synthèse des évaluations de l'année, pour la personne qui dirige la
    * DCH (ADR-0332) : les fiches transmises à la DCH, la note que l'agent
-   * s'est donnée face à celle du N+1, et, une fois l'évaluation des N+1
-   * fermée, ce que les agents pensent de leur N+1.
+   * s'est donnée face à celle du N+1, et, une fois l'auto-évaluation close,
+   * ce que les agents pensent de la personne qui dirige leur direction
+   * (ADR-0344).
    */
   async syntheseDesEvaluations(user: SessionUser): Promise<SyntheseDesEvaluations> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
       syntheseDans(tx, this.chiffrement, user),
-    );
-  }
-
-  /**
-   * L'évaluation des N+1 de l'année, programmée ou ouverte du jour et de
-   * l'heure de son ouverture à ceux de sa fermeture, par la personne qui
-   * dirige la DCH (ADR-0326). Ouverte, l'évaluation se modifie encore : sa
-   * fermeture avance ou recule.
-   */
-  async fixerLEvaluationDesN1(
-    user: SessionUser,
-    p: PeriodeDeLEvaluationDesN1,
-  ): Promise<EvaluationDesN1> {
-    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
-      fixerLEvaluationDesN1Dans(tx, user, p),
-    );
-  }
-
-  /** L'évaluation des N+1 fermée tout de suite, ou son ouverture programmée annulée. */
-  async fermerLEvaluationDesN1(user: SessionUser): Promise<EvaluationDesN1> {
-    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
-      fermerLEvaluationDesN1Dans(tx, user),
-    );
-  }
-
-  /**
-   * L'évaluation de son N+1, envoyée en une fois pendant l'évaluation des
-   * N+1 (ADR-0328) : elle s'ajoute, sans le nom de l'agent, aux comptes de
-   * son N+1 de l'organigramme. Une par agent et par année.
-   */
-  async evaluerMonN1(user: SessionUser, reponses: ReponsesAuN1): Promise<MonN1AEvaluer> {
-    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
-      evaluerMonN1Dans(tx, this.chiffrement, user, reponses),
     );
   }
 
@@ -745,15 +719,15 @@ export class CampagneService {
   /** Son auto-évaluation, pour son formulaire. */
   async monAuto(user: SessionUser): Promise<MonAutoEvaluation> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
-      monAutoDans(tx, user),
+      monAutoDans(tx, this.chiffrement, user),
     );
   }
 
   /** Le brouillon de son auto-évaluation, gardé tel qu'il est. */
   async enregistrerMonAuto(user: SessionUser, auto: AutoEvaluation): Promise<MonAutoEvaluation> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await ecrireMonAuto(tx, user, auto, false);
-      return monAutoDans(tx, user);
+      await ecrireMonAuto(tx, this.chiffrement, user, auto, false);
+      return monAutoDans(tx, this.chiffrement, user);
     });
   }
 
@@ -803,12 +777,26 @@ export class CampagneService {
   /**
    * Son auto-évaluation, complète, transmise au N+1 : elle ne change plus.
    * Incomplète, elle reste en brouillon et la réponse dit ce qui manque.
+   * L'évaluation de la personne qui dirige sa direction part avec elle, de
+   * son côté (ADR-0344).
    */
-  async transmettreMonAuto(user: SessionUser, auto: AutoEvaluation): Promise<MonAutoEvaluation> {
+  async transmettreMonAuto(
+    user: SessionUser,
+    auto: AutoEvaluation,
+    /** Les niveaux de la dernière partie ; sans eux, ceux de son brouillon. */
+    niveauxDuDirecteur?: NiveauxDuDirecteur,
+  ): Promise<MonAutoEvaluation> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      const ficheId = await ecrireMonAuto(tx, user, auto, true);
+      const ficheId = await ecrireMonAuto(
+        tx,
+        this.chiffrement,
+        user,
+        auto,
+        true,
+        niveauxDuDirecteur,
+      );
       await annoncerLEtape(tx, this.expediteur, user.tenantId, 'auto_transmise', ficheId);
-      return monAutoDans(tx, user);
+      return monAutoDans(tx, this.chiffrement, user);
     });
   }
 
@@ -820,8 +808,22 @@ export class CampagneService {
   async reprendreMonAuto(user: SessionUser): Promise<MonAutoEvaluation> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await reprendreMonAutoDans(tx, user);
-      return monAutoDans(tx, user);
+      return monAutoDans(tx, this.chiffrement, user);
     });
+  }
+
+  /**
+   * Le brouillon de l'évaluation de la personne qui dirige sa direction, la
+   * dernière partie de l'auto-évaluation (ADR-0344), au fil des choix. Il
+   * part avec la transmission ; envoyé, il ne change plus.
+   */
+  async enregistrerMonDirecteur(
+    user: SessionUser,
+    brouillon: BrouillonDuDirecteur,
+  ): Promise<DirecteurAEvaluer> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
+      enregistrerMonDirecteurDans(tx, this.chiffrement, user, brouillon.niveaux),
+    );
   }
 
   /**
@@ -1263,7 +1265,11 @@ async function fichesPasseesDe(tx: Tx, employeeId: string, annee: number): Promi
   }));
 }
 
-async function monAutoDans(tx: Tx, user: SessionUser): Promise<MonAutoEvaluation> {
+async function monAutoDans(
+  tx: Tx,
+  enc: EncryptionService,
+  user: SessionUser,
+): Promise<MonAutoEvaluation> {
   const annee = await anneeDeLaCampagne(tx);
   const { fiche, auto, id } = await monDossierEvalue(tx, user, annee);
   const { periode, phase } = await periodeDe(tx, annee);
@@ -1282,6 +1288,7 @@ async function monAutoDans(tx: Tx, user: SessionUser): Promise<MonAutoEvaluation
     modifiable: phase === 'auto_evaluation' && auto.etat !== 'transmise',
     reprenable:
       phase === 'auto_evaluation' && auto.etat === 'transmise' && !annuelle.evaluationCommencee,
+    directeur: await directeurAEvaluer(tx, enc, user.tenantId, annee, id),
   };
 }
 
@@ -1342,17 +1349,31 @@ async function autoReprenable(tx: Tx, user: SessionUser): Promise<{ annee: numbe
  */
 async function ecrireMonAuto(
   tx: Tx,
+  enc: EncryptionService,
   user: SessionUser,
   auto: AutoEvaluation,
   transmettre: boolean,
+  /** Les niveaux de la dernière partie, à la transmission ; sans eux, ceux de son brouillon. */
+  niveauxDuDirecteur?: NiveauxDuDirecteur,
 ): Promise<string> {
   const { annee, id } = await autoEcrivable(tx, user);
   const { objectifs } = await ficheDeLAnnee(tx, id, annee);
   // La grille des compétences suit l'équipe d'aujourd'hui (ADR-0295, ADR-0297).
   const encadre = await aUneEquipe(tx, id, annee);
   const propre = autoSurLaFiche(auto, objectifs, encadre);
+  let envoi: { directeur: string; reponses: ReponsesAuDirecteur } | null = null;
   if (transmettre) {
     const manque = ceQuiManqueALAutoEvaluation(propre, objectifs, encadre);
+    const partie = await dernierePartieAEnvoyer(
+      tx,
+      enc,
+      user.tenantId,
+      annee,
+      id,
+      niveauxDuDirecteur,
+    );
+    if (partie.manque) manque.push(partie.manque);
+    envoi = partie.envoi;
     if (manque.length > 0) {
       problem(
         422,
@@ -1384,6 +1405,9 @@ async function ecrireMonAuto(
     RETURNING id`);
   const ligne = rows[0];
   if (!ligne) return autoDejaTransmise();
+  // La dernière partie part avec la transmission, dans la même transaction :
+  // l'une ne va pas sans l'autre (ADR-0344).
+  if (envoi) await envoyerLaReponse(tx, enc, { tenantId: user.tenantId, annee, moi: id, ...envoi });
   return ligne.id;
 }
 
@@ -2527,7 +2551,6 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
         ouvrable: r.une_fiche_transmise && (r.id !== moi || dirige),
       };
     }),
-    evaluationDesN1: dirige ? await evaluationDesN1De(tx, annee) : null,
   };
 }
 
@@ -2535,8 +2558,8 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
  * La synthèse des évaluations de l'année (ADR-0332), réservée à la personne
  * qui dirige la DCH : chaque fiche de l'année transmise à la DCH, avec ce
  * que l'agent s'est donné à l'auto-évaluation et ce que le N+1 a retenu.
- * Les comptes de l'évaluation des N+1 ne se lisent qu'une fois l'évaluation
- * fermée (ADR-0330).
+ * Les comptes de l'évaluation des personnes qui dirigent une direction ne
+ * se lisent qu'une fois l'auto-évaluation close (ADR-0330, ADR-0344).
  */
 async function syntheseDans(
   tx: Tx,
@@ -2577,15 +2600,17 @@ async function syntheseDans(
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
      WHERE ${evaluable(sql`e`)} AND f.transmise_dch_le IS NOT NULL
      ORDER BY p.family_name, p.given_name`);
-  const evaluationDesN1 = await evaluationDesN1De(tx, annee);
+  // Pendant l'auto-évaluation, deux lectures, l'une avant une transmission
+  // et l'autre après, diraient ce que contient la réponse de l'agent.
+  const { periode, phase } = await periodeDe(tx, annee);
   return {
     annee,
     agents: (await suiviEnBref(tx, annee)).fiches,
     fiches: rows.map(ficheDeLaSynthese),
-    evaluationDesN1,
-    managers:
-      evaluationDesN1.etat === 'fermee'
-        ? await managersPercus(tx, enc, user.tenantId, annee)
+    finDeLAutoEvaluation: periode ? (periode.autoAu ?? periode.au) : null,
+    directeurs:
+      phase === 'evaluation' || phase === 'terminee'
+        ? await directeursPercus(tx, enc, user.tenantId, annee)
         : null,
   };
 }
@@ -2649,27 +2674,41 @@ function ficheDeLaSynthese(r: {
   };
 }
 
-/** Les N+1 évalués dans l'année, par ordre alphabétique, et les comptes de leurs réponses. */
-async function managersPercus(
+/**
+ * Les personnes évaluées dans l'année, par ordre alphabétique, et les
+ * comptes de leurs réponses (ADR-0344). La direction : celle que chaque
+ * personne dirige aujourd'hui (une seule par responsable), la Direction
+ * générale pour le DG ; sinon celle de son affectation.
+ */
+async function directeursPercus(
   tx: Tx,
   enc: EncryptionService,
   tenantId: string,
   annee: number,
-): Promise<SyntheseDesEvaluations['managers']> {
+): Promise<DirecteurPercu[]> {
   const comptes = await lireLesComptes(tx, enc, tenantId, annee);
   if (comptes.size === 0) return [];
   const { rows } = await tx.execute<{
     id: string;
     prenom: string;
     nom: string;
-    poste: string | null;
+    genre: Gender | null;
     direction: string | null;
+    direction_nom: string | null;
   }>(sql`
-    SELECT e.id, p.given_name AS prenom, p.family_name AS nom, a.position_title AS poste,
-           ${directionDeLUnite(sql`a.org_unit_id`, 'short_name')} AS direction
+    SELECT e.id, p.given_name AS prenom, p.family_name AS nom, p.gender AS genre,
+           COALESCE(dirigee.short_name,
+                    ${directionDeLUnite(sql`a.org_unit_id`, 'short_name')}) AS direction,
+           COALESCE(dirigee.name, ${directionDeLUnite(sql`a.org_unit_id`, 'name')}) AS direction_nom
       FROM employees e
       JOIN persons p ON p.id = e.person_id
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
+      LEFT JOIN LATERAL (
+        SELECT u.short_name, u.name FROM org_units u
+         WHERE u.manager_employee_id = e.id AND u.unit_type = 'direction'
+           AND u.deleted_at IS NULL
+         LIMIT 1
+      ) dirigee ON true
      WHERE e.id = ANY(${`{${[...comptes.keys()].join(',')}}`}::uuid[])
      ORDER BY p.family_name, p.given_name`);
   return rows.flatMap((r) => {
@@ -2680,8 +2719,9 @@ async function managersPercus(
             employeeId: r.id,
             prenom: r.prenom,
             nom: r.nom,
-            poste: r.poste,
+            genre: r.genre,
             direction: r.direction,
+            directionNom: r.direction_nom,
             reponses: c.reponses,
             niveaux: c.niveaux,
           },
@@ -3541,186 +3581,100 @@ async function fixerLesDatesDesObjectifsDans(
        SET du = EXCLUDED.du, au = EXCLUDED.au, updated_at = now()`);
 }
 
-// ──────────────────────────────────────────────── l'évaluation des N+1 (ADR-0326)
-
-/** Un moment, à l'heure de l'organisation, en instant. */
-const instant = (m: Moment) =>
-  sql`((${m.date}::date + ${m.heure}::time) AT TIME ZONE ${FUSEAU_HORAIRE})`;
-
-/** Un instant, en moment à l'heure de l'organisation : le jour, puis l'heure. */
-const jourDe = (colonne: SQL) =>
-  sql`to_char(${colonne} AT TIME ZONE ${FUSEAU_HORAIRE}, 'YYYY-MM-DD')`;
-const heureDe = (colonne: SQL) =>
-  sql`to_char(${colonne} AT TIME ZONE ${FUSEAU_HORAIRE}, 'HH24:MI')`;
-
-/** L'évaluation des N+1 de l'année : son état à cet instant, et sa période. */
-async function evaluationDesN1De(tx: Tx, annee: number): Promise<EvaluationDesN1> {
-  const { rows } = await tx.execute<{
-    ouverture_jour: string;
-    ouverture_heure: string;
-    fermeture_jour: string;
-    fermeture_heure: string;
-    etat: EtatDeLEvaluationDesN1;
-  }>(sql`
-    SELECT ${jourDe(sql`ouverture`)} AS ouverture_jour, ${heureDe(sql`ouverture`)} AS ouverture_heure,
-           ${jourDe(sql`fermeture`)} AS fermeture_jour, ${heureDe(sql`fermeture`)} AS fermeture_heure,
-           CASE WHEN now() < ouverture THEN 'programmee'
-                WHEN now() < fermeture THEN 'ouverte'
-                ELSE 'fermee' END AS etat
-      FROM evaluation_des_n1_periodes WHERE annee = ${annee}`);
-  const r = rows[0];
-  if (!r) return { annee, etat: 'non_ouverte', periode: null };
-  return {
-    annee,
-    etat: r.etat,
-    periode: {
-      ouverture: { date: r.ouverture_jour, heure: r.ouverture_heure },
-      fermeture: { date: r.fermeture_jour, heure: r.fermeture_heure },
-    },
-  };
-}
-
-/** L'évaluation des N+1 s'ouvre et se ferme par la personne qui dirige la DCH. */
-async function reserveALaPersonneQuiDirigeLaDCH(tx: Tx, user: SessionUser): Promise<void> {
-  if (!(await dirigeLaDCH(tx, await employeDuCompte(tx, user.userId)))) {
-    problem(
-      403,
-      'campagne.evaluation_des_n1_reservee',
-      'L’évaluation des N+1 s’ouvre et se ferme par la personne qui dirige la DCH',
-    );
-  }
-}
-
-async function fixerLEvaluationDesN1Dans(
-  tx: Tx,
-  user: SessionUser,
-  p: PeriodeDeLEvaluationDesN1,
-): Promise<EvaluationDesN1> {
-  await reserveALaPersonneQuiDirigeLaDCH(tx, user);
-  const annee = await anneeDeLaCampagne(tx);
-  const { rows } = await tx.execute<{ passee: boolean }>(sql`
-    SELECT ${instant(p.fermeture)} <= now() AS passee`);
-  if (rows[0]?.passee) {
-    problem(
-      422,
-      'campagne.fermeture_passee',
-      'La fermeture de l’évaluation des N+1 doit être à venir',
-    );
-  }
-  await tx.execute(sql`
-    INSERT INTO evaluation_des_n1_periodes (id, tenant_id, annee, ouverture, fermeture)
-    VALUES (${uuidv7()}, ${user.tenantId}, ${annee}, ${instant(p.ouverture)}, ${instant(p.fermeture)})
-    ON CONFLICT (tenant_id, annee) DO UPDATE
-       SET ouverture = EXCLUDED.ouverture, fermeture = EXCLUDED.fermeture, updated_at = now()`);
-  return evaluationDesN1De(tx, annee);
-}
-
-async function fermerLEvaluationDesN1Dans(tx: Tx, user: SessionUser): Promise<EvaluationDesN1> {
-  await reserveALaPersonneQuiDirigeLaDCH(tx, user);
-  const annee = await anneeDeLaCampagne(tx);
-  const { etat } = await evaluationDesN1De(tx, annee);
-  if (etat === 'ouverte') {
-    // Fermée avant la fin : sa fermeture avance à cet instant.
-    await tx.execute(sql`
-      UPDATE evaluation_des_n1_periodes SET fermeture = now(), updated_at = now()
-       WHERE annee = ${annee}`);
-  } else if (etat === 'programmee') {
-    // Pas encore ouverte : son ouverture s'annule.
-    await tx.execute(sql`DELETE FROM evaluation_des_n1_periodes WHERE annee = ${annee}`);
-  } else {
-    problem(
-      409,
-      'campagne.evaluation_des_n1_fermee',
-      'L’évaluation des N+1 n’est ni ouverte ni programmée',
-    );
-  }
-  return evaluationDesN1De(tx, annee);
-}
+// ──────────────────────────────────────────────── la personne qui dirige la direction (ADR-0344)
 
 /**
- * Le N+1 qu'évalue un agent de la campagne : son N+1 de l'organigramme, en
- * activité. Le DG n'en a pas.
+ * La dernière partie de l'auto-évaluation (ADR-0344), telle que l'agent la
+ * lit : la personne qui dirige sa direction et son brouillon ; une fois
+ * envoyée, la personne évaluée ce jour-là et sa réponse, qui ne change
+ * plus. Un brouillon commencé pour une autre personne, partie entre-temps,
+ * ne se reprend pas.
  */
-async function n1DeLOrganigramme(
-  tx: Tx,
-  moi: string,
-): Promise<{ id: string; prenom: string; nom: string; poste: string | null } | null> {
-  const { rows } = await tx.execute<{
-    id: string;
-    prenom: string;
-    nom: string;
-    poste: string | null;
-  }>(sql`
-    SELECT n1.id, p.given_name AS prenom, p.family_name AS nom, a.position_title AS poste
-      FROM employees e
-      JOIN employees n1 ON n1.id = e.manager_employee_id AND n1.status = 'active'
-      JOIN persons p ON p.id = n1.person_id
-      LEFT JOIN assignments a ON a.employee_id = n1.id AND a.validity @> CURRENT_DATE
-     WHERE e.id = ${moi} AND ${evaluable(sql`e`)}
-     LIMIT 1`);
-  return rows[0] ?? null;
-}
-
-/**
- * Le N+1 à évaluer, pendant l'évaluation des N+1, et si l'agent a déjà
- * répondu (ADR-0328).
- */
-async function monN1AEvaluer(
+async function directeurAEvaluer(
   tx: Tx,
   enc: EncryptionService,
   tenantId: string,
-  moi: string,
   annee: number,
-): Promise<MonN1AEvaluer | null> {
-  const { etat, periode } = await evaluationDesN1De(tx, annee);
-  if (etat !== 'ouverte' || !periode) return null;
-  const n1 = await n1DeLOrganigramme(tx, moi);
-  if (!n1) return null;
+  moi: string,
+): Promise<DirecteurAEvaluer | null> {
+  const reponse = await maReponse(tx, enc, tenantId, annee, moi);
+  if (reponse?.envoyee) {
+    const evaluee = await personneEvaluee(tx, reponse.directeur);
+    return evaluee ? { ...evaluee, envoyee: true, niveaux: reponse.niveaux } : null;
+  }
+  const d = await directeurDeLaDirection(tx, moi);
+  if (!d) return null;
   return {
-    n1: { prenom: n1.prenom, nom: n1.nom, poste: n1.poste },
-    fermeture: periode.fermeture,
-    repondu: await aDejaRepondu(tx, enc, tenantId, annee, moi),
+    prenom: d.prenom,
+    nom: d.nom,
+    genre: d.genre,
+    envoyee: false,
+    niveaux: reponse && reponse.directeur === d.id ? reponse.niveaux : {},
   };
 }
 
 /**
- * L'évaluation de son N+1, pendant que l'évaluation des N+1 est ouverte,
- * une fois par année : elle s'ajoute aux comptes du N+1, et l'agent ne
- * figure que par une empreinte dans les participations (ADR-0328).
+ * Ce que la transmission fait de la dernière partie : rien sans personne à
+ * évaluer, ni une fois l'évaluation partie ; sinon, la réponse complète qui
+ * part avec elle, ou ce qui manque.
  */
-async function evaluerMonN1Dans(
+async function dernierePartieAEnvoyer(
+  tx: Tx,
+  enc: EncryptionService,
+  tenantId: string,
+  annee: number,
+  moi: string,
+  niveaux: NiveauxDuDirecteur | undefined,
+): Promise<{
+  manque: string | null;
+  envoi: { directeur: string; reponses: ReponsesAuDirecteur } | null;
+}> {
+  const rien = { manque: null, envoi: null };
+  const d = await directeurDeLaDirection(tx, moi);
+  if (!d) return rien;
+  const reponse = await maReponse(tx, enc, tenantId, annee, moi);
+  if (reponse?.envoyee) return rien;
+  const brouillon = reponse && reponse.directeur === d.id ? reponse.niveaux : {};
+  const lues = reponsesAuDirecteurSchema.safeParse({ niveaux: niveaux ?? brouillon });
+  if (!lues.success) {
+    return {
+      manque: `l’${intituleDeLEvaluationDuDirecteur(d.genre).replace(/^É/, 'é')}`,
+      envoi: null,
+    };
+  }
+  return { manque: null, envoi: { directeur: d.id, reponses: lues.data } };
+}
+
+/**
+ * Le brouillon de la dernière partie, au fil des choix : pendant
+ * l'auto-évaluation, tant qu'elle n'est pas transmise, et tant que
+ * l'évaluation n'est pas partie (ADR-0344).
+ */
+async function enregistrerMonDirecteurDans(
   tx: Tx,
   enc: EncryptionService,
   user: SessionUser,
-  reponses: ReponsesAuN1,
-): Promise<MonN1AEvaluer> {
-  const annee = await anneeDeLaCampagne(tx);
-  const { etat, periode } = await evaluationDesN1De(tx, annee);
-  if (etat !== 'ouverte' || !periode) {
-    problem(
-      409,
-      'campagne.evaluation_des_n1_pas_ouverte',
-      'L’évaluation des N+1 n’est pas ouverte',
-    );
+  niveaux: NiveauxDuDirecteur,
+): Promise<DirecteurAEvaluer> {
+  const { annee, id } = await autoEcrivable(tx, user);
+  const d = await directeurDeLaDirection(tx, id);
+  if (!d) {
+    problem(403, 'campagne.pas_de_directeur_a_evaluer', 'Votre direction n’a personne à évaluer');
   }
-  const moi = await employeDuCompte(tx, user.userId);
-  const n1 = moi ? await n1DeLOrganigramme(tx, moi) : null;
-  if (!moi || !n1) {
-    problem(403, 'campagne.pas_de_n1_a_evaluer', 'Vous n’avez pas de N+1 à évaluer');
-  }
-  const ajoutee = await ajouterLaReponse(tx, enc, {
+  const ecrit = await enregistrerMonBrouillon(tx, enc, {
     tenantId: user.tenantId,
     annee,
-    moi,
-    n1: n1.id,
-    reponses,
+    moi: id,
+    directeur: d.id,
+    niveaux,
   });
-  if (!ajoutee) {
-    problem(409, 'campagne.n1_deja_evalue', 'Vous avez déjà évalué votre N+1 cette année');
+  if (!ecrit) {
+    problem(
+      409,
+      'campagne.directeur_deja_evalue',
+      'Cette évaluation est déjà envoyée',
+      'Elle ne se modifie plus.',
+    );
   }
-  return {
-    n1: { prenom: n1.prenom, nom: n1.nom, poste: n1.poste },
-    fermeture: periode.fermeture,
-    repondu: true,
-  };
+  return { prenom: d.prenom, nom: d.nom, genre: d.genre, envoyee: false, niveaux };
 }

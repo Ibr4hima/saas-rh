@@ -1,13 +1,15 @@
 import type { CleDeCompetence, PartDeLaNote, PersonnelDeLaFiche } from './entretien-annuel';
 import { POINTS_DU_NIVEAU } from './entretien-annuel';
-import type { CleDeLEvaluationDesN1, EvaluationDesN1 } from './evaluation-des-n1';
+import type { Gender } from './employees';
+import type { CleDeLEvaluationDuDirecteur } from './evaluation-du-directeur';
 import { NIVEAUX, type Niveau } from './evaluations';
 
 /* ────────────────────────────────────────────────────────────────
    La synthèse des évaluations (ADR-0332), pour la personne qui dirige la
    DCH : les fiches de l'année transmises à la DCH, avec, pour chacune, ce
    que l'agent s'est donné et ce que le N+1 a retenu ; puis, une fois
-   l'évaluation des N+1 fermée, ce que les agents pensent de leur N+1.
+   l'auto-évaluation close, ce que les agents pensent de la personne qui
+   dirige leur direction (ADR-0344).
    ──────────────────────────────────────────────────────────────── */
 
 /** Une note vue des deux côtés : par l'agent, dans son auto-évaluation, et par le N+1. */
@@ -43,17 +45,24 @@ export interface FicheDeLaSynthese {
 /** Combien de fois chaque niveau a été donné. */
 export type ComptesDesNiveaux = Record<Niveau, number>;
 
-/** Un N+1, tel que les agents qui l'ont évalué le voient (évaluation des N+1). */
-export interface ManagerPercu {
+/**
+ * La personne qui dirige une direction, telle que les agents qui l'ont
+ * évaluée la voient, dans leur auto-évaluation (ADR-0344).
+ */
+export interface DirecteurPercu {
   employeeId: string;
   prenom: string;
   nom: string;
-  poste: string | null;
+  /** Le sexe inscrit au dossier : « Directeur » ou « Directrice » ; `null` : non renseigné. */
+  genre: Gender | null;
+  /** L'abrégé de la direction que la personne dirige (« DCH »). */
   direction: string | null;
-  /** Le nombre d'agents qui l'ont évalué. */
+  /** La direction en toutes lettres. */
+  directionNom: string | null;
+  /** Le nombre d'agents qui l'ont évaluée. */
   reponses: number;
   /** Les niveaux donnés, compétence par compétence. */
-  niveaux: Record<CleDeLEvaluationDesN1, ComptesDesNiveaux>;
+  niveaux: Record<CleDeLEvaluationDuDirecteur, ComptesDesNiveaux>;
 }
 
 export interface SyntheseDesEvaluations {
@@ -62,13 +71,15 @@ export interface SyntheseDesEvaluations {
   agents: number;
   /** Les fiches de l'année transmises à la DCH, par ordre alphabétique. */
   fiches: FicheDeLaSynthese[];
-  evaluationDesN1: EvaluationDesN1;
+  /** AAAA-MM-JJ : le dernier jour de l'auto-évaluation ; `null` sans période fixée. */
+  finDeLAutoEvaluation: string | null;
   /**
-   * Les N+1 évalués, une fois l'évaluation des N+1 fermée ; `null` avant :
-   * pendant l'ouverture, deux lectures diraient ce qu'une réponse contient
-   * (ADR-0330).
+   * Les personnes qui dirigent une direction, évaluées dans l'année, une
+   * fois l'auto-évaluation close ; `null` avant : pendant l'auto-évaluation,
+   * deux lectures diraient ce que contient la réponse d'un agent qui vient
+   * de transmettre (ADR-0330, ADR-0344).
    */
-  managers: ManagerPercu[] | null;
+  directeurs: DirecteurPercu[] | null;
 }
 
 /** La moyenne sur 4 de niveaux comptés : A vaut 4, B 3, C 2, D 1 ; `null` sans niveau. */

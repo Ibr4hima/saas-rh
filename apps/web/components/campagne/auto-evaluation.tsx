@@ -83,13 +83,10 @@ const enQuestion = (
 const BILAN: readonly QuestionDeLaFiche[] = QUESTIONS_DU_BILAN.map(enQuestion);
 
 /**
- * Les questions de la carte « Préoccupations et souhaits », obligatoires,
- * puis « Autres commentaires », qui ne l'est pas (ADR-0238).
+ * Les questions de la carte « Préoccupations et souhaits », toutes
+ * obligatoires (ADR-0238), sans « Autres commentaires » (ADR-0345).
  */
-const SOUHAITS: readonly QuestionDeLaFiche[] = [
-  ...QUESTIONS_DES_SOUHAITS.map(enQuestion),
-  { cle: 'autresCommentaires', question: 'Autres commentaires', requise: false, enPuces: false },
-];
+const SOUHAITS: readonly QuestionDeLaFiche[] = QUESTIONS_DES_SOUHAITS.map(enQuestion);
 
 const appreciationVide = (): AppreciationDeLAgent => ({ note: null, resultats: '' });
 
@@ -178,15 +175,12 @@ export function EnTeteDeLObjectif({
 export function Question({
   question,
   requise = false,
-  large = false,
   min,
   valeur,
   onChange,
 }: {
   question: string;
   requise?: boolean;
-  /** Sur toute la largeur de la grille. */
-  large?: boolean;
   /** Le nombre de caractères attendus au moins (ADR-0320), dit en haut à droite (ADR-0342). */
   min?: number;
   valeur: string;
@@ -200,7 +194,6 @@ export function Question({
       htmlFor={id}
       required={requise}
       aside={min ? <MinimumDeCaracteres id={minimum} min={min} valeur={valeur} /> : undefined}
-      className={cn(large && 'lg:col-span-2')}
     >
       <ZoneDeTexte
         id={id}
@@ -319,7 +312,6 @@ function ChampDeLaQuestion({
     <Question
       question={q.question}
       requise={q.requise}
-      large={q.cle === 'autresCommentaires'}
       min={q.unePhrase ? UNE_PHRASE : undefined}
       valeur={auto[q.cle]}
       onChange={texte}
@@ -332,7 +324,7 @@ function ChampDeLaQuestion({
  * astérisque : les deux questions du récapitulatif, pour chaque objectif sa
  * note, de 100 à 25 (ADR-0323), et ses résultats obtenus (ADR-0215), le niveau
  * de chaque compétence (ADR-0297), puis les questions des préoccupations et
- * des souhaits, sauf « Autres commentaires » (ADR-0238). Sous les objectifs,
+ * des souhaits (ADR-0238, ADR-0345). Sous les objectifs,
  * le relevé de ses notes et leur moyenne.
  */
 export function SaisieDeLAuto({
@@ -569,14 +561,12 @@ const TEXTE_LU = 'text-[13.5px] leading-relaxed break-words text-ink-strong';
 export function Reponse({
   question,
   texte,
-  large = false,
   enPuces = false,
   choix,
   vide = 'Non renseigné',
 }: {
   question: string;
   texte: string;
-  large?: boolean;
   /** Une puce par ligne. */
   enPuces?: boolean;
   /** Le oui ou le non d'une question à choix ; `null` : aucun choix, comme sur une fiche d'avant. */
@@ -603,7 +593,7 @@ export function Reponse({
     reponse = <p className="text-[13px] text-ink-muted/70">{vide}</p>;
   }
   return (
-    <div className={cn(large && 'lg:col-span-2')}>
+    <div>
       <p className="text-[12.5px] font-semibold text-ink-muted">{insecables(question)}</p>
       <div className="mt-1.5">{reponse}</div>
     </div>
@@ -633,7 +623,6 @@ function ReponseALaQuestion({ q, auto }: { q: QuestionDeLaFiche; auto: AutoEvalu
     <Reponse
       question={q.question}
       texte={auto[q.cle]}
-      large={q.cle === 'autresCommentaires'}
       enPuces={q.enPuces}
       choix={q.choix ? auto[q.choix] : undefined}
     />

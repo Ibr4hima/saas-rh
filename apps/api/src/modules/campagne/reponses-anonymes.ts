@@ -1,157 +1,247 @@
 import {
-  CLES_DE_L_EVALUATION_DES_N1,
-  type CleDeLEvaluationDesN1,
+  CLES_DE_L_EVALUATION_DU_DIRECTEUR,
+  NIVEAUX,
+  type CleDeLEvaluationDuDirecteur,
   type Niveau,
-  type ReponsesAuN1,
+  type NiveauxDuDirecteur,
+  type ReponsesAuDirecteur,
 } from '@teranga/contracts';
 import { sql } from 'drizzle-orm';
 import type { EncryptionService } from '../../common/encryption.service';
 import type { Tx } from '../../db/tenant-db';
 
 /* ────────────────────────────────────────────────────────────────
-   Les réponses à l'évaluation des N+1, anonymes (ADR-0326, ADR-0328).
+   Les réponses à l'évaluation de la personne qui dirige la direction,
+   anonymes (ADR-0328, ADR-0344).
 
-   Une réponse ne s'écrit nulle part telle quelle : elle s'ajoute aux
-   comptes de son N+1, niveau par niveau et compétence par compétence. Ces
-   comptes sont chiffrés pour leur place : qui lit la base n'y voit ni les
-   niveaux ni le nombre de réponses.
+   Pour la DCH, des comptes, pas des réponses : une réponse envoyée
+   s'ajoute aux comptes de la personne évaluée, niveau par niveau et
+   compétence par compétence, et se perd dans le total. Ces comptes sont
+   chiffrés pour leur place : qui lit la base n'y voit ni les niveaux ni le
+   nombre de réponses.
 
-   Qui a répondu se note à part, pour ne pas répondre deux fois : par une
-   empreinte à clé de l'agent, que seule l'application sait recalculer.
-   L'empreinte ne dit rien du N+1 évalué ni de la réponse.
+   Pour l'agent, sa réponse : le brouillon, puis la réponse envoyée, que
+   l'agent relit dans son auto-évaluation. Elle se range sous une empreinte
+   à clé de l'agent, que seule l'application sait recalculer, et se chiffre
+   pour sa ligne, avec la personne évaluée. Aucune requête ne la cherche
+   par un autre chemin que l'agent connecté.
 
-   Les deux s'écrivent dans la même transaction : une réponse compte une
-   fois, ou pas du tout. Aucune des deux tables n'a de journal d'audit.
+   L'envoi marque la réponse et l'ajoute aux comptes dans la même
+   transaction : elle compte une fois, ou pas du tout. Aucune des deux
+   tables n'a de journal d'audit, ni d'heure.
    ──────────────────────────────────────────────────────────────── */
 
-/** Les comptes d'un N+1 : ses réponses, et combien de chaque niveau par compétence. */
-export interface ComptesDuN1 {
+/** Les comptes d'une personne évaluée : ses réponses, et combien de chaque niveau par compétence. */
+export interface ComptesDuDirecteur {
   reponses: number;
-  niveaux: Record<CleDeLEvaluationDesN1, Record<Niveau, number>>;
+  niveaux: Record<CleDeLEvaluationDuDirecteur, Record<Niveau, number>>;
 }
 
 const aucunNiveau = (): Record<Niveau, number> => ({ A: 0, B: 0, C: 0, D: 0 });
 
-export const comptesVides = (): ComptesDuN1 => ({
+export const comptesVides = (): ComptesDuDirecteur => ({
   reponses: 0,
   niveaux: Object.fromEntries(
-    CLES_DE_L_EVALUATION_DES_N1.map((cle) => [cle, aucunNiveau()]),
-  ) as ComptesDuN1['niveaux'],
+    CLES_DE_L_EVALUATION_DU_DIRECTEUR.map((cle) => [cle, aucunNiveau()]),
+  ) as ComptesDuDirecteur['niveaux'],
 });
 
-/** Les comptes d'un N+1 ne se déchiffrent qu'à leur place : l'organisation, l'année, le N+1. */
-export const placeDesComptes = (tenantId: string, annee: number, n1: string) =>
-  `${tenantId}:evaluation_des_n1_resultats:${annee}:${n1}:comptes`;
-
 /**
- * Le clair des comptes, complété par des espaces à une taille fixe : la
- * longueur du chiffré ne dit pas combien de réponses il compte.
+ * Le clair d'un chiffré, complété par des espaces à une taille fixe : sa
+ * longueur ne dit ni combien de réponses comptent, ni combien de niveaux
+ * sont choisis.
  */
 const TAILLE_DU_CLAIR = 512;
 
-export function chiffrerLesComptes(
-  enc: EncryptionService,
-  place: string,
-  comptes: ComptesDuN1,
-): Buffer {
-  const json = Buffer.from(JSON.stringify({ v: 1, ...comptes }), 'utf8');
+function chiffrer(enc: EncryptionService, place: string, contenu: object): Buffer {
+  const json = Buffer.from(JSON.stringify({ v: 1, ...contenu }), 'utf8');
   const clair = Buffer.alloc(Math.ceil(json.length / TAILLE_DU_CLAIR) * TAILLE_DU_CLAIR, ' ');
   json.copy(clair);
-  return enc.chiffrerOctets(clair, place, 'evaluation-des-n1');
+  return enc.chiffrerOctets(clair, place, 'evaluation-des-directeurs');
 }
+
+const dechiffrer = (enc: EncryptionService, place: string, stocke: Buffer): unknown =>
+  JSON.parse(enc.dechiffrerOctets(stocke, place, 'evaluation-des-directeurs').toString('utf8'));
+
+// ──────────────────────────────────────────────── les comptes, pour la DCH
+
+/**
+ * Les comptes d'une personne évaluée ne se déchiffrent qu'à leur place :
+ * l'organisation, l'année, la personne.
+ */
+export const placeDesComptes = (tenantId: string, annee: number, directeur: string) =>
+  `${tenantId}:evaluation_des_directeurs_resultats:${annee}:${directeur}:comptes`;
+
+export const chiffrerLesComptes = (enc: EncryptionService, place: string, c: ComptesDuDirecteur) =>
+  chiffrer(enc, place, c);
 
 export function dechiffrerLesComptes(
   enc: EncryptionService,
   place: string,
   stocke: Buffer,
-): ComptesDuN1 {
-  const lu = JSON.parse(
-    enc.dechiffrerOctets(stocke, place, 'evaluation-des-n1').toString('utf8'),
-  ) as ComptesDuN1;
-  // Une compétence ajoutée à la grille après les premières réponses part de zéro.
+): ComptesDuDirecteur {
+  const lu = dechiffrer(enc, place, stocke) as ComptesDuDirecteur;
+  // Une compétence ajoutée après les premières réponses part de zéro.
   const niveaux = { ...comptesVides().niveaux, ...lu.niveaux };
   return { reponses: lu.reponses, niveaux };
 }
 
-/** L'agent, dans les participations de l'année : une empreinte à clé, jamais son identifiant. */
-export const empreinteDeLaParticipation = (
-  enc: EncryptionService,
-  tenantId: string,
-  annee: number,
-  employeeId: string,
-) => enc.indexAveugle(employeeId, `evaluation-des-n1:participation:${tenantId}:${annee}`);
-
-/** Vrai quand l'agent a déjà évalué son N+1 cette année. */
-export async function aDejaRepondu(
-  tx: Tx,
-  enc: EncryptionService,
-  tenantId: string,
-  annee: number,
-  moi: string,
-): Promise<boolean> {
-  const { rows } = await tx.execute(sql`
-    SELECT 1 FROM evaluation_des_n1_participations
-     WHERE annee = ${annee}
-       AND empreinte = ${empreinteDeLaParticipation(enc, tenantId, annee, moi)}`);
-  return rows.length > 0;
-}
-
 /**
- * L'évaluation d'un agent, ajoutée aux comptes de son N+1. Faux, sans rien
- * écrire, si l'agent a déjà répondu cette année.
- */
-export async function ajouterLaReponse(
-  tx: Tx,
-  enc: EncryptionService,
-  r: { tenantId: string; annee: number; moi: string; n1: string; reponses: ReponsesAuN1 },
-): Promise<boolean> {
-  const participation = await tx.execute(sql`
-    INSERT INTO evaluation_des_n1_participations (tenant_id, annee, empreinte)
-    VALUES (${r.tenantId}, ${r.annee},
-            ${empreinteDeLaParticipation(enc, r.tenantId, r.annee, r.moi)})
-    ON CONFLICT DO NOTHING
-    RETURNING 1`);
-  if (participation.rows.length === 0) return false;
-
-  // La première réponse d'un N+1 trouve ses comptes à zéro ; deux réponses
-  // au même N+1 s'ajoutent l'une après l'autre, la ligne verrouillée.
-  const place = placeDesComptes(r.tenantId, r.annee, r.n1);
-  await tx.execute(sql`
-    INSERT INTO evaluation_des_n1_resultats (tenant_id, annee, n1_employee_id, comptes)
-    VALUES (${r.tenantId}, ${r.annee}, ${r.n1}, ${chiffrerLesComptes(enc, place, comptesVides())})
-    ON CONFLICT DO NOTHING`);
-  const { rows } = await tx.execute<{ comptes: Buffer }>(sql`
-    SELECT comptes FROM evaluation_des_n1_resultats
-     WHERE annee = ${r.annee} AND n1_employee_id = ${r.n1}
-       FOR UPDATE`);
-  const comptes = dechiffrerLesComptes(enc, place, rows[0]!.comptes);
-  comptes.reponses += 1;
-  for (const cle of CLES_DE_L_EVALUATION_DES_N1) {
-    comptes.niveaux[cle][r.reponses.niveaux[cle]] += 1;
-  }
-  await tx.execute(sql`
-    UPDATE evaluation_des_n1_resultats
-       SET comptes = ${chiffrerLesComptes(enc, place, comptes)}
-     WHERE annee = ${r.annee} AND n1_employee_id = ${r.n1}`);
-  return true;
-}
-
-/**
- * Les comptes de chaque N+1 évalué dans l'année, pour la synthèse de la
- * DCH : chacun déchiffré à sa place, jamais rapproché d'un agent.
+ * Les comptes de chaque personne évaluée dans l'année, pour la synthèse de
+ * la DCH : chacun déchiffré à sa place, jamais rapproché d'un agent.
  */
 export async function lireLesComptes(
   tx: Tx,
   enc: EncryptionService,
   tenantId: string,
   annee: number,
-): Promise<Map<string, ComptesDuN1>> {
-  const { rows } = await tx.execute<{ n1_employee_id: string; comptes: Buffer }>(sql`
-    SELECT n1_employee_id, comptes FROM evaluation_des_n1_resultats WHERE annee = ${annee}`);
+): Promise<Map<string, ComptesDuDirecteur>> {
+  const { rows } = await tx.execute<{ directeur_employee_id: string; comptes: Buffer }>(sql`
+    SELECT directeur_employee_id, comptes
+      FROM evaluation_des_directeurs_resultats WHERE annee = ${annee}`);
   return new Map(
     rows.map((r) => [
-      r.n1_employee_id,
-      dechiffrerLesComptes(enc, placeDesComptes(tenantId, annee, r.n1_employee_id), r.comptes),
+      r.directeur_employee_id,
+      dechiffrerLesComptes(
+        enc,
+        placeDesComptes(tenantId, annee, r.directeur_employee_id),
+        r.comptes,
+      ),
     ]),
   );
+}
+
+// ──────────────────────────────────────────────── la réponse, pour l'agent
+
+/** L'agent, sous sa réponse de l'année : une empreinte à clé, jamais son identifiant. */
+export const empreinteDeLAgent = (
+  enc: EncryptionService,
+  tenantId: string,
+  annee: number,
+  employeeId: string,
+) => enc.indexAveugle(employeeId, `evaluation-des-directeurs:reponse:${tenantId}:${annee}`);
+
+/** La réponse d'un agent ne se déchiffre que sur sa ligne : l'organisation, l'année, l'empreinte. */
+export const placeDeLaReponse = (tenantId: string, annee: number, empreinte: Buffer) =>
+  `${tenantId}:evaluation_des_directeurs_reponses:${annee}:${empreinte.toString('hex')}:reponse`;
+
+/** Sa réponse de l'année : la personne évaluée, les niveaux choisis, et si la réponse est partie. */
+export interface MaReponse {
+  directeur: string;
+  niveaux: NiveauxDuDirecteur;
+  envoyee: boolean;
+}
+
+/** Des niveaux relus : seulement des compétences et des niveaux connus. */
+function niveauxRelus(lus: unknown): NiveauxDuDirecteur {
+  const niveaux: NiveauxDuDirecteur = {};
+  if (!lus || typeof lus !== 'object') return niveaux;
+  for (const cle of CLES_DE_L_EVALUATION_DU_DIRECTEUR) {
+    const n = NIVEAUX.find((x) => x === (lus as Record<string, unknown>)[cle]);
+    if (n) niveaux[cle] = n;
+  }
+  return niveaux;
+}
+
+/** Sa réponse de l'année, brouillon ou envoyée ; `null` tant que rien n'est choisi. */
+export async function maReponse(
+  tx: Tx,
+  enc: EncryptionService,
+  tenantId: string,
+  annee: number,
+  moi: string,
+): Promise<MaReponse | null> {
+  const empreinte = empreinteDeLAgent(enc, tenantId, annee, moi);
+  const { rows } = await tx.execute<{ reponse: Buffer; envoyee: boolean }>(sql`
+    SELECT reponse, envoyee FROM evaluation_des_directeurs_reponses
+     WHERE annee = ${annee} AND empreinte = ${empreinte}`);
+  const r = rows[0];
+  if (!r) return null;
+  const lue = dechiffrer(enc, placeDeLaReponse(tenantId, annee, empreinte), r.reponse) as {
+    directeur: string;
+    niveaux: unknown;
+  };
+  return { directeur: lue.directeur, niveaux: niveauxRelus(lue.niveaux), envoyee: r.envoyee };
+}
+
+/**
+ * Écrit sa réponse : le brouillon, ou la réponse qui part. Faux, sans rien
+ * écrire, quand elle est déjà partie : envoyée, elle ne change plus.
+ */
+async function ecrireMaReponse(
+  tx: Tx,
+  enc: EncryptionService,
+  r: { tenantId: string; annee: number; moi: string; directeur: string; niveaux: object },
+  envoyee: boolean,
+): Promise<boolean> {
+  const empreinte = empreinteDeLAgent(enc, r.tenantId, r.annee, r.moi);
+  const chiffree = chiffrer(enc, placeDeLaReponse(r.tenantId, r.annee, empreinte), {
+    directeur: r.directeur,
+    niveaux: r.niveaux,
+  });
+  const { rows } = await tx.execute(sql`
+    INSERT INTO evaluation_des_directeurs_reponses (tenant_id, annee, empreinte, reponse, envoyee)
+    VALUES (${r.tenantId}, ${r.annee}, ${empreinte}, ${chiffree}, ${envoyee})
+    ON CONFLICT (tenant_id, annee, empreinte) DO UPDATE
+       SET reponse = EXCLUDED.reponse, envoyee = EXCLUDED.envoyee
+     WHERE evaluation_des_directeurs_reponses.envoyee = false
+    RETURNING 1`);
+  return rows.length > 0;
+}
+
+/** Le brouillon de sa réponse, au fil des choix. Faux quand elle est déjà partie. */
+export const enregistrerMonBrouillon = (
+  tx: Tx,
+  enc: EncryptionService,
+  r: {
+    tenantId: string;
+    annee: number;
+    moi: string;
+    directeur: string;
+    niveaux: NiveauxDuDirecteur;
+  },
+): Promise<boolean> => ecrireMaReponse(tx, enc, r, false);
+
+/**
+ * Sa réponse, complète, qui part : elle se marque envoyée et s'ajoute aux
+ * comptes de la personne évaluée. Faux, sans rien écrire, quand elle est
+ * déjà partie cette année.
+ */
+export async function envoyerLaReponse(
+  tx: Tx,
+  enc: EncryptionService,
+  r: {
+    tenantId: string;
+    annee: number;
+    moi: string;
+    directeur: string;
+    reponses: ReponsesAuDirecteur;
+  },
+): Promise<boolean> {
+  const partie = await ecrireMaReponse(tx, enc, { ...r, niveaux: r.reponses.niveaux }, true);
+  if (!partie) return false;
+
+  // La première réponse trouve les comptes à zéro ; deux réponses sur la
+  // même personne s'ajoutent l'une après l'autre, la ligne verrouillée.
+  const place = placeDesComptes(r.tenantId, r.annee, r.directeur);
+  await tx.execute(sql`
+    INSERT INTO evaluation_des_directeurs_resultats
+           (tenant_id, annee, directeur_employee_id, comptes)
+    VALUES (${r.tenantId}, ${r.annee}, ${r.directeur},
+            ${chiffrerLesComptes(enc, place, comptesVides())})
+    ON CONFLICT DO NOTHING`);
+  const { rows } = await tx.execute<{ comptes: Buffer }>(sql`
+    SELECT comptes FROM evaluation_des_directeurs_resultats
+     WHERE annee = ${r.annee} AND directeur_employee_id = ${r.directeur}
+       FOR UPDATE`);
+  const comptes = dechiffrerLesComptes(enc, place, rows[0]!.comptes);
+  comptes.reponses += 1;
+  for (const cle of CLES_DE_L_EVALUATION_DU_DIRECTEUR) {
+    comptes.niveaux[cle][r.reponses.niveaux[cle]] += 1;
+  }
+  await tx.execute(sql`
+    UPDATE evaluation_des_directeurs_resultats
+       SET comptes = ${chiffrerLesComptes(enc, place, comptes)}
+     WHERE annee = ${r.annee} AND directeur_employee_id = ${r.directeur}`);
+  return true;
 }

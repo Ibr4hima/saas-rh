@@ -32,6 +32,6 @@ export * from './academy';
 export * from './evaluations';
 export * from './entretien-annuel';
 export * from './campagne';
-export * from './evaluation-des-n1';
+export * from './evaluation-du-directeur';
 export * from './synthese-des-evaluations';
 export * from './notifications-reglages';

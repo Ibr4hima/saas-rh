@@ -1,0 +1,65 @@
+import type { Gender } from '@teranga/contracts';
+import { sql } from 'drizzle-orm';
+import type { Tx } from '../../db/tenant-db';
+import { directionDeLUnite, SOMMET, uniteEnVigueur } from '../people/chaine';
+import { enActivite } from '../people/en-activite';
+
+/**
+ * Qui un agent évalue dans son auto-évaluation (ADR-0344) : la personne
+ * qui dirige sa direction, la plus proche direction au-dessus de
+ * l'unité de son affectation, même quand cette personne n'est pas son N+1.
+ * Qui dirige une direction évalue le DG, comme le DGA ; à la Direction
+ * générale, au sommet, l'agent évalue aussi le DG, qui la dirige. Le DG
+ * n'évalue personne. Personne non plus dans une direction sans personne à
+ * sa tête. La personne évaluée est en activité.
+ *
+ * Une seule définition, pour l'auto-évaluation et pour la simulation de la
+ * campagne.
+ */
+export async function directeurDeLaDirection(
+  tx: Tx,
+  moi: string,
+): Promise<{ id: string; prenom: string; nom: string; genre: Gender | null } | null> {
+  const { rows } = await tx.execute<{
+    id: string;
+    prenom: string;
+    nom: string;
+    genre: Gender | null;
+  }>(sql`
+    WITH direction AS (
+      SELECT u.manager_employee_id AS chef
+        FROM org_units u
+       WHERE u.id = ${directionDeLUnite(uniteEnVigueur(sql`${moi}::uuid`), 'id')}
+         AND u.deleted_at IS NULL
+    ),
+    sommet AS (
+      SELECT s.manager_employee_id AS dg, s.adjoint_employee_id AS dga
+        FROM org_units s WHERE s.id = ${SOMMET}
+    ),
+    evaluee AS (
+      SELECT CASE
+               WHEN ${moi}::uuid = (SELECT dga FROM sommet) THEN (SELECT dg FROM sommet)
+               WHEN ${moi}::uuid = (SELECT chef FROM direction) THEN (SELECT dg FROM sommet)
+               ELSE (SELECT chef FROM direction)
+             END AS id
+    )
+    SELECT d.id, p.given_name AS prenom, p.family_name AS nom, p.gender AS genre
+      FROM evaluee v
+      JOIN employees d ON d.id = v.id AND d.status = 'active'
+      JOIN persons p ON p.id = d.person_id
+     WHERE d.id <> ${moi}
+       AND ${enActivite(sql`d.id`)}`);
+  return rows[0] ?? null;
+}
+
+/** Le nom de la personne évaluée, et son sexe, pour relire une évaluation envoyée. */
+export async function personneEvaluee(
+  tx: Tx,
+  employeeId: string,
+): Promise<{ prenom: string; nom: string; genre: Gender | null } | null> {
+  const { rows } = await tx.execute<{ prenom: string; nom: string; genre: Gender | null }>(sql`
+    SELECT p.given_name AS prenom, p.family_name AS nom, p.gender AS genre
+      FROM employees e JOIN persons p ON p.id = e.person_id
+     WHERE e.id = ${employeeId}`);
+  return rows[0] ?? null;
+}

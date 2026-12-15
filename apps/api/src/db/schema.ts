@@ -1002,7 +1002,9 @@ export const objectifsPeriodes = pgTable('objectifs_periodes', {
 
 /**
  * La période de l'évaluation des N+1 d'une année, à la minute près, que
- * la personne qui dirige la DCH ouvre et ferme (0161, ADR-0326).
+ * la personne qui dirige la DCH ouvrait et fermait (0161, ADR-0326). Sans
+ * usage depuis l'ADR-0344, comme les deux tables suivantes : une prochaine
+ * migration les retirera.
  */
 export const evaluationDesN1Periodes = pgTable('evaluation_des_n1_periodes', {
   id: uuid('id').primaryKey(),
@@ -1036,6 +1038,39 @@ export const evaluationDesN1Participations = pgTable(
     tenantId: uuid('tenant_id').notNull(),
     annee: smallint('annee').notNull(),
     empreinte: bytea('empreinte').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.tenantId, table.annee, table.empreinte] })],
+);
+
+/**
+ * Les réponses à l'évaluation de la personne qui dirige la direction : pour
+ * chaque personne évaluée, les comptes de ses niveaux, chiffrés, sans rien
+ * qui dise qui a répondu (0163, ADR-0344).
+ */
+export const evaluationDesDirecteursResultats = pgTable(
+  'evaluation_des_directeurs_resultats',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    annee: smallint('annee').notNull(),
+    directeurEmployeeId: uuid('directeur_employee_id').notNull(),
+    comptes: bytea('comptes').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.tenantId, table.annee, table.directeurEmployeeId] })],
+);
+
+/**
+ * La réponse de chaque agent, brouillon puis envoyée, chiffrée sous une
+ * empreinte à clé de l'agent, qui la relit dans son auto-évaluation (0163,
+ * ADR-0344).
+ */
+export const evaluationDesDirecteursReponses = pgTable(
+  'evaluation_des_directeurs_reponses',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    annee: smallint('annee').notNull(),
+    empreinte: bytea('empreinte').notNull(),
+    reponse: bytea('reponse').notNull(),
+    envoyee: boolean('envoyee').notNull().default(false),
   },
   (table) => [primaryKey({ columns: [table.tenantId, table.annee, table.empreinte] })],
 );

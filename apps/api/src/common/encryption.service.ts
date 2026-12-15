@@ -17,10 +17,10 @@ const PREFIXE_TEXTE = 'c1:';
 /**
  * L'usage d'un chiffré : chacun a sa clé, dérivée de la clé maîtresse.
  * `dossiers` : les pièces des agents et les justificatifs d'absence.
- * `evaluation-des-n1` : les comptes des réponses à l'évaluation des N+1
- * (ADR-0328).
+ * `evaluation-des-directeurs` : les comptes des réponses à l'évaluation de
+ * la personne qui dirige la direction (ADR-0328, ADR-0344).
  */
-export type UsageDeCle = 'candidatures' | 'dossiers' | 'evaluation-des-n1';
+export type UsageDeCle = 'candidatures' | 'dossiers' | 'evaluation-des-directeurs';
 
 @Injectable()
 export class EncryptionService {
@@ -40,7 +40,7 @@ export class EncryptionService {
     this.cles = {
       candidatures: deriver('candidatures:v1'),
       dossiers: deriver('dossiers:v1'),
-      'evaluation-des-n1': deriver('evaluation-des-n1:v1'),
+      'evaluation-des-directeurs': deriver('evaluation-des-directeurs:v1'),
     };
     this.cleIndex = deriver('index:v1');
   }

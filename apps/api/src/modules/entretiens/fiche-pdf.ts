@@ -1822,13 +1822,11 @@ function formations(f: Composition, d: DonneesDeLaFiche): void {
 // ──────────────────────────────────────────────── 6. Souhaits de l'agent
 
 function souhaits(f: Composition, d: DonneesDeLaFiche): void {
-  const questions: Question[] = [
-    ...QUESTIONS_DES_SOUHAITS.map((q): Question => [
-      `${q.question}${'precision' in q ? ` (${q.precision})` : ''}`,
-      reponseDeLAuto(d.auto, q),
-    ]),
-    ['Autres commentaires', d.auto.autresCommentaires, VIERGE.reponse - 1],
-  ];
+  // Sans « Autres commentaires » (ADR-0345).
+  const questions: Question[] = QUESTIONS_DES_SOUHAITS.map((q): Question => [
+    `${q.question}${'precision' in q ? ` (${q.precision})` : ''}`,
+    reponseDeLAuto(d.auto, q),
+  ]);
   f.section(
     6,
     'Préoccupations et souhaits de l’agent',

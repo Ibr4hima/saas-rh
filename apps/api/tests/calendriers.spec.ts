@@ -15,8 +15,10 @@ import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   autoEvaluationVide,
+  CLES_DE_L_EVALUATION_DU_DIRECTEUR,
   competencesDe,
   type AutoEvaluation,
+  type ReponsesAuDirecteur,
   type PlanificationDeLEntretien,
   type SessionUser,
 } from '@teranga/contracts';
@@ -102,6 +104,14 @@ const TEAMS: PlanificationDeLEntretien = {
   mode: 'teams',
 };
 
+/**
+ * La dernière partie de l'auto-évaluation : le service des agents relève de
+ * la Direction générale, l'agent évalue le DG (ADR-0344).
+ */
+const DIRECTEUR = Object.fromEntries(
+  CLES_DE_L_EVALUATION_DU_DIRECTEUR.map((cle) => [cle, 'B']),
+) as ReponsesAuDirecteur['niveaux'];
+
 const AUTO: AutoEvaluation = {
   ...autoEvaluationVide(),
   vecu: 'Une année bien remplie, avec de nouveaux dossiers.',
@@ -169,7 +179,7 @@ beforeAll(async () => {
      VALUES ($1,$2,$3,$4,$5,$6)`,
     [randomUUID(), tenantId, ANNEE, jour(-2), jour(3), jour(10)],
   );
-  await new CampagneService(db).transmettreMonAuto(session('moussa'), AUTO);
+  await new CampagneService(db).transmettreMonAuto(session('moussa'), AUTO, DIRECTEUR);
 });
 
 beforeEach(() => {

@@ -84,7 +84,6 @@ export function ficheExemple(o: Partial<DonneesDeLaFiche> = {}): DonneesDeLaFich
       contraintes: 'L’accès aux données des partenaires reste lent.',
       aDesCompetencesInexploitees: true,
       competencesInexploitees: 'La maîtrise de l’anglais, peu utilisée aujourd’hui.',
-      autresCommentaires: '',
     },
     evaluation: {
       objectifs: {

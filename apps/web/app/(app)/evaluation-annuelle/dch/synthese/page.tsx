@@ -5,14 +5,13 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  momentEnLettres,
+  dateEnLettres,
   moyenneDesComptes,
   NOTE_SUR,
   PERSONNELS_DE_LA_FICHE,
   TITRE_DE_LA_FICHE,
-  type EvaluationDesN1,
+  type DirecteurPercu,
   type FicheDeLaSynthese,
-  type ManagerPercu,
   type PersonnelDeLaFiche,
   type SyntheseDesEvaluations,
 } from '@teranga/contracts';
@@ -43,15 +42,15 @@ import {
   aValoriser,
   chiffre,
   chiffresDe,
-  comptesDuN1,
+  comptesDuDirecteur,
   directionDe,
   directionsDes,
   ECART_PROCHE,
   filtrer,
   groupesDesDirections,
   groupesDuPersonnel,
-  lignesDeLAvisDesAgents,
   lignesDesCompetences,
+  lignesDuDirecteur,
   partiesComparees,
   SEUIL_A_ACCOMPAGNER,
   SEUIL_A_VALORISER,
@@ -67,8 +66,8 @@ import {
    évaluations » sur le suivi.
 
    Cinq onglets, un sujet chacun : la vue d'ensemble, les compétences,
-   l'auto-évaluation face au N+1, l'avis des agents sur leur N+1, puis les
-   agents à valoriser et à accompagner. Les filtres, la direction et le
+   l'auto-évaluation face au N+1, l'évaluation des personnes qui dirigent
+   une direction (ADR-0344), puis les agents à valoriser et à accompagner. Les filtres, la direction et le
    personnel, valent pour tous les onglets. L'onglet et les filtres restent
    dans l'adresse : le retour depuis une fiche les retrouve.
    ──────────────────────────────────────────────────────────────── */
@@ -77,7 +76,7 @@ const ONGLETS = [
   { cle: 'ensemble', label: 'Vue d’ensemble' },
   { cle: 'competences', label: 'Compétences' },
   { cle: 'auto-evaluation', label: 'Auto-évaluation' },
-  { cle: 'n1', label: 'N+1' },
+  { cle: 'directeurs', label: 'Évaluation des Directeurs' },
   { cle: 'agents', label: 'Agents' },
 ] as const satisfies readonly Onglet[];
 
@@ -193,9 +192,9 @@ function Synthese({ synthese: s }: { synthese: SyntheseDesEvaluations }) {
   }, [onglet, direction, personnel]);
 
   const fiches = filtrer(s.fiches, { direction, personnel });
-  const managers =
-    s.managers?.filter(
-      (m) => direction === null || (m.direction ?? 'Sans direction') === direction,
+  const directeurs =
+    s.directeurs?.filter(
+      (d) => direction === null || (d.direction ?? 'Sans direction') === direction,
     ) ?? null;
 
   return (
@@ -224,7 +223,7 @@ function Synthese({ synthese: s }: { synthese: SyntheseDesEvaluations }) {
               ))}
             </Select>
           </div>
-          {onglet !== 'n1' ? (
+          {onglet !== 'directeurs' ? (
             <ChoixAccoles
               libelle="Personnel"
               valeur={personnel ?? 'tous'}
@@ -240,11 +239,10 @@ function Synthese({ synthese: s }: { synthese: SyntheseDesEvaluations }) {
         aria-label={ONGLETS.find((o) => o.cle === onglet)?.label}
         className="flex flex-col gap-4"
       >
-        {onglet === 'n1' ? (
-          <OngletDesN1
-            managers={managers}
-            evaluation={s.evaluationDesN1}
-            fiches={s.fiches}
+        {onglet === 'directeurs' ? (
+          <OngletDesDirecteurs
+            directeurs={directeurs}
+            fin={s.finDeLAutoEvaluation}
             personnel={personnel}
           />
         ) : fiches.length === 0 ? (
@@ -502,65 +500,48 @@ function Compte({ valeur, libelle, detail }: { valeur: number; libelle: string; 
   );
 }
 
-// ──────────────────────────────────────────────── N+1
+// ──────────────────────────────────────────────── l'évaluation des directeurs
 
 /**
- * L'avis des agents sur leur N+1 : chaque N+1, puis les sept compétences
- * sur l'ensemble des N+1. Rien avant la fermeture de l'évaluation des N+1.
+ * L'évaluation des capacités managériales des personnes qui dirigent une
+ * direction (ADR-0344) : une carte par personne, avec la moyenne de chacune
+ * des sept compétences, et leur moyenne à toutes. Rien avant la fin de
+ * l'auto-évaluation : deux lectures, l'une avant une transmission et l'autre
+ * après, diraient ce que contient la réponse d'un agent.
  */
-function OngletDesN1({
-  managers,
-  evaluation,
-  fiches,
+function OngletDesDirecteurs({
+  directeurs,
+  fin,
   personnel,
 }: {
-  managers: ManagerPercu[] | null;
-  evaluation: EvaluationDesN1;
-  fiches: readonly FicheDeLaSynthese[];
+  directeurs: DirecteurPercu[] | null;
+  /** AAAA-MM-JJ : la fin de l'auto-évaluation. */
+  fin: string | null;
   personnel: PersonnelDeLaFiche | null;
 }) {
-  if (managers === null) {
-    const p = evaluation.periode;
+  if (directeurs === null) {
     return (
       <Card>
         <EmptyState
           className="py-12"
           icon={<Icon name="lock" size={22} />}
-          title={
-            evaluation.etat === 'non_ouverte'
-              ? 'L’évaluation des N+1 n’est pas encore ouverte'
-              : 'L’avis des agents s’affichera à la fermeture de l’évaluation des N+1'
-          }
-          description={
-            evaluation.etat === 'ouverte' && p
-              ? `Fermeture le ${momentEnLettres(p.fermeture)}`
-              : evaluation.etat === 'programmee' && p
-                ? `Ouverture le ${momentEnLettres(p.ouverture)}`
-                : undefined
-          }
+          title="Les résultats s’afficheront à la fin de l’auto-évaluation"
+          description={fin ? `Après le ${dateEnLettres(fin)}` : undefined}
         />
       </Card>
     );
   }
-  if (managers.length === 0) {
+  if (directeurs.length === 0) {
     return (
       <Card>
         <EmptyState
           className="py-12"
           icon={<Icon name="groups" size={22} />}
-          title="Aucune évaluation reçue sur les N+1"
+          title="Aucune évaluation reçue"
         />
       </Card>
     );
   }
-  const reponses = managers.reduce((n, m) => n + m.reponses, 0);
-  const transmises = new Set(fiches.map((f) => f.employeeId));
-  const lignes = managers
-    .map((m) => {
-      const comptes = comptesDuN1(m);
-      return { m, comptes, avis: moyenneDesComptes(comptes) };
-    })
-    .sort((a, b) => (b.avis ?? 0) - (a.avis ?? 0));
   return (
     <>
       {personnel !== null ? (
@@ -569,51 +550,33 @@ function OngletDesN1({
           Avis anonyme : le filtre du personnel ne s’y applique pas.
         </p>
       ) : null}
-      <CarteDuGraphe
-        titre="L’avis des agents sur chaque N+1"
-        precision={pluriel(reponses, 'réponse')}
-      >
-        <GrapheEnBarres
-          colonnes={{ libelle: 'N+1', valeur: 'Moyenne' }}
-          lignes={lignes.map(({ m, comptes, avis }) => {
-            const moyenne = avis !== null ? chiffre(avis) : null;
-            return {
-              cle: m.employeeId,
-              libelle: transmises.has(m.employeeId) ? (
-                <Link href={ficheDeLaDCH(m.employeeId)} className="hover:text-primary">
-                  {m.prenom} {m.nom}
-                </Link>
-              ) : (
-                `${m.prenom} ${m.nom}`
-              ),
-              precision: `${m.direction ? `${m.direction} · ` : ''}${pluriel(m.reponses, 'réponse')}`,
-              barre: <BarreDeNote valeur={avis} />,
-              valeur: moyenne,
-              resume: `${m.prenom} ${m.nom} : moyenne ${moyenne ?? 'aucune'}, ${comptesEnPhrase(comptes)}`,
-              bulle: (
-                <>
-                  <p className="font-bold text-ink-strong">
-                    {m.prenom} {m.nom}
-                  </p>
-                  <p className="text-ink-muted">
-                    {pluriel(m.reponses, 'réponse')} sur les sept compétences
-                  </p>
-                  <ComptesEnLignes comptes={comptes} />
-                </>
-              ),
-            };
-          })}
-        />
-      </CarteDuGraphe>
-      <CarteDuGraphe
-        titre="Les sept compétences, sur l’ensemble des N+1"
-        precision={pluriel(reponses, 'réponse')}
-      >
-        <GrapheEnBarres
-          colonnes={{ libelle: 'Compétence', valeur: 'Moyenne' }}
-          lignes={lignesDeLAvisDesAgents(managers).map((l) => ligneDeNiveaux(l, 'réponse', 'note'))}
-        />
-      </CarteDuGraphe>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        {directeurs.map((d) => {
+          const moyenne = moyenneDesComptes(comptesDuDirecteur(d));
+          return (
+            <CarteDuGraphe
+              key={d.employeeId}
+              titre={`${d.prenom} ${d.nom}`}
+              precision={[d.direction, pluriel(d.reponses, 'réponse')].filter(Boolean).join(' · ')}
+              aCote={
+                moyenne !== null ? (
+                  <span className="text-[12.5px] text-ink-muted">
+                    Moyenne{' '}
+                    <span className="text-[13.5px] font-bold text-ink-strong tabular-nums">
+                      {chiffre(moyenne)}
+                    </span>
+                  </span>
+                ) : null
+              }
+            >
+              <GrapheEnBarres
+                colonnes={{ libelle: 'Compétence', valeur: 'Moyenne' }}
+                lignes={lignesDuDirecteur(d).map((l) => ligneDeNiveaux(l, 'réponse', 'note'))}
+              />
+            </CarteDuGraphe>
+          );
+        })}
+      </div>
     </>
   );
 }
