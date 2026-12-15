@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { DOMAINE_COURRIEL_PRO } from '@teranga/contracts';
+import { useSaisieDeLaPartieLocale } from '../lib/partie-locale';
 
 /**
  * Domaine des adresses professionnelles : le même que celui que le serveur
@@ -32,6 +33,10 @@ export function localWorkEmail(email: string | null | undefined): string {
  * l'adresse, pas d'une explication à côté. L'utilisateur voit donc l'adresse
  * complète se former à mesure qu'il tape, sans pouvoir se tromper de domaine
  * ni le saisir deux fois.
+ *
+ * La saisie est celle de la connexion (ADR-0354, ADR-0355) : « @ », le
+ * domaine tapé à sa suite et ce qu'une adresse ne porte pas ne s'écrivent
+ * pas ; une adresse collée n'y laisse que sa partie locale.
  */
 export function WorkEmailInput({
   id,
@@ -45,6 +50,7 @@ export function WorkEmailInput({
   /** Vide par défaut : le domaine à droite montre déjà la forme attendue. */
   placeholder?: string;
 }) {
+  const saisie = useSaisieDeLaPartieLocale(value, onChange);
   return (
     <div className="flex h-10 w-full items-center rounded-controle border border-line bg-surface transition-colors duration-150 ease-out focus-within:border-primary focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-primary/40">
       <input
@@ -52,13 +58,13 @@ export function WorkEmailInput({
         type="text"
         inputMode="email"
         autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="none"
         spellCheck={false}
         className="min-w-0 flex-1 bg-transparent px-3 text-sm text-ink placeholder:text-ink-muted/70 focus:outline-none"
         placeholder={placeholder}
         value={value}
-        // Coller « f.sall@apix.sn » ne doit pas produire « f.sall@apix.sn@apix.sn » :
-        // tout ce qui suit un @ appartient au domaine, que le champ porte déjà.
-        onChange={(e) => onChange(e.target.value.split('@')[0] ?? '')}
+        {...saisie}
       />
       <span
         aria-hidden

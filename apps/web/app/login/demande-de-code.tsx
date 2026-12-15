@@ -2,15 +2,12 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import {
-  DOMAINE_COURRIEL_PRO,
-  saisieDeLaPartieLocale,
-  type AttenteDuCode,
-} from '@teranga/contracts';
+import { useEffect, useState } from 'react';
+import { DOMAINE_COURRIEL_PRO, type AttenteDuCode } from '@teranga/contracts';
 import { BoutonMarque } from '../../components/bouton-marque';
 import { ChampMarque, EcranMarque, SaisieMarque } from '../../components/ecran-marque';
 import { api, ApiError } from '../../lib/api';
+import { useSaisieDeLaPartieLocale } from '../../lib/partie-locale';
 import {
   memoire,
   nomEnCapitales,
@@ -67,32 +64,7 @@ export function ChampAdresseProfessionnelle({
   onChange: (locale: string) => void;
   autoFocus?: boolean;
 }) {
-  // Pendant une composition (une touche morte, le clavier d'un téléphone),
-  // la saisie reste telle quelle : la corriger la romprait. Elle se corrige
-  // à la fin, depuis la valeur d'avant.
-  const avantLaComposition = useRef<string | null>(null);
-  /** Ce qui a été tapé de « @apix.sn » au bout du champ, sans s'écrire. */
-  const domaine = useRef<number | null>(null);
-
-  /**
-   * Le champ corrigé sur-le-champ, curseur compris : React, qui y trouve
-   * déjà la bonne valeur, ne la réécrit pas, ce qui renverrait le curseur
-   * au bout (comme le nom, ADR-0229).
-   */
-  const corriger = (champ: HTMLInputElement, avant: string) => {
-    const {
-      valeur: corrigee,
-      curseur,
-      domaine: suite,
-    } = saisieDeLaPartieLocale(avant, champ.value, domaine.current);
-    domaine.current = suite;
-    if (corrigee !== champ.value) {
-      champ.value = corrigee;
-      champ.setSelectionRange(curseur, curseur);
-    }
-    onChange(corrigee);
-  };
-
+  const saisie = useSaisieDeLaPartieLocale(valeur, onChange);
   return (
     <ChampMarque id="email" label="Email professionnel" icone="mail">
       <SaisieMarque
@@ -110,21 +82,7 @@ export function ChampAdresseProfessionnelle({
         aria-describedby="email-domaine"
         className="pr-24"
         value={valeur}
-        onCompositionStart={() => {
-          avantLaComposition.current = valeur;
-        }}
-        onChange={(e) => {
-          if ((e.nativeEvent as InputEvent).isComposing) onChange(e.target.value);
-          else corriger(e.currentTarget, valeur);
-        }}
-        onCompositionEnd={(e) => {
-          corriger(e.currentTarget, avantLaComposition.current ?? valeur);
-          avantLaComposition.current = null;
-        }}
-        // Hors du champ, le domaine en cours s'oublie : au retour, la frappe écrit la partie locale.
-        onBlur={() => {
-          domaine.current = null;
-        }}
+        {...saisie}
       />
       <span
         id="email-domaine"

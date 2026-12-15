@@ -359,4 +359,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0351](0351-seuils-3-5-et-1-5.md)                     | À valoriser au-dessus de 3,5, à accompagner sous 1,5                                    | acceptée                                    |
 | [0352](0352-fiche-de-suivi-en-workflow.md)            | La fiche de suivi sans « Où en est la fiche », le parcours en « Workflow »              | acceptée                                    |
 | [0353](0353-aucun-n2-sans-phrase.md)                  | « Aucun N+2 » sans phrase sur la fiche de suivi                                         | acceptée                                    |
-| [0354](0354-adresse-sans-arobase.md)                  | L'adresse professionnelle se tape sans « @ » : la partie locale seule                   | acceptée                                    |
+| [0354](0354-adresse-sans-arobase.md)                  | L'adresse professionnelle se tape sans « @ » : la partie locale seule                   | acceptée, révisée par 0355                  |
+| [0355](0355-adresse-des-fiches-employes.md)           | Les fiches employés saisissent l'adresse professionnelle comme la connexion             | acceptée                                    |
