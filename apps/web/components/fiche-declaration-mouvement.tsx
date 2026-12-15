@@ -333,7 +333,7 @@ export function FicheDeLaDeclaration({
     }
     onChange(suivante);
   };
-  const { texte, nomPropre, lieu, intitule } = champsDeTexte(id, valeur, poser);
+  const { texte, nomPropre, nomDeFamille, lieu, intitule } = champsDeTexte(id, valeur, poser);
   // Les règles des dates, dites sous les champs (ADR-0133, ADR-0134) :
   // l'entrée et le contrat avant aujourd'hui, les visas et la déclaration
   // d'embauche pas après, les visas pas avant le contrat, une CNI
@@ -504,7 +504,7 @@ export function FicheDeLaDeclaration({
           repris('nom', 'Nom', valeur.nom)
         ) : (
           <Field label="Nom" htmlFor={`${id}-nom`} required>
-            <Input {...nomPropre('nom')} />
+            <Input {...nomDeFamille('nom')} />
           </Field>
         )}
         {fige('naissanceLe') ? (
@@ -558,7 +558,7 @@ export function FicheDeLaDeclaration({
           repris('mereNom', 'Nom de la mère', valeur.mereNom)
         ) : (
           <Field label="Nom de la mère" htmlFor={`${id}-mereNom`} required>
-            <Input {...nomPropre('mereNom')} />
+            <Input {...nomDeFamille('mereNom')} />
           </Field>
         )}
         {fige('cni') ? (

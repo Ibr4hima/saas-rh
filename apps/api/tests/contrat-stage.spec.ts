@@ -221,7 +221,7 @@ describe('la saisie', () => {
       ),
     );
     expect(textes).toContain('Prénom et nom : Monsieur Mouhamadou Moustapha Lamine DOS SANTOS');
-    expect(textes).toContain('Filiation : Fils de El Hadji et de Ndèye Fatou Sow');
+    expect(textes).toContain('Filiation : Fils de El Hadji et de Ndèye Fatou SOW');
   });
 
   it('le lieu et l’adresse prennent une capitale à chaque mot, la formation et le poste à la première lettre', () => {

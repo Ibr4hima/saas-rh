@@ -251,7 +251,7 @@ describe('l’aperçu', () => {
     const r = await importer([DG, AGENT(1), AGENT(2)], false);
     expect(r.applique).toBe(false);
     expect(r.aCreer).toBe(3);
-    expect(r.designations).toEqual([{ poste: 'Directeur général', nom: 'Cheikh Mbaye' }]);
+    expect(r.designations).toEqual([{ poste: 'Directeur général', nom: 'Cheikh MBAYE' }]);
     expect(await compte('employees')).toBe(0);
     expect(await compte('persons')).toBe(0);
     expect(await chefDe(unites.dg)).toBeNull();
@@ -326,7 +326,7 @@ describe('la création', () => {
     const f = await fiche('101');
     expect(f).toMatchObject({
       given_name: 'Agent1',
-      family_name: 'Diop',
+      family_name: 'DIOP',
       gender: 'female',
       region: 'saint_louis',
       personnel: 'non_cadre',
@@ -449,22 +449,22 @@ describe('le poste place l’agent', () => {
       'Directeur de la DSID',
       'Cheffe du département Digitalisation',
     ]);
-    expect(await chefDe(unites.dg)).toBe('Cheikh Mbaye');
-    expect(await chefDe(unites.dsid)).toBe('Ousmane Fall');
+    expect(await chefDe(unites.dg)).toBe('Cheikh MBAYE');
+    expect(await chefDe(unites.dsid)).toBe('Ousmane FALL');
     const dep = await raw(
       `SELECT id, unit_type, parent_id FROM org_units WHERE tenant_id = $1 AND name = 'Département Digitalisation'`,
       [tenantId],
     );
     expect(dep.rows[0]).toMatchObject({ unit_type: 'department', parent_id: unites.dsid });
-    expect(await chefDe((dep.rows[0] as { id: string }).id)).toBe('Fatou Sall');
+    expect(await chefDe((dep.rows[0] as { id: string }).id)).toBe('Fatou SALL');
     expect(await fiche('104')).toMatchObject({
       org_unit_id: (dep.rows[0] as { id: string }).id,
-      n1: 'Fatou Sall',
+      n1: 'Fatou SALL',
     });
     // Le directeur relève du DG, la cheffe de son directeur.
-    expect((await fiche('103'))?.n1).toBe('Cheikh Mbaye');
-    expect((await fiche('102'))?.n1).toBe('Ousmane Fall');
-    expect(ligne(r, 3).responsable).toBe('Fatou Sall');
+    expect((await fiche('103'))?.n1).toBe('Cheikh MBAYE');
+    expect((await fiche('102'))?.n1).toBe('Ousmane FALL');
+    expect(ligne(r, 3).responsable).toBe('Fatou SALL');
   });
 
   it('crée l’unité sous le nom corrigé à l’aperçu, et le poste du responsable suit ce nom', async () => {
@@ -489,7 +489,7 @@ describe('le poste place l’agent', () => {
       { cle: unite.cle, nom: 'Département Recouvrement', propose: 'Département Recouvremen' },
     ]);
     expect(revu.designations).toEqual([
-      { poste: 'Cheffe du département Recouvrement', nom: 'Fatou Sall' },
+      { poste: 'Cheffe du département Recouvrement', nom: 'Fatou SALL' },
     ]);
     const r = await importer([cheffe], true, {}, noms);
     expect(r.erreurs).toBe(0);
@@ -535,7 +535,7 @@ describe('le poste place l’agent', () => {
     const r = await importer([
       AGENT(1, {
         Prénom: 'MODOU',
-        Nom: 'GUEYE',
+        Nom: 'NIANG',
         Sexe: 'M',
         'Poste occupé ': 'DIRECTEUR GENERAL',
         Direction: 'DG',
@@ -543,9 +543,9 @@ describe('le poste place l’agent', () => {
     ]);
     expect(ligne(r, 2).avertissements).toContainEqual({
       colonne: 'Poste occupé',
-      texte: 'Cheikh Mbaye dirige déjà DG : désignation non faite',
+      texte: 'Cheikh MBAYE dirige déjà DG : désignation non faite',
     });
-    expect(await chefDe(unites.dg)).toBe('Cheikh Mbaye');
+    expect(await chefDe(unites.dg)).toBe('Cheikh MBAYE');
   });
 });
 
@@ -569,7 +569,7 @@ const cheffeDeDepartement = (n: number, prenom: string, nom: string, departement
   });
 const CHEF_MAINTENANCE = AGENT(6, {
   Prénom: 'MODOU',
-  Nom: 'GUEYE',
+  Nom: 'NIANG',
   Sexe: 'M',
   'Poste occupé ': 'CHEF DU SERVICE MAINTENANCE',
   Statut: 'Cadre',
@@ -607,11 +607,11 @@ describe('les services se rangent sous un département', () => {
     expect(await parentDe('Service Maintenance')).toBe('Département Digitalisation');
     // Le fichier donnait le directeur pour N+1 au chef du service : la
     // règle 3 bis corrige.
-    expect((await fiche('106'))?.n1).toBe('Fatou Sall');
+    expect((await fiche('106'))?.n1).toBe('Fatou SALL');
     expect(ligne(r, 2).corrections).toContainEqual(
       expect.objectContaining({
         lu: 'FALL Ousmane',
-        retenu: 'Fatou Sall, responsable de « Département Digitalisation »',
+        retenu: 'Fatou SALL, responsable de « Département Digitalisation »',
       }),
     );
     expect(ligne(r, 2).avertissements.filter((a) => a.colonne.startsWith('Responsable'))).toEqual(
@@ -625,7 +625,7 @@ describe('les services se rangent sous un département', () => {
     expect(await parentDe('Service Maintenance')).toBe(
       "Direction des Systèmes d'information et de la Digitalisation",
     );
-    expect((await fiche('106'))?.n1).toBe('Ousmane Fall');
+    expect((await fiche('106'))?.n1).toBe('Ousmane FALL');
   });
 
   it('avec deux départements, l’aperçu demande lequel, puis l’import y range le service', async () => {
@@ -671,7 +671,7 @@ describe('les services se rangent sous un département', () => {
     const r = await importer(lignes, true, {}, {}, choix);
     expect(r.erreurs).toBe(0);
     expect(await parentDe('Service Maintenance')).toBe('Département Infrastructures');
-    expect((await fiche('106'))?.n1).toBe('Awa Ndiaye');
+    expect((await fiche('106'))?.n1).toBe('Awa NDIAYE');
   });
 
   it('au réimport, le service d’un import précédent se range sous le département arrivé depuis', async () => {
@@ -689,7 +689,7 @@ describe('les services se rangent sous un département', () => {
     const r = await importer(lignes);
     expect(r.servicesRanges).toEqual(apercu.servicesRanges);
     expect(await parentDe('Service Maintenance')).toBe('Département Digitalisation');
-    expect((await fiche('106'))?.n1).toBe('Fatou Sall');
+    expect((await fiche('106'))?.n1).toBe('Fatou SALL');
   });
 
   it('un service saisi à la main reste où la DCH l’a mis', async () => {
@@ -733,10 +733,10 @@ describe('l’organigramme de l’aperçu', () => {
     const dep = noeud('Département Digitalisation');
     const service = noeud('Service Maintenance');
     expect(dep).toMatchObject({ parent: dsid.cle, creee: true, type: 'department' });
-    expect(dep.responsable?.nom).toBe('Fatou Sall');
+    expect(dep.responsable?.nom).toBe('Fatou SALL');
     expect(service.parent).toBe(dep.cle);
     expect(r.agents.find((a) => a.ligne === 6)).toMatchObject({
-      nom: 'Analyste7 Ndoye',
+      nom: 'Analyste7 NDOYE',
       unite: dsid.cle,
       modifiable: true,
     });
@@ -781,7 +781,7 @@ describe('l’organigramme de l’aperçu', () => {
     );
     expect(await fiche('107')).toMatchObject({
       org_unit_id: (s.rows[0] as { id: string }).id,
-      n1: 'Modou Gueye',
+      n1: 'Modou NIANG',
     });
   });
 
@@ -804,8 +804,8 @@ describe('l’organigramme de l’aperçu', () => {
         direction: 'DSID',
         effectif: 2,
         candidats: [
-          expect.objectContaining({ cle: 'l:3', nom: 'Analyste7 Ndoye' }),
-          expect.objectContaining({ cle: 'l:4', nom: 'Analyste8 Ndoye' }),
+          expect.objectContaining({ cle: 'l:3', nom: 'Analyste7 NDOYE' }),
+          expect.objectContaining({ cle: 'l:4', nom: 'Analyste8 NDOYE' }),
         ],
         retenu: null,
       },
@@ -816,12 +816,12 @@ describe('l’organigramme de l’aperçu', () => {
     expect(r.unitesSansResponsable[0]?.retenu).toBe('l:3');
     expect(r.designations).toContainEqual({
       poste: 'Directrice de la DSID',
-      nom: 'Analyste7 Ndoye',
+      nom: 'Analyste7 NDOYE',
     });
-    expect(await chefDe(unites.dsid)).toBe('Analyste7 Ndoye');
+    expect(await chefDe(unites.dsid)).toBe('Analyste7 NDOYE');
     // L'autre agent de la direction relève d'office de la directrice.
-    expect((await fiche('108'))?.n1).toBe('Analyste7 Ndoye');
-    expect((await fiche('107'))?.n1).toBe('Cheikh Mbaye');
+    expect((await fiche('108'))?.n1).toBe('Analyste7 NDOYE');
+    expect((await fiche('107'))?.n1).toBe('Cheikh MBAYE');
   });
 
   it('accepte « Non désigné » : l’unité reste sans responsable', async () => {
@@ -867,7 +867,7 @@ describe('le N+1 par son nom', () => {
     await importer([awa1, awa2, agent], true, { [apercu.choix[0]!.cle]: 'l:3' });
     const r = await importer([awa1, awa2, agent], false);
     expect(r.choix).toEqual([]);
-    expect(ligne(r, 4)).toMatchObject({ etat: 'inchange', responsable: 'Awa Ndiaye' });
+    expect(ligne(r, 4)).toMatchObject({ etat: 'inchange', responsable: 'Awa NDIAYE' });
   });
 
   it('propose un nom à une faute près, sans le deviner', async () => {
@@ -878,7 +878,7 @@ describe('le N+1 par son nom', () => {
       ],
       false,
     );
-    expect(r.choix[0]?.candidats.map((c) => c.nom)).toEqual(['Awa Ndiaye']);
+    expect(r.choix[0]?.candidats.map((c) => c.nom)).toEqual(['Awa NDIAYE']);
     expect(ligne(r, 3).avertissements).toContainEqual({
       colonne: 'Responsable Hierarchique (N+1)',
       texte: '« AWA NDIAY » ne se retrouve pas tel quel : choisissez la personne',
@@ -890,7 +890,7 @@ describe('le N+1 par son nom', () => {
       AGENT(1, { Prénom: 'OUMAR', Nom: 'SECK', Sexe: 'M', Direction: 'DFC' }),
       AGENT(2, { 'Responsable Fonctionnel': 'Oumar Seck' }),
     ]);
-    expect((await fiche('102'))?.fonctionnel).toBe('Oumar Seck');
+    expect((await fiche('102'))?.fonctionnel).toBe('Oumar SECK');
   });
 });
 
@@ -980,7 +980,7 @@ describe('la rémunération, la banque, l’IPRES et la filiation', () => {
       numero_ipres: '1234567',
       prenom_du_pere: 'Moussa',
       prenom_de_la_mere: 'Awa',
-      nom_de_la_mere: 'Sarr',
+      nom_de_la_mere: 'SARR',
     });
     expect(crypto.decrypt(f.rib_chiffre as string)).toBe('SN0120120103618261690196');
 
@@ -995,7 +995,7 @@ describe('la rémunération, la banque, l’IPRES et la filiation', () => {
       }),
     );
     expect(ligne(r, 2).changements).toEqual([
-      { champ: 'Nom de la mère', avant: 'Sarr', apres: 'Ndiaye' },
+      { champ: 'Nom de la mère', avant: 'SARR', apres: 'NDIAYE' },
       { champ: 'Salaire de base', avant: '450 000 F CFA', apres: '500 000 F CFA' },
       { champ: 'Banque', avant: 'CBAO', apres: 'Ecobank' },
       {
@@ -1138,7 +1138,7 @@ describe('le réimport', () => {
     ]);
     expect(ligne(r, 2)).toMatchObject({
       etat: 'erreur',
-      motif: 'Le matricule 77 est celui de Awa Diop sur la plateforme',
+      motif: 'Le matricule 77 est celui de Awa DIOP sur la plateforme',
     });
     expect((await fiche('77'))?.given_name).toBe('Awa');
   });

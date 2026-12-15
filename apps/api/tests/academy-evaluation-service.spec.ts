@@ -543,7 +543,7 @@ describe('le certificat', () => {
     expect(await evaluation.verifier(saisie)).toMatchObject({
       number: numero,
       status: 'valide',
-      holderName: 'Awa Diop',
+      holderName: 'Awa DIOP',
       courseTitle: 'PowerPoint',
       organizationName: 'APIX S.A',
       score: 1,
@@ -636,7 +636,7 @@ describe('le certificat', () => {
     const numero = await reussir();
     const [ancien] = await evaluation.certificatsDe(rh, agentEmployeeId);
     await raw(
-      `UPDATE persons SET family_name = 'Diop Sall'
+      `UPDATE persons SET family_name = 'Diop SALL'
         WHERE id = (SELECT person_id FROM employees WHERE id = $1)`,
       [agentEmployeeId],
     );
@@ -644,18 +644,18 @@ describe('le certificat', () => {
     expect(nouveau.number).not.toBe(numero);
     expect(await evaluation.verifier(nouveau.number)).toMatchObject({
       status: 'valide',
-      holderName: 'Awa Diop Sall',
+      holderName: 'Awa DIOP SALL',
       issuedAt: ancien!.issuedAt,
       reemisSous: null,
     });
     expect(await evaluation.verifier(numero)).toMatchObject({
       status: 'revoque',
-      holderName: 'Awa Diop',
+      holderName: 'Awa DIOP',
       reemisSous: nouveau.number,
     });
     expect((await academy.detail(agent, courseId)).evaluation?.etat).toBe('reussie');
     await raw(
-      `UPDATE persons SET family_name = 'Diop'
+      `UPDATE persons SET family_name = 'DIOP'
         WHERE id = (SELECT person_id FROM employees WHERE id = $1)`,
       [agentEmployeeId],
     );
@@ -750,7 +750,7 @@ describe('qui anime la formation, et qui gère le catalogue', () => {
   it('le formateur suit les leçons, mais l’évaluation lui est fermée', async () => {
     await designer(agentEmployeeId);
     const vue = await academy.detail(agent, courseId);
-    expect(vue.formateur).toEqual({ employeeId: agentEmployeeId, nom: 'Awa Diop' });
+    expect(vue.formateur).toEqual({ employeeId: agentEmployeeId, nom: 'Awa DIOP' });
     // Les leçons se lisent librement, en aperçu (ADR-0070).
     expect(vue).toMatchObject({ mode: 'apercu', fermeture: 'formateur' });
     await validerLecons();
@@ -909,8 +909,8 @@ describe('qui anime la formation, et qui gère le catalogue', () => {
   it('les agents à désigner se lisent avec leur matricule', async () => {
     expect(await academy.agentsPourFormateur(rh)).toEqual(
       expect.arrayContaining([
-        { employeeId: agentEmployeeId, nom: 'Awa Diop', matricule: 'EVA-001' },
-        { employeeId: autreEmployeeId, nom: 'Moussa Diop', matricule: 'EVA-002' },
+        { employeeId: agentEmployeeId, nom: 'Awa DIOP', matricule: 'EVA-001' },
+        { employeeId: autreEmployeeId, nom: 'Moussa DIOP', matricule: 'EVA-002' },
       ]),
     );
   });
@@ -930,7 +930,7 @@ describe('qui anime la formation, et qui gère le catalogue', () => {
         category: 'bureautique',
         formateurEmployeeId: autreEmployeeId,
       });
-      expect((await academy.gestionDetail(rh, courseId)).formateur?.nom).toBe('Moussa Diop');
+      expect((await academy.gestionDetail(rh, courseId)).formateur?.nom).toBe('Moussa DIOP');
     } finally {
       await raw(
         `UPDATE employees SET status = 'active', fin_activite = NULL, inactivite_motif = NULL WHERE id = $1`,
@@ -966,7 +966,7 @@ describe('une formation sans évaluation (ADR-0049)', () => {
     ]);
     expect(await evaluation.verifier(vue.certificat!.number)).toMatchObject({
       status: 'valide',
-      holderName: 'Awa Diop',
+      holderName: 'Awa DIOP',
       score: null,
     });
     const pdf = await evaluation.pdf(agent, vue.certificat!.id);

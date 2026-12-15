@@ -82,7 +82,7 @@ export function FicheHorsDossier({
 }) {
   const id = useId();
   const poser = (champ: Partial<SaisieHorsDossier>) => onChange({ ...valeur, ...champ });
-  const { texte, nomPropre, intitule } = champsDeTexte(id, valeur, poser);
+  const { texte, nomPropre, nomDeFamille, intitule } = champsDeTexte(id, valeur, poser);
   const certificat = doc === 'certificat_travail';
   // Les règles des dates, dites sous les champs (ADR-0133) : la période a
   // commencé, et son dernier jour ne précède pas le premier.
@@ -114,7 +114,7 @@ export function FicheHorsDossier({
           <Input {...nomPropre('prenom')} />
         </Field>
         <Field label="Nom" htmlFor={`${id}-nom`} required>
-          <Input {...nomPropre('nom')} />
+          <Input {...nomDeFamille('nom')} />
         </Field>
       </Groupe>
 

@@ -262,14 +262,14 @@ describe('ce que la déclaration reprend du dossier', () => {
     expect(repriseDeLaDeclaration(complet())).toEqual({
       civilite: 'monsieur',
       prenom: 'Moussa',
-      nom: 'Sarr',
+      nom: 'SARR',
       naissanceLe: '1985-04-12',
       naissanceA: 'Thiès',
       naissancePays: 'SN',
       nationalite: 'SN',
       perePrenom: 'Ibrahima',
       merePrenom: 'Aminata',
-      mereNom: 'Ndiaye',
+      mereNom: 'NDIAYE',
       adresse: 'Sacré-Cœur 3, Villa 12',
       residence: 'Dakar',
       cni: '1234198500123',
@@ -361,7 +361,7 @@ describe('le dossier lu pour la déclaration', () => {
 
   it('sans l’accès aux données sensibles, ni la CNI, ni l’IPRES, ni le salaire', async () => {
     const d = await generation.dossierPourLaDeclaration(delegue, moussa.employeeId);
-    expect(d).toMatchObject({ cni: null, ipres: null, salaire: null, nom: 'Sarr' });
+    expect(d).toMatchObject({ cni: null, ipres: null, salaire: null, nom: 'SARR' });
     // La date de délivrance n'est pas une donnée sensible.
     expect(d.cniDelivreeLe).not.toBeNull();
   });

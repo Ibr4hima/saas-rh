@@ -9,7 +9,7 @@
  * demandeur apprend.
  *
  * Le bac d'essai : la Direction Générale et son DG (Cheikh) ; la DCH, dirigée
- * par Mariama, avec Awa, Khady et Binta (N+1 : Awa) ; la DSID, où Moussa
+ * par Mariama, avec Awa, Coumba et Binta (N+1 : Awa) ; la DSID, où Moussa
  * relève d'Ousmane, et Fatou d'un N+1 sans accès au portail ; un compte sans
  * dossier, et l'administrateur.
  */
@@ -128,7 +128,7 @@ let uDSID: string;
 let dg: Agent;
 let mariama: Agent;
 let awa: Agent;
-let khady: Agent;
+let coumba: Agent;
 let binta: Agent;
 let ousmane: Agent;
 let moussa: Agent;
@@ -275,7 +275,7 @@ beforeAll(async () => {
     mariama.employeeId,
   ]);
   awa = await agent('Awa', uDCH, mariama.employeeId);
-  khady = await agent('Khady', uDCH, mariama.employeeId);
+  coumba = await agent('Coumba', uDCH, mariama.employeeId);
   binta = await agent('Binta', uDCH, awa.employeeId);
   ousmane = await agent('Ousmane', uDSID, dg.employeeId);
   moussa = await agent('Moussa', uDSID, ousmane.employeeId);
@@ -309,7 +309,7 @@ beforeEach(async () => {
   ]);
   // Une relève à la tête de la DCH fait passer l'équipe de Mariama au
   // nouveau directeur : chacune revient sous elle.
-  for (const membre of [khady, awa]) {
+  for (const membre of [coumba, awa]) {
     await raw(`UPDATE employees SET manager_employee_id = $2 WHERE id = $1`, [
       membre.employeeId,
       mariama.employeeId,
@@ -354,7 +354,7 @@ afterAll(async () => {
 describe('le N+1 d’abord, puis la DCH', () => {
   it('la demande attend le N+1, seul prévenu ; ni un autre compte ni l’administrateur ne visent à sa place', async () => {
     const id = await poser(moussa);
-    expect(await circuit(id)).toEqual(['n1:attendue:Ousmane Test', 'dch:a_venir:']);
+    expect(await circuit(id)).toEqual(['n1:attendue:Ousmane TEST', 'dch:a_venir:']);
     expect(await appels(id)).toEqual(['n1:Ousmane']);
     expect(await codeOf(() => viser(sansDossier, id))).toBe('absence.reservee_au_n1');
     expect(await codeOf(() => viser(admin, id))).toBe('absence.reservee_au_n1');
@@ -364,7 +364,7 @@ describe('le N+1 d’abord, puis la DCH', () => {
   it('visée par le N+1, elle passe au directeur du Capital Humain — pas à un rôle', async () => {
     const id = await poser(moussa);
     await viser(ousmane, id);
-    expect(await circuit(id)).toEqual(['n1:visee:Ousmane Test', 'dch:attendue:Mariama Test']);
+    expect(await circuit(id)).toEqual(['n1:visee:Ousmane TEST', 'dch:attendue:Mariama TEST']);
     expect(await appels(id)).toEqual(['dch:Mariama']);
     expect(await codeOf(() => viser(sansDossier, id))).toBe('absence.reservee_a_la_dch');
     expect(await codeOf(() => viser(admin, id))).toBe('absence.reservee_a_la_dch');
@@ -379,7 +379,7 @@ describe('le N+1 d’abord, puis la DCH', () => {
   it('refusée par le N+1, elle s’arrête là : la DCH n’est jamais appelée', async () => {
     const id = await poser(moussa);
     await viser(ousmane, id, 'rejected');
-    expect(await circuit(id)).toEqual(['n1:refusee:Ousmane Test', 'dch:sans_objet:']);
+    expect(await circuit(id)).toEqual(['n1:refusee:Ousmane TEST', 'dch:sans_objet:']);
     expect(await appels(id)).toEqual([]);
   });
 
@@ -392,7 +392,7 @@ describe('le N+1 d’abord, puis la DCH', () => {
 describe('quand le N+1 ne peut pas viser, la demande va directement à la DCH', () => {
   it('un N+1 sans accès au portail', async () => {
     const id = await poser(fatou);
-    expect(await circuit(id)).toEqual(['n1:passee:', 'dch:attendue:Mariama Test']);
+    expect(await circuit(id)).toEqual(['n1:passee:', 'dch:attendue:Mariama TEST']);
     expect(await appels(id)).toEqual(['dch:Mariama']);
   });
 
@@ -400,21 +400,21 @@ describe('quand le N+1 ne peut pas viser, la demande va directement à la DCH', 
     await enConge(ousmane);
     const id = await poser(moussa);
     expect(await appels(id)).toEqual(['n1:Ousmane']);
-    expect(await circuit(id)).toEqual(['n1:attendue:Ousmane Test', 'dch:a_venir:']);
+    expect(await circuit(id)).toEqual(['n1:attendue:Ousmane TEST', 'dch:a_venir:']);
   });
 
   it('un N+1 qui ne rentre pas à temps : la DCH, pas le N+2, le temps de son absence', async () => {
     const absence = await enConge(ousmane);
     // Ousmane rentre dans quatre jours ; le congé commence dans trois.
     const id = await poserDu(moussa, 3, 10);
-    expect(await circuit(id)).toEqual(['n1:passee:', 'dch:attendue:Mariama Test']);
+    expect(await circuit(id)).toEqual(['n1:passee:', 'dch:attendue:Mariama TEST']);
     expect(await codeOf(() => viser(dg, id))).toBe('absence.reservee_a_la_dch');
     expect(await appels(id)).toEqual(['dch:Mariama']);
     // Il écourte son congé : la demande lui revient, la DCH n'est plus appelée.
     await raw(`UPDATE absence_requests SET end_date = CURRENT_DATE - 1 WHERE id = $1`, [absence]);
     await reconcilier();
     expect(await appels(id)).toEqual(['n1:Ousmane']);
-    expect(await circuit(id)).toEqual(['n1:attendue:Ousmane Test', 'dch:a_venir:']);
+    expect(await circuit(id)).toEqual(['n1:attendue:Ousmane TEST', 'dch:a_venir:']);
   });
 
   it('pendant l’absence du N+1, la DCH vise : la demande est approuvée', async () => {
@@ -422,7 +422,7 @@ describe('quand le N+1 ne peut pas viser, la demande va directement à la DCH', 
     const id = await poserDu(moussa, 2, 9);
     await viser(mariama, id);
     expect((await vue(id)).status).toBe('approved');
-    expect(await circuit(id)).toEqual(['n1:passee:', 'dch:visee:Mariama Test']);
+    expect(await circuit(id)).toEqual(['n1:passee:', 'dch:visee:Mariama TEST']);
   });
 
   it('en mission, le N+1 reste joignable : il garde la main', async () => {
@@ -457,7 +457,7 @@ describe('la DCH saisit pour un agent ; le justificatif suit', () => {
     });
     // Son N+1 est le DG : il vise d'abord, comme pour toute demande.
     expect(await appels(id)).toEqual(['n1:Cheikh']);
-    expect((await vue(id)).saisiePar).toBe('Mariama Test');
+    expect((await vue(id)).saisiePar).toBe('Mariama TEST');
   });
 
   it('un agent hospitalisé : il apprend la saisie ; un autre agent ne saisit pas pour lui', async () => {
@@ -470,8 +470,8 @@ describe('la DCH saisit pour un agent ; le justificatif suit', () => {
       'absence.reserve_a_la_dch',
     );
     const agents = (await absences.agentsPourSaisie(mariama.session)).map((a) => a.nom);
-    expect(agents).toContain('Moussa Test');
-    expect(agents).not.toContain('Mariama Test');
+    expect(agents).toContain('Moussa TEST');
+    expect(agents).not.toContain('Mariama TEST');
   });
 
   it('le justificatif arrive après coup : la DCH ne valide qu’avec lui', async () => {
@@ -536,8 +536,8 @@ describe('un stagiaire n’a pas de congé annuel', () => {
     expect(await codeOf(() => demande(mariama, typeId))).toBe('absence.stagiaire');
     expect(await codeOf(() => demande(fatou, maladieId))).toBe('AUCUNE ERREUR');
     const agents = await absences.agentsPourSaisie(mariama.session);
-    expect(agents.find((a) => a.nom === 'Fatou Test')?.stagiaire).toBe(true);
-    expect(agents.find((a) => a.nom === 'Moussa Test')?.stagiaire).toBe(false);
+    expect(agents.find((a) => a.nom === 'Fatou TEST')?.stagiaire).toBe(true);
+    expect(agents.find((a) => a.nom === 'Moussa TEST')?.stagiaire).toBe(false);
     // Sa fiche ne montre pas de solde de congé annuel ; celle d'un salarié, si.
     const soldes = async (qui: Agent) =>
       (await absences.balances(mariama.session, qui.employeeId, 2026)).map(
@@ -566,14 +566,14 @@ describe('les cas où une seule signature suffit', () => {
     expect(await appels(id)).toEqual(['n1:Cheikh']);
     await viser(dg, id);
     expect((await vue(id)).status).toBe('approved');
-    expect(await circuit(id)).toEqual(['n1:visee:Cheikh Test', 'dch:sans_objet:']);
+    expect(await circuit(id)).toEqual(['n1:visee:Cheikh TEST', 'dch:sans_objet:']);
   });
 
   it('le N+1 est le directeur du Capital Humain : un seul visa', async () => {
-    const id = await poser(khady);
+    const id = await poser(coumba);
     await viser(mariama, id);
     expect((await vue(id)).status).toBe('approved');
-    expect(await circuit(id)).toEqual(['n1:visee:Mariama Test', 'dch:visee:Mariama Test']);
+    expect(await circuit(id)).toEqual(['n1:visee:Mariama TEST', 'dch:visee:Mariama TEST']);
   });
 
   it('le N+1 est le membre qui traite pour la DCH : un seul visa', async () => {
@@ -581,7 +581,7 @@ describe('les cas où une seule signature suffit', () => {
     const id = await poser(binta);
     await viser(awa, id);
     expect((await vue(id)).status).toBe('approved');
-    expect(await circuit(id)).toEqual(['n1:visee:Awa Test', 'dch:visee:Awa Test/Mariama Test']);
+    expect(await circuit(id)).toEqual(['n1:visee:Awa TEST', 'dch:visee:Awa TEST/Mariama TEST']);
   });
 });
 
@@ -593,11 +593,11 @@ describe('le directeur confie une demande', () => {
     expect(r.proposerHabilitation).toBe(true);
     expect(await appels(id)).toEqual(['dch:Awa']);
     expect((await vue(id)).traitement).toMatchObject({
-      traitants: 'Awa Test',
-      confiee: { nom: 'Awa Test' },
+      traitants: 'Awa TEST',
+      confiee: { nom: 'Awa TEST' },
     });
     await viser(awa, id);
-    expect(await circuit(id)).toEqual(['n1:visee:Ousmane Test', 'dch:visee:Awa Test/Mariama Test']);
+    expect(await circuit(id)).toEqual(['n1:visee:Ousmane TEST', 'dch:visee:Awa TEST/Mariama TEST']);
     expect(await notif('Moussa', `conge:${id}:verdict`)).toMatch(/a été approuvé$/);
   });
 
@@ -616,11 +616,11 @@ describe('le directeur confie une demande', () => {
     expect(await codeOf(() => absences.confier(mariama.session, id, ousmane.employeeId))).toBe(
       'absence.pas_membre_dch',
     );
-    expect(await codeOf(() => absences.confier(awa.session, id, khady.employeeId))).toBe(
+    expect(await codeOf(() => absences.confier(awa.session, id, coumba.employeeId))).toBe(
       'absence.reserve_au_directeur_dch',
     );
-    await enConge(khady);
-    expect(await codeOf(() => absences.confier(mariama.session, id, khady.employeeId))).toBe(
+    await enConge(coumba);
+    expect(await codeOf(() => absences.confier(mariama.session, id, coumba.employeeId))).toBe(
       'absence.membre_absent',
     );
   });
@@ -641,43 +641,43 @@ describe('le directeur habilite des membres de sa direction', () => {
     const etat = await habilitations.etat(mariama.session);
     expect(etat.estDirecteur).toBe(true);
     expect(etat.membres.map((m) => `${m.nom}:${m.capacites.join(',')}`)).toEqual([
-      'Awa Test:demandes.conges',
-      'Binta Test:',
-      'Khady Test:',
+      'Awa TEST:demandes.conges',
+      'Binta TEST:',
+      'Coumba TEST:',
     ]);
   });
 
   it('deux membres habilités : l’appel à la personne principale, l’avis au backup ; la demande confiée aux backups, le premier visa l’emporte (ADR-0128)', async () => {
     await habiliter(awa);
-    await habiliter(khady);
+    await habiliter(coumba);
     const id = await poser(moussa);
     await viser(ousmane, id);
-    expect(await appels(id)).toEqual(['backup:Khady', 'dch:Awa']);
-    expect(await circuit(id)).toEqual(['n1:visee:Ousmane Test', 'dch:attendue:Awa Test']);
+    expect(await appels(id)).toEqual(['backup:Coumba', 'dch:Awa']);
+    expect(await circuit(id)).toEqual(['n1:visee:Ousmane TEST', 'dch:attendue:Awa TEST']);
     await absences.ouvrirAuxBackups(awa.session, id);
-    expect(await appels(id)).toEqual(['dch:Awa', 'dch:Khady']);
+    expect(await appels(id)).toEqual(['dch:Awa', 'dch:Coumba']);
     expect(await circuit(id)).toEqual([
-      'n1:visee:Ousmane Test',
-      'dch:attendue:Awa Test ou Khady Test',
+      'n1:visee:Ousmane TEST',
+      'dch:attendue:Awa TEST ou Coumba TEST',
     ]);
-    await viser(khady, id);
+    await viser(coumba, id);
     expect(await circuit(id)).toEqual([
-      'n1:visee:Ousmane Test',
-      'dch:visee:Khady Test/Mariama Test',
+      'n1:visee:Ousmane TEST',
+      'dch:visee:Coumba TEST/Mariama TEST',
     ]);
     expect(await appels(id)).toEqual([]);
   });
 
   it('le membre en congé : les demandes vont aux autres, sinon au directeur', async () => {
-    await habiliter(khady);
-    await enConge(khady);
+    await habiliter(coumba);
+    await enConge(coumba);
     const id = await poser(moussa);
     await viser(ousmane, id);
     expect(await appels(id)).toEqual(['dch:Mariama']);
     await habiliter(awa);
     expect(await appels(id)).toEqual(['dch:Awa']);
     const etat = await habilitations.etat(mariama.session);
-    expect(etat.membres.find((m) => m.nom === 'Khady Test')?.absent).toBe(true);
+    expect(etat.membres.find((m) => m.nom === 'Coumba TEST')?.absent).toBe(true);
   });
 
   it('le membre ne traite pas sa propre demande : elle revient au directeur', async () => {
@@ -699,7 +699,7 @@ describe('le directeur habilite des membres de sa direction', () => {
     await reconcilier();
     expect(await appels(id)).toEqual(['dch:Mariama']);
     expect(await notif('Mariama', 'habilitations:%:partie:%')).toBe(
-      'Awa Test a quitté la DCH : ses délégations ont été retirées',
+      'Awa TEST a quitté la DCH : ses délégations ont été retirées',
     );
     const { rows } = await raw(`SELECT fin_motif FROM habilitations WHERE employee_id = $1`, [
       awa.employeeId,
@@ -720,23 +720,23 @@ describe('le directeur habilite des membres de sa direction', () => {
     await habiliter(awa);
     const dejaConfiee = await poser(moussa);
     await viser(ousmane, dejaConfiee);
-    // Khady prend la tête de la DCH ; Mariama y reste, conseillère.
+    // Coumba prend la tête de la DCH ; Mariama y reste, conseillère.
     await organigramme.update(admin, uDCH, {
-      managerEmployeeId: khady.employeeId,
+      managerEmployeeId: coumba.employeeId,
       posteDeLAncien: 'Conseillère',
     });
     expect(await appels(dejaConfiee)).toEqual(['dch:Awa']);
     const nouvelle = await poser(fatou);
     expect(await appels(nouvelle)).toEqual(['dch:Awa']);
-    expect(await notif('Khady', 'dch:directeur:%')).toBeNull();
-    expect((await habilitations.etat(khady.session)).estDirecteur).toBe(true);
+    expect(await notif('Coumba', 'dch:directeur:%')).toBeNull();
+    expect((await habilitations.etat(coumba.session)).estDirecteur).toBe(true);
   });
 
   it('seul le directeur habilite, et seulement les membres de sa direction', async () => {
     expect(
       await codeOf(() =>
         habilitations.accorder(awa.session, {
-          employeeId: khady.employeeId,
+          employeeId: coumba.employeeId,
           capacite: 'demandes.conges',
           accordee: true,
         }),
@@ -797,9 +797,9 @@ describe('le poste de directeur vacant', () => {
     expect(await notif('Ibrahima', 'dch:vacante')).toBe(
       'Une demande est bloquée : la Direction du Capital Humain n’a pas de responsable',
     );
-    // L'intérim : l'administrateur désigne Khady à la tête de la DCH.
-    await organigramme.update(admin, uDCH, { managerEmployeeId: khady.employeeId });
-    expect(await appels(id)).toEqual(['dch:Khady']);
+    // L'intérim : l'administrateur désigne Coumba à la tête de la DCH.
+    await organigramme.update(admin, uDCH, { managerEmployeeId: coumba.employeeId });
+    expect(await appels(id)).toEqual(['dch:Coumba']);
     expect(await notif('Ibrahima', 'dch:vacante')).toBeNull();
   });
 });
@@ -831,7 +831,7 @@ describe('la demande suit le N+1, et se clôt proprement', () => {
 describe('qui voit quoi', () => {
   it('le directeur du Capital Humain voit tout ; un agent, les siennes', async () => {
     const id = await poser(moussa);
-    expect((await vue(id, mariama.session)).employeeName).toBe('Moussa Test');
+    expect((await vue(id, mariama.session)).employeeName).toBe('Moussa TEST');
     const siennes = await absences.listRequests(fatou.session, { limit: 100 } as never);
     expect(siennes.map((r) => r.id)).not.toContain(id);
   });
@@ -883,10 +883,10 @@ describe('les relances', () => {
     );
     // Le rappel prend la place de l'appel dans la boîte.
     expect(rows).toEqual([
-      { qui: 'Ousmane', title: expect.stringMatching(/^Moussa Test demande/), remplacee: true },
+      { qui: 'Ousmane', title: expect.stringMatching(/^Moussa TEST demande/), remplacee: true },
       {
         qui: 'Ousmane',
-        title: expect.stringMatching(/^Rappel : Moussa Test demande un congé annuel du /),
+        title: expect.stringMatching(/^Rappel : Moussa TEST demande un congé annuel du /),
         remplacee: false,
       },
     ]);
@@ -962,7 +962,7 @@ describe('l’échéance', () => {
     );
     await reconcilier();
     expect(await rappels(id, 'Ousmane')).toEqual(['recent']);
-    expect(await notif('Ousmane', `conge:${id}:rappel:n1`)).toMatch(/^Rappel : Moussa Test/);
+    expect(await notif('Ousmane', `conge:${id}:rappel:n1`)).toMatch(/^Rappel : Moussa TEST/);
   });
 
   it('à la DCH, le rappel reste unique', async () => {
@@ -987,12 +987,12 @@ describe('l’échéance', () => {
       id,
     ]);
     await reconcilier();
-    expect(await circuit(id)).toEqual(['n1:sans_reponse:', 'dch:attendue:Mariama Test']);
+    expect(await circuit(id)).toEqual(['n1:sans_reponse:', 'dch:attendue:Mariama TEST']);
     expect(await appels(id)).toEqual(['dch:Mariama']);
     // Le N+1 n'a plus la main : elle est à la DCH.
     expect(await codeOf(() => viser(ousmane, id))).toBe('absence.reservee_a_la_dch');
     await viser(mariama, id);
-    expect(await circuit(id)).toEqual(['n1:sans_reponse:', 'dch:visee:Mariama Test']);
+    expect(await circuit(id)).toEqual(['n1:sans_reponse:', 'dch:visee:Mariama TEST']);
     expect((await vue(id)).status).toBe('approved');
   });
 
@@ -1002,7 +1002,7 @@ describe('l’échéance', () => {
       id,
     ]);
     await reconcilier();
-    expect(await circuit(id)).toEqual(['n1:attendue:Ousmane Test', 'dch:a_venir:']);
+    expect(await circuit(id)).toEqual(['n1:attendue:Ousmane TEST', 'dch:a_venir:']);
   });
 
   /** Une demande déposée il y a trois jours, qui commence aujourd'hui. */
@@ -1029,7 +1029,7 @@ describe('l’échéance', () => {
     );
     for (const qui of ['Ousmane', 'Mariama']) {
       expect(await notif(qui, `conge:${id}:expiree`)).toMatch(
-        /^La demande de congé annuel de Moussa Test du .+ a expiré sans réponse$/,
+        /^La demande de congé annuel de Moussa TEST du .+ a expiré sans réponse$/,
       );
     }
     expect(await codeOf(() => viser(ousmane, id))).toBe('absence.already_decided');
@@ -1060,7 +1060,7 @@ describe('un agent de la DCH qui n’a pas encore activé son compte', () => {
     const nogaye = await agent('Nogaye', uDCH, mariama.employeeId, null);
     try {
       const etat = await habilitations.etat(mariama.session);
-      expect(etat.membres.find((m) => m.nom === 'Nogaye Test')).toMatchObject({ compte: false });
+      expect(etat.membres.find((m) => m.nom === 'Nogaye TEST')).toMatchObject({ compte: false });
       await habiliter(nogaye);
       const id = await poser(moussa);
       await viser(ousmane, id);
@@ -1150,7 +1150,7 @@ describe('un congé validé qui change', () => {
     expect(v.status).toBe('cancelled');
     expect(v.annulation).toBeNull();
     expect(await notif('Ousmane', `conge:${id}:annule`)).toMatch(
-      /^Le congé annuel de Moussa Test .* a été annulé$/,
+      /^Le congé annuel de Moussa TEST .* a été annulé$/,
     );
     expect(await notif('Mariama', `conge:${id}:annule`)).not.toBeNull();
     // L'avis « approuvé » ne dit plus vrai : il a quitté sa boîte.
@@ -1196,7 +1196,7 @@ describe('un congé validé qui change', () => {
     expect(await codeOf(() => absences.cancel(mariama.session, id))).toBe('absence.motif_requis');
     await absences.cancel(mariama.session, id, { motif: 'Audit de fin d’année' });
     expect((await vue(id)).annulation).toEqual({
-      par: 'Mariama Test',
+      par: 'Mariama TEST',
       motif: 'Audit de fin d’année',
     });
     expect(await notif('Moussa', `conge:${id}:annule`)).toMatch(
@@ -1230,7 +1230,7 @@ describe('un congé validé qui change', () => {
     // l'agent, et porte le nom de la personne qui annule.
     await saisiPar(mariama);
     await absences.cancel(mariama.session, id);
-    expect((await vue(id)).annulation).toEqual({ par: 'Mariama Test', motif: null });
+    expect((await vue(id)).annulation).toEqual({ par: 'Mariama TEST', motif: null });
     expect(await notif('Moussa', `conge:${id}:annule`)).toMatch(
       /^Votre congé annuel .* a été annulé$/,
     );
@@ -1243,7 +1243,7 @@ describe('un congé validé qui change', () => {
     expect(await absences.compteurs(ousmane.session)).toMatchObject({ aViser: 1 });
     expect((await vueEquipe(id, ousmane)).gestes.confirmerReprise).toBe(true);
     expect(
-      await codeOf(() => absences.deciderReprise(khady.session, id, { decision: 'approved' })),
+      await codeOf(() => absences.deciderReprise(coumba.session, id, { decision: 'approved' })),
     ).toBe('absence.reprise_reservee');
     await absences.deciderReprise(ousmane.session, id, { decision: 'approved' });
     const v = await vue(id);
@@ -1252,7 +1252,7 @@ describe('un congé validé qui change', () => {
       finInitiale: jour(7),
       repriseDemandee: null,
       daysCount: countWorkdays(jour(-3), jour(0), new Set()).workingDays,
-      ecourtement: { nature: 'retour', par: 'Ousmane Test', motif: null },
+      ecourtement: { nature: 'retour', par: 'Ousmane TEST', motif: null },
     });
     expect(await appelsReprise(id)).toEqual([]);
     expect(await notif('Moussa', `conge:${id}:ecourte:%`)).toMatch(
@@ -1320,7 +1320,7 @@ describe('un congé validé qui change', () => {
     const id = await congeValide(moussa, -3, 7);
     expect((await vueEquipe(id, ousmane)).gestes.rappeler).toBe(true);
     expect(
-      await codeOf(() => absences.rappeler(khady.session, id, { reprise: jour(1), motif: 'x' })),
+      await codeOf(() => absences.rappeler(coumba.session, id, { reprise: jour(1), motif: 'x' })),
     ).toBe('absence.rappel_reserve');
     expect(
       await codeOf(() => absences.rappeler(moussa.session, id, { reprise: jour(1), motif: 'x' })),
@@ -1331,7 +1331,7 @@ describe('un congé validé qui change', () => {
     });
     expect(await vue(id)).toMatchObject({
       endDate: jour(0),
-      ecourtement: { nature: 'rappel', par: 'Ousmane Test', motif: 'Incident en production' },
+      ecourtement: { nature: 'rappel', par: 'Ousmane TEST', motif: 'Incident en production' },
     });
     expect(await notif('Moussa', `conge:${id}:ecourte:%`)).toMatch(
       /^Votre congé annuel a été écourté : reprise le/,
@@ -1511,7 +1511,7 @@ describe('le tableau de bord compte ce que ses listes montrent', () => {
         [id, tenantId, qui.employeeId, dernier, reprise],
       );
     };
-    const aPart = [moussa, ousmane, awa, khady, binta, fatou, sansCompte];
+    const aPart = [moussa, ousmane, awa, coumba, binta, fatou, sansCompte];
     try {
       // Les autres actifs : un CDI depuis quatre ans, jour pour jour.
       const { rows: cdi } = await raw(
@@ -1536,7 +1536,7 @@ describe('le tableau de bord compte ce que ses listes montrent', () => {
       await contrat(awa, 'stage', -1700, -1462);
       await contrat(awa, 'cdd', -1461, 3000);
       // En stage aujourd'hui, ou consultant : pas d'ancienneté.
-      await contrat(khady, 'stage', -3000, 3000);
+      await contrat(coumba, 'stage', -3000, 3000);
       await contrat(binta, 'consultant', -3000, null);
       // Un CDI qui n'a pas commencé ; l'agent sans compte, sans contrat.
       await contrat(fatou, 'cdi', 10, null);
@@ -1545,7 +1545,7 @@ describe('le tableau de bord compte ce que ses listes montrent', () => {
         `SELECT count(*)::int AS n FROM employees WHERE tenant_id = $1 AND status = 'active'`,
         [tenantId],
       );
-      // Ni Khady, ni Binta, ni Fatou, ni l'agent sans contrat.
+      // Ni Coumba, ni Binta, ni Fatou, ni l'agent sans contrat.
       const comptes = rows[0].n - 4;
       // (comptes - 1) fois quatre ans, et huit ans.
       const moyenne = Math.round((40 * (comptes + 1)) / comptes) / 10;
@@ -1574,13 +1574,13 @@ describe('le tableau de bord compte ce que ses listes montrent', () => {
     try {
       await personne(mariama, 'female', 50);
       await personne(awa, 'female', 30);
-      await personne(khady, 'female', null);
+      await personne(coumba, 'female', null);
       await personne(binta, 'male', null);
       const { headcountByDirection } = await chiffres(admin);
       const de = (id: string) => headcountByDirection.find((x) => x.id === id);
       expect(de(uDCH)).toMatchObject({
         headcount: 4,
-        responsable: 'Mariama Test',
+        responsable: 'Mariama TEST',
         women: 3,
         men: 1,
         averageAge: 40,
@@ -1637,7 +1637,7 @@ describe('le tableau de bord compte ce que ses listes montrent', () => {
     const contrats: [Agent, string, string | null][] = [
       [moussa, 'CURRENT_DATE - 30', 'CURRENT_DATE + 365'],
       [awa, 'CURRENT_DATE - 30', 'CURRENT_DATE + 366'],
-      [khady, 'CURRENT_DATE - 30', 'CURRENT_DATE + 30'],
+      [coumba, 'CURRENT_DATE - 30', 'CURRENT_DATE + 30'],
       [ousmane, 'CURRENT_DATE - 30', null],
     ];
     const ids = contrats.map(() => randomUUID());
@@ -1653,7 +1653,7 @@ describe('le tableau de bord compte ce que ses listes montrent', () => {
         (await chiffres(admin)).contractFollowUp.map((c) => [c.employeeId, c.daysLeft]),
       );
       expect(suivi[moussa.employeeId]).toBe(365);
-      expect(suivi[khady.employeeId]).toBe(30);
+      expect(suivi[coumba.employeeId]).toBe(30);
       expect(suivi[ousmane.employeeId]).toBeNull();
       expect(awa.employeeId in suivi).toBe(false);
     } finally {
@@ -1716,7 +1716,7 @@ describe('un motif confidentiel', () => {
       canDecide: true,
     });
     expect(await notif('Ousmane', `conge:${id}:appel:%`)).toMatch(
-      /^Moussa Test demande une absence du /,
+      /^Moussa TEST demande une absence du /,
     );
     expect(await codeOf(() => absences.document(ousmane.session, id))).toBe(
       'absence.document_forbidden',
@@ -1732,7 +1732,7 @@ describe('un motif confidentiel', () => {
     }
     await viser(ousmane, id);
     expect(await notif('Mariama', `conge:${id}:appel:%`)).toMatch(
-      /^Moussa Test demande un congé maladie du /,
+      /^Moussa TEST demande un congé maladie du /,
     );
   });
 
@@ -1755,10 +1755,10 @@ describe('un motif confidentiel', () => {
     );
     await absences.cancel(moussa.session, id);
     expect(await notif('Ousmane', `conge:${id}:annule`)).toMatch(
-      /^L’absence de Moussa Test du .* a été annulée$/,
+      /^L’absence de Moussa TEST du .* a été annulée$/,
     );
     expect(await notif('Mariama', `conge:${id}:annule`)).toMatch(
-      /^Le congé maladie de Moussa Test du .* a été annulé$/,
+      /^Le congé maladie de Moussa TEST du .* a été annulé$/,
     );
   });
 
@@ -1767,8 +1767,8 @@ describe('un motif confidentiel', () => {
     const annee = new Date().getFullYear();
     const types = async (session: SessionUser) =>
       (await absences.balances(session, moussa.employeeId, annee)).map((b) => b.absenceTypeName);
-    expect(await types(avec(khady, 'personnel.consulter'))).not.toContain('Maladie');
-    expect(await types(avec(khady, 'personnel.consulter', 'personnel.sensible'))).toContain(
+    expect(await types(avec(coumba, 'personnel.consulter'))).not.toContain('Maladie');
+    expect(await types(avec(coumba, 'personnel.consulter', 'personnel.sensible'))).toContain(
       'Maladie',
     );
     expect(await types(moussa.session)).toContain('Maladie');
@@ -1798,9 +1798,9 @@ describe('un subordonné ne traite pas la demande de son chef', () => {
     expect(await appels(id)).toEqual(['dch:Mariama']);
     expect(await codeOf(() => viser(binta, id))).toBe('absence.reservee_a_la_dch');
     // Un autre membre habilité, qui ne relève pas d'Awa, la reçoit.
-    await habiliter(khady);
+    await habiliter(coumba);
     await reconcilier();
-    expect(await appels(id)).toEqual(['dch:Khady']);
+    expect(await appels(id)).toEqual(['dch:Coumba']);
   });
 
   it('le directeur ne la confie pas à qui relève du demandeur', async () => {
@@ -1809,8 +1809,8 @@ describe('un subordonné ne traite pas la demande de son chef', () => {
     expect(await codeOf(() => absences.confier(mariama.session, id, binta.employeeId))).toBe(
       'absence.confiee_au_subordonne',
     );
-    await absences.confier(mariama.session, id, khady.employeeId);
-    expect(await appels(id)).toEqual(['dch:Khady']);
+    await absences.confier(mariama.session, id, coumba.employeeId);
+    expect(await appels(id)).toEqual(['dch:Coumba']);
   });
 
   it('la demande du directeur, DG absent, reste à ses membres habilités', async () => {
@@ -1961,7 +1961,7 @@ describe('ce qui reste à qui a traité, et le congé d’un chef', () => {
     await raw(`UPDATE absence_types SET motif_confidentiel = true WHERE id = $1`, [maladieId]);
     try {
       await habiliter(binta);
-      await habiliter(khady);
+      await habiliter(coumba);
       const { id } = await absences.createRequest(awa.session, {
         employeeId: awa.employeeId,
         absenceTypeId: maladieId,
@@ -1977,11 +1977,11 @@ describe('ce qui reste à qui a traité, et le congé d’un chef', () => {
       expect(await codeOf(() => absences.document(binta.session, id))).toBe(
         'absence.document_forbidden',
       );
-      expect(await vue(id, khady.session)).toMatchObject({
+      expect(await vue(id, coumba.session)).toMatchObject({
         absenceTypeName: 'Maladie',
         reason: 'Grippe',
       });
-      expect((await absences.document(khady.session, id)).filename).toBe('certificat.pdf');
+      expect((await absences.document(coumba.session, id)).filename).toBe('certificat.pdf');
     } finally {
       await raw(`UPDATE absence_types SET motif_confidentiel = false WHERE id = $1`, [maladieId]);
     }
@@ -2127,13 +2127,13 @@ describe('une absence ponctuelle', () => {
     );
     const id = await poserDu(moussa, 2, 9);
     expect(await appels(id)).toEqual(['n1:Ousmane']);
-    expect(await circuit(id)).toEqual(['n1:attendue:Ousmane Test', 'dch:a_venir:']);
+    expect(await circuit(id)).toEqual(['n1:attendue:Ousmane TEST', 'dch:a_venir:']);
   });
 
   it('les avis disent le jour et les heures', async () => {
     const { id } = await aLHeure(moussa, '10:00', '12:00');
     expect(await notif('Ousmane', `conge:${id}:appel:n1`)).toMatch(
-      /^Moussa Test demande une absence ponctuelle le 1er mars 2027 de 10\sh à 12\sh$/,
+      /^Moussa TEST demande une absence ponctuelle le 1er mars 2027 de 10\sh à 12\sh$/,
     );
     await viser(ousmane, id);
     await viser(mariama, id);
@@ -2256,7 +2256,7 @@ describe('une disponibilité', () => {
     // Le N+1 l'apprend comme un renouvellement.
     expect(await appels(suite)).toEqual(['n1:Ousmane']);
     expect(await notif('Ousmane', `conge:${suite}:appel:%`)).toMatch(
-      /^Moussa Test demande le renouvellement de sa disponibilité, du .+ au .+$/,
+      /^Moussa TEST demande le renouvellement de sa disponibilité, du .+ au .+$/,
     );
     // La suite demandée, la période ne se renouvelle plus.
     expect((await vue(id, moussa.session)).gestes.renouveler).toBe(false);

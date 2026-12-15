@@ -61,6 +61,17 @@ const optionalTrimmed = (max: number) =>
     .max(max)
     .transform((v) => (v === '' ? undefined : v))
     .optional();
+/** Un nom de famille s'écrit en capitales, quelle que soit la frappe (ADR-0360). */
+const nomDeFamille = (max: number) => trimmed(max).toUpperCase();
+/** Le nom de famille facultatif : celui de la mère. */
+const nomDeFamilleFacultatif = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .toUpperCase()
+    .transform((v) => (v === '' ? undefined : v))
+    .optional();
 
 // ---------- Unités d'organisation ----------
 
@@ -607,7 +618,7 @@ const nombreEnfantsSchema = z.number().int().min(0, 'Un nombre positif').max(30)
 
 export const personFieldsBaseSchema = z.object({
   givenName: trimmed(80),
-  familyName: trimmed(80),
+  familyName: nomDeFamille(80),
   gender: genderSchema.optional(),
   birthDate: birthDateSchema.optional(),
   /** Pays de naissance (libellé français, choisi dans la liste). */
@@ -636,7 +647,7 @@ export const personFieldsBaseSchema = z.object({
   /** La filiation : « Fils de » ou « Fille de ». */
   prenomDuPere: optionalTrimmed(80),
   prenomDeLaMere: optionalTrimmed(80),
-  nomDeLaMere: optionalTrimmed(80),
+  nomDeLaMere: nomDeFamilleFacultatif(80),
   epouses: epousesSchema.optional(),
   nombreEnfants: nombreEnfantsSchema.optional(),
 });
@@ -862,6 +873,15 @@ const clearableString = (max: number) =>
     .max(max)
     .transform((v) => (v === '' ? null : v))
     .nullable();
+/** Le nom de famille effaçable : celui de la mère, en capitales (ADR-0360). */
+const nomDeFamilleEffacable = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .toUpperCase()
+    .transform((v) => (v === '' ? null : v))
+    .nullable();
 const telephoneEffacable = clearableString(30).refine((v) => !v || !erreurDuTelephone(v), {
   message: 'Numéro sénégalais : 9 chiffres, commençant par 7 ou 3',
 });
@@ -869,7 +889,7 @@ const telephoneEffacable = clearableString(30).refine((v) => !v || !erreurDuTele
 export const updatePersonFieldsSchema = z
   .object({
     givenName: trimmed(80),
-    familyName: trimmed(80),
+    familyName: nomDeFamille(80),
     gender: genderSchema.nullable(),
     birthDate: birthDateSchema.nullable(),
     birthPlace: clearableString(120),
@@ -896,7 +916,7 @@ export const updatePersonFieldsSchema = z
     lieuDeNaissance: clearableString(120),
     prenomDuPere: clearableString(80),
     prenomDeLaMere: clearableString(80),
-    nomDeLaMere: clearableString(80),
+    nomDeLaMere: nomDeFamilleEffacable(80),
     /** La liste entière ; vide : aucune. */
     epouses: epousesSchema,
     nombreEnfants: nombreEnfantsSchema.nullable(),

@@ -271,7 +271,7 @@ describe('la fiche de qui se connecte', () => {
     expect(moi).toEqual({
       employeeId: agents.moussa,
       prenom: 'Moussa',
-      nom: 'Sarr',
+      nom: 'SARR',
       matricule: 'CAMP-MOUSSA',
       poste: 'Gestionnaire de l’administration du personnel',
       personnel: 'cadre',
@@ -282,7 +282,7 @@ describe('la fiche de qui se connecte', () => {
       email: 'moussa.sarr@camp.test',
       evaluateur: {
         prenom: 'Awa',
-        nom: 'Diop',
+        nom: 'DIOP',
         poste: 'Responsable du département',
         genre: 'female',
       },
@@ -318,9 +318,9 @@ describe('l’équipe d’un N+1', () => {
   it('les agents à évaluer, par ordre alphabétique, avec leur auto-évaluation', async () => {
     const { equipe } = await campagne.accueil(session('awa'));
     expect(equipe.map((a) => [a.nom, a.auto.etat])).toEqual([
-      ['Ndiaye', 'a_faire'],
-      ['Sall', 'en_cours'],
-      ['Sarr', 'transmise'],
+      ['NDIAYE', 'a_faire'],
+      ['SALL', 'en_cours'],
+      ['SARR', 'transmise'],
     ]);
     expect(equipe[2]).toMatchObject({
       employeeId: agents.moussa,
@@ -339,12 +339,12 @@ describe('l’équipe d’un N+1', () => {
   it('l’évaluateur choisi pour la campagne remplace le N+1, sans toucher à l’organigramme', async () => {
     expect((await campagne.accueil(session('ibou'))).moi?.evaluateur).toEqual({
       prenom: 'Awa',
-      nom: 'Diop',
+      nom: 'DIOP',
       poste: 'Responsable du département',
       genre: 'female',
     });
     const dg = await campagne.accueil(session('dg'));
-    expect(dg.equipe.map((a) => a.nom)).toEqual(['Diop', 'Fall']);
+    expect(dg.equipe.map((a) => a.nom)).toEqual(['DIOP', 'FALL']);
     const { rows } = await raw(
       `SELECT employee_number, manager_employee_id FROM employees WHERE id = ANY($1::uuid[])`,
       [[agents.ibou, agents.ousmane]],
@@ -363,11 +363,11 @@ describe('la fiche d’un agent, ouverte depuis sa carte', () => {
       employeeId: agents.moussa,
       prenom: 'Moussa',
       service: 'Service Administration du personnel',
-      evaluateur: { prenom: 'Awa', nom: 'Diop' },
+      evaluateur: { prenom: 'Awa', nom: 'DIOP' },
       auto: { etat: 'transmise', transmiseLe: AUJOURD_HUI },
     });
     const ibou = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
-    expect(ibou.agent.nom).toBe('Ndiaye');
+    expect(ibou.agent.nom).toBe('NDIAYE');
   });
 
   it('hors de son équipe, l’agent reste introuvable', async () => {
@@ -440,7 +440,7 @@ describe('l’auto-évaluation (ADR-0215)', () => {
     const v = await campagne.monAuto(session('ibou'));
     expect(v.objectifs.map((o) => o.id)).toEqual([OBJ1, OBJ2]);
     expect(v.auto).toEqual(autoEvaluationVide());
-    expect([v.etat, v.modifiable, v.evaluateur?.nom]).toEqual(['a_faire', true, 'Diop']);
+    expect([v.etat, v.modifiable, v.evaluateur?.nom]).toEqual(['a_faire', true, 'DIOP']);
   });
 
   it('garde le brouillon, que le N+1 ne lit pas', async () => {
@@ -1231,7 +1231,7 @@ describe('la validation par l’agent (ADR-0217)', () => {
     expect([v.etat, v.transmiseLe, v.validable]).toEqual(['a_valider', AUJOURD_HUI, true]);
     expect(v.encadreUneEquipe).toBe(false);
     expect(v.evaluation?.formations).toEqual([{ intitule: 'Conduite de projet' }]);
-    expect(v.evaluateur).toMatchObject({ prenom: 'Awa', nom: 'Diop' });
+    expect(v.evaluateur).toMatchObject({ prenom: 'Awa', nom: 'DIOP' });
     expect(JSON.stringify(v)).not.toContain('comprehension');
     expect((await campagne.accueil(session('ibou'))).monEvaluation).toEqual({
       etat: 'a_valider',
@@ -1421,7 +1421,7 @@ describe('les commentaires du N+2 (ADR-0218)', () => {
       [agents.ibou, 'a_commenter'],
       [agents.moussa, 'a_commenter'],
     ]);
-    expect(aCommenter[0]!.n1).toMatchObject({ prenom: 'Awa', nom: 'Diop' });
+    expect(aCommenter[0]!.n1).toMatchObject({ prenom: 'Awa', nom: 'DIOP' });
     expect(aCommenter.map((a) => a.email)).toEqual([null, 'moussa.sarr@camp.test']);
     // Au sommet de l'organigramme, son équipe n'a pas de N+2.
     expect(equipe.every((a) => a.commentaires === null)).toBe(true);
@@ -1435,7 +1435,7 @@ describe('les commentaires du N+2 (ADR-0218)', () => {
     expect([v.etat, v.modifiable, v.valideeLe]).toEqual(['a_commenter', true, AUJOURD_HUI]);
     expect(v.fiche?.reservee.comprehension).toBe('B');
     expect(v.fiche?.evaluation.formations).toEqual([{ intitule: 'Conduite de projet' }]);
-    expect(v.agent.evaluateur).toMatchObject({ prenom: 'Awa', nom: 'Diop' });
+    expect(v.agent.evaluateur).toMatchObject({ prenom: 'Awa', nom: 'DIOP' });
 
     const attente = await campagne.ficheDuN2(session('dg'), agents.fatou);
     expect([attente.etat, attente.fiche, attente.modifiable]).toEqual(['en_attente', null, false]);
@@ -1459,7 +1459,7 @@ describe('les commentaires du N+2 (ADR-0218)', () => {
     const v = await campagne.enregistrerCommentaires(session('dg'), agents.ibou, 'Brouillon.');
     expect([v.etat, v.commentaires]).toEqual(['en_cours', 'Brouillon.']);
     const n1 = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
-    expect(n1.n2).toMatchObject({ prenom: 'Cheikh', nom: 'Mbaye' });
+    expect(n1.n2).toMatchObject({ prenom: 'Cheikh', nom: 'MBAYE' });
     expect([n1.etatDesCommentaires, n1.commentairesDuN2]).toEqual(['en_cours', null]);
     expect((await campagne.agentDeLEquipe(session('dg'), agents.ousmane)).n2).toBeNull();
   });
@@ -1502,11 +1502,11 @@ describe('les commentaires du N+2 (ADR-0218)', () => {
       // Le N+1 voit le N+2 de l'envoi ; pour une fiche pas encore envoyée, le N+2 d'aujourd'hui.
       expect((await campagne.agentDeLEquipe(session('awa'), agents.ibou)).n2).toMatchObject({
         prenom: 'Cheikh',
-        nom: 'Mbaye',
+        nom: 'MBAYE',
       });
       expect((await campagne.agentDeLEquipe(session('awa'), agents.fatou)).n2).toMatchObject({
         prenom: 'Ousmane',
-        nom: 'Fall',
+        nom: 'FALL',
       });
       const brouillon = await campagne.enregistrerCommentaires(
         session('dg'),
@@ -1539,7 +1539,7 @@ describe('les commentaires du N+2 (ADR-0218)', () => {
     expect(n1.commentairesDuN2).toEqual({
       texte,
       le: AUJOURD_HUI,
-      par: { prenom: 'Cheikh', nom: 'Mbaye', poste: 'Direction générale' },
+      par: { prenom: 'Cheikh', nom: 'MBAYE', poste: 'Direction générale' },
     });
     expect(JSON.stringify(await campagne.monEvaluation(session('ibou')))).not.toContain('fiable');
     const { equipe } = await campagne.accueil(session('awa'));
@@ -1687,7 +1687,7 @@ describe('la transmission à la DCH (ADR-0221)', () => {
     );
     try {
       const n1 = await campagne.agentDeLEquipe(session('awa'), agents.fatou);
-      expect(n1.n2).toMatchObject({ prenom: 'Cheikh', nom: 'Mbaye' });
+      expect(n1.n2).toMatchObject({ prenom: 'Cheikh', nom: 'MBAYE' });
       expect([n1.envoyeeAuN2Le, n1.etatDesCommentaires, n1.dch]).toEqual([
         null,
         null,
@@ -1739,33 +1739,33 @@ describe('la transmission à la DCH (ADR-0221)', () => {
     const suivi = await campagne.suiviDeLaDCH(dch);
     // Le brouillon de Fatou Sall ne compte pas : son auto-évaluation n'est pas faite.
     expect(suivi.fiches.map((f) => [f.nom, f.etape])).toEqual([
-      ['Diop', 'auto_non_faite'],
-      ['Fall', 'transmise'],
-      ['Ndiaye', 'transmise'],
-      ['Sall', 'auto_non_faite'],
-      ['Sarr', 'transmise'],
+      ['DIOP', 'auto_non_faite'],
+      ['FALL', 'transmise'],
+      ['NDIAYE', 'transmise'],
+      ['SALL', 'auto_non_faite'],
+      ['SARR', 'transmise'],
     ]);
     // L'abrégé de la direction, et son nom en toutes lettres pour l'infobulle (ADR-0309).
     expect(suivi.fiches[2]).toMatchObject({
       direction: 'DCH',
       directionNom: 'Direction du Capital Humain',
-      n1: { prenom: 'Awa', nom: 'Diop' },
+      n1: { prenom: 'Awa', nom: 'DIOP' },
       transmiseLe: AUJOURD_HUI,
     });
     // La fiche de suivi (ADR-0347) : les jours du parcours, et le N+2, la
     // personne qui a reçu la fiche ou qui la recevrait. Awa Diop, que le DG
     // évalue, n'a pas de N+2 : sa validation ne passera que par l'agent.
     const ligne = (nom: string) => suivi.fiches.find((x) => x.nom === nom)!;
-    expect(ligne('Diop')).toMatchObject({
+    expect(ligne('DIOP')).toMatchObject({
       n2: null,
       parcours: { autoTransmiseLe: null, evaluationTransmiseLe: null, transmiseALaDCHLe: null },
     });
-    expect(ligne('Sall').n2).toMatchObject({ prenom: 'Cheikh', nom: 'Mbaye' });
-    expect(ligne('Ndiaye')).toMatchObject({
-      n2: { prenom: 'Cheikh', nom: 'Mbaye' },
+    expect(ligne('SALL').n2).toMatchObject({ prenom: 'Cheikh', nom: 'MBAYE' });
+    expect(ligne('NDIAYE')).toMatchObject({
+      n2: { prenom: 'Cheikh', nom: 'MBAYE' },
       parcours: { evaluationCommencee: true, transmiseALaDCHLe: AUJOURD_HUI },
     });
-    const ndiaye = ligne('Ndiaye').parcours;
+    const ndiaye = ligne('NDIAYE').parcours;
     for (const fait of [
       ndiaye.autoTransmiseLe,
       ndiaye.evaluationTransmiseLe,
@@ -1776,7 +1776,7 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       expect(fait).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
     expect(parcoursDeLaFiche(ndiaye, { avecN2: true }).libelle).toBe('Transmis à la DCH');
-    expect(parcoursDeLaFiche(ligne('Sall').parcours, { avecN2: true }).libelle).toBe(
+    expect(parcoursDeLaFiche(ligne('SALL').parcours, { avecN2: true }).libelle).toBe(
       'Auto-évaluation en cours',
     );
     expect((await campagne.accueil(session('admin'))).dch).toEqual({ fiches: 5, transmises: 3 });
@@ -1798,11 +1798,11 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       });
     }
     expect((await campagne.suiviDeLaDCH(ibouDCH)).fiches.map((x) => [x.nom, x.ouvrable])).toEqual([
-      ['Diop', false],
-      ['Fall', true],
-      ['Ndiaye', false],
-      ['Sall', false],
-      ['Sarr', true],
+      ['DIOP', false],
+      ['FALL', true],
+      ['NDIAYE', false],
+      ['SALL', false],
+      ['SARR', true],
     ]);
     // La personne qui dirige la DCH lit la sienne, partie réservée comprise (ADR-0311).
     await raw(
@@ -1814,7 +1814,7 @@ describe('la transmission à la DCH (ADR-0221)', () => {
     );
     expect((await campagne.pdfDeLaDCH(ibouDCH, agents.ibou)).pdf.length).toBeGreaterThan(0);
     expect(
-      (await campagne.suiviDeLaDCH(ibouDCH)).fiches.find((x) => x.nom === 'Ndiaye')?.ouvrable,
+      (await campagne.suiviDeLaDCH(ibouDCH)).fiches.find((x) => x.nom === 'NDIAYE')?.ouvrable,
     ).toBe(true);
     await raw(
       `UPDATE org_units SET direction_du_personnel = false, manager_employee_id = NULL WHERE id = $1`,
@@ -1826,9 +1826,9 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       'Un agent fiable, à préparer à plus de responsabilités.',
     );
     expect([f.transmiseLe, f.valideeLe, f.repriseAuN2Le]).toEqual([AUJOURD_HUI, AUJOURD_HUI, null]);
-    expect(f.transmisePar).toMatchObject({ prenom: 'Awa', nom: 'Diop' });
-    expect(f.evaluePar).toMatchObject({ prenom: 'Awa', nom: 'Diop' });
-    expect(f.n2).toMatchObject({ prenom: 'Cheikh', nom: 'Mbaye' });
+    expect(f.transmisePar).toMatchObject({ prenom: 'Awa', nom: 'DIOP' });
+    expect(f.evaluePar).toMatchObject({ prenom: 'Awa', nom: 'DIOP' });
+    expect(f.n2).toMatchObject({ prenom: 'Cheikh', nom: 'MBAYE' });
 
     const espion = vi.spyOn(PDFDocument.prototype, 'text');
     try {
@@ -2068,7 +2068,7 @@ describe('la transmission à la DCH (ADR-0221)', () => {
   it('la ligne du suivi s’ouvre dès qu’une fiche d’une année passée est transmise (ADR-0319)', async () => {
     const dch = { ...session('fatou'), capacites: ['pilotage'] } as SessionUser;
     const ligne = async (qui: SessionUser) =>
-      (await campagne.suiviDeLaDCH(qui)).fiches.find((x) => x.nom === 'Diop');
+      (await campagne.suiviDeLaDCH(qui)).fiches.find((x) => x.nom === 'DIOP');
     // Rien de transmis, ni cette année ni avant : la ligne ne s'ouvre pas.
     expect(await ligne(dch)).toMatchObject({ transmiseLe: null, ouvrable: false });
     // La fiche de l'année d'avant, transmise : la copie d'une fiche transmise
@@ -2448,12 +2448,12 @@ describe('l’administration de la campagne (ADR-0222)', () => {
   it('liste les agents à évaluer, leur N+1 dans l’organigramme et le choix de l’administration', async () => {
     const { agents: liste } = await campagne.administration(session('admin'));
     // Le sommet de l'organigramme et les stages restent hors de la campagne.
-    expect(liste.map((a) => a.nom)).toEqual(['Diop', 'Fall', 'Ndiaye', 'Sall', 'Sarr']);
+    expect(liste.map((a) => a.nom)).toEqual(['DIOP', 'FALL', 'NDIAYE', 'SALL', 'SARR']);
     const ibou = liste.find((a) => a.employeeId === agents.ibou)!;
-    expect(ibou.organigramme).toMatchObject({ prenom: 'Cheikh', nom: 'Mbaye' });
-    expect(ibou.choisi).toMatchObject({ prenom: 'Awa', nom: 'Diop', matricule: 'CAMP-AWA' });
+    expect(ibou.organigramme).toMatchObject({ prenom: 'Cheikh', nom: 'MBAYE' });
+    expect(ibou.choisi).toMatchObject({ prenom: 'Awa', nom: 'DIOP', matricule: 'CAMP-AWA' });
     const fatou = liste.find((a) => a.employeeId === agents.fatou)!;
-    expect([fatou.organigramme?.nom, fatou.choisi, fatou.transmise]).toEqual(['Diop', null, false]);
+    expect([fatou.organigramme?.nom, fatou.choisi, fatou.transmise]).toEqual(['DIOP', null, false]);
     expect(ibou.transmise).toBe(true);
   });
 
@@ -2482,7 +2482,7 @@ describe('l’administration de la campagne (ADR-0222)', () => {
   it('choisit librement l’évaluateur, puis revient à l’organigramme', async () => {
     // Fatou Sall a Awa Diop pour N+1 dans l'organigramme ; Cheikh Mbaye l'évalue pour la campagne.
     const v = await campagne.choisirLEvaluateur(session('admin'), agents.fatou, agents.dg);
-    expect(v.agents.find((a) => a.employeeId === agents.fatou)?.choisi?.nom).toBe('Mbaye');
+    expect(v.agents.find((a) => a.employeeId === agents.fatou)?.choisi?.nom).toBe('MBAYE');
     expect((await campagne.accueil(session('dg'))).equipe.map((a) => a.employeeId)).toContain(
       agents.fatou,
     );
@@ -2669,19 +2669,19 @@ describe('la fixation des objectifs (ADR-0274)', () => {
       equipe: [
         expect.objectContaining({
           prenom: 'Ousmane',
-          nom: 'Fall',
+          nom: 'FALL',
           etat: 'a_fixer',
           transmisLe: null,
         }),
-        expect.objectContaining({ prenom: 'Fatou', nom: 'Sall', etat: 'a_fixer' }),
-        expect.objectContaining({ prenom: 'Moussa', nom: 'Sarr', matricule: 'CAMP-MOUSSA' }),
+        expect.objectContaining({ prenom: 'Fatou', nom: 'SALL', etat: 'a_fixer' }),
+        expect.objectContaining({ prenom: 'Moussa', nom: 'SARR', matricule: 'CAMP-MOUSSA' }),
       ],
     });
     // Le sommet de l'organigramme n'en reçoit pas ; son équipe compte Ibou Ndiaye,
     // dont l'évaluation revient à Awa Diop pour la campagne.
     const dg = (await campagne.accueil(session('dg'))).objectifs;
     expect(dg?.miens).toBeNull();
-    expect(dg?.equipe.map((a) => a.nom)).toEqual(['Diop', 'Ndiaye']);
+    expect(dg?.equipe.map((a) => a.nom)).toEqual(['DIOP', 'NDIAYE']);
     // Un stage n'en reçoit pas non plus ; un compte sans dossier n'a ni objectifs ni équipe.
     expect((await campagne.accueil(session('lamine'))).objectifs?.miens).toBeNull();
     expect((await campagne.accueil(session('admin'))).objectifs).toMatchObject({
@@ -2706,8 +2706,8 @@ describe('la fixation des objectifs (ADR-0274)', () => {
     });
     expect(v.agent).toMatchObject({
       prenom: 'Moussa',
-      nom: 'Sarr',
-      evaluateur: { prenom: 'Awa', nom: 'Diop' },
+      nom: 'SARR',
+      evaluateur: { prenom: 'Awa', nom: 'DIOP' },
     });
     expect((await campagne.accueil(session('moussa'))).objectifs?.miens).toEqual({
       transmis: null,
@@ -2793,7 +2793,7 @@ describe('la fixation des objectifs (ADR-0274)', () => {
       transmis: {
         objectifs: transmis,
         le: AUJOURD_HUI,
-        par: { prenom: 'Awa', nom: 'Diop', poste: 'Responsable du département' },
+        par: { prenom: 'Awa', nom: 'DIOP', poste: 'Responsable du département' },
       },
     });
     expect(await dansLEquipe('awa', 'moussa')).toMatchObject({
@@ -2956,12 +2956,12 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
     // Le N+1 d'Ousmane Fall est Awa Diop ; la DCH, sa direction, est dirigée par Ibou Ndiaye.
     expect((await campagne.monAuto(session('ousmane'))).directeur).toEqual({
       prenom: 'Ibou',
-      nom: 'Ndiaye',
+      nom: 'NDIAYE',
       genre: 'male',
       envoyee: false,
       niveaux: {},
     });
-    expect((await campagne.monAuto(session('awa'))).directeur?.nom).toBe('Ndiaye');
+    expect((await campagne.monAuto(session('awa'))).directeur?.nom).toBe('NDIAYE');
     // Une direction sans personne à sa tête : rien à évaluer.
     await dirigeLaDCH(null);
     expect((await campagne.monAuto(session('ousmane'))).directeur).toBeNull();
@@ -2969,7 +2969,7 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
   });
 
   it('qui dirige une direction évalue le DG, comme le DGA et la Direction générale', async () => {
-    const leDG = { prenom: 'Cheikh', nom: 'Mbaye' };
+    const leDG = { prenom: 'Cheikh', nom: 'MBAYE' };
     // Ibou Ndiaye dirige la DCH, et évalue donc le DG.
     expect((await campagne.monAuto(session('ibou'))).directeur).toMatchObject(leDG);
     // Le DGA, désigné au sommet, évalue le DG, où que soit son affectation.
@@ -2979,7 +2979,7 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
     ]);
     expect((await campagne.monAuto(session('fatou'))).directeur).toMatchObject(leDG);
     await raw(`UPDATE org_units SET adjoint_employee_id = NULL WHERE id = $1`, [unites.generale]);
-    expect((await campagne.monAuto(session('fatou'))).directeur?.nom).toBe('Ndiaye');
+    expect((await campagne.monAuto(session('fatou'))).directeur?.nom).toBe('NDIAYE');
     // À la Direction générale, le DG dirige : l'agent l'évalue.
     await raw(`UPDATE assignments SET org_unit_id = $1 WHERE employee_id = $2`, [
       unites.generale,
@@ -3078,7 +3078,7 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
     // Elle se relit dans son auto-évaluation, et ne change plus.
     expect(t.directeur).toEqual({
       prenom: 'Ibou',
-      nom: 'Ndiaye',
+      nom: 'NDIAYE',
       genre: 'male',
       envoyee: true,
       niveaux: niveaux('B', { management: 'A' }),
@@ -3426,7 +3426,7 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
     const s = await campagne.syntheseDesEvaluations(ibouDCH());
     expect(s.annee).toBe(ANNEE);
     expect(s.agents).toBe((await campagne.suiviDeLaDCH(ibouDCH())).fiches.length);
-    expect(s.fiches.map((f) => f.nom)).toEqual(['Diop', 'Sall', 'Sarr']);
+    expect(s.fiches.map((f) => f.nom)).toEqual(['DIOP', 'SALL', 'SARR']);
     const [awa, fatou, moussa] = s.fiches;
 
     // 0,6 × 3,5 + 0,4 × 4 pour l'agent ; 0,6 × 3 + 0,4 × 3 pour le N+1 (ADR-0340).
@@ -3469,7 +3469,7 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
     expect(await evalue('moussa', 'ibou', reponses('A'))).toBe(true);
     // L'auto-évaluation encore ouverte, la réponse se lit déjà.
     const premiere = await campagne.syntheseDesEvaluations(ibouDCH());
-    expect(premiere.directeurs.map((d) => [d.nom, d.reponses])).toEqual([['Ndiaye', 1]]);
+    expect(premiere.directeurs.map((d) => [d.nom, d.reponses])).toEqual([['NDIAYE', 1]]);
     expect(premiere.directeurs[0]!.niveaux.management).toEqual({ A: 1, B: 0, C: 0, D: 0 });
 
     expect(await evalue('fatou', 'ibou', reponses('C', { management: 'B' }))).toBe(true);
@@ -3478,7 +3478,7 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
     expect(await evalue('awa', 'ibou', reponses('D'))).toBe(false);
 
     const s = await campagne.syntheseDesEvaluations(ibouDCH());
-    expect(s.directeurs.map((d) => [d.nom, d.reponses])).toEqual([['Ndiaye', 3]]);
+    expect(s.directeurs.map((d) => [d.nom, d.reponses])).toEqual([['NDIAYE', 3]]);
     const [ibou] = s.directeurs;
     expect(ibou).toMatchObject({
       employeeId: agents.ibou,

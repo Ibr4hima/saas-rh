@@ -1,3 +1,4 @@
+import { nomDeFamille } from '@teranga/contracts';
 import { EncryptionService, VERSION_CANDIDATURES } from '../../common/encryption.service';
 
 /* ────────────────────────────────────────────────────────────────
@@ -47,15 +48,17 @@ export function dechiffrerCandidature(
   enc: EncryptionService,
   ligne: CandidatureEnClair & { tenantId: string; id: string; cleVersion: number | null },
 ): CandidatureEnClair {
+  // Le nom de famille se lit en capitales, même sur une candidature
+  // déposée avant (ADR-0360) : chiffré, la base ne peut pas le reprendre.
   if (ligne.cleVersion === null) {
     const { givenName, familyName, email, phone, message } = ligne;
-    return { givenName, familyName, email, phone, message };
+    return { givenName, familyName: nomDeFamille(familyName), email, phone, message };
   }
   const champ = (colonne: string, v: string) =>
     enc.dechiffrerTexte(v, place(ligne.tenantId, 'applications', ligne.id, colonne));
   return {
     givenName: champ('given_name', ligne.givenName),
-    familyName: champ('family_name', ligne.familyName),
+    familyName: nomDeFamille(champ('family_name', ligne.familyName)),
     email: champ('email', ligne.email),
     phone: ligne.phone === null ? null : champ('phone', ligne.phone),
     message: ligne.message === null ? null : champ('message', ligne.message),
@@ -74,13 +77,13 @@ export function nomsDuCandidat(
   },
 ): { givenName: string; familyName: string } {
   if (ligne.cleVersion === null) {
-    return { givenName: ligne.givenName, familyName: ligne.familyName };
+    return { givenName: ligne.givenName, familyName: nomDeFamille(ligne.familyName) };
   }
   const champ = (colonne: string, v: string) =>
     enc.dechiffrerTexte(v, place(ligne.tenantId, 'applications', ligne.id, colonne));
   return {
     givenName: champ('given_name', ligne.givenName),
-    familyName: champ('family_name', ligne.familyName),
+    familyName: nomDeFamille(champ('family_name', ligne.familyName)),
   };
 }
 

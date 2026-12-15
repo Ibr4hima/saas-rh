@@ -453,8 +453,10 @@ function poser(ctx: z.RefinementCtx, regles: ReglesDesDates): void {
   }
 }
 
-/** Un prénom, un nom : chaque mot prend sa capitale. */
+/** Un prénom, un nom complet : chaque mot prend sa capitale. */
 const nomPropre = (max: number) => z.string().trim().min(1).max(max).transform(majusculesInitiales);
+/** Un nom de famille : tout en capitales, « Dia » s'écrit DIA (ADR-0360). */
+const nomDeFamille = (max: number) => z.string().trim().min(1).max(max).toUpperCase();
 /** Un lieu, une adresse : chaque mot prend sa capitale, sauf les petits mots. */
 const lieu = (max: number) =>
   z
@@ -475,7 +477,7 @@ export const ficheStagiaireSchema = z
   .object({
     civilite: z.enum(['madame', 'monsieur']),
     prenom: nomPropre(80),
-    nom: nomPropre(80),
+    nom: nomDeFamille(80),
     naissanceLe: dateDeNaissanceSchema,
     naissanceA: lieu(120),
     /** Le numéro de la carte nationale d'identité : treize chiffres. */
@@ -487,7 +489,7 @@ export const ficheStagiaireSchema = z
     cniDelivreeLe: delivranceDeLaCniSchema,
     perePrenom: nomPropre(80),
     merePrenom: nomPropre(80),
-    mereNom: nomPropre(80),
+    mereNom: nomDeFamille(80),
     adresse: lieu(200),
     /** Ce que la personne prépare : « Licence en Science de l'Information Documentaire ». */
     formation: intitule(200),
@@ -522,7 +524,7 @@ export const DUREE_DE_CDD_MAX = 24;
 const ficheDuContratDeTravail = z.object({
   civilite: z.enum(['madame', 'monsieur']),
   prenom: nomPropre(80),
-  nom: nomPropre(80),
+  nom: nomDeFamille(80),
   naissanceLe: dateDeNaissanceSchema,
   naissanceA: lieu(120),
   /** Le numéro de la carte nationale d'identité : treize chiffres. */
@@ -577,7 +579,7 @@ export const salaireBrut = (f: {
 const ficheDeLaDecision = z.object({
   civilite: z.enum(['madame', 'monsieur']),
   prenom: nomPropre(80),
-  nom: nomPropre(80),
+  nom: nomDeFamille(80),
   poste: intitule(120),
   /** La date de la lettre de demande. */
   demandeLe: jusquAujourdhuiSchema,
@@ -712,7 +714,7 @@ export const ficheDomiciliationSchema = z
   .object({
     civilite: z.enum(['madame', 'monsieur']),
     prenom: nomPropre(80),
-    nom: nomPropre(80),
+    nom: nomDeFamille(80),
     poste: intitule(120),
     /** Le premier jour du contrat : la personne fait déjà partie du personnel. */
     debut: jusquAujourdhuiSchema,
@@ -829,7 +831,7 @@ export function datesDeLaPeriode(f: Record<string, unknown>): ReglesDesDates {
 const ficheDUnePeriode = z.object({
   civilite: z.enum(['madame', 'monsieur']),
   prenom: nomPropre(80),
-  nom: nomPropre(80),
+  nom: nomDeFamille(80),
   /** Le premier jour : l'emploi ou le stage a commencé. */
   debut: jusquAujourdhuiSchema,
   /** Le dernier jour, inclus ; à venir, pour un départ déjà prévu. */
@@ -1023,7 +1025,7 @@ export const ficheDeclarationMouvementSchema = z
     categorieDEnregistrement: z.enum(CATEGORIES_D_ENREGISTREMENT).optional(),
     civilite: z.enum(['madame', 'monsieur']),
     prenom: nomPropre(120),
-    nom: nomPropre(80),
+    nom: nomDeFamille(80),
     naissanceLe: dateDeNaissanceSchema,
     naissanceA: lieu(120),
     naissancePays: pays,
@@ -1031,7 +1033,7 @@ export const ficheDeclarationMouvementSchema = z
     nationalite: pays,
     perePrenom: nomPropre(80),
     merePrenom: nomPropre(80),
-    mereNom: nomPropre(80),
+    mereNom: nomDeFamille(80),
     adresse: lieu(200),
     /** La carte d'identité : treize chiffres pour une CNI sénégalaise. */
     cni: z

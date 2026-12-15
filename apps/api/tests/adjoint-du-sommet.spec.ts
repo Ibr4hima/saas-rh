@@ -214,7 +214,7 @@ describe('la désignation', () => {
     });
     expect((await sommet()).adjoint).toEqual({
       employeeId: a,
-      nomAbrege: 'A Test',
+      nomAbrege: 'A TEST',
       genre: 'female',
       matricule: 'A',
       depuis: aujourdhui,

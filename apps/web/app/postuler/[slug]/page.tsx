@@ -13,6 +13,7 @@ import {
 } from '@teranga/contracts';
 import { Button, Field, Input, Skeleton, cn } from '@teranga/ui';
 import { api, ApiError } from '../../../lib/api';
+import { saisieEnCapitales } from '../../../lib/capitales';
 import { BarreDefilement } from '../../../components/barre-defilement';
 import { BrandMark } from '../../../components/brand-mark';
 import { Icon, type IconName } from '../../../components/icons';
@@ -620,7 +621,7 @@ export default function ApplyPage() {
                       id="familyName"
                       autoComplete="family-name"
                       value={familyName}
-                      onChange={(e) => setFamilyName(e.target.value)}
+                      {...saisieEnCapitales(setFamilyName)}
                     />
                   </Field>
                   <div className="sm:col-span-2">

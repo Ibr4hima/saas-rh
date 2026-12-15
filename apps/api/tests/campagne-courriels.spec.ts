@@ -238,7 +238,7 @@ describe('les courriels d’étape (ADR-0299)', () => {
     expect(autres).toEqual([]);
     expect(c).toMatchObject({
       to: ADRESSES.awa,
-      subject: 'Moussa Sarr vous a transmis son auto-évaluation',
+      subject: 'Moussa SARR vous a transmis son auto-évaluation',
     });
     expect(c!.text).toContain('Bonjour Awa,');
     expect(c!.text).toContain(
@@ -261,10 +261,10 @@ describe('les courriels d’étape (ADR-0299)', () => {
     await campagne.transmettreMonAuto(session('moussa'), AUTO, DIRECTEUR);
     const envoyes = await envoyer();
     expect(envoyes.map((c) => [c.to, c.subject])).toEqual([
-      [ADRESSES.awa, 'Moussa Sarr vous a transmis à nouveau son auto-évaluation'],
+      [ADRESSES.awa, 'Moussa SARR vous a transmis à nouveau son auto-évaluation'],
     ]);
     expect(envoyes[0]!.text).toContain(
-      'Moussa Sarr a modifié son auto-évaluation et vous l’a transmise à nouveau.',
+      'Moussa SARR a modifié son auto-évaluation et vous l’a transmise à nouveau.',
     );
   });
 
@@ -273,11 +273,11 @@ describe('les courriels d’étape (ADR-0299)', () => {
     const envoyes = await envoyer();
     expect(envoyes.map((c) => [c.to, c.subject])).toEqual([
       [ADRESSES.moussa, 'Votre évaluation est à valider'],
-      [ADRESSES.dg, 'Fiche d’évaluation de Moussa Sarr à commenter'],
+      [ADRESSES.dg, 'Fiche d’évaluation de Moussa SARR à commenter'],
     ]);
     const [aLAgent, auN2] = envoyes;
     expect(aLAgent!.text).toContain(
-      'Awa Diop vous a transmis votre évaluation. Prenez-en connaissance, puis validez-la.',
+      'Awa DIOP vous a transmis votre évaluation. Prenez-en connaissance, puis validez-la.',
     );
     expect(aLAgent!.text).toContain(
       `Voir mon évaluation : ${PORTAIL}/evaluation-annuelle/mon-evaluation`,
@@ -285,7 +285,7 @@ describe('les courriels d’étape (ADR-0299)', () => {
     expect(aLAgent!.text).toContain(`Vous pouvez la valider jusqu’au ${dateEnLettres(jour(10))}.`);
     expect(auN2!.text).toContain('Bonjour Cheikh,');
     expect(auN2!.text).toContain(
-      'Awa Diop vous a transmis la fiche d’évaluation de Moussa Sarr pour commentaire.',
+      'Awa DIOP vous a transmis la fiche d’évaluation de Moussa SARR pour commentaire.',
     );
     expect(auN2!.text).toContain(
       `Voir la fiche : ${PORTAIL}/evaluation-annuelle/n2/${agents.moussa}`,
@@ -297,10 +297,10 @@ describe('les courriels d’étape (ADR-0299)', () => {
     const [commentaires] = await envoyer();
     expect(commentaires).toMatchObject({
       to: ADRESSES.awa,
-      subject: 'Commentaires de Cheikh Mbaye sur la fiche de Moussa Sarr',
+      subject: 'Commentaires de Cheikh MBAYE sur la fiche de Moussa SARR',
     });
     expect(commentaires!.text).toContain(
-      'Cheikh Mbaye a transmis ses commentaires sur la fiche d’évaluation de Moussa Sarr. Vous pourrez transmettre la fiche à la DCH une fois l’évaluation validée par l’agent.',
+      'Cheikh MBAYE a transmis ses commentaires sur la fiche d’évaluation de Moussa SARR. Vous pourrez transmettre la fiche à la DCH une fois l’évaluation validée par l’agent.',
     );
 
     await campagne.validerMonEvaluation(session('moussa'), {
@@ -310,10 +310,10 @@ describe('les courriels d’étape (ADR-0299)', () => {
     const [validee] = await envoyer();
     expect(validee).toMatchObject({
       to: ADRESSES.awa,
-      subject: 'Moussa Sarr a validé son évaluation',
+      subject: 'Moussa SARR a validé son évaluation',
     });
     expect(validee!.text).toContain(
-      'Moussa Sarr a validé son évaluation. Vous pouvez maintenant transmettre la fiche à la DCH.',
+      'Moussa SARR a validé son évaluation. Vous pouvez maintenant transmettre la fiche à la DCH.',
     );
     expect(validee!.text).toContain(
       `Voir la fiche : ${PORTAIL}/evaluation-annuelle/equipe/${agents.moussa}`,

@@ -385,7 +385,7 @@ describe('la fin de contrat, d’elle-même', () => {
       {
         recipient_user_id: mariama.userId,
         type: 'contract_ended',
-        title: 'Le CDD de Fatou Test a pris fin',
+        title: 'Le CDD de Fatou TEST a pris fin',
         remplacee: false,
       },
     ]);
@@ -2122,12 +2122,12 @@ describe('les invitations partent d’elles-mêmes', () => {
     await adresse(ibou, 'ibou@apix.test');
     const r = await portail.inviterPlusieurs(admin, [ibou.employeeId, moussa.employeeId]);
     expect(r.invites).toEqual([
-      { employeeId: ibou.employeeId, nom: 'Ibou Test', email: 'ibou@apix.test' },
+      { employeeId: ibou.employeeId, nom: 'Ibou TEST', email: 'ibou@apix.test' },
     ]);
     expect(r.refus).toEqual([
       {
         employeeId: moussa.employeeId,
-        nom: 'Moussa Test',
+        nom: 'Moussa TEST',
         raison: 'Cet employé a déjà un accès au portail',
       },
     ]);
@@ -2151,7 +2151,7 @@ describe('les invitations partent d’elles-mêmes', () => {
     // Seule l'adresse professionnelle compte : la personnelle ne s'affiche pas.
     expect(etat(moussa)).toEqual({
       employeeId: moussa.employeeId,
-      nom: 'Moussa Test',
+      nom: 'Moussa TEST',
       matricule: 'INA-Moussa',
       unite: 'Direction Financière',
       etat: 'actif',
@@ -2218,7 +2218,7 @@ describe('les invitations partent d’elles-mêmes', () => {
     expect(r.refus).toEqual([
       {
         employeeId: dg.employeeId,
-        nom: 'Cheikh Test',
+        nom: 'Cheikh TEST',
         raison: 'Seuls l’administrateur et la personne qui dirige la DCH peuvent inviter cet agent',
       },
     ]);

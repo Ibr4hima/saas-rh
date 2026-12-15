@@ -10,7 +10,7 @@
  * suivante dans l'ordre des délégations assure la suppléance.
  *
  * Le bac d'essai : la DG (Cheikh) ; la DCH, dirigée par Mariama, avec Awa et
- * Khady (N+1 : Mariama), Binta et Fatou (N+1 : Khady) ; la DSID, où Moussa
+ * Coumba (N+1 : Mariama), Binta et Fatou (N+1 : Coumba) ; la DSID, où Moussa
  * relève d'Ousmane.
  */
 import { randomUUID } from 'node:crypto';
@@ -116,7 +116,7 @@ async function type(nom: string, champs: Record<string, unknown>): Promise<strin
 
 let mariama: Agent;
 let awa: Agent;
-let khady: Agent;
+let coumba: Agent;
 let binta: Agent;
 let fatou: Agent;
 let ousmane: Agent;
@@ -258,9 +258,9 @@ beforeAll(async () => {
     mariama.employeeId,
   ]);
   awa = await agent('Awa', uDCH, mariama.employeeId);
-  khady = await agent('Khady', uDCH, mariama.employeeId);
-  binta = await agent('Binta', uDCH, khady.employeeId);
-  fatou = await agent('Fatou', uDCH, khady.employeeId);
+  coumba = await agent('Coumba', uDCH, mariama.employeeId);
+  binta = await agent('Binta', uDCH, coumba.employeeId);
+  fatou = await agent('Fatou', uDCH, coumba.employeeId);
   ousmane = await agent('Ousmane', uDSID, cheikh.employeeId);
   moussa = await agent('Moussa', uDSID, ousmane.employeeId);
   LUNDI = lundiAVenir();
@@ -278,15 +278,15 @@ beforeEach(async () => {
     await raw(`DELETE FROM ${table} WHERE tenant_id = $1`, [tenantId]);
   }
   await raw(`UPDATE employees SET manager_employee_id = $2 WHERE id = $1`, [
-    khady.employeeId,
+    coumba.employeeId,
     mariama.employeeId,
   ]);
   // Les attestations : Binta, principale, et Fatou ; les congés : Awa,
-  // principale, et Khady.
+  // principale, et Coumba.
   await habiliter(binta, ATTESTATION);
   await habiliter(fatou, ATTESTATION);
   await habiliter(awa, 'demandes.conges');
-  await habiliter(khady, 'demandes.conges');
+  await habiliter(coumba, 'demandes.conges');
 });
 
 afterAll(async () => {
@@ -331,7 +331,7 @@ describe('l’alerte', () => {
           du: plus(LUNDI, 2),
           au: plus(LUNDI, 4),
           absences: [
-            { nom: 'Fatou Test', du: plus(LUNDI, 2), au: plus(LUNDI, 8), demandee: false },
+            { nom: 'Fatou TEST', du: plus(LUNDI, 2), au: plus(LUNDI, 8), demandee: false },
           ],
         },
       ],
@@ -345,7 +345,7 @@ describe('l’alerte', () => {
     await absence(fatou, LUNDI, LUNDI, 'pending');
     const alerte = await prevue(binta, LUNDI, plus(LUNDI, 1));
     expect(alerte?.trous[0]?.absences).toEqual([
-      { nom: 'Fatou Test', du: LUNDI, au: LUNDI, demandee: true },
+      { nom: 'Fatou TEST', du: LUNDI, au: LUNDI, demandee: true },
     ]);
   });
 
@@ -385,7 +385,7 @@ describe('l’alerte', () => {
   it('l’absence de l’autre personne déléguée, elle aussi, dit le trou : l’alerte va dans les deux sens', async () => {
     await absence(binta, LUNDI, plus(LUNDI, 4));
     const alerte = await prevue(fatou, plus(LUNDI, 1), plus(LUNDI, 2));
-    expect(alerte?.trous[0]?.absences.map((a) => a.nom)).toEqual(['Binta Test']);
+    expect(alerte?.trous[0]?.absences.map((a) => a.nom)).toEqual(['Binta TEST']);
   });
 });
 
@@ -393,17 +393,17 @@ describe('l’appréciation', () => {
   it('qui traite les congés apprécie : un refus se motive', async () => {
     await absence(fatou, LUNDI, plus(LUNDI, 4));
     const id = await poser(binta, LUNDI, plus(LUNDI, 4));
-    await absences.decide(khady.session, id, { decision: 'approved' });
+    await absences.decide(coumba.session, id, { decision: 'approved' });
     expect((await vue(id)).circuit.map((e) => `${e.etape}:${e.etat}:${e.qui ?? ''}`)).toEqual([
-      'n1:visee:Khady Test',
-      'dch:attendue:Awa Test',
+      'n1:visee:Coumba TEST',
+      'dch:attendue:Awa TEST',
     ]);
     expect(await codeOf(() => absences.decide(awa.session, id, { decision: 'rejected' }))).toBe(
       'absence.motif_continuite',
     );
     await absences.decide(awa.session, id, {
       decision: 'rejected',
-      comment: 'Fatou Test est déjà en congé cette semaine-là',
+      comment: 'Fatou TEST est déjà en congé cette semaine-là',
     });
     expect((await vue(id)).status).toBe('rejected');
   });
@@ -411,7 +411,7 @@ describe('l’appréciation', () => {
   it('validée par une personne déléguée, qui dirige la DCH apprend le trou', async () => {
     await absence(fatou, LUNDI, plus(LUNDI, 4));
     const id = await poser(binta, LUNDI, plus(LUNDI, 4));
-    await absences.decide(khady.session, id, { decision: 'approved' });
+    await absences.decide(coumba.session, id, { decision: 'approved' });
     await absences.decide(awa.session, id, { decision: 'approved' });
     const { rows } = await raw(
       `SELECT n.title FROM notifications n
@@ -419,13 +419,13 @@ describe('l’appréciation', () => {
       [mariama.session.userId, `continuite:${id}`],
     );
     expect(rows[0]?.title).toMatch(
-      /^Le congé annuel de Binta Test a été validé : plus personne ne pourra traiter les attestations de travail du /,
+      /^Le congé annuel de Binta TEST a été validé : plus personne ne pourra traiter les attestations de travail du /,
     );
   });
 
   it('sans alerte, un refus se passe de motif', async () => {
     const id = await poser(binta, LUNDI, plus(LUNDI, 4));
-    await absences.decide(khady.session, id, { decision: 'approved' });
+    await absences.decide(coumba.session, id, { decision: 'approved' });
     await absences.decide(awa.session, id, { decision: 'rejected' });
     expect((await vue(id)).status).toBe('rejected');
   });
@@ -433,19 +433,19 @@ describe('l’appréciation', () => {
 
 describe('la dernière personne à traiter les congés', () => {
   beforeEach(async () => {
-    // Le N+1 de Khady n'est pas qui dirige la DCH : l'étape de la DCH se voit.
+    // Le N+1 de Coumba n'est pas qui dirige la DCH : l'étape de la DCH se voit.
     await raw(`UPDATE employees SET manager_employee_id = $2 WHERE id = $1`, [
-      khady.employeeId,
+      coumba.employeeId,
       ousmane.employeeId,
     ]);
   });
 
-  it('Awa en congé sur la période : la demande de Khady va à qui dirige la DCH, même si Awa travaille aujourd’hui', async () => {
+  it('Awa en congé sur la période : la demande de Coumba va à qui dirige la DCH, même si Awa travaille aujourd’hui', async () => {
     await absence(awa, plus(LUNDI, 1), plus(LUNDI, 3));
-    const id = await poser(khady, LUNDI, plus(LUNDI, 2));
+    const id = await poser(coumba, LUNDI, plus(LUNDI, 2));
     await absences.decide(ousmane.session, id, { decision: 'approved' });
     const v = await vue(id);
-    expect(v.circuit[1]).toMatchObject({ etape: 'dch', etat: 'attendue', qui: 'Mariama Test' });
+    expect(v.circuit[1]).toMatchObject({ etape: 'dch', etat: 'attendue', qui: 'Mariama TEST' });
     expect(v.continuite?.auDirecteur).toBe(true);
     expect(await codeOf(() => absences.decide(awa.session, id, { decision: 'approved' }))).toBe(
       'absence.reservee_a_la_dch',
@@ -455,29 +455,29 @@ describe('la dernière personne à traiter les congés', () => {
 
   it('quels que soient le type et la durée : la maladie, quelques heures', async () => {
     await absence(awa, LUNDI, plus(LUNDI, 4));
-    const maladie = await poser(khady, LUNDI, plus(LUNDI, 1), maladieId);
-    const heures = await poser(khady, plus(LUNDI, 3), plus(LUNDI, 3), ponctuelleId, {
+    const maladie = await poser(coumba, LUNDI, plus(LUNDI, 1), maladieId);
+    const heures = await poser(coumba, plus(LUNDI, 3), plus(LUNDI, 3), ponctuelleId, {
       startTime: '10:00',
       endTime: '12:00',
     });
     for (const id of [maladie, heures]) {
       await absences.decide(ousmane.session, id, { decision: 'approved' });
-      expect((await vue(id)).circuit[1]).toMatchObject({ etat: 'attendue', qui: 'Mariama Test' });
+      expect((await vue(id)).circuit[1]).toMatchObject({ etat: 'attendue', qui: 'Mariama TEST' });
     }
   });
 
   it('Awa au travail sur la période : la demande suit la règle, la personne principale d’abord', async () => {
     await absence(awa, plus(LUNDI, 7), plus(LUNDI, 9));
-    const id = await poser(khady, LUNDI, plus(LUNDI, 2));
+    const id = await poser(coumba, LUNDI, plus(LUNDI, 2));
     await absences.decide(ousmane.session, id, { decision: 'approved' });
-    expect((await vue(id)).circuit[1]).toMatchObject({ etat: 'attendue', qui: 'Awa Test' });
+    expect((await vue(id)).circuit[1]).toMatchObject({ etat: 'attendue', qui: 'Awa TEST' });
     expect((await vue(id)).continuite).toBeNull();
   });
 });
 
 describe('la suppléance', () => {
   it('la personne principale en congé, la personne suivante dans l’ordre des délégations assure la suppléance ; au retour de la personne principale, la suppléance cesse', async () => {
-    await habiliter(khady, ATTESTATION);
+    await habiliter(coumba, ATTESTATION);
     const conge = await raw(
       `INSERT INTO absence_requests (id, tenant_id, employee_id, absence_type_id, start_date, end_date,
                                      days_count, status, current_level)
@@ -486,10 +486,10 @@ describe('la suppléance', () => {
     );
     const [id] = (await documents.create(moussa.session, { docTypes: ['attestation_travail'] }))
       .ids as [string];
-    expect(await appels('document', id)).toEqual(['backup:Khady', 'dch:Fatou']);
+    expect(await appels('document', id)).toEqual(['backup:Coumba', 'dch:Fatou']);
     await raw(`DELETE FROM absence_requests WHERE id = $1`, [conge.rows[0]!.id]);
     await reconcilier();
-    expect(await appels('document', id)).toEqual(['backup:Fatou', 'backup:Khady', 'dch:Binta']);
+    expect(await appels('document', id)).toEqual(['backup:Coumba', 'backup:Fatou', 'dch:Binta']);
   });
 });
 

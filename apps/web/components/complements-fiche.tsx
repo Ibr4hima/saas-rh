@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ChangeEvent } from 'react';
 import {
   BANQUES,
   cniGroupee,
@@ -20,6 +20,7 @@ import {
 } from '@teranga/contracts';
 import { cn, Field, Input, Select } from '@teranga/ui';
 import { api } from '../lib/api';
+import { saisieEnCapitales } from '../lib/capitales';
 import { champDeChiffres } from '../lib/chiffres';
 import { composePhone, splitPhone } from '../lib/countries';
 import { champDuMontant } from '../lib/montant';
@@ -425,15 +426,19 @@ export function SectionFamille({
   /** Un homme marié : le nombre d'épouses et leurs noms se saisissent. */
   epousesPossibles: boolean;
 }) {
-  const texte = (champ: 'prenomDuPere' | 'prenomDeLaMere' | 'nomDeLaMere', libelle: string) => (
-    <Field label={libelle} htmlFor={champ}>
-      <Input
-        id={champ}
-        value={valeur[champ]}
-        onChange={(e) => onChange({ ...valeur, [champ]: e.target.value })}
-      />
-    </Field>
-  );
+  const texte = (champ: 'prenomDuPere' | 'prenomDeLaMere' | 'nomDeLaMere', libelle: string) => {
+    const poser = (v: string) => onChange({ ...valeur, [champ]: v });
+    // Le nom de la mère, un nom de famille : en capitales dès la frappe (ADR-0360).
+    const saisie =
+      champ === 'nomDeLaMere'
+        ? saisieEnCapitales(poser)
+        : { onChange: (e: ChangeEvent<HTMLInputElement>) => poser(e.target.value) };
+    return (
+      <Field label={libelle} htmlFor={champ}>
+        <Input id={champ} value={valeur[champ]} {...saisie} />
+      </Field>
+    );
+  };
   const n = valeur.epouses.length;
   return (
     <ModalSection title="Famille">

@@ -224,8 +224,8 @@ describe('il reste à l’APIX', () => {
     expect(await n1(z)).toBe(x);
     expect(await n1(w)).toBe(x);
     const motifs = Object.fromEntries(r.changements.map((c) => [c.nom, c.motif]));
-    expect(motifs['Z Test']).toBe('responsable_de_sa_direction');
-    expect(motifs['W Test']).toBe('suit_le_directeur');
+    expect(motifs['Z TEST']).toBe('responsable_de_sa_direction');
+    expect(motifs['W TEST']).toBe('suit_le_directeur');
   });
 
   it('dans une autre direction : son directeur le reprend, son équipe reste', async () => {
@@ -364,7 +364,7 @@ describe('il quitte l’APIX', () => {
       },
       people.suiteDeLaPassation(user),
     );
-    expect(r.changements.map((c) => c.nom)).toContain('W Test');
+    expect(r.changements.map((c) => c.nom)).toContain('W TEST');
     expect(await responsableDe(uDGT)).toBe(z);
     expect((await dossier(z)).status).toBe('active');
   });

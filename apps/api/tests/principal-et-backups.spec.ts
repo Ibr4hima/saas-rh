@@ -10,7 +10,7 @@
  * week-ends et les jours fériés ne comptent pas.
  *
  * Le bac d'essai : la DG (Cheikh) ; la DCH, dirigée par Mariama, avec Awa,
- * Khady et Binta ; la DSID, où Moussa relève d'Ousmane.
+ * Coumba et Binta ; la DSID, où Moussa relève d'Ousmane.
  */
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
@@ -109,7 +109,7 @@ let uDCH: string;
 let uDSID: string;
 let mariama: Agent;
 let awa: Agent;
-let khady: Agent;
+let coumba: Agent;
 let binta: Agent;
 let ousmane: Agent;
 let moussa: Agent;
@@ -140,7 +140,7 @@ async function vieillir(table: string, id: string, heures: number, colonne = 'cr
   await raw(`UPDATE ${table} SET ${colonne} = $2 WHERE id = $1`, [id, depuis.toISOString()]);
 }
 
-/** Qui a reçu un appel pour cette demande, à quelle étape : `dch:Awa`, `backup:Khady`. */
+/** Qui a reçu un appel pour cette demande, à quelle étape : `dch:Awa`, `backup:Coumba`. */
 async function appels(prefixe: string, id: string): Promise<string[]> {
   const { rows } = await raw(
     `SELECT u.given_name AS qui, split_part(n.dedupe_key, ':', 4) AS etape
@@ -240,7 +240,7 @@ beforeAll(async () => {
   ]);
   mariama = await agent('Mariama', uDCH, cheikh.employeeId);
   awa = await agent('Awa', uDCH, mariama.employeeId);
-  khady = await agent('Khady', uDCH, mariama.employeeId);
+  coumba = await agent('Coumba', uDCH, mariama.employeeId);
   binta = await agent('Binta', uDCH, mariama.employeeId);
   ousmane = await agent('Ousmane', uDSID, cheikh.employeeId);
   moussa = await agent('Moussa', uDSID, ousmane.employeeId);
@@ -314,14 +314,14 @@ describe('désigner la personne principale', () => {
   it('la première personne déléguée est principale ; les suivantes sont ses backups', async () => {
     await habiliter(awa, ATTESTATION);
     expect(await principaux()).toEqual({ Awa: [ATTESTATION] });
-    await habiliter(khady, ATTESTATION);
+    await habiliter(coumba, ATTESTATION);
     await habiliter(binta, ATTESTATION);
     expect(await principaux()).toEqual({ Awa: [ATTESTATION] });
   });
 
   it('qui dirige la DCH désigne une autre personne principale ; retirée, la personne principale laisse la place à la personne déléguée la plus ancienne', async () => {
     await habiliter(awa, ATTESTATION);
-    await habiliter(khady, ATTESTATION);
+    await habiliter(coumba, ATTESTATION);
     await habiliter(binta, ATTESTATION);
     await designer(binta, ATTESTATION);
     expect(await principaux()).toEqual({ Binta: [ATTESTATION] });
@@ -331,19 +331,19 @@ describe('désigner la personne principale', () => {
 
   it('la personne principale qui quitte la DCH est remplacée', async () => {
     await habiliter(awa, ATTESTATION);
-    await habiliter(khady, ATTESTATION);
+    await habiliter(coumba, ATTESTATION);
     await raw(`UPDATE assignments SET org_unit_id = $2 WHERE employee_id = $1`, [
       awa.employeeId,
       uDSID,
     ]);
     await reconcilier();
-    expect(await principaux()).toEqual({ Khady: [ATTESTATION] });
+    expect(await principaux()).toEqual({ Coumba: [ATTESTATION] });
   });
 
   it('la désignation revient à qui dirige la DCH, parmi les personnes déléguées, et pour les demandes seulement', async () => {
     await habiliter(awa, ATTESTATION);
-    await habiliter(khady, ATTESTATION);
-    expect(await codeOf(() => designer(khady, ATTESTATION, awa))).toBe(
+    await habiliter(coumba, ATTESTATION);
+    expect(await codeOf(() => designer(coumba, ATTESTATION, awa))).toBe(
       'habilitations.reserve_au_directeur_dch',
     );
     expect(await codeOf(() => designer(binta, ATTESTATION))).toBe(
@@ -357,31 +357,31 @@ describe('désigner la personne principale', () => {
 describe('la fenêtre de 48 heures, sur une demande de document', () => {
   beforeEach(async () => {
     await habiliter(awa, ATTESTATION);
-    await habiliter(khady, ATTESTATION);
+    await habiliter(coumba, ATTESTATION);
   });
 
   it('à l’arrivée, l’appel va à la personne principale et l’avis aux backups ; seule la personne principale traite, qui dirige la DCH garde la main', async () => {
     const id = await demanderUneAttestation();
-    expect(await appels('document', id)).toEqual(['backup:Khady', 'dch:Awa']);
-    expect(await titres(khady, `document:${id}:appel:backup`)).toEqual([
-      'Moussa Test demande une attestation de travail',
+    expect(await appels('document', id)).toEqual(['backup:Coumba', 'dch:Awa']);
+    expect(await titres(coumba, `document:${id}:appel:backup`)).toEqual([
+      'Moussa TEST demande une attestation de travail',
     ]);
 
-    const pourKhady = await vueDocument(khady, id);
-    expect(pourKhady.canAdvance).toBe(false);
+    const pourCoumba = await vueDocument(coumba, id);
+    expect(pourCoumba.canAdvance).toBe(false);
     const { rows } = await raw(`SELECT created_at FROM document_requests WHERE id = $1`, [id]);
     const fin = ajouterHeuresOuvrees(
       rows[0]!.created_at as Date,
       FENETRE_DU_PRINCIPAL_HEURES,
       await feries(),
     );
-    expect(pourKhady.traitement?.fenetre).toEqual({
-      principal: 'Awa Test',
+    expect(pourCoumba.traitement?.fenetre).toEqual({
+      principal: 'Awa TEST',
       jusquAu: fin.toISOString(),
       peutOuvrir: false,
       enAttente: true,
     });
-    expect(await codeOf(() => documents.advance(khady.session, id, CLORE))).toBe(
+    expect(await codeOf(() => documents.advance(coumba.session, id, CLORE))).toBe(
       'demandes.au_principal',
     );
 
@@ -404,56 +404,56 @@ describe('la fenêtre de 48 heures, sur une demande de document', () => {
     await reconcilier();
     await reconcilier();
     expect(await titres(awa, `document:${id}:rappel:dch`)).toEqual([
-      'Rappel : Moussa Test demande une attestation de travail',
+      'Rappel : Moussa TEST demande une attestation de travail',
     ]);
-    expect(await titres(khady, `document:${id}:rappel:dch`)).toEqual([]);
-    expect(await appels('document', id)).toEqual(['backup:Khady', 'dch:Awa']);
+    expect(await titres(coumba, `document:${id}:rappel:dch`)).toEqual([]);
+    expect(await appels('document', id)).toEqual(['backup:Coumba', 'dch:Awa']);
   });
 
   it('la fenêtre close, la demande va aussi aux backups : le premier geste l’emporte', async () => {
     const id = await demanderUneAttestation();
     await vieillir('document_requests', id, 49);
     await reconcilier();
-    expect(await appels('document', id)).toEqual(['dch:Awa', 'dch:Khady']);
-    expect(await titres(khady, `document:${id}:appel:dch`)).toEqual([
-      'Vous pouvez traiter : Moussa Test demande une attestation de travail',
+    expect(await appels('document', id)).toEqual(['dch:Awa', 'dch:Coumba']);
+    expect(await titres(coumba, `document:${id}:appel:dch`)).toEqual([
+      'Vous pouvez traiter : Moussa TEST demande une attestation de travail',
     ]);
-    expect((await vueDocument(khady, id)).traitement?.fenetre).toBeNull();
+    expect((await vueDocument(coumba, id)).traitement?.fenetre).toBeNull();
     expect((await vueDocument(awa, id)).canAdvance).toBe(true);
 
-    await documents.advance(khady.session, id, CLORE);
+    await documents.advance(coumba.session, id, CLORE);
     expect(await appels('document', id)).toEqual([]);
     expect((await vueDocument(awa, id)).status).toBe('rejected');
   });
 
   it('la personne principale confie la demande aux backups avant la fin ; geste réservé, une fois', async () => {
     const id = await demanderUneAttestation();
-    expect(await codeOf(() => ouvrir(khady, 'documents', id))).toBe(
+    expect(await codeOf(() => ouvrir(coumba, 'documents', id))).toBe(
       'demandes.ouverture_au_principal',
     );
     await ouvrir(awa, 'documents', id);
-    expect(await appels('document', id)).toEqual(['dch:Awa', 'dch:Khady']);
-    expect(await titres(khady, `document:${id}:appel:dch`)).toEqual([
-      'Awa Test vous confie : Moussa Test demande une attestation de travail',
+    expect(await appels('document', id)).toEqual(['dch:Awa', 'dch:Coumba']);
+    expect(await titres(coumba, `document:${id}:appel:dch`)).toEqual([
+      'Awa TEST vous confie : Moussa TEST demande une attestation de travail',
     ]);
     expect(await codeOf(() => ouvrir(awa, 'documents', id))).toBe('demandes.deja_ouverte');
-    await documents.advance(khady.session, id, CLORE);
+    await documents.advance(coumba.session, id, CLORE);
   });
 
   it('sans backup disponible, la personne principale n’a rien à confier', async () => {
-    // La demande vient de Khady, unique backup : pas de traitement par qui la pose.
-    const id = await demanderUneAttestation(khady);
+    // La demande vient de Coumba, unique backup : pas de traitement par qui la pose.
+    const id = await demanderUneAttestation(coumba);
     expect(await appels('document', id)).toEqual(['dch:Awa']);
     expect((await vueDocument(awa, id)).traitement?.fenetre?.peutOuvrir).toBe(false);
     expect(await codeOf(() => ouvrir(awa, 'documents', id))).toBe('demandes.sans_backup');
   });
 
   it('la demande d’un backup reste à la personne principale, la fenêtre close aussi ; un second backup la reçoit alors', async () => {
-    const id = await demanderUneAttestation(khady);
+    const id = await demanderUneAttestation(coumba);
     await vieillir('document_requests', id, 49);
     await reconcilier();
     expect(await appels('document', id)).toEqual(['dch:Awa']);
-    expect(await codeOf(() => documents.advance(khady.session, id, CLORE))).toBe(
+    expect(await codeOf(() => documents.advance(coumba.session, id, CLORE))).toBe(
       'demandes.la_sienne',
     );
     await habiliter(binta, ATTESTATION);
@@ -463,16 +463,16 @@ describe('la fenêtre de 48 heures, sur une demande de document', () => {
 
   it('une personne principale en congé, ou à l’origine de la demande : la personne suivante assure la suppléance et traite d’emblée (ADR-0129)', async () => {
     const sienne = await demanderUneAttestation(awa);
-    expect(await appels('document', sienne)).toEqual(['dch:Khady']);
-    expect((await vueDocument(khady, sienne)).canAdvance).toBe(true);
+    expect(await appels('document', sienne)).toEqual(['dch:Coumba']);
+    expect((await vueDocument(coumba, sienne)).canAdvance).toBe(true);
 
     await enConge(awa);
     const id = await demanderUneAttestation();
-    expect(await appels('document', id)).toEqual(['dch:Khady']);
-    const v = await vueDocument(khady, id);
+    expect(await appels('document', id)).toEqual(['dch:Coumba']);
+    const v = await vueDocument(coumba, id);
     expect(v.canAdvance).toBe(true);
     expect(v.traitement?.fenetre).toMatchObject({
-      principal: 'Khady Test',
+      principal: 'Coumba TEST',
       peutOuvrir: false,
       enAttente: false,
     });
@@ -493,8 +493,8 @@ describe('la fenêtre de 48 heures, sur une demande de document', () => {
       [id],
     );
     await reconcilier();
-    expect(await appels('document', id)).toEqual(['backup:Khady', 'dch:Awa']);
-    expect(await codeOf(() => documents.advance(khady.session, id, CLORE))).toBe(
+    expect(await appels('document', id)).toEqual(['backup:Coumba', 'dch:Awa']);
+    expect(await codeOf(() => documents.advance(coumba.session, id, CLORE))).toBe(
       'demandes.au_principal',
     );
   });
@@ -502,32 +502,32 @@ describe('la fenêtre de 48 heures, sur une demande de document', () => {
   it('confiée à la main par qui dirige la DCH, la demande n’a pas de fenêtre', async () => {
     const id = await demanderUneAttestation();
     await db.withTenant({ tenantId, userId: mariama.session.userId }, (tx) =>
-      confierLaDemande(tx, mariama.session, 'documents', id, khady.employeeId),
+      confierLaDemande(tx, mariama.session, 'documents', id, coumba.employeeId),
     );
-    expect(await appels('document', id)).toEqual(['dch:Khady']);
-    expect((await vueDocument(khady, id)).canAdvance).toBe(true);
+    expect(await appels('document', id)).toEqual(['dch:Coumba']);
+    expect((await vueDocument(coumba, id)).canAdvance).toBe(true);
   });
 });
 
 describe('les autres demandes suivent la même règle', () => {
   it('un changement d’informations : les backups attendent la fin de la fenêtre', async () => {
     await habiliter(awa, 'demandes.informations');
-    await habiliter(khady, 'demandes.informations');
+    await habiliter(coumba, 'demandes.informations');
     const { id } = await informations.create(moussa.session, {
       changes: { addressLine: 'Cité Keur Gorgui' },
     });
-    expect(await appels('information', id)).toEqual(['backup:Khady', 'dch:Awa']);
+    expect(await appels('information', id)).toEqual(['backup:Coumba', 'dch:Awa']);
     expect(
-      await codeOf(() => informations.decide(khady.session, id, { decision: 'approve' })),
+      await codeOf(() => informations.decide(coumba.session, id, { decision: 'approve' })),
     ).toBe('demandes.au_principal');
     await vieillir('profile_change_requests', id, 50);
     await reconcilier();
-    await informations.decide(khady.session, id, { decision: 'approve' });
+    await informations.decide(coumba.session, id, { decision: 'approve' });
   });
 
   it('une pièce à vérifier : confiée aux backups, sa vérification leur est ouverte', async () => {
     await habiliter(awa, 'demandes.pieces.cv');
-    await habiliter(khady, 'demandes.pieces.cv');
+    await habiliter(coumba, 'demandes.pieces.cv');
     const { id } = await pieces.upload(moussa.session, moussa.employeeId, {
       category: 'cv',
       label: 'CV',
@@ -535,54 +535,54 @@ describe('les autres demandes suivent la même règle', () => {
       contentType: 'application/pdf',
       contentBase64: PDF,
     });
-    expect(await appels('piece', id)).toEqual(['backup:Khady', 'dch:Awa']);
+    expect(await appels('piece', id)).toEqual(['backup:Coumba', 'dch:Awa']);
     expect(
-      await codeOf(() => pieces.review(khady.session, id, { version: 1, decision: 'approved' })),
+      await codeOf(() => pieces.review(coumba.session, id, { version: 1, decision: 'approved' })),
     ).toBe('demandes.au_principal');
     await ouvrir(awa, 'pieces', id);
-    await pieces.review(khady.session, id, { version: 1, decision: 'approved' });
+    await pieces.review(coumba.session, id, { version: 1, decision: 'approved' });
   });
 
   it('un congé : la fenêtre court depuis son arrivée à la DCH, après le visa du N+1', async () => {
     await habiliter(awa, 'demandes.conges');
-    await habiliter(khady, 'demandes.conges');
+    await habiliter(coumba, 'demandes.conges');
     const id = await poserUnConge(moussa);
     expect(await appels('conge', id)).toEqual(['n1:Ousmane']);
     await absences.decide(ousmane.session, id, { decision: 'approved' });
-    expect(await appels('conge', id)).toEqual(['backup:Khady', 'dch:Awa']);
+    expect(await appels('conge', id)).toEqual(['backup:Coumba', 'dch:Awa']);
     const { rows } = await raw(`SELECT a_la_dch_le FROM absence_requests WHERE id = $1`, [id]);
     expect(rows[0]!.a_la_dch_le).not.toBeNull();
 
     const vue = async (qui: Agent) =>
       (await absences.listRequests(qui.session, { limit: 100 } as never)).find((r) => r.id === id)!;
-    expect((await vue(khady)).canDecide).toBe(false);
-    expect((await vue(khady)).traitement?.fenetre?.enAttente).toBe(true);
-    expect(await codeOf(() => absences.decide(khady.session, id, { decision: 'approved' }))).toBe(
+    expect((await vue(coumba)).canDecide).toBe(false);
+    expect((await vue(coumba)).traitement?.fenetre?.enAttente).toBe(true);
+    expect(await codeOf(() => absences.decide(coumba.session, id, { decision: 'approved' }))).toBe(
       'demandes.au_principal',
     );
 
     await vieillir('absence_requests', id, 49, 'a_la_dch_le');
     await reconcilier();
-    expect(await appels('conge', id)).toEqual(['dch:Awa', 'dch:Khady']);
-    expect((await vue(khady)).canDecide).toBe(true);
-    await absences.decide(khady.session, id, { decision: 'approved' });
+    expect(await appels('conge', id)).toEqual(['dch:Awa', 'dch:Coumba']);
+    expect((await vue(coumba)).canDecide).toBe(true);
+    await absences.decide(coumba.session, id, { decision: 'approved' });
   });
 
   it('un congé : la personne principale le confie aux backups avant la fin', async () => {
     await habiliter(awa, 'demandes.conges');
-    await habiliter(khady, 'demandes.conges');
+    await habiliter(coumba, 'demandes.conges');
     const id = await poserUnConge(moussa);
     expect(await codeOf(() => absences.ouvrirAuxBackups(awa.session, id))).toBe(
       'absence.pas_a_la_dch',
     );
     await absences.decide(ousmane.session, id, { decision: 'approved' });
-    expect(await codeOf(() => absences.ouvrirAuxBackups(khady.session, id))).toBe(
+    expect(await codeOf(() => absences.ouvrirAuxBackups(coumba.session, id))).toBe(
       'demandes.ouverture_au_principal',
     );
     await absences.ouvrirAuxBackups(awa.session, id);
-    expect(await appels('conge', id)).toEqual(['dch:Awa', 'dch:Khady']);
-    const [titre] = await titres(khady, `conge:${id}:appel:dch`);
-    expect(titre).toMatch(/^Awa Test vous confie : Moussa Test demande un congé annuel du /);
-    await absences.decide(khady.session, id, { decision: 'approved' });
+    expect(await appels('conge', id)).toEqual(['dch:Awa', 'dch:Coumba']);
+    const [titre] = await titres(coumba, `conge:${id}:appel:dch`);
+    expect(titre).toMatch(/^Awa TEST vous confie : Moussa TEST demande un congé annuel du /);
+    await absences.decide(coumba.session, id, { decision: 'approved' });
   });
 });

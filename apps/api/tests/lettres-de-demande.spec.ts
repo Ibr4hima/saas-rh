@@ -358,9 +358,9 @@ describe('la demande et sa lettre', () => {
       ).rows.map((r: { title: string }) => r.title);
     const dispo = await demande('decision_disponibilite', '2026-11-02');
     const renouvellement = await demande('decision_renouvellement_disponibilite', '2026-11-03');
-    expect(await titres(dispo, 'appel')).toContain('Moussa Sarr demande une disponibilité');
+    expect(await titres(dispo, 'appel')).toContain('Moussa SARR demande une disponibilité');
     expect(await titres(renouvellement, 'appel')).toContain(
-      'Moussa Sarr demande le renouvellement de sa disponibilité',
+      'Moussa SARR demande le renouvellement de sa disponibilité',
     );
     await demandes.batchAdvance(awa.session, {
       ids: [dispo],
@@ -487,7 +487,7 @@ describe('le document, généré au titre de la demande', () => {
       moussa.employeeId,
       id,
     );
-    expect(dossier).toMatchObject({ civilite: 'monsieur', prenom: 'Moussa', nom: 'Sarr' });
+    expect(dossier).toMatchObject({ civilite: 'monsieur', prenom: 'Moussa', nom: 'SARR' });
     expect(
       await codeOf(() =>
         generation.dossierPourLaFiche(awa.session, 'decision_disponibilite', khady.employeeId, id),

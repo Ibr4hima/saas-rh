@@ -101,7 +101,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0093](0093-attestation-de-depart-a-la-retraite.md)   | L'attestation de départ à la retraite : le jour du départ saisi                         | acceptée, précisée par 0130                 |
 | [0094](0094-contrat-de-stage.md)                      | Le contrat de stage : sans agent, la personne et le stage renseignés par la DCH         | acceptée, précisée 7 fois, de 0095 à 0174   |
 | [0095](0095-coquilles-des-modeles.md)                 | Les coquilles des modèles de l'APIX se corrigent à la reprise                           | acceptée                                    |
-| [0096](0096-fiche-du-contrat-de-stage.md)             | La fiche du contrat de stage : tout obligatoire, capitales initiales, CNI groupée       | acceptée, précisée par 0097, 0121 et 0134   |
+| [0096](0096-fiche-du-contrat-de-stage.md)             | La fiche du contrat de stage : tout obligatoire, capitales initiales, CNI groupée       | précisée par 0097, 0121, 0134 et 0360       |
 | [0097](0097-capitales-du-lieu-et-du-poste.md)         | Lieu de naissance et adresse en capitales initiales, formation et poste à l'initiale    | acceptée, précisée par 0098                 |
 | [0098](0098-contrats-de-travail.md)                   | Les contrats de travail : la fiche saisie, le modèle de l'APIX en Times New Roman       | acceptée, précisée 7 fois, de 0099 à 0174   |
 | [0099](0099-ninea-de-l-apix.md)                       | Le NINEA de l'APIX est 28409592G3, partout                                              | acceptée                                    |
@@ -365,3 +365,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0357](0357-formations-sans-justification.md)         | Les besoins en formation sans justification, deux textes raccourcis                     | acceptée                                    |
 | [0358](0358-synthese-en-deux-onglets.md)              | La synthèse des évaluations en deux onglets, des filtres à la mesure des onglets        | acceptée                                    |
 | [0359](0359-type-de-contrat-vide.md)                  | Un type de contrat vide reste vide : ni CDI ni CDD déduit                               | acceptée                                    |
+| [0360](0360-noms-de-famille-en-capitales.md)          | Les noms de famille en capitales, partout : base, contrats, import et écrans            | acceptée                                    |

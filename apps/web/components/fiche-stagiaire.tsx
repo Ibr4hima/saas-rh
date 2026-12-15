@@ -114,7 +114,7 @@ export function FicheDuStagiaire({
 }) {
   const id = useId();
   const poser = (champ: Partial<SaisieDuStagiaire>) => onChange({ ...valeur, ...champ });
-  const { texte, nomPropre, lieu, intitule } = champsDeTexte(id, valeur, poser);
+  const { texte, nomPropre, nomDeFamille, lieu, intitule } = champsDeTexte(id, valeur, poser);
   const fin = valeur.debut && valeur.duree ? finDuStage(valeur.debut, Number(valeur.duree)) : null;
   // Les règles des dates, dites sous les champs (ADR-0133).
   const fiche = versLaFiche(valeur);
@@ -132,7 +132,7 @@ export function FicheDuStagiaire({
           <Input {...nomPropre('prenom')} />
         </Field>
         <Field label="Nom" htmlFor={`${id}-nom`} required>
-          <Input {...nomPropre('nom')} />
+          <Input {...nomDeFamille('nom')} />
         </Field>
         <Field
           label="Date de naissance"
@@ -183,7 +183,7 @@ export function FicheDuStagiaire({
           <Input {...nomPropre('merePrenom')} />
         </Field>
         <Field label="Nom de la mère" htmlFor={`${id}-mereNom`} required>
-          <Input {...nomPropre('mereNom')} />
+          <Input {...nomDeFamille('mereNom')} />
         </Field>
       </Groupe>
 

@@ -2805,15 +2805,19 @@ export class PeopleService {
     const [homonyme] = await tx
       .select({ id: t.persons.id })
       .from(t.persons)
-      .where(sql`position(${nom} IN ${t.persons.givenName} || ' ' || ${t.persons.familyName}) > 0`)
+      .where(
+        sql`position(sans_accents(${nom}) IN sans_accents(${t.persons.givenName} || ' ' || ${t.persons.familyName})) > 0`,
+      )
       .limit(1);
     if (!homonyme) {
       recolter(
         await tx
           .delete(t.notifications)
           .where(
-            sql`(position(${nom} IN ${t.notifications.title}) > 0
-              OR position(${nom} IN coalesce(${t.notifications.body}, '')) > 0)`,
+            // Sans égard à la casse : une notification d'avant l'ADR-0360
+            // écrit « Moussa Ndiaye », le nom se lit aujourd'hui NDIAYE.
+            sql`(position(sans_accents(${nom}) IN sans_accents(${t.notifications.title})) > 0
+              OR position(sans_accents(${nom}) IN sans_accents(coalesce(${t.notifications.body}, ''))) > 0)`,
           )
           .returning({ id: t.notifications.id }),
       );
@@ -2879,7 +2883,7 @@ export class PeopleService {
             email: `supprime+${userId}@compte.invalide`,
             passwordHash: null,
             givenName: 'Compte',
-            familyName: 'supprimé',
+            familyName: 'SUPPRIMÉ',
             status: 'deleted',
             mfaTotpSecret: null,
             updatedAt: new Date(),

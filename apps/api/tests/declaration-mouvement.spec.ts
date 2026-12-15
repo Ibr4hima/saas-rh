@@ -72,7 +72,7 @@ const fiche = (f: Record<string, unknown> = {}) => ({
   cniDelivreeA: 'Dakar',
   cniDelivreePar: 'Directeur Général de la Sûreté Nationale',
   situationDeFamille: 'marie',
-  conjoints: ['Ibrahima Ndiaye'],
+  conjoints: ['Ismaïla Ndiaye'],
   enfants: ['Fatou Ndiaye', 'Cheikh Ndiaye'],
   entreeLe: '2026-10-01',
   profession: 'Comptable',
@@ -147,14 +147,14 @@ afterAll(async () => {
 });
 
 describe('la fiche', () => {
-  it('complète, elle passe ; les noms et les lieux prennent leurs capitales', () => {
+  it('complète, elle passe ; prénoms et lieux prennent leurs capitales, le nom s’écrit en capitales', () => {
     expect(valide(fiche())).toBe(true);
     const f = ficheDeclarationMouvementSchema.parse(
       fiche({ prenom: 'awa marie', nom: 'dos santos', naissanceA: 'saint-louis du sénégal' }),
     );
     expect([f.prenom, f.nom, f.naissanceA]).toEqual([
       'Awa Marie',
-      'Dos Santos',
+      'DOS SANTOS',
       'Saint-Louis du Sénégal',
     ]);
     for (const champ of ['nom', 'naissanceLe', 'perePrenom', 'cniDelivreePar', 'residence']) {
@@ -220,7 +220,7 @@ describe('la fiche', () => {
 
   it('les épouses d’un homme marié, quatre au plus ; l’époux d’une femme mariée ; personne sinon', () => {
     expect(valide(fiche({ conjoints: [] }))).toBe(false);
-    expect(valide(fiche({ conjoints: ['Ibrahima Ndiaye', 'Cheikh Fall'] }))).toBe(false);
+    expect(valide(fiche({ conjoints: ['Ismaïla Ndiaye', 'Cheikh Fall'] }))).toBe(false);
     expect(valide(depart({ conjoints: ['A Ba', 'B Ba', 'C Ba', 'D Ba'] }))).toBe(true);
     expect(valide(depart({ conjoints: ['A Ba', 'B Ba', 'C Ba', 'D Ba', 'E Ba'] }))).toBe(false);
     expect(valide(fiche({ situationDeFamille: 'celibataire' }))).toBe(false);
@@ -311,12 +311,12 @@ describe('la déclaration', () => {
     expect(t).toEqual([
       'Nom : DIOP | Prénom(s) : Awa Marie',
       'Née le : 12 mars 1990 à Dakar | Pays : Sénégal | Nationalité : Sénégalaise',
-      'Fille de Moussa et de Aïssatou Sall',
+      'Fille de Moussa et de Aïssatou SALL',
       'Adresse : Cité Keur Gorgui, Dakar',
       'Carte d’identité n° 2 751 1990 12345 | Délivrée à : Dakar',
       'Par : Directeur Général de la Sûreté Nationale',
       'N° d’immatriculation à la CSS : …………………… | N° d’immatriculation à l’IPRES : ……………………',
-      'Situation de famille : Mariée | Nom de l’époux : Ibrahima Ndiaye',
+      'Situation de famille : Mariée | Nom de l’époux : Ismaïla Ndiaye',
       'Nombre d’enfants à charge : 2',
       'Noms des enfants à charge : Fatou Ndiaye et Cheikh Ndiaye',
       'Date d’entrée dans l’établissement : 1er octobre 2026',
@@ -336,7 +336,7 @@ describe('la déclaration', () => {
   it('le travailleur qui part : né, fils, ses épouses, la date de son départ, sa déclaration d’embauche', () => {
     const t = declaration(
       depart({
-        perePrenom: 'Ibrahima',
+        perePrenom: 'Ismaïla',
         css: '1234567',
         ipres: '89012345',
         declarationDEmbauche: { numero: '1234', le: '2018-03-05' },
@@ -347,7 +347,7 @@ describe('la déclaration', () => {
     expect(t).toContain(
       'Né le : 12 mars 1990 à Dakar | Pays : Sénégal | Nationalité : Sénégalaise',
     );
-    expect(t).toContain('Fils de Ibrahima et de Aïssatou Sall');
+    expect(t).toContain('Fils de Ismaïla et de Aïssatou SALL');
     expect(t).toContain(
       'N° d’immatriculation à la CSS : 1234567 | N° d’immatriculation à l’IPRES : 89012345',
     );

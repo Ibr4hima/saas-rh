@@ -736,7 +736,7 @@ describe('une candidature rejetée', () => {
     expect(rejetee).toMatchObject({
       id,
       givenName: 'Amadou Way',
-      familyName: 'Samb',
+      familyName: 'SAMB',
       email: 'amadou.samb@exemple.sn',
       stage: 'rejected',
       jobTitle: 'Économiste',
@@ -761,10 +761,10 @@ describe('une candidature rejetée', () => {
     await jobs.update(rh, offreId, { status: 'published' });
     const { rows } = await raw(`SELECT public_slug FROM job_postings WHERE id = $1`, [offreId]);
     const noms = [
-      ['Awa', 'Ndiaye'],
-      ['Mamadou', 'Diop'],
-      ['Fatou', 'Ndiaye'],
-      ['Aïssatou', 'Fall'],
+      ['Awa', 'NDIAYE'],
+      ['Mamadou', 'DIOP'],
+      ['Fatou', 'NDIAYE'],
+      ['Aïssatou', 'FALL'],
     ];
     for (const [i, [givenName, familyName]] of noms.entries()) {
       await new ApplyService(db, enc).apply(rows[0].public_slug as string, {
@@ -811,7 +811,7 @@ describe('une candidature rejetée', () => {
     expect(ndiaye.total).toBe(2);
     expect(ndiaye.items.map((a) => a.givenName).sort()).toEqual(['Awa', 'Fatou']);
     expect((await jobs.rejetees(rh, { q: 'diop mamadou', ...PAGE })).items).toEqual([
-      expect.objectContaining({ givenName: 'Mamadou', familyName: 'Diop' }),
+      expect.objectContaining({ givenName: 'Mamadou', familyName: 'DIOP' }),
     ]);
     expect((await jobs.rejetees(rh, { q: 'aissatou', ...PAGE })).total).toBe(1);
     // L'intitulé de l'offre se cherche aussi, et la page suit la recherche.

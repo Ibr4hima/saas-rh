@@ -1,4 +1,4 @@
-import { genderSchema, PERSONNELS_DE_LA_FICHE } from '@teranga/contracts';
+import { genderSchema, nomDeFamille, PERSONNELS_DE_LA_FICHE } from '@teranga/contracts';
 import { z } from 'zod';
 
 /* ────────────────────────────────────────────────────────────────
@@ -11,9 +11,15 @@ import { z } from 'zod';
 
 const texte = z.string().nullable();
 
+/**
+ * Le nom de famille, relu en capitales (ADR-0360) : une fiche figée avant
+ * la règle le dit comme les autres.
+ */
+const nom = z.string().transform(nomDeFamille);
+
 const personne = z.object({
   prenom: z.string(),
-  nom: z.string(),
+  nom,
   poste: texte,
   genre: genderSchema.nullable().optional(),
 });
@@ -21,7 +27,7 @@ const personne = z.object({
 export const identiteFigeeSchema = z.object({
   agent: z.object({
     prenom: z.string(),
-    nom: z.string(),
+    nom,
     matricule: z.string(),
     poste: texte,
     personnel: z.enum(PERSONNELS_DE_LA_FICHE).nullable(),

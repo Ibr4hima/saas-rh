@@ -210,14 +210,14 @@ describe('ses avis nomment les bulletins', () => {
   it('à la DCH, qui l’a reçue', async () => {
     await demandeDAvant({ derniers: 3 });
     expect(await titresDe(rhUserId)).toEqual([
-      'Awa Diop demande ses 3 derniers bulletins de salaire',
+      'Awa DIOP demande ses 3 derniers bulletins de salaire',
     ]);
   });
 
   it('à l’agent, jusqu’au retrait', async () => {
     const id = await demandeDAvant({ du: '2025-04-01', au: '2025-04-01' });
     expect(await titresDe(rhUserId)).toEqual([
-      'Awa Diop demande son bulletin de salaire d’avril 2025',
+      'Awa DIOP demande son bulletin de salaire d’avril 2025',
     ]);
     await service.advance(rh, id, { status: 'processing' });
     expect(await titresDe(awaUserId)).toEqual([
@@ -232,7 +232,7 @@ describe('ses avis nomment les bulletins', () => {
   it('au pluriel pour une période, jusqu’au refus', async () => {
     const id = await demandeDAvant({ du: '2025-08-01', au: '2025-10-01' });
     expect(await titresDe(rhUserId)).toEqual([
-      'Awa Diop demande ses bulletins de salaire d’août à octobre 2025',
+      'Awa DIOP demande ses bulletins de salaire d’août à octobre 2025',
     ]);
     await service.advance(rh, id, { status: 'rejected', message: 'Paie d’août en reprise' });
     expect(await titresDe(awaUserId)).toEqual([
@@ -258,7 +258,7 @@ describe('ses avis nomment les bulletins', () => {
     await service.advance(rh, id, { status: 'processing' });
     await service.cancel(awa, id);
     expect(await titresDe(rhUserId)).toContain(
-      'Awa Diop a annulé sa demande des 3 derniers bulletins de salaire',
+      'Awa DIOP a annulé sa demande des 3 derniers bulletins de salaire',
     );
   });
 });

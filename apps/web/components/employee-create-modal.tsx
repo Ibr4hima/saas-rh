@@ -6,6 +6,7 @@ import type { EmployeeListItem, EmployeeListPage, OrgUnitView } from '@teranga/c
 import { LIBELLES_PERSONNEL, PERSONNELS, peut, uniteAvecArticle } from '@teranga/contracts';
 import { Button, Checkbox, cn, Field, Input, Select } from '@teranga/ui';
 import { api, ApiError } from '../lib/api';
+import { saisieEnCapitales } from '../lib/capitales';
 import { COUNTRIES, composePhone, countryByCode, DEFAULT_COUNTRY } from '../lib/countries';
 import { useMe } from '../lib/hooks';
 import { contractEnd, maritalLabels, maxBirthDate } from '../lib/person';
@@ -239,11 +240,7 @@ export function EmployeeCreateModal({ open, onClose }: { open: boolean; onClose:
             />
           </Field>
           <Field label="Nom" htmlFor="familyName" required>
-            <Input
-              id="familyName"
-              value={familyName}
-              onChange={(e) => setFamilyName(e.target.value)}
-            />
+            <Input id="familyName" value={familyName} {...saisieEnCapitales(setFamilyName)} />
           </Field>
           <Field label="Sexe" htmlFor="gender">
             <Select id="gender" value={gender} onChange={(e) => setGender(e.target.value)}>

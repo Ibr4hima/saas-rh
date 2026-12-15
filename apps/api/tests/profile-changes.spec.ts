@@ -236,7 +236,7 @@ describe('signalement par l’employé', () => {
       [rhUserId],
     );
     expect(rows).toHaveLength(1);
-    expect((rows[0] as { title: string }).title).toContain('Awa Diop');
+    expect((rows[0] as { title: string }).title).toContain('Awa DIOP');
     expect((rows[0] as { link: string }).link).toBe('/demandes/informations');
   });
 });
@@ -467,7 +467,7 @@ describe('affectation de masse', () => {
     await service.decide(rh, vue.id, { decision: 'approve' });
     const apres = await dossier();
     expect(apres.address_line).toBe('Cité Malick Sy');
-    expect(apres.family_name).toBe('Diop');
+    expect(apres.family_name).toBe('DIOP');
     expect(apres.given_name).toBe('Awa');
   });
 

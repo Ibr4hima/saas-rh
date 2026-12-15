@@ -146,7 +146,7 @@ export function FicheDuContratDeTravail({
 }) {
   const id = useId();
   const poser = (champ: Partial<SaisieDuContrat>) => onChange({ ...valeur, ...champ });
-  const { texte, nomPropre, lieu, intitule } = champsDeTexte(id, valeur, poser);
+  const { texte, nomPropre, nomDeFamille, lieu, intitule } = champsDeTexte(id, valeur, poser);
   const unites = useQuery({
     queryKey: ['org-units'],
     queryFn: () => api<OrgUnitView[]>('/org-units'),
@@ -176,7 +176,7 @@ export function FicheDuContratDeTravail({
           <Input {...nomPropre('prenom')} />
         </Field>
         <Field label="Nom" htmlFor={`${id}-nom`} required>
-          <Input {...nomPropre('nom')} />
+          <Input {...nomDeFamille('nom')} />
         </Field>
         <Field
           label="Date de naissance"

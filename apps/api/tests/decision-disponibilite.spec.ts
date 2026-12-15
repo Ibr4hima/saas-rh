@@ -262,7 +262,7 @@ describe('la fiche', () => {
     );
     expect([f.prenom, f.nom, f.poste]).toEqual([
       'Mouhamadou Lamine',
-      'Dos Santos',
+      'DOS SANTOS',
       'Chargé d’information',
     ]);
   });

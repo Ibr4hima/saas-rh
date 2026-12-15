@@ -5,6 +5,7 @@ import {
   LIBELLES_REGION,
   NATIONALITY_LABELS,
   NOMBRES_DE_PARTS,
+  nomDeFamille as nomEnCapitales,
   REGIONS,
   type CodeDeBanque,
   type Gender,
@@ -653,7 +654,8 @@ export function lireFiliation(
       filiation.prenomDeLaMere = mere;
     } else {
       filiation.prenomDeLaMere = mots.slice(0, -1).join(' ');
-      filiation.nomDeLaMere = mots.at(-1)!;
+      // Un nom de famille, en capitales (ADR-0360).
+      filiation.nomDeLaMere = nomEnCapitales(mots.at(-1)!);
     }
   }
   return ok(filiation);

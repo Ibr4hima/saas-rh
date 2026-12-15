@@ -17,6 +17,7 @@ import {
   SANS_COPIER_COLLER,
 } from '../../components/ecran-marque';
 import { api, ApiError } from '../../lib/api';
+import { enregistreEnCapitales } from '../../lib/capitales';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -142,7 +143,7 @@ export default function RegisterPage() {
               placeholder="Nom"
               aria-invalid={errors.familyName ? true : undefined}
               aria-describedby={errors.familyName ? 'familyName-erreur' : undefined}
-              {...form.register('familyName')}
+              {...enregistreEnCapitales(form.register('familyName'))}
             />
           </ChampMarque>
         </div>

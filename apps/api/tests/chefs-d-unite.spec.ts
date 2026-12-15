@@ -346,10 +346,10 @@ describe('à la relève d’un chef, ses agents directs passent au nouveau', () 
     // Membre du département, le nouveau relevait d'office de l'ancien chef
     // (ADR-0178) : une fois désigné, le nouveau chef relève du directeur.
     expect(r.changements.map((c) => `${c.nom}:${c.motif}`).sort()).toEqual([
-      'AILLEURS Test:suit_le_chef',
-      'ANCIEN Test:ancien_chef',
-      'DEDANS Test:suit_le_chef',
-      'NOUVEAU Test:chef_d_unite',
+      'AILLEURS TEST:suit_le_chef',
+      'ANCIEN TEST:ancien_chef',
+      'DEDANS TEST:suit_le_chef',
+      'NOUVEAU TEST:chef_d_unite',
     ]);
   });
 

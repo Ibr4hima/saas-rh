@@ -13,6 +13,7 @@ import type {
 import { LIBELLES_PERSONNEL, PERSONNELS, peut, uniteAvecArticle } from '@teranga/contracts';
 import { Button, Field, Input, Select, Skeleton } from '@teranga/ui';
 import { api, ApiError } from '../lib/api';
+import { enregistreEnCapitales } from '../lib/capitales';
 import { COUNTRIES } from '../lib/countries';
 import { useMe } from '../lib/hooks';
 import { maritalLabels, maxBirthDate } from '../lib/person';
@@ -337,7 +338,9 @@ function EditForm({ employee, onClose }: { employee: EmployeeDetail; onClose: ()
           <Field label="Nom" htmlFor="familyName" error={errors.familyName?.message} required>
             <Input
               id="familyName"
-              {...form.register('familyName', { required: 'Le nom est requis' })}
+              {...enregistreEnCapitales(
+                form.register('familyName', { required: 'Le nom est requis' }),
+              )}
             />
           </Field>
           <Field label="Sexe" htmlFor="gender">

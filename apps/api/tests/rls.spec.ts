@@ -194,7 +194,7 @@ describe('étanchéité inter-tenant', () => {
     const check = await withTenant(B.tenantId, B.userId, (c) =>
       c.query(`SELECT family_name FROM persons WHERE id = $1`, [B.personId]),
     );
-    expect(check.rows[0].family_name).toBe('bravo');
+    expect(check.rows[0].family_name).toBe('BRAVO');
   });
 
   it("un INSERT portant le tenant_id d'un autre tenant est rejeté (WITH CHECK)", async () => {

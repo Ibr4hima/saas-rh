@@ -4,6 +4,7 @@ import {
   LIBELLES_LIEN_DE_PARENTE,
   LIBELLES_REGION,
   MAX_EPOUSES,
+  nomDeFamille,
   personFieldsSchema,
   remunerationSchema,
   ribGroupe,
@@ -693,7 +694,8 @@ export function lireLigne(
   const prenomBrut = texte(lire('prenom'));
   const nomBrut = texte(lire('nom'));
   const prenom = prenomBrut ? nomDePersonne(prenomBrut) : undefined;
-  const nom = nomBrut ? nomDePersonne(nomBrut) : undefined;
+  // Le nom de famille, toujours en capitales : « Dia » donne DIA (ADR-0360).
+  const nom = nomBrut ? nomDeFamille(nomBrut) : undefined;
   const refus = (motif: string, c: Champ | null) => ({
     refus: {
       ligne: numero,

@@ -198,7 +198,7 @@ export function FicheDeLaDecision({
     }
     onChange(suivante);
   };
-  const { texte, nomPropre, intitule } = champsDeTexte(id, valeur, poser);
+  const { texte, nomPropre, nomDeFamille, intitule } = champsDeTexte(id, valeur, poser);
   const unites = useQuery({
     queryKey: ['org-units'],
     queryFn: () => api<OrgUnitView[]>('/org-units'),
@@ -276,7 +276,7 @@ export function FicheDeLaDecision({
           {fige('nom') ? (
             <ChampFige id={`${id}-nom`} valeur={valeur.nom} />
           ) : (
-            <Input {...nomPropre('nom')} />
+            <Input {...nomDeFamille('nom')} />
           )}
         </Field>
         <Field label="Poste" htmlFor={`${id}-poste`} required={!fige('poste')}>

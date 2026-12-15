@@ -848,7 +848,7 @@ describe('en campagne, le dossier reçoit son code (ADR-0246)', () => {
   });
 
   it('un agent sans compte reçoit son code, et son compte s’ouvre au premier code juste', async () => {
-    const ibou = await creerDossier('Ibou', 'Ndiaye');
+    const ibou = await creerDossier('Ibou', 'NDIAYE');
     const d = await demander('NDIAYE', ibou.locale);
     expect(await attente(d.jeton)).toMatchObject({
       user_id: null,
@@ -877,7 +877,7 @@ describe('en campagne, le dossier reçoit son code (ADR-0246)', () => {
         user_id: expect.any(String),
         password_hash: null,
         given_name: 'Ibou',
-        family_name: 'Ndiaye',
+        family_name: 'NDIAYE',
         status: 'active',
         role: 'employee',
       },
@@ -886,7 +886,7 @@ describe('en campagne, le dossier reçoit son code (ADR-0246)', () => {
     expect(session.user).toMatchObject({ userId: rows[0].user_id, email: ibou.email });
 
     // La fois suivante, le compte existe : il reçoit son code comme tout compte.
-    const encore = await demander('Ndiaye', ibou.locale);
+    const encore = await demander('NDIAYE', ibou.locale);
     expect(await attente(encore.jeton)).toMatchObject({
       user_id: session.user.userId,
       employee_id: null,

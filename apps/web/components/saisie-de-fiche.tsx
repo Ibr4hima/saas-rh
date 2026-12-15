@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ChangeEvent, type ReactNode } from 'react';
+import { useState, type ChangeEvent, type CompositionEvent, type ReactNode } from 'react';
 import {
   cniGroupee,
   majusculesDesLieux,
@@ -214,13 +214,18 @@ export function champsDeTexte<T>(id: string, valeur: T, poser: (champ: Partial<T
     champ: keyof T & string,
     max: number,
     capitales: (texte: string) => string,
-    clavier: 'words' | 'sentences',
+    clavier: 'words' | 'sentences' | 'characters',
     aLaFin: (texte: string) => string = capitales,
-  ) => ({
-    ...texte(champ, max),
-    autoCapitalize: clavier,
-    onChange: (e: ChangeEvent<HTMLInputElement>) => {
-      const saisi = e.target;
+  ) => {
+    // Pendant la composition d'un accent (« ^ » puis « e »), la saisie reste
+    // telle quelle : la changer romprait la touche morte. La fin de la
+    // composition la corrige.
+    const corriger = (e: ChangeEvent<HTMLInputElement> | CompositionEvent<HTMLInputElement>) => {
+      const saisi = e.currentTarget;
+      if ((e.nativeEvent as InputEvent).isComposing) {
+        poser({ [champ]: saisi.value } as Partial<T>);
+        return;
+      }
       const corrige = capitales(saisi.value);
       if (corrige !== saisi.value) {
         const { selectionStart, selectionEnd } = saisi;
@@ -228,17 +233,26 @@ export function champsDeTexte<T>(id: string, valeur: T, poser: (champ: Partial<T
         saisi.setSelectionRange(selectionStart, selectionEnd);
       }
       poser({ [champ]: corrige } as Partial<T>);
-    },
-    onBlur: (e: ChangeEvent<HTMLInputElement>) => {
-      const fini = aLaFin(e.target.value);
-      if (fini !== e.target.value) poser({ [champ]: fini } as Partial<T>);
-    },
-  });
+    };
+    return {
+      ...texte(champ, max),
+      autoCapitalize: clavier,
+      onChange: corriger,
+      onCompositionEnd: corriger,
+      onBlur: (e: ChangeEvent<HTMLInputElement>) => {
+        const fini = aLaFin(e.target.value);
+        if (fini !== e.target.value) poser({ [champ]: fini } as Partial<T>);
+      },
+    };
+  };
   return {
     texte,
-    /** Un prénom, un nom : « dos santos » s'écrit « Dos Santos ». */
+    /** Un prénom : « mouhamadou lamine » s'écrit « Mouhamadou Lamine ». */
     nomPropre: (champ: keyof T & string, max = 80) =>
       avecCapitales(champ, max, majusculesInitiales, 'words'),
+    /** Un nom de famille : toujours en capitales, « Dia » s'écrit DIA (ADR-0360). */
+    nomDeFamille: (champ: keyof T & string, max = 80) =>
+      avecCapitales(champ, max, (t) => t.toLocaleUpperCase('fr-FR'), 'characters'),
     /** Un lieu, une adresse : « patte d’oie » s'écrit « Patte d’Oie ». */
     lieu: (champ: keyof T & string, max: number) =>
       avecCapitales(

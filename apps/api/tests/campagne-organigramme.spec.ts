@@ -217,7 +217,7 @@ describe('l’évaluateur de la campagne, et l’organigramme (ADR-0310)', () =>
     expect(await equipe('moussa')).toContain(agents.fatou);
     expect(await equipe('mariama')).not.toContain(agents.fatou);
     const fatou = await ligne('fatou');
-    expect([fatou.organigramme?.nom, fatou.choisi?.nom]).toEqual(['Cissé', 'Sarr']);
+    expect([fatou.organigramme?.nom, fatou.choisi?.nom]).toEqual(['CISSÉ', 'SARR']);
     expect((await dossier('fatou')).n1).toBe(agents.mariama);
     await campagne.choisirLEvaluateur(session('admin'), agents.fatou, null);
     expect(await equipe('mariama')).toContain(agents.fatou);
@@ -227,7 +227,7 @@ describe('l’évaluateur de la campagne, et l’organigramme (ADR-0310)', () =>
     await campagne.choisirLEvaluateur(session('admin'), agents.fatou, agents.moussa, true);
     const fatou = await ligne('fatou');
     // Le N+1 est désormais l'évaluateur : la fiche suit l'organigramme.
-    expect([fatou.organigramme?.nom, fatou.choisi, fatou.direction]).toEqual(['Sarr', null, 'DCH']);
+    expect([fatou.organigramme?.nom, fatou.choisi, fatou.direction]).toEqual(['SARR', null, 'DCH']);
     const d = await dossier('fatou');
     expect(d.n1).toBe(agents.moussa);
     expect(d.affectations).toEqual([
@@ -256,7 +256,7 @@ describe('l’évaluateur de la campagne, et l’organigramme (ADR-0310)', () =>
     await campagne.choisirLEvaluateur(session('admin'), agents.ousmane, agents.ibou, true);
     const ousmane = await ligne('ousmane');
     expect([ousmane.organigramme?.nom, ousmane.choisi, ousmane.direction]).toEqual([
-      'Ndiaye',
+      'NDIAYE',
       null,
       'DFC',
     ]);
@@ -333,8 +333,8 @@ describe('l’évaluateur de la campagne, et l’organigramme (ADR-0310)', () =>
       problem: {
         status: 422,
         code: 'campagne.n1_boucle',
-        title: 'Ibou Ndiaye relève déjà de Moussa Sarr',
-        detail: 'Changez d’abord le N+1 de Ibou Ndiaye.',
+        title: 'Ibou NDIAYE relève déjà de Moussa SARR',
+        detail: 'Changez d’abord le N+1 de Ibou NDIAYE.',
       },
     });
     expect(await dossier('moussa')).toEqual(avant);

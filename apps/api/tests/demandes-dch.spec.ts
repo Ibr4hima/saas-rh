@@ -8,7 +8,7 @@
  * sont appelés — pas lui ; il voit tout, et garde la main. Personne ne
  * traite sa propre demande.
  *
- * Le bac d'essai : la DG ; la DCH, dirigée par Mariama, avec Awa et Khady ;
+ * Le bac d'essai : la DG ; la DCH, dirigée par Mariama, avec Awa et Coumba ;
  * la DSID, où travaille Moussa ; l'administrateur.
  */
 import { randomUUID } from 'node:crypto';
@@ -129,7 +129,7 @@ async function unite(nom: string, parent: string | null, dch = false): Promise<s
 let uDCH: string;
 let mariama: Agent;
 let awa: Agent;
-let khady: Agent;
+let coumba: Agent;
 let moussa: Agent;
 let admin: SessionUser;
 
@@ -175,7 +175,7 @@ beforeAll(async () => {
   uDSID = await unite('Direction des Systèmes', uDG);
   mariama = await agent('Mariama', uDCH);
   awa = await agent('Awa', uDCH);
-  khady = await agent('Khady', uDCH);
+  coumba = await agent('Coumba', uDCH);
   moussa = await agent('Moussa', uDSID);
   // Un stage, puis un CDI : Moussa demande ce qu'un emploi et un stage
   // ouvrent, dans sa cible (ADR-0137).
@@ -304,7 +304,7 @@ describe('les demandes de documents', () => {
       `SELECT title FROM notifications WHERE recipient_user_id = $1 AND dedupe_key = $2`,
       [mariama.session.userId, `document:${id}:annulee`],
     );
-    expect(rows).toEqual([{ title: 'Moussa Test a annulé sa demande d’attestation de revenu' }]);
+    expect(rows).toEqual([{ title: 'Moussa TEST a annulé sa demande d’attestation de revenu' }]);
     expect(await codeOf(() => documents.advance(mariama.session, id, { status: 'ready' }))).toBe(
       'documents.request_not_found',
     );
@@ -341,9 +341,9 @@ describe('les demandes de documents', () => {
     const [id] = (await documents.create(moussa.session, { docTypes: ['attestation_travail'] }))
       .ids as [string];
     await habiliter(awa, 'demandes.documents.attestation_travail');
-    await habiliter(khady, 'demandes.documents.attestation_travail');
+    await habiliter(coumba, 'demandes.documents.attestation_travail');
     // La délégation d’Awa est la plus ancienne : Awa est la personne principale (ADR-0128).
-    expect(await appels('document', id)).toEqual(['backup:Khady', 'dch:Awa']);
+    expect(await appels('document', id)).toEqual(['backup:Coumba', 'dch:Awa']);
     // Déléguer n'ôte rien au directeur : la demande reste dans son compteur.
     const aTraiter = (qui: Agent) =>
       db.withTenant({ tenantId, userId: qui.session.userId }, (tx) =>
@@ -351,10 +351,10 @@ describe('les demandes de documents', () => {
       );
     expect((await aTraiter(mariama)).documents).toBe(1);
     expect((await aTraiter(awa)).documents).toBe(1);
-    expect((await aTraiter(khady)).documents).toBe(0);
+    expect((await aTraiter(coumba)).documents).toBe(0);
     await documents.advance(awa.session, id, { status: 'processing' });
     expect(await appels('document', id)).toEqual(['dch:Awa']);
-    expect(await codeOf(() => documents.advance(khady.session, id, { status: 'ready' }))).toBe(
+    expect(await codeOf(() => documents.advance(coumba.session, id, { status: 'ready' }))).toBe(
       'demandes.pas_traitant',
     );
     // Le directeur garde la main.
@@ -364,7 +364,7 @@ describe('les demandes de documents', () => {
 
   it('les documents se confient type par type : chaque document demandé va à qui le traite', async () => {
     await habiliter(awa, 'demandes.documents.attestation_travail');
-    await habiliter(khady, 'demandes.documents.domiciliation_bancaire');
+    await habiliter(coumba, 'demandes.documents.domiciliation_bancaire');
     const ids = (
       await documents.create(moussa.session, {
         docTypes: ['attestation_travail', 'domiciliation_bancaire', 'attestation_revenu'],
@@ -374,7 +374,7 @@ describe('les demandes de documents', () => {
     expect(ids).toHaveLength(3);
     const [attestation, domiciliation, revenu] = ids as [string, string, string];
     expect(await appels('document', attestation)).toEqual(['dch:Awa']);
-    expect(await appels('document', domiciliation)).toEqual(['dch:Khady']);
+    expect(await appels('document', domiciliation)).toEqual(['dch:Coumba']);
     // Aucune délégation pour les attestations de revenu : elles restent à qui dirige la DCH.
     expect(await appels('document', revenu)).toEqual(['dch:Mariama']);
     expect(
@@ -398,8 +398,8 @@ describe('les demandes de documents', () => {
     for (const cible of [id, randomUUID()]) {
       expect(
         await codeOf(() =>
-          db.withTenant({ tenantId, userId: khady.session.userId }, (tx) =>
-            confierLaDemande(tx, khady.session, 'documents', cible, null),
+          db.withTenant({ tenantId, userId: coumba.session.userId }, (tx) =>
+            confierLaDemande(tx, coumba.session, 'documents', cible, null),
           ),
         ),
       ).toBe('demandes.reserve_au_directeur_dch');
@@ -433,12 +433,12 @@ describe('les demandes de documents', () => {
     const [id] = (await documents.create(moussa.session, { docTypes: ['attestation_travail'] }))
       .ids as [string];
     await db.withTenant({ tenantId, userId: mariama.session.userId }, (tx) =>
-      confierLaDemande(tx, mariama.session, 'documents', id, khady.employeeId),
+      confierLaDemande(tx, mariama.session, 'documents', id, coumba.employeeId),
     );
-    const voit = async () => (await documents.list(khady.session, {})).some((r) => r.id === id);
+    const voit = async () => (await documents.list(coumba.session, {})).some((r) => r.id === id);
     expect(await voit()).toBe(true);
     await raw(`UPDATE assignments SET org_unit_id = $2 WHERE employee_id = $1`, [
-      khady.employeeId,
+      coumba.employeeId,
       uDSID,
     ]);
     try {
@@ -447,7 +447,7 @@ describe('les demandes de documents', () => {
       expect(await appels('document', id)).toEqual(['dch:Mariama']);
     } finally {
       await raw(`UPDATE assignments SET org_unit_id = $2 WHERE employee_id = $1`, [
-        khady.employeeId,
+        coumba.employeeId,
         uDCH,
       ]);
     }
@@ -457,12 +457,12 @@ describe('les demandes de documents', () => {
     const [id] = (await documents.create(moussa.session, { docTypes: ['attestation_travail'] }))
       .ids as [string];
     await db.withTenant({ tenantId, userId: mariama.session.userId }, (tx) =>
-      confierLaDemande(tx, mariama.session, 'documents', id, khady.employeeId),
+      confierLaDemande(tx, mariama.session, 'documents', id, coumba.employeeId),
     );
-    const voit = async () => (await documents.list(khady.session, {})).some((r) => r.id === id);
-    await documents.advance(khady.session, id, { status: 'processing' });
+    const voit = async () => (await documents.list(coumba.session, {})).some((r) => r.id === id);
+    await documents.advance(coumba.session, id, { status: 'processing' });
     expect(await voit()).toBe(true);
-    await documents.advance(khady.session, id, { status: 'ready', pickupContact: 'Accueil' });
+    await documents.advance(coumba.session, id, { status: 'ready', pickupContact: 'Accueil' });
     expect(await voit()).toBe(false);
   });
 
@@ -520,7 +520,7 @@ describe('les demandes de documents', () => {
     const { rows } = await raw(`SELECT title FROM notifications WHERE dedupe_key = $1`, [
       `document:${id}:appel:dch`,
     ]);
-    expect(rows.map((r) => r.title)).toEqual(['Moussa Test demande une attestation de stage']);
+    expect(rows.map((r) => r.title)).toEqual(['Moussa TEST demande une attestation de stage']);
     await documents.advance(awa.session, id, { status: 'processing' });
     await documents.advance(awa.session, id, { status: 'ready', pickupContact: 'Awa Diop' });
     const { rows: avis } = await raw(
@@ -597,12 +597,12 @@ describe('les demandes de documents', () => {
 
   it('qui traitait les contrats de travail traite les nouveaux ; les délégations retirées se closent (0115)', async () => {
     await habiliter(awa, 'demandes.documents.contrat_travail');
-    await habiliter(khady, 'demandes.documents.bulletin_salaire');
-    // Une demande de bulletin d'avant, que Khady traitait.
+    await habiliter(coumba, 'demandes.documents.bulletin_salaire');
+    // Une demande de bulletin d'avant, que Coumba traitait.
     const [bulletin] = (
       await documents.create(moussa.session, { docTypes: ['bulletin_salaire'] as never })
     ).ids as [string];
-    expect(await appels('document', bulletin)).toEqual(['dch:Khady']);
+    expect(await appels('document', bulletin)).toEqual(['dch:Coumba']);
 
     await raw(readFileSync(join(__dirname, '../src/db/sql/0115_documents_de_la_dch.sql'), 'utf8'));
     await reconcilier();
@@ -620,7 +620,7 @@ describe('les demandes de documents', () => {
       'demandes.documents.contrat_cdi',
       'demandes.documents.contrat_stage',
     ]);
-    expect(await delegations(khady)).toEqual([]);
+    expect(await delegations(coumba)).toEqual([]);
     const { rows: closes } = await raw(
       `SELECT capacite, fin_motif FROM habilitations
         WHERE tenant_id = $1 AND fin_at IS NOT NULL ORDER BY capacite`,
@@ -667,12 +667,12 @@ describe('les demandes de documents', () => {
     expect(
       createDocumentRequestSchema.safeParse({ docTypes: ['declaration_mouvement'] }).success,
     ).toBe(false);
-    await habiliter(khady, 'demandes.documents.declaration_mouvement');
-    // Une demande de déclaration d'avant, que Khady traitait.
+    await habiliter(coumba, 'demandes.documents.declaration_mouvement');
+    // Une demande de déclaration d'avant, que Coumba traitait.
     const [declaration] = (
       await documents.create(moussa.session, { docTypes: ['declaration_mouvement'] as never })
     ).ids as [string];
-    expect(await appels('document', declaration)).toEqual(['dch:Khady']);
+    expect(await appels('document', declaration)).toEqual(['dch:Coumba']);
 
     await raw(
       readFileSync(
@@ -685,7 +685,7 @@ describe('les demandes de documents', () => {
     const { rows } = await raw(
       `SELECT fin_motif FROM habilitations
         WHERE tenant_id = $1 AND employee_id = $2 AND capacite = $3`,
-      [tenantId, khady.employeeId, 'demandes.documents.declaration_mouvement'],
+      [tenantId, coumba.employeeId, 'demandes.documents.declaration_mouvement'],
     );
     expect(rows).toEqual([{ fin_motif: 'retiree' }]);
     // La demande ancienne revient à qui dirige la DCH, qui la traite toujours.
@@ -700,11 +700,11 @@ describe('les demandes de documents', () => {
       id,
     ]);
     expect(await documents.list(moussa.session, {})).toEqual([]);
-    expect(await documents.list(khady.session, {})).toEqual([]);
+    expect(await documents.list(coumba.session, {})).toEqual([]);
     const [vueAwa] = await documents.list(awa.session, {});
     expect(vueAwa).toMatchObject({
       canAdvance: true,
-      traitement: { traitants: 'Awa Test', peutConfier: false, aConfier: false },
+      traitement: { traitants: 'Awa TEST', peutConfier: false, aConfier: false },
     });
     const [vueAdmin] = await documents.list(admin, {});
     expect(vueAdmin).toMatchObject({ canAdvance: false });
@@ -760,9 +760,9 @@ describe('les demandes de documents', () => {
       ).toBe('demandes.pas_traitant');
     }
     expect((await file(admin)).get(attestation)?.canAdvance).toBe(false);
-    await habiliter(khady, 'demandes.documents.attestation_travail');
-    expect((await file(khady.session)).get(attestation)?.canAdvance).toBe(true);
-    await documents.advance(khady.session, attestation, {
+    await habiliter(coumba, 'demandes.documents.attestation_travail');
+    expect((await file(coumba.session)).get(attestation)?.canAdvance).toBe(true);
+    await documents.advance(coumba.session, attestation, {
       status: 'ready',
       pickupContact: 'Accueil',
     });
@@ -776,11 +776,11 @@ describe('les demandes de documents', () => {
       await codeOf(() => documents.advance(mariama.session, id, { status: 'processing' })),
     ).toBe('demandes.la_sienne');
     const r = await db.withTenant({ tenantId, userId: mariama.session.userId }, (tx) =>
-      confierLaDemande(tx, mariama.session, 'documents', id, khady.employeeId),
+      confierLaDemande(tx, mariama.session, 'documents', id, coumba.employeeId),
     );
     expect(r.proposerHabilitation).toBe(true);
-    expect(await appels('document', id)).toEqual(['dch:Khady']);
-    await documents.advance(khady.session, id, { status: 'processing' });
+    expect(await appels('document', id)).toEqual(['dch:Coumba']);
+    await documents.advance(coumba.session, id, { status: 'processing' });
   });
 
   it('une demande en attente depuis plus de deux jours ouvrés : un rappel à qui la traite', async () => {
@@ -819,12 +819,12 @@ describe('les changements d’informations', () => {
       changes: { addressLine: 'Cité Keur Gorgui' },
     });
     await db.withTenant({ tenantId, userId: mariama.session.userId }, (tx) =>
-      confierLaDemande(tx, mariama.session, 'informations', id, khady.employeeId),
+      confierLaDemande(tx, mariama.session, 'informations', id, coumba.employeeId),
     );
     const voit = async () =>
-      (await informations.list(khady.session, {} as never)).some((r) => r.id === id);
+      (await informations.list(coumba.session, {} as never)).some((r) => r.id === id);
     expect(await voit()).toBe(true);
-    await informations.decide(khady.session, id, { decision: 'approve' });
+    await informations.decide(coumba.session, id, { decision: 'approve' });
     expect(await voit()).toBe(false);
   });
 
@@ -833,22 +833,22 @@ describe('les changements d’informations', () => {
       changes: { addressLine: 'Cité Malick Sy' },
     });
     expect(await appels('information', id)).toEqual(['dch:Mariama']);
-    await habiliter(khady, 'demandes.informations');
-    expect(await appels('information', id)).toEqual(['dch:Khady']);
+    await habiliter(coumba, 'demandes.informations');
+    expect(await appels('information', id)).toEqual(['dch:Coumba']);
     // Le directeur la garde dans son compteur : il peut toujours trancher.
     const aTraiter = (qui: Agent) =>
       db.withTenant({ tenantId, userId: qui.session.userId }, (tx) =>
         aTraiterPar(tx, qui.employeeId),
       );
     expect((await aTraiter(mariama)).informations).toBe(1);
-    expect((await aTraiter(khady)).informations).toBe(1);
+    expect((await aTraiter(coumba)).informations).toBe(1);
     expect(
       (await informations.list(mariama.session, {} as never)).find((r) => r.id === id)?.canDecide,
     ).toBe(true);
     expect(await codeOf(() => informations.decide(admin, id, { decision: 'approve' }))).toBe(
       'demandes.pas_traitant',
     );
-    await informations.decide(khady.session, id, { decision: 'approve' });
+    await informations.decide(coumba.session, id, { decision: 'approve' });
     expect(await appels('information', id)).toEqual([]);
   });
 
@@ -911,8 +911,8 @@ describe('les changements d’informations', () => {
     const { id } = await informations.create(moussa.session, {
       changes: { addressLine: 'Mermoz' },
     });
-    await habiliter(khady, 'demandes.informations');
-    await habiliter(khady, 'demandes.informations', false);
+    await habiliter(coumba, 'demandes.informations');
+    await habiliter(coumba, 'demandes.informations', false);
     expect(await appels('information', id)).toEqual(['dch:Mariama']);
   });
 });
@@ -975,7 +975,7 @@ describe('les pièces justificatives', () => {
     await habiliter(awa, 'demandes.pieces.diplome');
     const file = await pieces.file(awa.session);
     expect(file.map((p) => `${p.employeeName}:${p.label}:${p.canReview}`)).toEqual([
-      'Moussa Test:Master:true',
+      'Moussa TEST:Master:true',
     ]);
     // Le directeur la garde dans sa file et son compteur : il peut toujours la vérifier.
     expect((await pieces.file(mariama.session)).map((p) => p.canReview)).toEqual([true]);
@@ -1013,11 +1013,11 @@ describe('les pièces justificatives', () => {
 
   it('les documents officiels se vérifient type par type : chaque dépôt va à qui vérifie le sien', async () => {
     await habiliter(awa, 'demandes.pieces.diplome');
-    await habiliter(khady, 'demandes.pieces.cni');
+    await habiliter(coumba, 'demandes.pieces.cni');
     const { id: diplome } = await deposer();
     const { id: cni } = await titre('cni', 'CNI recto-verso', await dans(800));
     expect(await appels('piece', diplome)).toEqual(['dch:Awa']);
-    expect(await appels('piece', cni)).toEqual(['dch:Khady']);
+    expect(await appels('piece', cni)).toEqual(['dch:Coumba']);
     const titres = async (qui: Agent, cle: string) =>
       (
         await raw(
@@ -1026,8 +1026,8 @@ describe('les pièces justificatives', () => {
           [qui.session.userId, cle],
         )
       ).rows.map((r) => r.title as string);
-    expect(await titres(khady, `piece:${cni}:%`)).toEqual(['Moussa Test a déposé sa CNI']);
-    expect(await titres(awa, `piece:${diplome}:%`)).toEqual(['Moussa Test a déposé un diplôme']);
+    expect(await titres(coumba, `piece:${cni}:%`)).toEqual(['Moussa TEST a déposé sa CNI']);
+    expect(await titres(awa, `piece:${diplome}:%`)).toEqual(['Moussa TEST a déposé un diplôme']);
     // Awa ne vérifie pas les pièces d'identité, et ne les voit pas ; le directeur, si.
     expect(
       await codeOf(() => pieces.review(awa.session, cni, { version: 1, decision: 'approved' })),
@@ -1047,9 +1047,11 @@ describe('les pièces justificatives', () => {
 
   it('le contenu : le titulaire, et qui vérifie les pièces — pas un autre agent', async () => {
     const { id } = await deposer();
-    expect(await codeOf(() => pieces.content(khady.session, id))).toBe('documents.forbidden_scope');
-    await habiliter(khady, 'demandes.pieces.diplome');
-    expect((await pieces.content(khady.session, id)).filename).toBe('master.pdf');
+    expect(await codeOf(() => pieces.content(coumba.session, id))).toBe(
+      'documents.forbidden_scope',
+    );
+    await habiliter(coumba, 'demandes.pieces.diplome');
+    expect((await pieces.content(coumba.session, id)).filename).toBe('master.pdf');
     expect((await pieces.content(moussa.session, id)).filename).toBe('master.pdf');
     // Le fichier se lit au téléchargement seulement : la liste n'en porte rien.
     expect((await pieces.content(moussa.session, id)).data).toEqual(Buffer.from(PDF, 'base64'));
@@ -1087,16 +1089,16 @@ describe('les pièces justificatives', () => {
   it('une déléguée aux seuls CV ne voit ni ne télécharge une CNI', async () => {
     const { id: cni } = await titre('cni', 'CNI', await dans(800));
     const { id: cv } = await titre('cv', 'CV');
-    await habiliter(khady, 'demandes.pieces.cv');
-    expect((await pieces.file(khady.session)).map((p) => p.id)).toEqual([cv]);
-    expect((await pieces.list(khady.session, moussa.employeeId)).map((p) => p.id)).toEqual([cv]);
-    expect(await codeOf(() => pieces.content(khady.session, cni))).toBe(
+    await habiliter(coumba, 'demandes.pieces.cv');
+    expect((await pieces.file(coumba.session)).map((p) => p.id)).toEqual([cv]);
+    expect((await pieces.list(coumba.session, moussa.employeeId)).map((p) => p.id)).toEqual([cv]);
+    expect(await codeOf(() => pieces.content(coumba.session, cni))).toBe(
       'documents.forbidden_scope',
     );
-    expect((await pieces.content(khady.session, cv)).filename).toBe('CV.pdf');
+    expect((await pieces.content(coumba.session, cv)).filename).toBe('CV.pdf');
     // La directrice voit tout.
     expect((await pieces.file(mariama.session)).map((p) => p.id).sort()).toEqual([cni, cv].sort());
-    await habiliter(khady, 'demandes.pieces.cv', false);
+    await habiliter(coumba, 'demandes.pieces.cv', false);
   });
 
   it('en vérification, son titulaire le remplace ou l’annule ; vérifié, il ne se change plus', async () => {
@@ -1135,10 +1137,10 @@ describe('les pièces justificatives', () => {
     expect(await dossier()).toEqual(['Master corrigé:pending']);
 
     // Deux membres se prononcent en même temps : un seul verdict passe.
-    await habiliter(khady, 'demandes.pieces.diplome');
+    await habiliter(coumba, 'demandes.pieces.diplome');
     const verdicts = await Promise.allSettled([
       pieces.review(mariama.session, id, { version: 2, decision: 'approved' }),
-      pieces.review(khady.session, id, { version: 2, decision: 'rejected', comment: 'Illisible' }),
+      pieces.review(coumba.session, id, { version: 2, decision: 'rejected', comment: 'Illisible' }),
     ]);
     expect(verdicts.filter((v) => v.status === 'fulfilled')).toHaveLength(1);
     const refus = verdicts.find((v) => v.status === 'rejected') as PromiseRejectedResult;
@@ -1148,7 +1150,7 @@ describe('les pièces justificatives', () => {
       [`piece:${id}:verdict`],
     );
     expect(avis[0]!.n).toBe(1);
-    await habiliter(khady, 'demandes.pieces.diplome', false);
+    await habiliter(coumba, 'demandes.pieces.diplome', false);
 
     // Retirée du dossier : le journal dit qui, quoi, sans le fichier.
     await pieces.remove(admin, id);
@@ -1599,17 +1601,17 @@ describe('les échéances de contrat', () => {
         [awa, moussa].map((a) => `/employees/${a.employeeId}`).sort(),
       );
 
-      // La gestion du personnel confiée à Awa et Khady : elles seules — et Awa
-      // pas pour son propre contrat.
+      // La gestion du personnel confiée à Awa et Coumba, à personne d'autre, et
+      // à Awa pas pour son propre contrat.
       await recommencer();
       await habiliter(awa, 'personnel.gerer');
-      await habiliter(khady, 'personnel.gerer');
+      await habiliter(coumba, 'personnel.gerer');
       await veiller();
-      expect(await alertes()).toEqual(['Awa→Khady', 'Moussa→Awa', 'Moussa→Khady']);
+      expect(await alertes()).toEqual(['Awa→Coumba', 'Moussa→Awa', 'Moussa→Coumba']);
 
       // Awa seule à gérer le personnel : son propre contrat revient au directeur.
       await recommencer();
-      await habiliter(khady, 'personnel.gerer', false);
+      await habiliter(coumba, 'personnel.gerer', false);
       await veiller();
       expect(await alertes()).toEqual(['Awa→Mariama', 'Moussa→Awa']);
 
@@ -1629,7 +1631,7 @@ describe('les échéances de contrat', () => {
       expect(await alertes()).toEqual(['Awa→Mariama', 'Moussa→Mariama']);
     } finally {
       await habiliter(awa, 'personnel.gerer', false);
-      await habiliter(khady, 'personnel.gerer', false);
+      await habiliter(coumba, 'personnel.gerer', false);
       await raw(`DELETE FROM absence_requests WHERE absence_type_id = $1`, [typeConge]);
       await raw(`DELETE FROM absence_types WHERE id = $1`, [typeConge]);
       await raw(`DELETE FROM contracts WHERE tenant_id = $1`, [tenantId]);
@@ -1651,18 +1653,18 @@ describe('les échéances de contrat', () => {
       await veiller();
       await veiller();
       expect(await boite()).toEqual([
-        `Le CDD de Moussa Test prend fin le ${frDate(await dans(25))}`,
+        `Le CDD de Moussa TEST prend fin le ${frDate(await dans(25))}`,
       ]);
       await fin(12);
       await veiller();
       expect(await boite()).toEqual([
-        `Rappel : le CDD de Moussa Test prend fin le ${frDate(await dans(12))}`,
+        `Rappel : le CDD de Moussa TEST prend fin le ${frDate(await dans(12))}`,
       ]);
       await fin(5);
       await veiller();
       await veiller();
       expect(await boite()).toEqual([
-        `Rappel : le CDD de Moussa Test prend fin le ${frDate(await dans(5))}`,
+        `Rappel : le CDD de Moussa TEST prend fin le ${frDate(await dans(5))}`,
       ]);
       // Trois envois en tout, un seul dans la boîte.
       const { rows } = await raw(
@@ -1687,11 +1689,11 @@ describe('les échéances de contrat', () => {
       expect(capacites).toContain(c);
     }
     expect(capacites).not.toContain('recrutement');
-    await habiliter(khady, 'recrutement.offres');
-    const khadySeule = await db.withTenant({ tenantId, userId: khady.session.userId }, (tx) =>
-      capacitesDe(tx, khady.session.userId, khady.session.role),
+    await habiliter(coumba, 'recrutement.offres');
+    const coumbaSeule = await db.withTenant({ tenantId, userId: coumba.session.userId }, (tx) =>
+      capacitesDe(tx, coumba.session.userId, coumba.session.role),
     );
-    expect(khadySeule.capacites).toEqual(['recrutement.offres']);
+    expect(coumbaSeule.capacites).toEqual(['recrutement.offres']);
   });
 });
 
@@ -1840,7 +1842,7 @@ describe('on ne contourne pas le système : rien sur soi-même', () => {
       await codeOf(() => organigramme.update(s, service, { managerEmployeeId: awa.employeeId })),
     ).toBe('acces.son_propre_dossier');
     expect(
-      await codeOf(() => organigramme.update(s, uDCH, { managerEmployeeId: khady.employeeId })),
+      await codeOf(() => organigramme.update(s, uDCH, { managerEmployeeId: coumba.employeeId })),
     ).toBe('org.dch_reservee_admin');
     expect(await codeOf(() => organigramme.update(s, uDSID, { directionDuPersonnel: true }))).toBe(
       'org.dch_reservee_admin',
@@ -1877,7 +1879,7 @@ describe('on ne contourne pas le système : rien sur soi-même', () => {
 describe('gérer les dossiers du personnel n’ouvre aucune file', () => {
   it('ni les congés, ni les documents, ni les informations, ni les pièces : la fiche de chacun, oui', async () => {
     const gestion = {
-      ...khady.session,
+      ...coumba.session,
       capacites: ['personnel.consulter', 'personnel.gerer', 'personnel.sensible', 'conges.soldes'],
     } as SessionUser;
     await documents.create(moussa.session, { docTypes: ['attestation_travail'] });
@@ -1918,11 +1920,11 @@ describe('gérer les dossiers du personnel n’ouvre aucune file', () => {
 describe('le numéro de pièce, masqué sans les données sensibles', () => {
   it('ne s’écrase pas sans elles ; le reste de la fiche se modifie', async () => {
     const sansSensible = {
-      ...khady.session,
+      ...coumba.session,
       capacites: ['personnel.consulter', 'personnel.gerer'],
     } as SessionUser;
     const avecSensible = {
-      ...khady.session,
+      ...coumba.session,
       capacites: ['personnel.consulter', 'personnel.gerer', 'personnel.sensible'],
     } as SessionUser;
     await people.update(avecSensible, moussa.employeeId, {

@@ -130,7 +130,7 @@ export function FicheDeLaDomiciliation({
   const id = useId();
   const fige = (champ: ChampRepris) => figes.includes(champ);
   const poser = (champ: Partial<SaisieDeLaDomiciliation>) => onChange({ ...valeur, ...champ });
-  const { texte, nomPropre, intitule } = champsDeTexte(id, valeur, poser);
+  const { texte, nomPropre, nomDeFamille, intitule } = champsDeTexte(id, valeur, poser);
   // Les règles des dates, dites sous les champs (ADR-0133) : le contrat a
   // commencé, la demande ne vient ni avant lui, ni après aujourd'hui.
   const fiche = versLaFicheDeLaDomiciliation(valeur);
@@ -168,7 +168,7 @@ export function FicheDeLaDomiciliation({
           {fige('nom') ? (
             <ChampFige id={`${id}-nom`} valeur={valeur.nom} />
           ) : (
-            <Input {...nomPropre('nom')} />
+            <Input {...nomDeFamille('nom')} />
           )}
         </Field>
         <Field label="Fonction" htmlFor={`${id}-poste`} required={!fige('poste')}>

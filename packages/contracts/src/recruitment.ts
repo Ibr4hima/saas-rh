@@ -380,7 +380,8 @@ export const applyDocumentSchema = z.object({
 
 export const applySchema = z.object({
   givenName: trimmed(80),
-  familyName: trimmed(80),
+  /** En capitales, comme partout (ADR-0360). */
+  familyName: trimmed(80).toUpperCase(),
   email: z.email(),
   phone: z
     .string()

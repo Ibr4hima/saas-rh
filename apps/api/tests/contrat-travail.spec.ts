@@ -217,7 +217,7 @@ describe('la fiche', () => {
     );
     expect([f.prenom, f.nom, f.naissanceA, f.cniDelivreeA, f.adresse, f.poste]).toEqual([
       'Mouhamadou Lamine',
-      'Dos Santos',
+      'DOS SANTOS',
       'Saint-Louis',
       'Thiès',
       'Sicap Liberté 6, Villa 12',

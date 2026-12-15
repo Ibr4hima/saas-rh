@@ -173,11 +173,11 @@ describe('le directeur général', () => {
     expect(await n1(adjoint)).toBeNull();
     for (const id of [dsid, dch, assistant, ancien]) expect(await n1(id)).toBe(adjoint);
     expect(r.changements.map((c) => `${c.nom}:${c.motif}`).sort()).toEqual([
-      'ADJOINT Test:devient_dg',
-      'ANCIEN Test:ancien_dg',
-      'ASSISTANT Test:suit_le_dg',
-      'DCH Test:suit_le_dg',
-      'DSID Test:suit_le_dg',
+      'ADJOINT TEST:devient_dg',
+      'ANCIEN TEST:ancien_dg',
+      'ASSISTANT TEST:suit_le_dg',
+      'DCH TEST:suit_le_dg',
+      'DSID TEST:suit_le_dg',
     ]);
     expect(r.aRevoir).toEqual([]);
     expect(await anomalies()).toEqual([]);
@@ -223,7 +223,7 @@ describe('les directeurs', () => {
     const r = await nommer(uDSID, chef);
     expect(await n1(chef)).toBe(dg);
     expect(r.changements).toEqual([
-      expect.objectContaining({ nom: 'CHEF Test', apres: 'DG Test', motif: 'directeur' }),
+      expect.objectContaining({ nom: 'CHEF TEST', apres: 'DG TEST', motif: 'directeur' }),
     ]);
   });
 
@@ -246,8 +246,8 @@ describe('les directeurs', () => {
     expect(await n1(b)).toBe(chef);
     expect(await n1(chef)).toBe(dg);
     expect(r.changements.map((c) => `${c.nom}:${c.motif}`).sort()).toEqual([
-      'A Test:direction_pourvue',
-      'B Test:direction_pourvue',
+      'A TEST:direction_pourvue',
+      'B TEST:direction_pourvue',
     ]);
     expect(await anomalies()).toEqual([]);
   });
@@ -264,9 +264,9 @@ describe('les directeurs', () => {
     expect(await n1(ancien)).toBe(nouveau);
     expect(await n1(equipier)).toBe(nouveau);
     expect(r.changements.map((c) => `${c.nom}:${c.motif}`).sort()).toEqual([
-      'ANCIEN Test:ancien_directeur',
-      'EQUIPIER Test:suit_le_directeur',
-      'NOUVEAU Test:directeur',
+      'ANCIEN TEST:ancien_directeur',
+      'EQUIPIER TEST:suit_le_directeur',
+      'NOUVEAU TEST:directeur',
     ]);
     expect(await anomalies()).toEqual([]);
   });
@@ -320,8 +320,8 @@ describe('qui part avec une équipe la confie', () => {
     expect(await n1(b)).toBe(a);
     expect(await n1(chef)).toBe(dch);
     expect(r.changements.map((c) => `${c.nom}:${c.motif}`).sort()).toEqual([
-      'A Test:prend_la_place',
-      'B Test:reprise_equipe',
+      'A TEST:prend_la_place',
+      'B TEST:reprise_equipe',
     ]);
     expect(await anomalies()).toEqual([]);
   });
@@ -541,9 +541,9 @@ describe('le directeur coiffe sa direction', () => {
     // B garde C : le directeur est son n+2.
     expect(await n1(b)).toBe(c);
     expect(r.changements.map((x) => `${x.nom}:${x.motif}`).sort()).toEqual([
-      'A Test:direction_pourvue',
-      'C Test:direction_pourvue',
-      'D Test:directeur',
+      'A TEST:direction_pourvue',
+      'C TEST:direction_pourvue',
+      'D TEST:directeur',
     ]);
     expect(await anomalies()).toEqual([]);
   });
@@ -587,7 +587,7 @@ describe('les départs en lot', () => {
     await agent('D', uDSID, c);
     const r = await people.archive(user, { ids: [b, c], archived: true });
     expect(r.done).toBe(0);
-    expect(r.skipped.map((s) => s.name).sort()).toEqual(['B Test', 'C Test']);
+    expect(r.skipped.map((s) => s.name).sort()).toEqual(['B TEST', 'C TEST']);
     expect(await anomalies()).toEqual([]);
   });
 

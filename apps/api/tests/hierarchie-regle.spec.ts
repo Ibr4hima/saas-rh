@@ -363,7 +363,7 @@ describe('le directeur général ne relève de personne', () => {
     expect(r.changements).toEqual([
       expect.objectContaining({
         employeeId: futur,
-        avant: 'AUTRE Test',
+        avant: 'AUTRE TEST',
         apres: null,
         motif: 'devient_dg',
       }),
@@ -371,7 +371,7 @@ describe('le directeur général ne relève de personne', () => {
       expect.objectContaining({
         employeeId: autre,
         avant: null,
-        apres: 'FUTUR Test',
+        apres: 'FUTUR TEST',
         motif: 'responsable_de_sa_direction',
       }),
     ]);
@@ -395,7 +395,7 @@ describe('le directeur général ne relève de personne', () => {
     // DG. C'est ce lien qu'il faut retirer, et c'est lui qu'on montre.
     const c = await hierarchie.controle(user);
     expect(c.anomalies.map((a) => `${a.matricule}:${a.type}`)).toEqual(['DG:dg_rattache']);
-    expect(c.anomalies[0]?.responsable).toBe('A Test');
+    expect(c.anomalies[0]?.responsable).toBe('A TEST');
 
     await people.update(user, dg, { employee: { managerEmployeeId: null } });
     expect((await hierarchie.controle(user)).anomalies).toEqual([]);
@@ -519,7 +519,7 @@ describe('le contrôle de la chaîne', () => {
     expect(c.parType.hors_direction).toBe(1);
     expect(c.nonEvaluables).toBe(0);
     const anomalie = c.anomalies.find((x) => x.matricule === 'A');
-    expect(anomalie?.responsable).toBe('RH Test');
+    expect(anomalie?.responsable).toBe('RH TEST');
     expect(anomalie?.directionDuResponsable).toBe('Direction du Capital Humain');
   });
 

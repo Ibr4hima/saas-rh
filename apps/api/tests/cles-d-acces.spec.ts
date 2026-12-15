@@ -158,7 +158,7 @@ describe('la création d’une clé', () => {
     jetons.add(d.jeton);
     expect(d.options).toMatchObject({
       rp: { id: 'localhost', name: 'APIX Test' },
-      user: { id: service.poignee(userId), name: user.email, displayName: 'Awa Ndiaye' },
+      user: { id: service.poignee(userId), name: user.email, displayName: 'Awa NDIAYE' },
       attestation: 'none',
       authenticatorSelection: {
         residentKey: 'required',

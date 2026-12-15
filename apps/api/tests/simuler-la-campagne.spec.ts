@@ -253,8 +253,8 @@ describe('simuler une campagne complète (ADR-0333)', () => {
       expect(f.note.agent).not.toBeNull();
     }
     expect(s.directeurs.map((d) => [d.nom, d.reponses])).toEqual([
-      ['Cissé', 2],
-      ['Mbaye', 1],
+      ['CISSÉ', 2],
+      ['MBAYE', 1],
     ]);
   });
 

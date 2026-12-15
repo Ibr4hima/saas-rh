@@ -132,7 +132,7 @@ describe('désignation', () => {
     await setManager(bruno, alice);
     const detail = await people.detail(user, bruno);
     expect(detail.managerId).toBe(alice);
-    expect(detail.managerName).toBe('ALICE Test');
+    expect(detail.managerName).toBe('ALICE TEST');
     // Le matricule, que les listes de choix écrivent après le nom.
     expect(detail.managerNumber).toBe('ALICE');
   });
@@ -209,7 +209,7 @@ describe('liste des employés', () => {
     const page = await people.list(user, { limit: 25, sort: 'recent', dir: 'desc', offset: 0 });
     const ligne = page.items.find((i) => i.employeeNumber === 'BRUNO')!;
     expect(ligne.managerNumber).toBe('ALICE');
-    expect(ligne.managerName).toBe('ALICE Test');
+    expect(ligne.managerName).toBe('ALICE TEST');
     expect(ligne.managerId).toBe(alice);
   });
 
@@ -218,7 +218,7 @@ describe('liste des employés', () => {
     // corrige en affichant le matricule.
     await setManager(bruno, alice);
     const page = await people.list(user, { limit: 25, sort: 'recent', dir: 'desc', offset: 0 });
-    expect(page.facets.managers).toEqual([{ id: alice, name: 'ALICE Test (ALICE)' }]);
+    expect(page.facets.managers).toEqual([{ id: alice, name: 'ALICE TEST (ALICE)' }]);
   });
 
   it('laisse le manager vide quand il n’y en a pas', async () => {

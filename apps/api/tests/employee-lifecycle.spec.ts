@@ -636,7 +636,7 @@ describe('un dossier, un matricule, pour toujours', () => {
     expect(refus).toMatchObject({
       code: 'people.deja_un_dossier',
       detail:
-        'AWA Test a déjà un dossier, inactif, matricule AWA : réactivez-le avec son nouveau contrat.',
+        'AWA TEST a déjà un dossier, inactif, matricule AWA : réactivez-le avec son nouveau contrat.',
     });
     // Un homonyme né un autre jour est une autre personne.
     expect(

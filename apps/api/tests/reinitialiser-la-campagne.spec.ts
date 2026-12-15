@@ -177,11 +177,11 @@ describe('remettre à zéro les fiches de la campagne', () => {
     expect(bilan).toEqual({
       annee: ANNEE,
       fiches: [
-        { matricule: 'CAMP-AWA', prenom: 'Awa', nom: 'Diop', etape: 'transmise à la DCH' },
+        { matricule: 'CAMP-AWA', prenom: 'Awa', nom: 'DIOP', etape: 'transmise à la DCH' },
         {
           matricule: 'CAMP-MOUSSA',
           prenom: 'Moussa',
-          nom: 'Sarr',
+          nom: 'SARR',
           etape: 'auto-évaluation commencée',
         },
       ],

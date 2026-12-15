@@ -774,7 +774,7 @@ describe('une ligne du fichier', () => {
     const l = lue(MOUSSA);
     expect(l.matricule).toBe('APIX-0123');
     expect(l.prenom).toBe('Mouhamadou Moustapha');
-    expect(l.nom).toBe('Ndiaye');
+    expect(l.nom).toBe('NDIAYE');
     expect(l.entree).toEqual({ iso: '2021-09-13', auMois: false });
     expect(l.personne).toEqual({
       gender: 'male',
@@ -956,7 +956,7 @@ describe('une ligne du fichier', () => {
   it('lit la filiation sur la fiche : le prénom du père, le prénom et le nom de la mère', () => {
     expect(
       lue({ ...MOUSSA, 'Fils/Fille': "Fils de Mamadou Ndiaye et d'Aminata Sow" }).personne,
-    ).toMatchObject({ prenomDuPere: 'Mamadou', prenomDeLaMere: 'Aminata', nomDeLaMere: 'Sow' });
+    ).toMatchObject({ prenomDuPere: 'Mamadou', prenomDeLaMere: 'Aminata', nomDeLaMere: 'SOW' });
     const l = lue({ ...MOUSSA, 'Fils/Fille': 'Mamadou et Awa Diop et Fatou Sow' });
     expect(l.personne.prenomDuPere).toBeUndefined();
     expect(l.avertissements).toContainEqual({
@@ -1149,24 +1149,24 @@ describe('la banque, le RIB, les parts et la filiation', () => {
   });
 
   it('lit la filiation comme l’état civil l’écrit, le père d’abord', () => {
-    expect(lireFiliation('Fils de Mamadou Ndiaye et de Awa Diop', 'Ndiaye')).toEqual({
-      valeur: { prenomDuPere: 'Mamadou', prenomDeLaMere: 'Awa', nomDeLaMere: 'Diop' },
+    expect(lireFiliation('Fils de Mamadou Ndiaye et de Awa Diop', 'NDIAYE')).toEqual({
+      valeur: { prenomDuPere: 'Mamadou', prenomDeLaMere: 'Awa', nomDeLaMere: 'DIOP' },
       corrige: false,
     });
-    expect(lireFiliation('MAMADOU ET NDEYE FATOU SOW', 'Ndiaye')).toEqual({
-      valeur: { prenomDuPere: 'Mamadou', prenomDeLaMere: 'Ndeye Fatou', nomDeLaMere: 'Sow' },
+    expect(lireFiliation('MAMADOU ET MAME DIARRA SOW', 'NDIAYE')).toEqual({
+      valeur: { prenomDuPere: 'Mamadou', prenomDeLaMere: 'Mame Diarra', nomDeLaMere: 'SOW' },
       corrige: false,
     });
-    expect(lireFiliation('Mamadou / Awa', 'Ndiaye')).toEqual({
+    expect(lireFiliation('Mamadou / Awa', 'NDIAYE')).toEqual({
       valeur: { prenomDuPere: 'Mamadou', prenomDeLaMere: 'Awa' },
       corrige: false,
     });
     // Un seul nom : celui du père.
-    expect(lireFiliation('Fille de Mamadou', 'Ndiaye')).toEqual({
+    expect(lireFiliation('Fille de Mamadou', 'NDIAYE')).toEqual({
       valeur: { prenomDuPere: 'Mamadou' },
       corrige: false,
     });
     // « Fils » seul ne dit que le sexe.
-    expect(lireFiliation('Fils', 'Ndiaye')).toBeNull();
+    expect(lireFiliation('Fils', 'NDIAYE')).toBeNull();
   });
 });

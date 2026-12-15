@@ -100,7 +100,7 @@ export const registerInputSchema = z
   .object({
     organizationName: z.string().trim().min(2).max(120),
     givenName: z.string().trim().min(1).max(80),
-    familyName: z.string().trim().min(1).max(80),
+    familyName: z.string().trim().min(1).max(80).toUpperCase(),
     email: z.email().max(254),
     password: passwordSchema,
   })
@@ -251,6 +251,14 @@ export function civilite(gender: string | null | undefined): 'M.' | 'Mme' | null
   if (gender === 'male') return 'M.';
   if (gender === 'female') return 'Mme';
   return null;
+}
+
+/**
+ * Un nom de famille s'écrit en capitales, partout (ADR-0360) : « Dia » donne
+ * DIA, « Cissé » CISSÉ, accents gardés. Les espaces en trop s'effacent.
+ */
+export function nomDeFamille(texte: string): string {
+  return texte.replace(/\s+/g, ' ').trim().toLocaleUpperCase('fr-FR');
 }
 
 export function nomAbrege(givenName: string, familyName: string): string {
