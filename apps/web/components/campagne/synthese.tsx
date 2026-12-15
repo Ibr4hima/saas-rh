@@ -140,7 +140,11 @@ export function LegendeAutoEtN1() {
   );
 }
 
-/** Un choix parmi deux ou trois, en boutons accolés : le personnel. */
+/**
+ * Un choix parmi deux ou trois, en boutons accolés : le personnel. Il a la
+ * mesure des onglets, 36 px : un bouton de 28 px dans un cadre de 3 px
+ * (ADR-0358).
+ */
 export function ChoixAccoles<T extends string>({
   libelle,
   valeur,
@@ -166,7 +170,7 @@ export function ChoixAccoles<T extends string>({
           aria-checked={valeur === c.valeur}
           onClick={() => onChoisir(c.valeur)}
           className={cn(
-            'h-8 rounded-controle-sm px-3 text-[12.5px] font-bold whitespace-nowrap transition-colors',
+            'h-7 rounded-controle-sm px-3 text-[12.5px] font-bold whitespace-nowrap transition-colors',
             'focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none',
             valeur === c.valeur
               ? 'bg-surface text-primary shadow-sm'

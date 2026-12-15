@@ -339,7 +339,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0331](0331-merci-de-l-evaluation-du-n1.md)           | Le merci de l'évaluation du N+1, sans phrase                                            | remplacée par 0344                          |
 | [0332](0332-synthese-des-evaluations.md)              | Synthèse des évaluations : compétences, écarts, avis sur les N+1, agents à accompagner  | acceptée, compl. 0333, rév. 0334/0335/0344  |
 | [0333](0333-simuler-une-campagne.md)                  | Simuler une campagne complète en local : pnpm campagne:simuler                          | acceptée, révisée par 0344 et 0349          |
-| [0334](0334-synthese-en-cinq-onglets.md)              | Synthèse des évaluations simplifiée : cinq onglets, des barres simples                  | acceptée, rév. 0335/0338/0340/0344          |
+| [0334](0334-synthese-en-cinq-onglets.md)              | Synthèse des évaluations simplifiée : cinq onglets, des barres simples                  | acceptée, rév. 0335/0338/0340/0344/0358     |
 | [0335](0335-seuils-valoriser-accompagner.md)          | À valoriser au-dessus de 90, à accompagner sous 60 : la note obtenue seule              | acceptée, révisée par 0338 et 0351          |
 | [0336](0336-poids-des-competences.md)                 | Le poids des compétences en pour cent : 60 % au lieu du coefficient 6                   | remplacée par 0338                          |
 | [0337](0337-fiche-sans-pied-et-poids-vierge.md)       | La fiche en PDF sans pied de page ; la fiche vierge porte les poids de la note obtenue  | acceptée, révisée par 0338 et 0340          |
@@ -363,3 +363,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0355](0355-adresse-des-fiches-employes.md)           | Les fiches employés saisissent l'adresse professionnelle comme la connexion             | acceptée                                    |
 | [0356](0356-partie-reservee-apres-la-transmission.md) | L'entretien s'arrête aux souhaits, la partie réservée suit la transmission              | acceptée, révisée par 0357                  |
 | [0357](0357-formations-sans-justification.md)         | Les besoins en formation sans justification, deux textes raccourcis                     | acceptée                                    |
+| [0358](0358-synthese-en-deux-onglets.md)              | La synthèse des évaluations en deux onglets, des filtres à la mesure des onglets        | acceptée                                    |

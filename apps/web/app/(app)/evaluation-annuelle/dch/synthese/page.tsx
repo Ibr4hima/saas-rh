@@ -64,19 +64,20 @@ import {
    la personne qui dirige la DCH, ouverte depuis « Synthèse des
    évaluations » sur le suivi.
 
-   Cinq onglets, un sujet chacun : la vue d'ensemble, les compétences,
-   l'auto-évaluation face au N+1, l'évaluation des personnes qui dirigent
-   une direction (ADR-0344), puis les agents à valoriser et à accompagner. Les filtres, la direction et le
-   personnel, valent pour tous les onglets. L'onglet et les filtres restent
-   dans l'adresse : le retour depuis une fiche les retrouve.
+   Deux onglets (ADR-0358). La vue d'ensemble réunit tout ce qui se lit
+   des fiches : les grands nombres, la note obtenue par direction et par
+   catégorie de personnel, les compétences, l'auto-évaluation face au N+1,
+   puis les agents à valoriser et à accompagner. L'évaluation des personnes
+   qui dirigent une direction (ADR-0344) garde son onglet. Les filtres, la
+   direction et le personnel, valent pour les deux ; ils ont la mesure des
+   onglets. L'onglet et les filtres restent dans l'adresse : le retour
+   depuis une fiche les retrouve, et l'adresse d'un ancien onglet ouvre la
+   vue d'ensemble.
    ──────────────────────────────────────────────────────────────── */
 
 const ONGLETS = [
   { cle: 'ensemble', label: 'Vue d’ensemble' },
-  { cle: 'competences', label: 'Compétences' },
-  { cle: 'auto-evaluation', label: 'Auto-évaluation' },
   { cle: 'directeurs', label: 'Évaluation des Directeurs' },
-  { cle: 'agents', label: 'Agents' },
 ] as const satisfies readonly Onglet[];
 
 type CleDOnglet = (typeof ONGLETS)[number]['cle'];
@@ -208,8 +209,10 @@ function Synthese({ synthese: s }: { synthese: SyntheseDesEvaluations }) {
         />
         <div className="flex flex-wrap items-center gap-2.5 max-sm:w-full">
           <div className="min-w-0 max-sm:basis-full sm:w-56">
+            {/* La mesure des onglets : 36 px de haut, le texte en 12,5 px (ADR-0358). */}
             <Select
               aria-label="Direction"
+              className="h-9 text-[12.5px] font-semibold"
               value={direction ?? ''}
               onChange={(e) => setDirection(e.target.value || null)}
             >
@@ -251,19 +254,13 @@ function Synthese({ synthese: s }: { synthese: SyntheseDesEvaluations }) {
               }
             />
           </Card>
-        ) : onglet === 'ensemble' ? (
+        ) : (
           <VueDEnsemble
             toutes={s.fiches}
             fiches={fiches}
             direction={direction}
             personnel={personnel}
           />
-        ) : onglet === 'competences' ? (
-          <OngletDesCompetences fiches={fiches} />
-        ) : onglet === 'auto-evaluation' ? (
-          <OngletDeLAutoEvaluation fiches={fiches} />
-        ) : (
-          <OngletDesAgents fiches={fiches} />
         )}
       </div>
     </>
@@ -276,6 +273,9 @@ function Synthese({ synthese: s }: { synthese: SyntheseDesEvaluations }) {
  * Les grands nombres, puis la note obtenue par direction et par catégorie
  * de personnel. Un graphique qui compare les directions les montre toutes,
  * celle du filtre en couleur ; de même pour les cadres et les non-cadres.
+ * Suivent, dans l'ordre des anciens onglets (ADR-0358), les compétences,
+ * l'auto-évaluation face au N+1, puis les agents à valoriser et à
+ * accompagner.
  */
 function VueDEnsemble({
   toutes,
@@ -345,6 +345,9 @@ function VueDEnsemble({
           )}
         />
       </CarteDuGraphe>
+      <Competences fiches={fiches} />
+      <AutoEvaluationFaceAuN1 fiches={fiches} />
+      <Agents fiches={fiches} />
     </>
   );
 }
@@ -377,7 +380,8 @@ function ligneDuGroupe(g: Groupe, attenuee: boolean): LigneDuGraphe {
 
 // ──────────────────────────────────────────────── compétences
 
-function OngletDesCompetences({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
+/** Les compétences techniques et soft skills, puis les capacités managériales. */
+function Competences({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
   const generales = lignesDesCompetences(fiches, false);
   const manageriales = lignesDesCompetences(fiches, true);
   const encadrent = fiches.filter((f) => f.encadre).length;
@@ -444,11 +448,20 @@ function ligneDeNiveaux(
 
 // ──────────────────────────────────────────────── auto-évaluation
 
-function OngletDeLAutoEvaluation({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
+/**
+ * L'auto-évaluation face au N+1 : combien d'agents se notent plus haut,
+ * s'accordent ou se notent plus bas, puis les deux notes moyennes, partie
+ * par partie. Hors de son onglet, chaque titre dit qu'il s'agit de
+ * l'auto-évaluation (ADR-0358).
+ */
+function AutoEvaluationFaceAuN1({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
   const sens = sensDesEcarts(fiches);
   return (
     <>
-      <CarteDuGraphe titre="Les agents face à leur N+1" precision={pluriel(fiches.length, 'fiche')}>
+      <CarteDuGraphe
+        titre="Auto-évaluation : les agents face à leur N+1"
+        precision={pluriel(fiches.length, 'fiche')}
+      >
         <dl className="grid grid-cols-3 gap-x-3">
           <Compte
             valeur={sens.plus_haut}
@@ -467,7 +480,10 @@ function OngletDeLAutoEvaluation({ fiches }: { fiches: readonly FicheDeLaSynthes
           />
         </dl>
       </CarteDuGraphe>
-      <CarteDuGraphe titre={`En moyenne, sur ${NOTE_SUR}`} aCote={<LegendeAutoEtN1 />}>
+      <CarteDuGraphe
+        titre={`Auto-évaluation et N+1, en moyenne sur ${NOTE_SUR}`}
+        aCote={<LegendeAutoEtN1 />}
+      >
         <BarresComparees parties={partiesComparees(fiches)} />
         <p className="border-t border-line-soft pt-3 text-[12px] leading-snug text-ink-muted">
           L’écart se compte en points : la note de l’auto-évaluation moins celle du N+1.
@@ -561,7 +577,8 @@ function OngletDesDirecteurs({
 
 // ──────────────────────────────────────────────── agents
 
-function OngletDesAgents({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
+/** Les agents à valoriser et à accompagner, côte à côte sur un grand écran. */
+function Agents({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <ListeDAgents
