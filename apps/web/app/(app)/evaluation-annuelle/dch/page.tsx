@@ -33,11 +33,11 @@ import { useMe } from '../../../../lib/hooks';
    son matricule, sa direction, son évaluateur, et deux réponses, OUI ou
    NON : l'auto-évaluation est-elle faite, l'évaluation transmise à la DCH
    (ADR-0307) ? Le chevron de ces deux colonnes les filtre (ADR-0309).
-   Chaque ligne s'ouvre sur la fiche de suivi de l'agent : où en est son
-   évaluation, et son parcours (ADR-0347) ; une fiche transmise s'ouvre de
-   là en entier, avec celles des années passées (ADR-0319). La page
-   demande l'habilitation « Tableau de bord » ; elle
-   s'ouvre depuis le bouton « Suivi des évaluations » de la barre du haut.
+   Chaque ligne s'ouvre sur la fiche de suivi de l'agent : ses signataires
+   et le workflow de sa fiche (ADR-0347, ADR-0352) ; une fiche transmise
+   s'ouvre de là en entier, avec celles des années passées (ADR-0319). La
+   page demande l'habilitation « Tableau de bord » ; elle s'ouvre depuis le
+   bouton « Suivi des évaluations » de la barre du haut.
    Pour la personne qui dirige la DCH, ce bouton laisse ici la place à
    « Synthèse des évaluations » (ADR-0326, ADR-0327).
    ──────────────────────────────────────────────────────────────── */
@@ -222,12 +222,7 @@ export default function SuiviDeLaDCHPage() {
       </section>
       {fiches.map((f) =>
         f.employeeId === ouverte ? (
-          <FicheDeSuivi
-            key={f.employeeId}
-            fiche={f}
-            periode={v?.periode ?? null}
-            onClose={() => setOuverte(null)}
-          />
+          <FicheDeSuivi key={f.employeeId} fiche={f} onClose={() => setOuverte(null)} />
         ) : null,
       )}
     </div>

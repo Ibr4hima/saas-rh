@@ -6,46 +6,27 @@ import {
   parcoursDeLaFiche,
   type EtapeDuParcours,
   type FicheSuivie,
-  type ParcoursDeLaFiche,
-  type PeriodeDeLaCampagne,
   type PersonneDeLaCampagne,
 } from '@teranga/contracts';
 import { Button, classesDeBouton, cn } from '@teranga/ui';
 import { ficheDeLaDCH } from '../../lib/campagne';
-import { aujourdhui } from '../../lib/temps';
 import { Icon } from '../icons';
 import { Modal, ModalSection } from '../modal';
 
 /* ────────────────────────────────────────────────────────────────
    La fiche de suivi d'un agent, ouverte d'un clic sur sa ligne du suivi
-   des évaluations (ADR-0347). En tête, où en est son évaluation, dans les
-   mots de la DCH, depuis quand, et la date limite de l'étape ; puis son
-   N+1 et son N+2 ; puis le parcours en quatre étapes, daté. Sans N+2 (les
+   des évaluations (ADR-0347) : son N+1 et son N+2, puis le workflow en
+   quatre étapes, daté (ADR-0352). L'étape en cours dit où en est
+   l'évaluation, dans les mots de la DCH, et depuis quand. Sans N+2 (les
    personnes qui dirigent une direction), la validation ne passe que par
    l'agent ; sans N+1, la fiche le dit : elle ne peut pas avancer. Une
    fiche transmise s'ouvre de là en entier, avec celles des années passées
    (ADR-0319).
    ──────────────────────────────────────────────────────────────── */
 
-export function FicheDeSuivi({
-  fiche: f,
-  periode,
-  onClose,
-}: {
-  fiche: FicheSuivie;
-  periode: PeriodeDeLaCampagne | null;
-  onClose: () => void;
-}) {
+export function FicheDeSuivi({ fiche: f, onClose }: { fiche: FicheSuivie; onClose: () => void }) {
   const p = parcoursDeLaFiche(f.parcours, { avecN2: f.n2 !== null });
   const transmise = p.statut === 'transmise';
-  // La date limite de l'étape : l'auto-évaluation a la sienne, le reste
-  // court jusqu'à la fin de la période.
-  const limite =
-    transmise || !periode
-      ? null
-      : p.statut === 'auto_en_cours'
-        ? (periode.autoAu ?? periode.au)
-        : periode.au;
   const nom = `${f.prenom} ${f.nom}`;
   return (
     <Modal
@@ -77,7 +58,6 @@ export function FicheDeSuivi({
         </>
       }
     >
-      <Statut parcours={p} limite={limite} />
       {/* Personne pour l'évaluer : rien ne bouge tant que l'administration
           n'a pas désigné d'évaluateur. */}
       {f.n1 === null && !transmise ? (
@@ -98,10 +78,16 @@ export function FicheDeSuivi({
           <Signataire role="N+2" personne={n2Lu(f)} absence={absenceDuN2(f)} />
         </div>
       </ModalSection>
-      <ModalSection title="Parcours de la fiche">
+      <ModalSection title="Workflow">
         <ol>
           {p.etapes.map((e, i) => (
-            <Etape key={e.cle} etape={e} derniere={i === p.etapes.length - 1} />
+            <Etape
+              key={e.cle}
+              etape={e}
+              derniere={i === p.etapes.length - 1}
+              // L'étape en cours dit où en est la fiche (ADR-0352).
+              statut={e.etat === 'en_cours' ? { libelle: p.libelle, depuis: p.depuis } : null}
+            />
           ))}
         </ol>
       </ModalSection>
@@ -123,54 +109,6 @@ function absenceDuN2(f: FicheSuivie): { libelle: string; precision: string } {
     return { libelle: 'Non sollicité', precision: 'La fiche n’a pas été envoyée au N+2.' };
   }
   return { libelle: 'Aucun N+2', precision: 'La validation ne passe que par l’agent.' };
-}
-
-/** Le statut, en grand : depuis quand, et la date limite de l'étape. */
-function Statut({ parcours: p, limite }: { parcours: ParcoursDeLaFiche; limite: string | null }) {
-  const transmise = p.statut === 'transmise';
-  const depassee = limite !== null && limite < aujourdhui();
-  return (
-    <section
-      aria-label="Où en est la fiche"
-      className="rounded-bloc border border-line-soft bg-surface px-4 py-4 sm:px-[18px]"
-    >
-      <p className="mb-3 text-[10.5px] font-extrabold tracking-[0.14em] text-primary uppercase">
-        Où en est la fiche
-      </p>
-      <div className="flex items-start gap-3.5">
-        <span
-          aria-hidden
-          className={cn(
-            'flex size-10 shrink-0 items-center justify-center rounded-full',
-            transmise ? 'bg-success-soft text-success' : 'bg-primary-soft text-primary',
-          )}
-        >
-          <Icon name={transmise ? 'task_alt' : 'schedule'} size={21} />
-        </span>
-        <div className="min-w-0 pt-px">
-          <p className="text-[17px] leading-snug font-bold text-balance text-ink-strong">
-            {p.libelle}
-          </p>
-          {p.depuis ? (
-            <p className="mt-1 text-[13px] text-ink-muted">
-              {transmise ? 'Le' : 'Depuis le'} {dateEnLettres(p.depuis)}
-            </p>
-          ) : null}
-          {limite ? (
-            <p
-              className={cn(
-                'mt-2.5 flex items-center gap-1.5 text-[12.5px] font-semibold',
-                depassee ? 'text-warning' : 'text-ink-muted',
-              )}
-            >
-              <Icon name="event" size={15} className="shrink-0" />
-              {depassee ? 'Période close le' : 'Date limite :'} {dateEnLettres(limite)}
-            </p>
-          ) : null}
-        </div>
-      </div>
-    </section>
-  );
 }
 
 /** Un signataire : son rôle, son nom et son poste ; sans signataire, pourquoi. */
@@ -216,11 +154,20 @@ const ETATS: Record<EtapeDuParcours['etat'], string> = {
 };
 
 /**
- * Une étape du parcours, sur le fil : faite, une coche pleine ; en cours,
- * un cercle de la marque ; à venir, un cercle gris. Dessous, ses faits,
- * datés, et ce qu'elle attend encore.
+ * Une étape du workflow, sur le fil : faite, une coche pleine ; en cours,
+ * un cercle de la marque ; à venir, un cercle gris. Sous l'étape en cours,
+ * le statut de la fiche et depuis quand ; puis ses faits, datés, et ce
+ * qu'elle attend encore.
  */
-function Etape({ etape: e, derniere }: { etape: EtapeDuParcours; derniere: boolean }) {
+function Etape({
+  etape: e,
+  derniere,
+  statut,
+}: {
+  etape: EtapeDuParcours;
+  derniere: boolean;
+  statut: { libelle: string; depuis: string | null } | null;
+}) {
   return (
     <li className="relative flex gap-3.5 pb-5 last:pb-0">
       {/* Le fil jusqu'à l'étape suivante, plein derrière une étape faite. */}
@@ -255,6 +202,20 @@ function Etape({ etape: e, derniere }: { etape: EtapeDuParcours; derniere: boole
           {e.titre}
           <span className="sr-only"> : {ETATS[e.etat]}</span>
         </p>
+        {statut ? (
+          <p className="mt-0.5 text-[12.5px] leading-snug font-semibold text-primary">
+            {statut.libelle}
+            {statut.depuis ? (
+              <>
+                {' '}
+                {/* « depuis le 8 décembre 2026 » ne se coupe pas : il part entier à la ligne. */}
+                <span className="font-normal whitespace-nowrap text-ink-muted">
+                  · depuis le {dateEnLettres(statut.depuis)}
+                </span>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         {e.faits.length > 0 ? (
           <ul className="mt-1.5 flex flex-col gap-1">
             {e.faits.map((fait) => (
