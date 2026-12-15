@@ -1123,12 +1123,12 @@ export const LIBELLES_DES_PARTS: Record<PartDeLaNote, string> = {
 };
 
 /**
- * Le poids de chaque part dans la note obtenue, en pour cent (ADR-0340) :
- * avec des objectifs, 60 pour les objectifs et 40 pour les compétences ;
- * quand l'agent encadre une équipe, 40 pour les objectifs, 40 pour les
- * compétences et 20 pour les capacités managériales. Sans objectif, les
- * compétences comptent seules, ou pour 67 avec 33 pour les capacités
- * managériales : le rapport de 40 à 20, arrondi.
+ * Le poids de chaque part dans la note obtenue, en pour cent (ADR-0340,
+ * ADR-0341) : avec des objectifs, 60 pour les objectifs et 40 pour les
+ * compétences ; quand l'agent encadre une équipe, 40 pour les objectifs, 40
+ * pour les compétences et 20 pour les capacités managériales. Sans
+ * objectif, les compétences comptent seules, ou pour 70 avec 30 pour les
+ * capacités managériales.
  */
 export function poidsDeLaNote(
   avecObjectifs: boolean,
@@ -1139,7 +1139,7 @@ export function poidsDeLaNote(
       ? { objectifs: 40, competences: 40, manageriales: 20 }
       : { objectifs: 60, competences: 40 };
   }
-  return encadreUneEquipe ? { competences: 67, manageriales: 33 } : { competences: 100 };
+  return encadreUneEquipe ? { competences: 70, manageriales: 30 } : { competences: 100 };
 }
 
 /** Une part de la note obtenue : sa note sur 4, et son poids en pour cent. */

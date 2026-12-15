@@ -1072,16 +1072,16 @@ describe('la note obtenue, dans la synthèse (ADR-0323, ADR-0340)', () => {
     );
     expect(vierge.tout).toContain(
       '40 % pour les objectifs et 20 % pour les capacités managériales quand l’agent ' +
-        'encadre une équipe. Sans objectifs : 100 % pour les compétences, ou 67 % ' +
-        'et 33 % avec une équipe.',
+        'encadre une équipe. Sans objectifs : 100 % pour les compétences, ou 70 % ' +
+        'et 30 % avec une équipe.',
     );
   });
 
-  it('le poids de chaque part : 60 et 40, ou 40, 40 et 20 avec une équipe ; sans objectifs, 100, ou 67 et 33', () => {
+  it('le poids de chaque part : 60 et 40, ou 40, 40 et 20 avec une équipe ; sans objectifs, 100, ou 70 et 30', () => {
     expect(poidsDeLaNote(true, false)).toEqual({ objectifs: 60, competences: 40 });
     expect(poidsDeLaNote(true, true)).toEqual({ objectifs: 40, competences: 40, manageriales: 20 });
     expect(poidsDeLaNote(false, false)).toEqual({ competences: 100 });
-    expect(poidsDeLaNote(false, true)).toEqual({ competences: 67, manageriales: 33 });
+    expect(poidsDeLaNote(false, true)).toEqual({ competences: 70, manageriales: 30 });
     for (const [o, e] of [
       [true, false],
       [true, true],
@@ -1131,7 +1131,7 @@ describe('la note obtenue, dans la synthèse (ADR-0323, ADR-0340)', () => {
     expect(noteObtenue(d.objectifs, arrondie, false).parts[0]!.note).toBe(2);
   });
 
-  it('sans objectif, les compétences seules, ou 67 et 33 avec une équipe ; rien tant qu’une note manque', () => {
+  it('sans objectif, les compétences seules, ou 70 et 30 avec une équipe ; rien tant qu’une note manque', () => {
     const d = ficheExemple();
     const sans = noteObtenue([], d.evaluation, false);
     expect(sans.parts).toEqual([{ part: 'competences', note: 3.3, poids: 100 }]);
@@ -1140,7 +1140,7 @@ describe('la note obtenue, dans la synthèse (ADR-0323, ADR-0340)', () => {
       ...d.evaluation,
       competences: { ...d.evaluation.competences, ...manageriales('C') },
     };
-    expect(noteObtenue([], equipe, true).note).toBeCloseTo(0.67 * 3.3 + 0.33 * 2);
+    expect(noteObtenue([], equipe, true).note).toBeCloseTo(0.7 * 3.3 + 0.3 * 2);
     // Une compétence managériale sans niveau : la note attend.
     expect(noteObtenue(d.objectifs, d.evaluation, true).note).toBeNull();
     expect(noteObtenue(d.objectifs, { ...d.evaluation, objectifs: {} }, false).note).toBeNull();

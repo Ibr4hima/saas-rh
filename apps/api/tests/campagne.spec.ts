@@ -3174,14 +3174,14 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
     });
     expect(Object.keys(fatou!.parts)).toEqual(['competences']);
 
-    // Avec une équipe et sans objectif : les compétences pour 67 %, les
-    // capacités managériales à part pour 33 % (ADR-0340).
+    // Avec une équipe et sans objectif : les compétences pour 70 %, les
+    // capacités managériales à part pour 30 % (ADR-0341).
     expect(awa).toMatchObject({
       encadre: true,
       note: { agent: 4 },
       parts: { competences: { agent: 4, n1: 3 }, manageriales: { agent: 4, n1: 2 } },
     });
-    expect(awa!.note.n1).toBeCloseTo(0.67 * 3 + 0.33 * 2);
+    expect(awa!.note.n1).toBeCloseTo(0.7 * 3 + 0.3 * 2);
     expect(Object.keys(awa!.niveaux.n1)).toHaveLength(GENERALES.length + MANAGERIALES.length);
   });
 

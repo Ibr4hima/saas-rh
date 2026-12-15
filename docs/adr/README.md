@@ -345,4 +345,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0337](0337-fiche-sans-pied-et-poids-vierge.md)       | La fiche en PDF sans pied de page ; la fiche vierge porte les poids de la note obtenue  | acceptée, révisée par 0338 et 0340          |
 | [0338](0338-notes-sur-4-sans-poids.md)                | Notes sur 4 : objectifs de Dépassé à Non réalisé ; compétences de 4 à 1, sans poids     | acceptée, révisée par 0339 et 0340          |
 | [0339](0339-commentaires-des-objectifs.md)            | Note 3 « Atteint » ; l'agent ne commente plus ses objectifs, le N+1 en une phrase       | acceptée                                    |
-| [0340](0340-poids-de-la-note-obtenue.md)              | Note obtenue : objectifs 60 % et compétences 40 % ; avec une équipe, 40 %, 40 % et 20 % | acceptée                                    |
+| [0340](0340-poids-de-la-note-obtenue.md)              | Note obtenue : objectifs 60 % et compétences 40 % ; avec une équipe, 40 %, 40 % et 20 % | acceptée, révisée par 0341                  |
+| [0341](0341-poids-sans-objectifs-avec-equipe.md)      | Sans objectifs, avec une équipe : compétences 70 % et capacités managériales 30 %       | acceptée                                    |

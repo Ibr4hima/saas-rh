@@ -307,7 +307,9 @@ export function ReleveDesCompetences({
               <Td
                 className={cn(
                   serre,
-                  deux ? 'text-right font-semibold whitespace-nowrap text-ink tabular-nums' : enGras,
+                  deux
+                    ? 'text-right font-semibold whitespace-nowrap text-ink tabular-nums'
+                    : enGras,
                 )}
               >
                 {note(notes.agent)}
