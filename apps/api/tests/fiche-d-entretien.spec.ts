@@ -17,6 +17,7 @@ import {
   autoEvaluationVide,
   avecSonArrondi,
   ceQuiManqueALAutoEvaluation,
+  ceQuiManqueALaPartieReservee,
   ceQuiManqueALEvaluationDuN1,
   COMPETENCES,
   competencesDe,
@@ -627,7 +628,6 @@ describe('une phrase au moins (ADR-0320)', () => {
             d.objectifs.map((o, i) => [o.id, { note: 3 as const, commentaire: commentaires[i]! }]),
           ),
         },
-        d.reservee!,
         d.objectifs,
         d.encadreUneEquipe,
       );
@@ -640,7 +640,6 @@ describe('une phrase au moins (ADR-0320)', () => {
     // Sans note ni commentaire : la note d'abord, puis le commentaire.
     const vide = ceQuiManqueALEvaluationDuN1(
       { ...d.evaluation, objectifs: { [o1!.id]: { note: 4, commentaire: PHRASE } } },
-      d.reservee!,
       d.objectifs,
       d.encadreUneEquipe,
     );
@@ -664,29 +663,18 @@ describe('une phrase au moins (ADR-0320)', () => {
     expect(lue.objectifs[objectifs[0]!.id]).toEqual({ note: 4, resultats: 'Fait.' });
   });
 
-  it('le N+1 : le bilan général, après la synthèse générale', () => {
+  it('la partie réservée, à part : la synthèse générale, puis le bilan général (ADR-0356)', () => {
     const d = ficheExemple();
     const manque = (observations: string) =>
-      ceQuiManqueALEvaluationDuN1(
-        d.evaluation,
-        { ...d.reservee!, observations },
-        d.objectifs,
-        d.encadreUneEquipe,
-      );
+      ceQuiManqueALaPartieReservee({ ...d.reservee!, observations });
     expect(manque('')).toEqual(['le bilan général']);
     expect(manque('RAS')).toEqual(['le bilan général']);
     expect(manque(PHRASE)).toEqual([]);
-    const rien = ceQuiManqueALEvaluationDuN1(
-      d.evaluation,
-      { comprehension: null, tenue: null, observations: '' },
-      d.objectifs,
-      d.encadreUneEquipe,
-    );
-    expect(rien.slice(-3)).toEqual([
-      'la compréhension du poste',
-      'la tenue du poste',
-      'le bilan général',
-    ]);
+    expect(
+      ceQuiManqueALaPartieReservee({ comprehension: null, tenue: null, observations: '' }),
+    ).toEqual(['la compréhension du poste', 'la tenue du poste', 'le bilan général']);
+    // L'évaluation part sans elle : ce qui manque à l'une ne retient pas l'autre.
+    expect(ceQuiManqueALEvaluationDuN1(d.evaluation, d.objectifs, d.encadreUneEquipe)).toEqual([]);
   });
 });
 
@@ -704,8 +692,8 @@ describe('les compétences managériales (ADR-0295)', () => {
   it('obligatoires quand l’agent encadre une équipe, absentes sinon', () => {
     const d = ficheExemple();
     const competencesQuiManquent = (encadreUneEquipe: boolean) =>
-      ceQuiManqueALEvaluationDuN1(d.evaluation, d.reservee!, d.objectifs, encadreUneEquipe).filter(
-        (m) => m.startsWith('la compétence'),
+      ceQuiManqueALEvaluationDuN1(d.evaluation, d.objectifs, encadreUneEquipe).filter((m) =>
+        m.startsWith('la compétence'),
       );
     expect(competencesQuiManquent(false)).toEqual([]);
     expect(competencesQuiManquent(true)).toEqual(
@@ -763,7 +751,6 @@ describe('le bilan global (ADR-0292)', () => {
     const d = ficheExemple();
     const manque = ceQuiManqueALEvaluationDuN1(
       d.evaluation,
-      d.reservee!,
       d.objectifs,
       d.encadreUneEquipe,
     ).join();
@@ -878,12 +865,7 @@ describe('les notes des objectifs, de 1 à 4 (ADR-0275, ADR-0276, ADR-0338)', ()
       false,
     ]);
     const manque = (d: ReturnType<typeof noteeParLeN1>) =>
-      ceQuiManqueALEvaluationDuN1(
-        d.evaluation,
-        d.reservee!,
-        d.objectifs,
-        d.encadreUneEquipe,
-      ).join();
+      ceQuiManqueALEvaluationDuN1(d.evaluation, d.objectifs, d.encadreUneEquipe).join();
     // 2, 2 et 1 : 1,67. Arrondie, la moyenne demande pourquoi.
     expect(manque(noteeParLeN1([2, 2, 1], true))).toContain('la justification de l’arrondi');
     expect(manque(noteeParLeN1([2, 2, 1], true, 'Six mois d’arrêt.'))).not.toContain('arrondi');

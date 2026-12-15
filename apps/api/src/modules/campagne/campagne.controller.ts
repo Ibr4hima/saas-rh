@@ -23,6 +23,7 @@ import {
   datesDesObjectifsSchema,
   ecritureDeLAutoSchema,
   ecritureDeLEvaluationSchema,
+  partieReserveeSchema,
   ecritureDesCommentairesSchema,
   ecritureDesObjectifsSchema,
   transmissionDeLAutoSchema,
@@ -35,6 +36,7 @@ import {
   type DatesDesObjectifs,
   type EcritureDeLAuto,
   type EcritureDeLEvaluation,
+  type PartieReservee,
   type EcritureDesCommentaires,
   type EcritureDesObjectifs,
   type TransmissionDeLAuto,
@@ -97,6 +99,19 @@ export class CampagneController {
     @Body(new ZodValidationPipe(transmissionDeLEvaluationSchema)) body: TransmissionDeLEvaluation,
   ) {
     return this.campagne.transmettreEvaluation(req.sessionUser, employeeId, body);
+  }
+
+  /**
+   * La partie réservée, écrite par le N+1 après la transmission pour
+   * signature, hors de la présence de l'agent (ADR-0356).
+   */
+  @Put('equipe/:employeeId/reservee')
+  enregistrerPartieReservee(
+    @Req() req: AuthenticatedRequest,
+    @Param('employeeId', ParseUUIDPipe) employeeId: string,
+    @Body(new ZodValidationPipe(partieReserveeSchema)) body: PartieReservee,
+  ) {
+    return this.campagne.enregistrerPartieReservee(req.sessionUser, employeeId, body);
   }
 
   /**

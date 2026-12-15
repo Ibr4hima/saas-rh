@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ceQuiManqueALaPartieReservee,
   dateEnLettres,
   LONGUEURS_DE_LA_FICHE,
   nomDeLaFiche,
@@ -43,8 +44,10 @@ import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne
    partie réservée comprise, sans attendre la validation de l'agent
    (ADR-0278). Les commentaires du N+2 ferment la partie réservée : ils
    s'enregistrent seuls, et la barre au bas de la page porte
-   « Transmettre au N+1 », avec ou sans un mot (ADR-0241). Transmis, ils se
-   lisent et ne changent plus. Reprise par le N+1, la fiche reste en
+   « Transmettre au N+1 », avec ou sans un mot (ADR-0241), une fois la
+   partie réservée complète : le N+1 la remplit après la transmission pour
+   signature (ADR-0356). Transmis, ils se lisent et ne changent plus, la
+   partie réservée non plus. Reprise par le N+1, la fiche reste en
    lecture, sans les commentaires. Envoyée, reprise ou non, la fiche
    complète se télécharge en PDF depuis le bandeau (ADR-0279). Cette page
    ne s'ouvre qu'au N+2 de l'agent.
@@ -199,6 +202,9 @@ function Saisie({ vue: v, fiche }: { vue: FichePourLeN2; fiche: FicheComplete })
   );
   const [confirmer, setConfirmer] = useState(false);
   const sansCommentaire = !valeur.trim();
+  // Le N+1 remplit la partie réservée après la transmission pour signature :
+  // les commentaires attendent qu'elle soit complète (ADR-0356).
+  const reserveeIncomplete = ceQuiManqueALaPartieReservee(fiche.reservee).length > 0;
 
   const transmettre = useMutation({
     mutationFn: async () => {
@@ -243,10 +249,17 @@ function Saisie({ vue: v, fiche }: { vue: FichePourLeN2; fiche: FicheComplete })
       />
       <BarreDeTransmission
         etat={etat}
-        manque={[]}
+        manque={reserveeIncomplete ? ['la partie réservée'] : []}
         libelle="Transmettre au N+1"
         enCours={transmettre.isPending}
         onTransmettre={() => setConfirmer(true)}
+        indication={
+          reserveeIncomplete ? (
+            <p className="text-ink-muted">
+              Le N+1 remplit encore la partie réservée : vos commentaires se transmettront ensuite.
+            </p>
+          ) : undefined
+        }
       />
       {confirmer ? (
         <Confirmation

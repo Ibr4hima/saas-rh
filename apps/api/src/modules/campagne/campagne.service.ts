@@ -9,6 +9,7 @@ import {
   avecSonArrondi,
   ceQuiManqueALAutoEvaluation,
   ceQuiManqueALaValidation,
+  ceQuiManqueALaPartieReservee,
   ceQuiManqueALEvaluationDuN1,
   ceQuiManqueAuxObjectifs,
   commentairesDeLAgentSchema,
@@ -237,14 +238,17 @@ export class CampagneService {
   /**
    * La fiche d'un agent de son équipe, en PDF, telle que l'évaluation en
    * cours la remplit, enregistrée ou non : ce que « Valider » affiche avant
-   * la transmission à l'agent (ADR-0260). Rien ne s'enregistre. Une fois
-   * l'évaluation transmise, ou la période fermée, l'aperçu n'existe plus :
-   * le PDF de la fiche est celui qui se télécharge (ADR-0289).
+   * la transmission à l'agent (ADR-0260). C'est la fiche que l'agent
+   * signera, sans la partie réservée : l'entretien se tient devant l'agent,
+   * et la partie réservée se remplit après (ADR-0356). Rien ne
+   * s'enregistre. Une fois l'évaluation transmise, ou la période fermée,
+   * l'aperçu n'existe plus : le PDF de la fiche est celui qui se télécharge
+   * (ADR-0289).
    */
   async apercuDeLEvaluation(
     user: SessionUser,
     employeeId: string,
-    { evaluation, reservee }: EcritureDeLEvaluation,
+    { evaluation }: EcritureDeLEvaluation,
   ): Promise<{ filename: string; pdf: Buffer }> {
     const d = await this.db.withTenant(
       { tenantId: user.tenantId, userId: user.userId },
@@ -267,7 +271,7 @@ export class CampagneService {
           evaluation: sansLignesVides(
             evaluationSurLaFiche(evaluation, annuelle.objectifs, encadre),
           ),
-          reservee,
+          reservee: null,
           validations: { n1: null, agent: null },
           commentairesDeLAgent: null,
           n2: null,
@@ -275,7 +279,8 @@ export class CampagneService {
       },
     );
     return {
-      filename: nomDeLaFiche(d.annee, d.agent.matricule, true),
+      // Sans la partie réservée : le nom de la fiche de l'agent.
+      filename: nomDeLaFiche(d.annee, d.agent.matricule),
       pdf: await ficheDEntretienPdf(d),
     };
   }
@@ -294,7 +299,9 @@ export class CampagneService {
 
   /**
    * L'évaluation, complète, transmise à l'agent : elle ne change plus.
-   * Incomplète, elle reste en brouillon et la réponse dit ce qui manque.
+   * Incomplète, elle reste en brouillon et la réponse dit ce qui manque. La
+   * partie réservée n'en est pas : le N+1 la remplit aussitôt après, hors de
+   * la présence de l'agent (ADR-0356).
    */
   async transmettreEvaluation(
     user: SessionUser,
@@ -309,6 +316,22 @@ export class CampagneService {
       if (envoyerAuN2) {
         await annoncerLEtape(tx, this.expediteur, user.tenantId, 'fiche_au_n2', ficheId);
       }
+      return agentDans(tx, user, employeeId);
+    });
+  }
+
+  /**
+   * La partie réservée d'une évaluation transmise pour signature, écrite par
+   * le N+1 hors de la présence de l'agent : gardée telle qu'elle est, à
+   * chaque modification (ADR-0356).
+   */
+  async enregistrerPartieReservee(
+    user: SessionUser,
+    employeeId: string,
+    reservee: PartieReservee,
+  ): Promise<EvaluationDeLAgent> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      await ecrirePartieReservee(tx, user, employeeId, reservee);
       return agentDans(tx, user, employeeId);
     });
   }
@@ -841,8 +864,20 @@ async function agentDans(
       evaluationOuverte(phase) &&
       etatDeLEvaluation !== 'transmise' &&
       etatDeLEvaluation !== 'validee',
+    reserveeModifiable: partieReserveeOuverte(annuelle, phase),
   };
 }
+
+/**
+ * La partie réservée s'écrit après la transmission pour signature, hors de
+ * la présence de l'agent, tant que la fiche n'est ni partie à la DCH ni
+ * commentée par le N+2, la campagne en cours (ADR-0356).
+ */
+const partieReserveeOuverte = (annuelle: FicheDeLAnnee, phase: PhaseDeLaCampagne) =>
+  annuelle.evaluationTransmiseLe !== null &&
+  annuelle.transmiseALaDCHLe === null &&
+  annuelle.commentairesDuN2 === null &&
+  !evaluationTerminee(phase);
 
 /**
  * L'évaluation d'un agent de son équipe, encore à écrire : son
@@ -916,7 +951,7 @@ async function ecrireEvaluation(
     // jour où l'évaluation part à l'agent (ADR-0265).
     const { aujourdhui } = await prisePoste(tx, employeeId);
     // Une reprise de l'auto-évaluation ne repousse pas l'entretien (ADR-0296).
-    const manque = ceQuiManqueALEvaluationDuN1(propre, reservee, annuelle.objectifs, encadre, {
+    const manque = ceQuiManqueALEvaluationDuN1(propre, annuelle.objectifs, encadre, {
       du: annuelle.premiereTransmissionDeLAuto ?? autoTransmiseLe,
       au: aujourdhui,
     });
@@ -2095,7 +2130,20 @@ async function ecrireCommentaires(
   commentaires: string,
   transmettre: boolean,
 ): Promise<string> {
-  const { moi, annee } = await commentairesEcrivables(tx, user, employeeId);
+  const { moi, annee, annuelle } = await commentairesEcrivables(tx, user, employeeId);
+  // Le N+2 commente la fiche entière : la partie réservée, que le N+1
+  // remplit après la transmission pour signature, d'abord complète (ADR-0356).
+  if (
+    transmettre &&
+    ceQuiManqueALaPartieReservee(annuelle.reservee ?? partieReserveeVide()).length > 0
+  ) {
+    problem(
+      409,
+      'campagne.partie_reservee_incomplete',
+      'La partie réservée n’est pas encore complète',
+      'Le N+1 la remplit après la transmission pour signature ; vos commentaires se transmettent ensuite.',
+    );
+  }
   // Revérifié sous le verrou de la ligne : reprise ou transmise entre-temps,
   // la fiche ne prend pas ces commentaires, et la réponse dit pourquoi.
   const { rows } = await tx.execute<{ id: string }>(sql`
@@ -2124,7 +2172,7 @@ async function commentairesEcrivables(
   tx: Tx,
   user: SessionUser,
   employeeId: string,
-): Promise<{ moi: string; annee: number }> {
+): Promise<{ moi: string; annee: number; annuelle: FicheDeLAnnee }> {
   const { moi, annee } = await monN2(tx, user, employeeId);
   await ficheNonVerrouillee(tx, annee);
   const annuelle = await ficheDeLAnnee(tx, employeeId, annee);
@@ -2136,7 +2184,7 @@ async function commentairesEcrivables(
   }
   if (annuelle.repriseAuN2Le) repriseParLeN1();
   if (annuelle.transmiseALaDCHLe) ficheTransmise();
-  return { moi, annee };
+  return { moi, annee, annuelle };
 }
 
 /** La fiche reprise par le N+1 : le N+2 la lit, sans plus la commenter (ADR-0278). */
@@ -2210,6 +2258,78 @@ async function transmissibleALaDCH(
       'campagne.fiche_chez_le_n2',
       'La fiche est chez le N+2',
       'Attendez ses commentaires, ou reprenez la fiche au N+2.',
+    );
+  }
+  // La partie réservée, remplie après la transmission pour signature, part
+  // complète (ADR-0356).
+  const manque = ceQuiManqueALaPartieReservee(annuelle.reservee ?? partieReserveeVide());
+  if (manque.length > 0) {
+    problem(
+      422,
+      'campagne.partie_reservee_incomplete',
+      'Partie réservée à la hiérarchie incomplète',
+      `À compléter : ${manque.join(', ')}.`,
+    );
+  }
+  return { moi, annee };
+}
+
+// ──────────────────────────────────────────────── la partie réservée (ADR-0356)
+
+/**
+ * Écrit la partie réservée d'une évaluation transmise pour signature : par
+ * son évaluateur seulement, hors de la présence de l'agent, tant que la
+ * fiche n'est ni partie à la DCH ni commentée par le N+2, la campagne en
+ * cours. Avant la transmission, elle s'écrit avec le brouillon de
+ * l'évaluation.
+ */
+async function ecrirePartieReservee(
+  tx: Tx,
+  user: SessionUser,
+  employeeId: string,
+  reservee: PartieReservee,
+): Promise<void> {
+  const { moi, annee } = await partieReserveeEcrivable(tx, user, employeeId);
+  // Revérifié sous le verrou de la ligne, comme l'évaluation (ADR-0289).
+  const { rows } = await tx.execute(sql`
+    UPDATE fiches_entretien f
+       SET reservee = ${JSON.stringify(reservee)}::jsonb, updated_at = now()
+      FROM employees e
+     WHERE f.employee_id = ${employeeId} AND f.annee = ${annee} AND e.id = f.employee_id
+       AND f.evaluation_transmise_le IS NOT NULL AND f.transmise_dch_le IS NULL
+       AND f.commentaires_n2_transmis_le IS NULL
+       AND ${EVALUATEUR} = ${moi}
+    RETURNING f.id`);
+  if (rows.length === 0) {
+    await partieReserveeEcrivable(tx, user, employeeId);
+    ficheModifiee();
+  }
+}
+
+/** La partie réservée, à écrire par la personne connectée ; sinon, le refus qui dit pourquoi. */
+async function partieReserveeEcrivable(
+  tx: Tx,
+  user: SessionUser,
+  employeeId: string,
+): Promise<{ moi: string; annee: number }> {
+  const { moi, annee } = await monAgent(tx, user, employeeId);
+  await ficheNonVerrouillee(tx, annee);
+  const annuelle = await ficheDeLAnnee(tx, employeeId, annee);
+  if (!annuelle.evaluationTransmiseLe) {
+    problem(
+      409,
+      'campagne.evaluation_non_transmise',
+      'L’évaluation n’est pas encore transmise',
+      'La partie réservée se remplit une fois l’évaluation transmise pour signature.',
+    );
+  }
+  if (annuelle.transmiseALaDCHLe) ficheTransmise();
+  if (annuelle.commentairesDuN2) {
+    problem(
+      409,
+      'campagne.partie_reservee_commentee',
+      'Le N+2 a commenté la fiche',
+      'La partie réservée ne change plus.',
     );
   }
   return { moi, annee };

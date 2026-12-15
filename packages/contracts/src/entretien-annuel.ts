@@ -940,16 +940,15 @@ export function autoEvaluationTransmise(auto: AutoEvaluation): AutoEvaluation {
  * commentaire, en une phrase au moins (ADR-0339), la justification d'une
  * moyenne arrondie à 2 (ADR-0276), chaque compétence
  * (les compétences managériales comprises quand l'agent encadre une équipe,
- * ADR-0295), la synthèse générale de la partie réservée et son bilan
- * général, en une phrase au moins (ADR-0320), puis l'entretien : sa
- * confirmation et sa date (ADR-0265). Avec `entretien`, la date doit tomber
- * entre la transmission de l'auto-évaluation (`du`) et le jour même (`au`).
- * Les points forts et les points faibles suivent la grille (ADR-0292) ; les
- * formations se remplissent s'il y a lieu.
+ * ADR-0295), puis l'entretien : sa confirmation et sa date (ADR-0265). Avec
+ * `entretien`, la date doit tomber entre la transmission de
+ * l'auto-évaluation (`du`) et le jour même (`au`). Les points forts et les
+ * points faibles suivent la grille (ADR-0292) ; les formations se
+ * remplissent s'il y a lieu. La partie réservée se remplit après, hors de
+ * la présence de l'agent (ADR-0356) : voir ceQuiManqueALaPartieReservee.
  */
 export function ceQuiManqueALEvaluationDuN1(
   evaluation: EvaluationDuN1,
-  reservee: PartieReservee,
   objectifs: readonly ObjectifEvalue[],
   encadreUneEquipe: boolean,
   entretien?: { du: string | null; au: string },
@@ -969,10 +968,6 @@ export function ceQuiManqueALEvaluationDuN1(
       manque.push(`la compétence « ${c.intitule} »`);
     }
   }
-  for (const c of SYNTHESE_GENERALE) {
-    if (!reservee[c.cle]) manque.push(`la ${c.intitule.toLocaleLowerCase('fr')}`);
-  }
-  if (!faitUnePhrase(reservee.observations)) manque.push('le bilan général');
   const le = evaluation.dateDeLEntretien;
   if (!evaluation.entretienConfirme) {
     manque.push('la confirmation de l’entretien');
@@ -982,6 +977,22 @@ export function ceQuiManqueALEvaluationDuN1(
   ) {
     manque.push('la date de l’entretien');
   }
+  return manque;
+}
+
+/**
+ * Ce qui manque à la partie réservée à la hiérarchie : sa synthèse générale
+ * et son bilan général, en une phrase au moins (ADR-0320). Le N+1 la remplit
+ * aussitôt l'évaluation transmise pour signature, hors de la présence de
+ * l'agent ; complète, la fiche peut partir à la DCH, et le N+2 transmettre
+ * ses commentaires (ADR-0356).
+ */
+export function ceQuiManqueALaPartieReservee(reservee: PartieReservee): string[] {
+  const manque: string[] = [];
+  for (const c of SYNTHESE_GENERALE) {
+    if (!reservee[c.cle]) manque.push(`la ${c.intitule.toLocaleLowerCase('fr')}`);
+  }
+  if (!faitUnePhrase(reservee.observations)) manque.push('le bilan général');
   return manque;
 }
 

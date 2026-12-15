@@ -103,6 +103,7 @@ export function CarteDeLaFiche({
   aCote,
   qui,
   chapeau,
+  ancre,
   children,
 }: {
   titre: string;
@@ -113,11 +114,22 @@ export function CarteDeLaFiche({
   /** « Rempli par l'agent », « Rempli par le N+1 ». */
   qui?: string;
   chapeau?: ReactNode;
+  /**
+   * L'identifiant de la section, où la page peut descendre et poser le
+   * focus : la partie réservée, après la transmission (ADR-0356). Le
+   * décalage laisse la barre de la campagne au-dessus.
+   */
+  ancre?: string;
   children: ReactNode;
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-4 [&:not(:first-child)]:mt-5">
+    <section
+      id={ancre}
+      tabIndex={ancre ? -1 : undefined}
+      aria-labelledby={id}
+      className="flex scroll-mt-20 flex-col gap-4 outline-none sm:scroll-mt-24 [&:not(:first-child)]:mt-5"
+    >
       <TitreDeSection
         id={id}
         icone={icone}

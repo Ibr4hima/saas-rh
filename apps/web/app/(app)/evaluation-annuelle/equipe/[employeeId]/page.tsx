@@ -1,22 +1,28 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ceQuiManqueALaPartieReservee,
   ceQuiManqueALEvaluationDuN1,
   dateEnLettres,
   nomDeLaFiche,
   type AutoEvaluation,
   type EcritureDeLEvaluation,
   type EvaluationDeLAgent,
+  type PartieReservee,
 } from '@teranga/contracts';
 import { Button, Card, Checkbox, EmptyState, Skeleton } from '@teranga/ui';
 import {
   BarreDeTransmission,
+  EtatEcrit,
   useEnregistrementAuto,
+  type Changement,
+  type EtatDeLEnregistrement,
 } from '../../../../../components/campagne/enregistrement';
 import {
+  ANCRE_DE_LA_PARTIE_RESERVEE,
   CommentairesDuN2Lus,
   FicheDuN1,
 } from '../../../../../components/campagne/evaluation-du-n1';
@@ -52,6 +58,12 @@ import { aujourdhui } from '../../../../../lib/temps';
    où en est l'enregistrement (ADR-0254) et porte « Valider », qui montre la
    fiche en PDF à la place de la saisie, puis « Modifier » (ADR-0260), et
    « Transmettre pour signature » (ADR-0241, ADR-0284).
+   L'évaluation se fait devant l'agent : la fiche s'arrête à ses
+   préoccupations et ses souhaits, puis à la confirmation de l'entretien.
+   La partie réservée n'y paraît pas ; transmise l'évaluation, la page y
+   descend aussitôt, et le N+1 la remplit hors de la présence de l'agent.
+   Elle s'enregistre seule, jusqu'à la transmission à la DCH, qui l'attend
+   complète, ou jusqu'aux commentaires du N+2 (ADR-0356).
    En la transmettant à l'agent, le N+1 peut envoyer la fiche au N+2 en
    même temps, d'une case de la confirmation ; plus tard, ce n'est plus
    possible (ADR-0278). Transmise, l'évaluation se lit ; l'agent la valide
@@ -101,8 +113,12 @@ export default function AgentDeLEquipePage() {
           <Skeleton className="h-[86px] w-full rounded-bloc" />
         </>
       ) : (
-        // Transmise, la fiche repart de zéro, en lecture.
-        <Agent key={v.modifiable ? 'saisie' : 'lecture'} vue={v} />
+        // Transmise, la fiche repart de zéro : la partie réservée à écrire,
+        // puis tout en lecture (ADR-0356).
+        <Agent
+          key={v.modifiable ? 'saisie' : v.reserveeModifiable ? 'reservee' : 'lecture'}
+          vue={v}
+        />
       )}
     </div>
   );
@@ -112,7 +128,6 @@ function Agent({ vue: v }: { vue: EvaluationDeLAgent }) {
   const auto = v.agent.auto ? statutDeLAgent(v.agent.auto) : null;
   const evaluation = statutDeMonEvaluation(v);
   const dch = statutDeLaTransmission(v);
-  const n2 = v.commentairesDuN2;
   const carteDeLAuto = auto ? (
     <CarteDEtape titre="Auto-évaluation" etat={auto.libelle} periode={periodeDeLAuto(v.periode)} />
   ) : null;
@@ -152,25 +167,12 @@ function Agent({ vue: v }: { vue: EvaluationDeLAgent }) {
         <>
           {v.modifiable ? (
             <Saisie vue={v} auto={v.autoEvaluation} />
+          ) : v.reserveeModifiable ? (
+            <PartieReserveeASaisir vue={v} auto={v.autoEvaluation} />
           ) : (
             <>
-              <FicheDuN1
-                annee={v.annee}
-                objectifs={v.objectifs}
-                encadreUneEquipe={v.encadreUneEquipe}
-                auto={v.autoEvaluation}
-                evaluation={v.evaluation}
-                reservee={v.reservee}
-                commentairesDuN2={
-                  n2 ? <CommentairesDuN2Lus texte={n2.texte} par={n2.par} le={n2.le} /> : undefined
-                }
-                commentairesDeLAgent={
-                  v.commentairesDeLAgent ? (
-                    <CommentairesLus commentaires={v.commentairesDeLAgent} />
-                  ) : undefined
-                }
-              />
-              <VersLaDCH vue={v} />
+              <FicheTransmise vue={v} auto={v.autoEvaluation} reservee={v.reservee} />
+              <VersLaDCH vue={v} reservee={v.reservee} />
             </>
           )}
         </>
@@ -216,7 +218,6 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
   };
   const manque = ceQuiManqueALEvaluationDuN1(
     valeur.evaluation,
-    valeur.reservee,
     v.objectifs,
     v.encadreUneEquipe,
     entretien,
@@ -231,17 +232,19 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
       });
     },
     onSuccess: async (vue) => {
+      // L'agent parti, la page descend aussitôt à la partie réservée (ADR-0356).
+      versLaPartieReservee = vue.reserveeModifiable;
       qc.setQueryData([...CLE_CAMPAGNE, 'equipe', v.agent.employeeId], vue);
       await qc.invalidateQueries({ queryKey: CLE_CAMPAGNE, exact: true });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (!vue.reserveeModifiable) window.scrollTo({ top: 0, behavior: 'smooth' });
     },
   });
 
   return (
     <>
       {validee ? (
-        // La fiche entière, partie réservée comprise, telle que la saisie la
-        // remplit, enregistrée ou non.
+        // La fiche que l'agent signera, sans la partie réservée, telle que la
+        // saisie la remplit, enregistrée ou non (ADR-0356).
         <ApercuEnPdf
           chemin={`/campagne/equipe/${v.agent.employeeId}/apercu`}
           corps={valeur}
@@ -249,13 +252,15 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
           titre={`Fiche d’entretien ${v.annee} de ${v.agent.prenom} ${v.agent.nom}`}
         />
       ) : (
+        // Devant l'agent, la fiche s'arrête à l'entretien : la partie réservée
+        // se remplit après la transmission (ADR-0356).
         <FicheDuN1
           annee={v.annee}
           objectifs={v.objectifs}
           encadreUneEquipe={v.encadreUneEquipe}
           auto={auto}
           evaluation={valeur.evaluation}
-          reservee={valeur.reservee}
+          reservee={null}
           entretien={{
             agent: `${v.agent.prenom} ${v.agent.nom}`,
             ...entretien,
@@ -326,6 +331,86 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
   );
 }
 
+/**
+ * L'évaluation vient de partir : la page descend une fois à la partie
+ * réservée, que le N+1 remplit aussitôt (ADR-0356).
+ */
+let versLaPartieReservee = false;
+
+/** La fiche transmise, en lecture ; la partie réservée, à écrire avec `onChangeDeLaReservee`. */
+function FicheTransmise({
+  vue: v,
+  auto,
+  reservee,
+  onChangeDeLaReservee,
+}: {
+  vue: EvaluationDeLAgent;
+  auto: AutoEvaluation;
+  reservee: PartieReservee;
+  onChangeDeLaReservee?: Changement<PartieReservee>;
+}) {
+  const n2 = v.commentairesDuN2;
+  return (
+    <FicheDuN1
+      annee={v.annee}
+      objectifs={v.objectifs}
+      encadreUneEquipe={v.encadreUneEquipe}
+      auto={auto}
+      evaluation={v.evaluation}
+      reservee={reservee}
+      onChangeDeLaReservee={onChangeDeLaReservee}
+      commentairesDuN2={
+        n2 ? <CommentairesDuN2Lus texte={n2.texte} par={n2.par} le={n2.le} /> : undefined
+      }
+      commentairesDeLAgent={
+        v.commentairesDeLAgent ? (
+          <CommentairesLus commentaires={v.commentairesDeLAgent} />
+        ) : undefined
+      }
+    />
+  );
+}
+
+/** Le corps d'un envoi de la partie réservée : telle qu'elle est écrite. */
+const corpsDeLaReservee = (r: PartieReservee) => r;
+
+/** La partie réservée, telle que le serveur la rend après un enregistrement. */
+const lireLaReservee = (r: unknown): PartieReservee => (r as EvaluationDeLAgent).reservee;
+
+/**
+ * L'évaluation transmise, la partie réservée à écrire, hors de la présence
+ * de l'agent : elle s'enregistre seule, comme l'évaluation (ADR-0280), et
+ * la barre du bas dit où en est l'enregistrement (ADR-0356).
+ */
+function PartieReserveeASaisir({
+  vue: v,
+  auto,
+}: {
+  vue: EvaluationDeLAgent;
+  auto: AutoEvaluation;
+}) {
+  const { valeur, etat, changer, vider } = useEnregistrementAuto(
+    `/campagne/equipe/${v.agent.employeeId}/reservee`,
+    v.reservee,
+    corpsDeLaReservee,
+    { lire: lireLaReservee },
+  );
+  // Juste transmise, l'évaluation laisse la place à la partie réservée.
+  useEffect(() => {
+    if (!versLaPartieReservee) return;
+    versLaPartieReservee = false;
+    const section = document.getElementById(ANCRE_DE_LA_PARTIE_RESERVEE);
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+  return (
+    <>
+      <FicheTransmise vue={v} auto={auto} reservee={valeur} onChangeDeLaReservee={changer} />
+      <VersLaDCH vue={v} reservee={valeur} enregistrement={etat} vider={vider} />
+    </>
+  );
+}
+
 /** La transmission à la DCH, sur sa carte : à faire en orange, faite en vert ; rien avant. */
 function statutDeLaTransmission(v: EvaluationDeLAgent): Statut | null {
   if (v.dch === 'transmise') {
@@ -345,16 +430,30 @@ type GesteVersLaDCH = 'dch' | 'reprise-n2';
  * fiche au N+2, chaque ligne avec son jour. Tant que le N+2 garde la fiche,
  * le N+1 peut la reprendre, pour de bon. Validée par l'agent, revenue du
  * N+2 ou reprise, ou sans envoi au N+2, le N+1 la transmet à la DCH
- * (ADR-0221).
+ * (ADR-0221), la partie réservée complète ; pendant qu'elle s'écrit, la
+ * barre dit aussi où en est son enregistrement (ADR-0356).
  */
-function VersLaDCH({ vue: v }: { vue: EvaluationDeLAgent }) {
+function VersLaDCH({
+  vue: v,
+  reservee,
+  enregistrement,
+  vider,
+}: {
+  vue: EvaluationDeLAgent;
+  reservee: PartieReservee;
+  enregistrement?: EtatDeLEnregistrement;
+  /** Enregistrer la partie réservée sans attendre, avant la transmission à la DCH. */
+  vider?: () => Promise<void>;
+}) {
   const qc = useQueryClient();
   const [confirmer, setConfirmer] = useState<GesteVersLaDCH | null>(null);
   const geste = useMutation({
-    mutationFn: (route: GesteVersLaDCH) =>
-      api<EvaluationDeLAgent>(`/campagne/equipe/${v.agent.employeeId}/${route}`, {
+    mutationFn: async (route: GesteVersLaDCH) => {
+      if (route === 'dch') await vider?.();
+      return api<EvaluationDeLAgent>(`/campagne/equipe/${v.agent.employeeId}/${route}`, {
         method: 'POST',
-      }),
+      });
+    },
     onSuccess: async (vue) => {
       setConfirmer(null);
       qc.setQueryData([...CLE_CAMPAGNE, 'equipe', v.agent.employeeId], vue);
@@ -384,6 +483,7 @@ function VersLaDCH({ vue: v }: { vue: EvaluationDeLAgent }) {
           ? `Reprise au N+2 le ${dateEnLettres(v.repriseAuN2Le)}`
           : null;
   const enCours = (route: GesteVersLaDCH) => geste.isPending && geste.variables === route;
+  const reserveeComplete = ceQuiManqueALaPartieReservee(reservee).length === 0;
   const fermer = () => {
     setConfirmer(null);
     geste.reset();
@@ -394,6 +494,10 @@ function VersLaDCH({ vue: v }: { vue: EvaluationDeLAgent }) {
       <div className="sticky bottom-4 z-20">
         <Card className="flex flex-col gap-3 px-5 py-3.5 shadow-[0_10px_30px_-12px_rgb(0_40_90/0.3)] sm:flex-row sm:items-center sm:gap-5">
           <div className="min-w-0 flex-1 text-[12px] leading-relaxed text-ink-muted">
+            {enregistrement ? <EtatEcrit etat={enregistrement} /> : null}
+            {reserveeComplete ? null : (
+              <p className="font-semibold text-warning">Partie réservée à compléter</p>
+            )}
             <p>{chezLAgent}</p>
             {auN2 ? <p>{auN2}</p> : null}
             {geste.error && !confirmer ? (
@@ -415,7 +519,11 @@ function VersLaDCH({ vue: v }: { vue: EvaluationDeLAgent }) {
                 </Button>
               ) : null}
               {v.dch === 'a_transmettre' ? (
-                <Button className="h-9 px-5" onClick={() => setConfirmer('dch')}>
+                <Button
+                  className="h-9 px-5"
+                  disabled={!reserveeComplete}
+                  onClick={() => setConfirmer('dch')}
+                >
                   <Icon name="task_alt" size={15} />
                   Transmettre à la DCH
                 </Button>

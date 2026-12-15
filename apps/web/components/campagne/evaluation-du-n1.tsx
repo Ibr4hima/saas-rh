@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import {
   BILAN_GENERAL_DU_N1,
+  ceQuiManqueALaPartieReservee,
   competencesDe,
   dateEnLettres,
   LONGUEURS_DE_LA_FICHE,
@@ -53,8 +54,10 @@ import { ChoixDeLaNote, NoteDonnee, NoteObtenue, ReleveDesNotes } from './notes'
    l'appréciation du N+1 côte à côte sur un grand écran. Puis les
    compétences, la synthèse que la grille remplit (ADR-0292), les besoins
    en formation (ADR-0272), les préoccupations et les souhaits de l'agent,
-   et la partie réservée à la hiérarchie. Les intitulés sont ceux de la
-   fiche de la DCH.
+   et l'entretien qui ferme ce qui se fait devant l'agent. Puis la partie
+   réservée à la hiérarchie, que le N+1 remplit après la transmission pour
+   signature, hors de la présence de l'agent (ADR-0356). Les intitulés sont
+   ceux de la fiche de la DCH.
    Transmise, la même fiche se lit.
    ──────────────────────────────────────────────────────────────── */
 
@@ -69,11 +72,13 @@ const appreciationVide = (): AppreciationDuN1 => ({ note: null, commentaire: '' 
  * arrondie à 50, chaque compétence (les cinq compétences managériales
  * comprises quand l'agent encadre une équipe, ADR-0295), puis la
  * compréhension et la tenue du poste. Sans `onChange`, la fiche se lit ;
- * sans `reservee`, c'est
- * celle de l'agent, qui s'arrête avant la partie réservée (ADR-0217). Les
- * commentaires du N+2, en lecture ou à écrire, ferment la partie réservée
- * (ADR-0218). Les commentaires de l'agent, à écrire avant de valider ou en
- * lecture une fois validée, ferment la fiche (ADR-0294).
+ * sans `reservee`, elle s'arrête avant la partie réservée : c'est celle de
+ * l'agent (ADR-0217), et celle du N+1 pendant l'entretien (ADR-0356). Avec
+ * `onChangeDeLaReservee`, la partie réservée seule s'écrit : après la
+ * transmission pour signature. Les commentaires du N+2, en lecture ou à
+ * écrire, ferment la partie réservée (ADR-0218). Les commentaires de
+ * l'agent, à écrire avant de valider ou en lecture une fois validée,
+ * ferment la fiche (ADR-0294).
  */
 export function FicheDuN1({
   annee,
@@ -86,6 +91,7 @@ export function FicheDuN1({
   commentairesDeLAgent,
   entretien,
   onChange,
+  onChangeDeLaReservee,
 }: {
   annee: number;
   objectifs: readonly ObjectifEvalue[];
@@ -104,15 +110,16 @@ export function FicheDuN1({
    */
   entretien?: SaisieDeLEntretien;
   onChange?: Changement<EcritureDeLEvaluation>;
+  /** La partie réservée à écrire, l'évaluation transmise (ADR-0356). */
+  onChangeDeLaReservee?: Changement<PartieReservee>;
 }) {
   // En lecture, les lignes laissées vides d'un tableau ne se montrent pas.
   const evaluation = onChange ? ecrite : sansLignesVides(ecrite);
   const changer: MiseAJour | undefined = onChange
     ? (maj) => onChange((x) => ({ ...x, evaluation: maj(x.evaluation) }))
     : undefined;
-  const reserver = onChange
-    ? (maj: Partial<PartieReservee>) =>
-        onChange((x) => ({ ...x, reservee: { ...x.reservee, ...maj } }))
+  const reserver = onChangeDeLaReservee
+    ? (maj: Partial<PartieReservee>) => onChangeDeLaReservee((r) => ({ ...r, ...maj }))
     : undefined;
 
   return (
@@ -134,10 +141,12 @@ export function FicheDuN1({
       <Synthese objectifs={objectifs} encadreUneEquipe={encadreUneEquipe} evaluation={evaluation} />
       <Formations evaluation={evaluation} onChange={changer} />
       <SouhaitsEnLecture auto={auto} qui={PAR_L_AGENT} />
+      {/* L'entretien ferme ce qui se fait devant l'agent ; la partie réservée
+          vient après, hors de sa présence (ADR-0356). */}
+      <Entretien evaluation={evaluation} saisie={entretien} onChange={changer} />
       {reservee ? (
         <Reservee reservee={reservee} commentairesDuN2={commentairesDuN2} onChange={reserver} />
       ) : null}
-      <Entretien evaluation={evaluation} saisie={entretien} onChange={changer} />
       {commentairesDeLAgent}
     </>
   );
@@ -155,7 +164,8 @@ export interface SaisieDeLEntretien {
 }
 
 /**
- * L'entretien avec l'agent, au bout de la fiche (ADR-0265). Pendant la
+ * L'entretien avec l'agent, après ses préoccupations et ses souhaits : il
+ * ferme ce qui se fait devant l'agent (ADR-0265, ADR-0356). Pendant la
  * saisie, le N+1 confirme l'avoir tenu, puis en donne la date, entre la
  * transmission de l'auto-évaluation et le jour même : sans les deux, ni
  * « Valider » ni « Transmettre ». En lecture, la date seule, s'il y en a
@@ -735,11 +745,17 @@ function CaseLue({ texte }: { texte: string }) {
 
 // ──────────────────────────────────────────────── 8. la partie réservée
 
+/** L'ancre de la partie réservée : la page y descend après la transmission (ADR-0356). */
+export const ANCRE_DE_LA_PARTIE_RESERVEE = 'partie-reservee';
+
 /**
  * La partie strictement réservée à la hiérarchie : la synthèse générale et
  * le bilan général du N+1, puis les commentaires du N+2. Chaque partie dit
  * qui l'écrit, comme sur la fiche. Le bilan tient en une phrase au moins
  * (ADR-0320) : ce qu'il lui manque s'affiche à droite de son titre (ADR-0342).
+ * Le N+1 la remplit après la transmission pour signature (ADR-0356) : tant
+ * qu'elle n'est pas complète, la carte le dit en tête, à l'écriture comme à
+ * la lecture du N+2.
  */
 function Reservee({
   reservee: r,
@@ -753,14 +769,30 @@ function Reservee({
   const choisir = (cle: 'comprehension' | 'tenue', niveau: Niveau | null) =>
     onChange?.(cle === 'comprehension' ? { comprehension: niveau } : { tenue: niveau });
   const minimumDuBilan = `${useId()}-minimum`;
+  const complete = ceQuiManqueALaPartieReservee(r).length === 0;
   return (
     <CarteDeLaFiche
       titre="Partie strictement réservée à la hiérarchie"
       icone="lock"
+      ancre={ANCRE_DE_LA_PARTIE_RESERVEE}
       // Avec les commentaires du N+2, la carte a deux auteurs : chaque partie
       // dit le sien.
       qui={commentairesDuN2 ? undefined : PAR_LE_N1}
     >
+      {complete ? null : onChange ? (
+        <p className="flex gap-2.5 border-b border-line-soft bg-primary-soft px-5 py-3.5 text-[13px] leading-relaxed text-ink-strong">
+          <Icon name="visibility_off" size={18} className="mt-px shrink-0 text-primary" />
+          <span>
+            Évaluation transmise pour signature. Remplissez maintenant cette partie, hors de la
+            présence de l’agent, qui ne la voit jamais.
+          </span>
+        </p>
+      ) : (
+        <p className="flex gap-2.5 border-b border-line-soft px-5 py-3.5 text-[13px] leading-relaxed text-ink-muted">
+          <Icon name="schedule" size={18} className="mt-px shrink-0" />
+          <span>Pas encore complète : le N+1 la remplit après la transmission pour signature.</span>
+        </p>
+      )}
       <SousPartie titre="Synthèse générale du N+1">
         <div className="flex flex-col gap-5 px-5 pt-4 pb-5">
           {SYNTHESE_GENERALE.map((c) => {

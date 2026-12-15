@@ -335,6 +335,7 @@ export function BarreDeTransmission({
   enCours,
   onTransmettre,
   avant,
+  indication,
 }: {
   etat: EtatDeLEnregistrement;
   manque: readonly string[];
@@ -342,11 +343,14 @@ export function BarreDeTransmission({
   enCours: boolean;
   onTransmettre: () => void;
   avant?: ReactNode;
+  /** Sous l'enregistrement : pourquoi le bouton attend, quand ce n'est pas la saisie (ADR-0356). */
+  indication?: ReactNode;
 }) {
   return (
     <Card className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:gap-5">
       <div className="min-w-0 flex-1 text-[12px] leading-relaxed">
         <EtatEcrit etat={etat} />
+        {indication}
       </div>
       {/* Sur un téléphone, les gestes l'un sous l'autre, sur toute la largeur. */}
       <div className="flex flex-col gap-2 *:w-full sm:flex-row sm:items-center sm:*:w-auto">
@@ -363,8 +367,8 @@ export function BarreDeTransmission({
   );
 }
 
-/** Où en est l'enregistrement de la saisie. */
-function EtatEcrit({ etat }: { etat: EtatDeLEnregistrement }) {
+/** Où en est l'enregistrement de la saisie : aussi dans la barre vers la DCH (ADR-0356). */
+export function EtatEcrit({ etat }: { etat: EtatDeLEnregistrement }) {
   switch (etat.etat) {
     case 'au_repos':
       return null;

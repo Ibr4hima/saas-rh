@@ -286,6 +286,13 @@ export interface EvaluationDeLAgent {
    * période de l'année, tant que l'évaluation n'est pas transmise.
    */
   modifiable: boolean;
+  /**
+   * La partie réservée, ouverte à l'écriture du N+1 après la transmission
+   * pour signature : hors de la présence de l'agent, aussitôt l'évaluation
+   * partie, et jusqu'à ce que la fiche parte à la DCH ou que le N+2 ait
+   * transmis ses commentaires, la campagne en cours (ADR-0356).
+   */
+  reserveeModifiable: boolean;
 }
 
 /** L'écriture de l'évaluation du N+1 : le brouillon, ou la version transmise. */
