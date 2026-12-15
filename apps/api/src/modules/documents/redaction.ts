@@ -33,7 +33,15 @@ export function elide(prefixe: string, mot: string): string {
 
 /** Les noms d'unité féminins et masculins, par leur premier mot. */
 const UNITES_AU_FEMININ = ['agence', 'cellule', 'coordination', 'direction', 'division', 'unité'];
-const UNITES_AU_MASCULIN = ['bureau', 'cabinet', 'département', 'pôle', 'secrétariat', 'service'];
+const UNITES_AU_MASCULIN = [
+  'bureau',
+  'cabinet',
+  'département',
+  'pôle',
+  'projet',
+  'secrétariat',
+  'service',
+];
 
 /**
  * Où la personne est affectée : « à la Direction du Capital Humain », « au

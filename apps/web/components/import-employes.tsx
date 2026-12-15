@@ -912,7 +912,8 @@ function useArbre(noeuds: NoeudImport[]) {
     }
     for (const l of enfants.values()) {
       l.sort((a, b) => {
-        const rang = (n: NoeudImport) => (n.type === 'department' ? 0 : 1);
+        const rang = (n: NoeudImport) =>
+          ({ direction: 0, department: 0, service: 1, project: 2 })[n.type];
         return rang(a) - rang(b) || a.nom.localeCompare(b.nom, 'fr');
       });
     }

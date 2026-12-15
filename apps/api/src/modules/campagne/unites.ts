@@ -29,6 +29,7 @@ export async function unitesDe(tx: Tx, uniteId: string | null): Promise<Unites> 
   return {
     direction: premier('direction'),
     departement: premier('department'),
-    service: premier('service'),
+    // Un projet est à l'étage d'un service (ADR-0361) : il en tient la ligne.
+    service: premier('service') ?? premier('project'),
   };
 }

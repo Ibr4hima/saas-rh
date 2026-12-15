@@ -314,6 +314,12 @@ export type NaturePoste =
   | { nature: 'directeur'; precision: string | null }
   /** « Chef de département Digitalisation » : le nom de l'unité, s'il est donné. */
   | { nature: 'chef'; type: 'department' | 'service'; nom: string | null }
+  /**
+   * « Chef de projet ZES Diass » (ADR-0361) : le projet, toujours nommé. Il
+   * ne se crée pas depuis le fichier : seul un projet de l'organigramme
+   * prend son chef.
+   */
+  | { nature: 'chef'; type: 'project'; nom: string }
   | { nature: 'agent' };
 
 const MOTS_VIDES = new Set([
@@ -429,6 +435,14 @@ export function natureDuPoste(brut: string): NaturePoste {
       nom: reste.length > 0 ? nomDansLePoste(brut, s, reste) : null,
     };
   }
+  // Sans le nom du projet, « Chef de projet » est un métier, pas une tête.
+  const projet = /^(?:chef|cheffe|responsable)(?: (?:de la|de|du|des|d))? projet (.+)$/.exec(s);
+  if (projet) {
+    const reste = projet[1]!.split(' ').filter(Boolean);
+    while (reste.length > 0 && MOTS_VIDES.has(reste[0]!)) reste.shift();
+    const nom = reste.length > 0 ? nomDansLePoste(brut, s, reste) : null;
+    if (nom) return { nature: 'chef', type: 'project', nom };
+  }
   const dir = /^(?:directeur|directrice)(?: (.*))?$/.exec(s);
   if (dir) {
     const reste = (dir[1] ?? '').split(' ').filter((m) => m && !MOTS_VIDES.has(m));
@@ -469,7 +483,7 @@ export function cleDUnite(nom: string): string {
       (m) =>
         m &&
         !MOTS_VIDES.has(m) &&
-        !['departement', 'dept', 'dpt', 'service', 'direction'].includes(m),
+        !['departement', 'dept', 'dpt', 'service', 'direction', 'projet'].includes(m),
     )
     .join(' ');
 }

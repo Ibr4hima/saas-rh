@@ -3,6 +3,7 @@
 import {
   MOTIF_INACTIVITE_LABELS,
   MOTIFS_INACTIVITE,
+  natureDeLUnite,
   posteDeResponsable,
   type DevenirDeLAncien as CorpsDuDevenir,
   type MotifInactivite,
@@ -46,10 +47,10 @@ export const DEVENIR_INITIAL: Devenir = {
   le: '',
 };
 
-/** « à la DMG », « au département Études », « au service Paie ». */
+/** « à la DMG », « au département Études », « au service Paie », « au projet ZES Diass ». */
 function dansLUnite(u: OrgUnitView): string {
   if (u.unitType === 'direction') return `à la ${u.shortName || u.name}`;
-  const nature = u.unitType === 'department' ? 'département' : 'service';
+  const nature = natureDeLUnite(u.unitType);
   return `au ${nature} ${u.name.replace(new RegExp(`^${nature}\\s+`, 'iu'), '')}`;
 }
 

@@ -47,7 +47,7 @@ export const contractTypeSchema = z.enum(['cdi', 'cdd', 'stage', 'consultant', '
 export type Gender = z.infer<typeof genderSchema>;
 export type MaritalStatus = z.infer<typeof maritalStatusSchema>;
 export type ContractType = z.infer<typeof contractTypeSchema>;
-export const orgUnitTypeSchema = z.enum(['direction', 'department', 'service']);
+export const orgUnitTypeSchema = z.enum(['direction', 'department', 'service', 'project']);
 export type OrgUnitType = z.infer<typeof orgUnitTypeSchema>;
 
 const isoDate = z.iso.date();
@@ -217,10 +217,21 @@ export function estSecretariatGeneral(nom: string): boolean {
 }
 
 /**
+ * Le mot qui dit la nature d'une unité sous une direction : « département »,
+ * « service », « projet » (ADR-0361). Les trois se disent au masculin.
+ */
+export function natureDeLUnite(
+  type: Exclude<OrgUnitType, 'direction'>,
+): 'département' | 'service' | 'projet' {
+  return type === 'department' ? 'département' : type === 'project' ? 'projet' : 'service';
+}
+
+/**
  * Le poste de qui dirige une unité, tel que ses affectations l'écrivent :
  * « Directeur de la DGT », « Directrice générale », « Secrétaire générale »,
- * « Chef du service Comptabilité ». Sans genre connu, l'intitulé ne le
- * devine pas : « Responsable de la DGT », « Responsable du SG ».
+ * « Chef du service Comptabilité », « Cheffe de projet ZES Diass »
+ * (ADR-0361). Sans genre connu, l'intitulé ne le devine pas : « Responsable
+ * de la DGT », « Responsable du SG », « Responsable du projet ZES Diass ».
  */
 export function posteDeResponsable(
   unite: { name: string; unitType: OrgUnitType; shortName?: string | null; sommet: boolean },
@@ -240,8 +251,16 @@ export function posteDeResponsable(
   } else if (unite.unitType === 'direction') {
     const titre = f ? 'Directrice' : m ? 'Directeur' : 'Responsable';
     poste = `${titre} de la ${unite.shortName || unite.name}`;
+  } else if (unite.unitType === 'project') {
+    // Le titre du métier, puis le projet : « Chef de projet ZES Diass ».
+    const nom = unite.name.replace(/^projet\s+/iu, '');
+    poste = f
+      ? `Cheffe de projet ${nom}`
+      : m
+        ? `Chef de projet ${nom}`
+        : `Responsable du projet ${nom}`;
   } else {
-    const nature = unite.unitType === 'department' ? 'département' : 'service';
+    const nature = natureDeLUnite(unite.unitType);
     const titre = f ? 'Cheffe' : m ? 'Chef' : 'Responsable';
     // « Service Comptabilité » se dit « du service Comptabilité » : le mot
     // ne se répète pas.
@@ -272,7 +291,7 @@ export function uniteAvecArticle(
     texte = libelle ?? (unite.shortName || unite.name);
     feminin = !estSecretariatGeneral(unite.name);
   } else {
-    const nature = unite.unitType === 'department' ? 'département' : 'service';
+    const nature = natureDeLUnite(unite.unitType);
     const prefixe = new RegExp(`^${nature}\\s+`, 'iu');
     texte = prefixe.test(unite.name)
       ? (libelle ?? `${nature} ${unite.name.replace(prefixe, '')}`)
@@ -311,12 +330,15 @@ export function posteDAdjoint(
  * Rattachements autorisés : une direction relève d'une autre direction — la
  * Direction Générale chapeaute les directions métier —, un département d'une
  * direction, un service d'un département ou directement d'une direction.
- * Sans cette règle, on pouvait ranger une direction sous un service.
+ * Sans cette règle, on pouvait ranger une direction sous un service. Un
+ * projet se range comme un service (ADR-0361), et rien ne se range sous
+ * lui.
  */
 export const ORG_UNIT_PARENT_TYPES: Record<OrgUnitType, OrgUnitType[]> = {
   direction: ['direction'],
   department: ['direction'],
   service: ['direction', 'department'],
+  project: ['direction', 'department'],
 };
 
 /**
@@ -334,6 +356,7 @@ export const ORG_UNIT_TYPE_LABELS: Record<OrgUnitType, string> = {
   direction: 'Direction',
   department: 'Département',
   service: 'Service',
+  project: 'Projet',
 };
 
 /** Le DGA en place, pour la fiche du sommet (ADR-0126). */

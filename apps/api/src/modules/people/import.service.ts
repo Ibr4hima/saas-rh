@@ -1148,6 +1148,15 @@ class Passe {
           }
           break;
         case 'chef': {
+          // « Chef de projet ZES Diass » (ADR-0361) : le projet que
+          // l'organigramme a déjà, dans la direction, prend son chef. Sans
+          // ce projet, le poste est un métier : l'agent se place comme les autres.
+          if (nature.type === 'project') {
+            const projet = direction ? this.projetDeLaDirection(nature.nom, direction) : null;
+            p.place = projet ? { unite: projet } : parDefaut;
+            if (projet) p.designation = { place: 'tete', unite: { unite: projet } };
+            break;
+          }
           const nom = nature.nom ?? (nature.type === 'department' ? l.departement : null);
           if (!direction) {
             p.rapport.avertissements.push({
@@ -2453,6 +2462,20 @@ class Passe {
       const connue = this.unites.find((x) => x.id === d.uniteId);
       if (connue) connue.tete = d.employeeId;
     }
+  }
+
+  /** Le projet de l'organigramme que nomme un poste, dans la direction de l'agent (ADR-0361). */
+  private projetDeLaDirection(nom: string, direction: Unite): Unite | null {
+    const cle = cleDUnite(nom);
+    if (!cle) return null;
+    const r = rapprocher(
+      cle,
+      this.unites
+        .filter((u) => u.type === 'project' && u.directionId === direction.id)
+        .map((u) => ({ valeur: u, cles: [cleDUnite(u.nom)] })),
+      { debut: false },
+    );
+    return r?.valeur ?? null;
   }
 
   /** L'organigramme que l'import laisse, pour l'aperçu (ADR-0179). */

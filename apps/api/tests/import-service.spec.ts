@@ -1197,3 +1197,34 @@ describe('la migration 0131', () => {
     expect((await fiche('60-B'))?.given_name).toBe('Agent5');
   });
 });
+
+describe('le chef de projet (ADR-0361)', () => {
+  it('prend la tête du projet que l’organigramme a déjà ; sans projet, le poste reste un métier', async () => {
+    const projet = randomUUID();
+    await raw(
+      `INSERT INTO org_units (id, tenant_id, unit_type, name, parent_id)
+       VALUES ($1,$2,'project','Projet ZES Diass',$3)`,
+      [projet, tenantId, unites.dch],
+    );
+    const r = await importer([
+      DG,
+      AGENT(1, { 'Poste occupé ': 'CHEFFE DE PROJET ZES DIASS' }),
+      AGENT(2, { 'Poste occupé ': 'CHEF DE PROJET INFORMATIQUE' }),
+    ]);
+    expect(r.erreurs).toBe(0);
+    expect(r.designations).toContainEqual({
+      poste: 'Cheffe de projet ZES Diass',
+      nom: 'Agent1 DIOP',
+    });
+    expect(await chefDe(projet)).toBe('Agent1 DIOP');
+    expect(await fiche('101')).toMatchObject({
+      org_unit_id: projet,
+      position_title: 'Cheffe de projet ZES Diass',
+    });
+    // « Chef de projet Informatique » ne nomme aucun projet de l'organigramme :
+    // c'est un métier, l'agent se place dans sa direction, sans rien créer.
+    expect(await fiche('102')).toMatchObject({ org_unit_id: unites.dch });
+    expect(ligne(r, 4).avertissements.filter((a) => /projet/i.test(a.texte))).toEqual([]);
+    expect(await compte('org_units')).toBe(5);
+  });
+});

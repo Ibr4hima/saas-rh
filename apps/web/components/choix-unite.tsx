@@ -1,13 +1,14 @@
 'use client';
 
-import type { OrgUnit } from '@teranga/contracts';
+import { natureDeLUnite, type OrgUnit } from '@teranga/contracts';
 import { Field, Select } from '@teranga/ui';
 
 /*
    L'unité d'une affectation, choisie de haut en bas : la direction, puis,
-   s'il y en a, un département ou un service qui en relève directement, puis
-   un service du département choisi. Ne rien choisir sous la direction, c'est
-   y rester ; sous le département, c'est rester au département.
+   s'il y en a, un département, un service ou un projet qui en relève
+   directement, puis un service ou un projet du département choisi
+   (ADR-0361). Ne rien choisir sous la direction, c'est y rester ; sous le
+   département, c'est rester au département.
 
    La valeur est l'unité la plus précise choisie. Les champs sont rendus à
    plat : c'est la grille de l'appelant qui les range.
@@ -50,11 +51,14 @@ export function parLibelle<U extends OrgUnit>(unites: U[]): U[] {
   );
 }
 
+/** « Département », « Service ou projet », « Département, service ou projet » : ce que le niveau propose. */
 function libelleDuNiveau(enfants: OrgUnit[]): string {
-  const departements = enfants.some((u) => u.unitType === 'department');
-  const services = enfants.some((u) => u.unitType === 'service');
-  if (departements && services) return 'Département ou service';
-  return departements ? 'Département' : 'Service';
+  const mots = (['department', 'service', 'project'] as const)
+    .filter((type) => enfants.some((u) => u.unitType === type))
+    .map(natureDeLUnite);
+  const texte =
+    mots.length > 1 ? `${mots.slice(0, -1).join(', ')} ou ${mots.at(-1)}` : (mots[0] ?? 'service');
+  return texte.charAt(0).toLocaleUpperCase('fr') + texte.slice(1);
 }
 
 export function ChoixUnite({
@@ -84,7 +88,12 @@ export function ChoixUnite({
     : [];
   const services =
     niveau2?.unitType === 'department'
-      ? parLibelle(unites.filter((u) => u.parentId === niveau2.id && u.unitType === 'service'))
+      ? parLibelle(
+          unites.filter(
+            (u) =>
+              u.parentId === niveau2.id && (u.unitType === 'service' || u.unitType === 'project'),
+          ),
+        )
       : [];
 
   return (
@@ -120,7 +129,7 @@ export function ChoixUnite({
         </Field>
       ) : null}
       {niveau2 && services.length > 0 ? (
-        <Field label="Service" htmlFor={`${idPrefix}-service`}>
+        <Field label={libelleDuNiveau(services)} htmlFor={`${idPrefix}-service`}>
           <Select
             id={`${idPrefix}-service`}
             value={niveau3?.id ?? ''}

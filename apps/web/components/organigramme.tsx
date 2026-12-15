@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   civilite,
   estSecretariatGeneral,
+  ORG_UNIT_PARENT_TYPES,
   orgUnitLabel,
   type OrgUnitView,
   uniteAvecArticle,
@@ -46,6 +47,12 @@ import { Icon } from './icons';
  * `box-sizing: border-box` prend DANS la largeur, et qu'on oubliait. Le reste
  * est la colonne où le nom se plie.
  */
+/**
+ * Les types sous lesquels une autre unité peut se ranger. Rien ne se range
+ * sous un service ni sous un projet (ADR-0361) : leur bloc n'a pas de « + ».
+ */
+const TYPES_QUI_ACCUEILLENT = new Set(Object.values(ORG_UNIT_PARENT_TYPES).flat());
+
 const HAUTEUR_BLOC = 80;
 const LARGEUR_BLOC = 230;
 const CHROME_BLOC = 72;
@@ -104,7 +111,7 @@ export function Organigramme({
     for (const l of m.values()) {
       l.sort((a, b) => {
         const rang = (u: OrgUnitView) =>
-          u.unitType === 'direction' ? 0 : u.unitType === 'department' ? 1 : 2;
+          ({ direction: 0, department: 1, service: 2, project: 3 })[u.unitType];
         return rang(a) - rang(b) || orgUnitLabel(a).localeCompare(orgUnitLabel(b), 'fr');
       });
     }
@@ -605,7 +612,10 @@ function Bloc({
             direction ? 'bg-primary/[0.10] text-primary' : 'bg-bg text-ink-muted',
           )}
         >
-          <Icon name={direction ? 'family_history' : 'group'} size={16} />
+          <Icon
+            name={direction ? 'family_history' : u.unitType === 'project' ? 'flag' : 'group'}
+            size={16}
+          />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
           {/* Deux lignes au plus : au-delà, le nom complet reste à portée par
@@ -635,7 +645,7 @@ function Bloc({
 
       {/* Les commandes n'apparaissent qu'au survol du bloc : trente croix
           permanentes feraient un écran de boutons, pas un organigramme. */}
-      {actions.onAjouter ? (
+      {actions.onAjouter && TYPES_QUI_ACCUEILLENT.has(u.unitType) ? (
         <button
           type="button"
           onClick={() => actions.onAjouter?.(u)}

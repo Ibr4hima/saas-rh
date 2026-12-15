@@ -451,7 +451,10 @@ function UnitPanel({
             direction ? 'bg-primary/[0.10] text-primary' : 'bg-bg text-ink-muted',
           )}
         >
-          <Icon name={direction ? 'family_history' : 'group'} size={20} />
+          <Icon
+            name={direction ? 'family_history' : unit.unitType === 'project' ? 'flag' : 'group'}
+            size={20}
+          />
         </span>
       }
       title={unit.name}
@@ -554,6 +557,7 @@ function UnitPanel({
                 <option value="direction">Direction</option>
                 <option value="department">Département</option>
                 <option value="service">Service</option>
+                <option value="project">Projet</option>
               </Select>
             </Field>
             <Field
@@ -1059,6 +1063,7 @@ function FenetreNouvelleUnite({
                 <option value="direction">Direction</option>
                 <option value="department">Département</option>
                 <option value="service">Service</option>
+                <option value="project">Projet</option>
               </Select>
             </Field>
             <Field
