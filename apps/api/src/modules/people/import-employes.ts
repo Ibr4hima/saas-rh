@@ -860,21 +860,15 @@ export function lireLigne(
       }
     : null;
 
-  // ─── Le contrat : un CDD a sa date de fin, un CDI n'en a pas.
+  // ─── Le contrat : un CDD a sa date de fin, un CDI n'en a pas. Sans type
+  // écrit, rien ne se déduit : la fiche se crée sans contrat, qui se saisit
+  // ensuite sur la fiche (ADR-0359, au lieu de l'ADR-0164).
   let contrat: LigneLue['contrat'] = null;
   const typeLu = lireContrat(lire('contrat'));
-  let type = prendre('contrat', typeLu, (t) => t.toUpperCase());
+  const type = prendre('contrat', typeLu, (t) => t.toUpperCase());
   const finLue = lireDate(lire('finCdd'), ctx.aujourdhui);
-  if (typeLu === null) {
-    // Le type manque : la DCH ne tient que des CDI et des CDD, et la date de
-    // fin ne se remplit que pour un CDD (ADR-0164).
-    type = finLue ? 'cdd' : 'cdi';
-    corrections.push({
-      colonne: colonne('contrat'),
-      lu: '',
-      retenu: type === 'cdd' ? 'CDD, d’après la date de fin' : 'CDI, sans date de fin',
-    });
-  }
+  // Une date de fin sans type ne fait pas un contrat.
+  if (typeLu === null && finLue) ecarter('finCdd', 'Date de fin sans type de contrat');
   if (type === 'cdi') {
     contrat = { type, fin: null };
     if (finLue) ecarter('finCdd', 'Un CDI n’a pas de date de fin');

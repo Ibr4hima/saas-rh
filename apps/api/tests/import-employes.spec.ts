@@ -857,21 +857,20 @@ describe('une ligne du fichier', () => {
     ]);
   });
 
-  it('déduit le contrat que le fichier ne dit pas : un CDD avec une date de fin, un CDI sinon', () => {
-    const cdi = lue({ ...MOUSSA, 'Type de contrat': null });
-    expect(cdi.contrat).toEqual({ type: 'cdi', fin: null });
-    expect(cdi.corrections).toContainEqual({
-      colonne: 'Type de contrat',
-      lu: '',
-      retenu: 'CDI, sans date de fin',
-    });
-    const cdd = lue({ ...MOUSSA, 'Type de contrat': null, 'Date de fin (si CDD)': '31/12/2027' });
-    expect(cdd.contrat).toEqual({ type: 'cdd', fin: '2027-12-31' });
-    expect(cdd.corrections).toContainEqual({
-      colonne: 'Type de contrat',
-      lu: '',
-      retenu: 'CDD, d’après la date de fin',
-    });
+  it('ne déduit aucun contrat d’une case vide, même avec une date de fin (ADR-0359)', () => {
+    const vide = lue({ ...MOUSSA, 'Type de contrat': null });
+    expect(vide.contrat).toBeNull();
+    expect(vide.corrections.filter((c) => c.colonne === 'Type de contrat')).toEqual([]);
+    expect(vide.avertissements).toEqual([]);
+    const fin = lue({ ...MOUSSA, 'Type de contrat': null, 'Date de fin (si CDD)': '31/12/2027' });
+    expect(fin.contrat).toBeNull();
+    expect(fin.corrections.filter((c) => c.colonne === 'Type de contrat')).toEqual([]);
+    expect(fin.avertissements).toEqual([
+      {
+        colonne: 'Date de fin (si CDD)',
+        texte: 'Date de fin sans type de contrat : non importé',
+      },
+    ]);
   });
 
   it('reprend toute la rémunération, la banque, le RIB et l’IPRES', () => {

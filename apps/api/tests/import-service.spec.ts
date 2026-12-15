@@ -1054,11 +1054,15 @@ describe('le réimport', () => {
     expect(await fiche('101')).toMatchObject({ region: 'dakar', personnel: 'cadre' });
   });
 
-  it('donne son contrat au dossier qui n’en a pas, déduit quand le fichier ne le dit pas', async () => {
-    // Le premier import d'un fichier sans type de contrat n'en créait pas.
+  it('laisse sans contrat la fiche que le fichier ne type pas ; le type venu, le contrat se crée (ADR-0359)', async () => {
+    // Une case vide ne déduit rien, au premier import comme au réimport.
     await importer([AGENT(1, { 'Type de contrat': undefined })]);
-    await raw(`DELETE FROM contracts WHERE tenant_id = $1`, [tenantId]);
-    const r = await importer([AGENT(1, { 'Type de contrat': undefined })]);
+    expect(await compte('contracts')).toBe(0);
+    const encore = await importer([AGENT(1, { 'Type de contrat': undefined })]);
+    expect(ligne(encore, 2).changements.filter((c) => c.champ === 'Contrat')).toEqual([]);
+    expect(await compte('contracts')).toBe(0);
+    // Le fichier suivant dit le type : la fiche reçoit son contrat.
+    const r = await importer([AGENT(1)]);
     expect(ligne(r, 2).changements).toContainEqual({ champ: 'Contrat', avant: null, apres: 'CDI' });
     expect(await fiche('101')).toMatchObject({ contract_type: 'cdi', contrat_le: '2024-03-01' });
   });
