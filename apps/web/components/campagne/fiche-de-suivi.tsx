@@ -18,8 +18,8 @@ import { Modal, ModalSection } from '../modal';
    des évaluations (ADR-0347) : son N+1 et son N+2, puis le workflow en
    quatre étapes, daté (ADR-0352). L'étape en cours dit où en est
    l'évaluation, dans les mots de la DCH, et depuis quand. Sans N+2 (les
-   personnes qui dirigent une direction), la validation ne passe que par
-   l'agent ; sans N+1, la fiche le dit : elle ne peut pas avancer. Une
+   personnes qui dirigent une direction), la validation revient à l'agent
+   uniquement ; sans N+1, la fiche le dit : elle ne peut pas avancer. Une
    fiche transmise s'ouvre de là en entier, avec celles des années passées
    (ADR-0319).
    ──────────────────────────────────────────────────────────────── */
@@ -103,12 +103,16 @@ export function FicheDeSuivi({ fiche: f, onClose }: { fiche: FicheSuivie; onClos
 const n2Lu = (f: FicheSuivie): PersonneDeLaCampagne | null =>
   f.parcours.envoyeeAuN2Le || !f.parcours.evaluationTransmiseLe ? f.n2 : null;
 
-/** Sans N+2 à montrer, pourquoi : il n'y en a pas, ou la fiche n'a pas été envoyée au N+2. */
-function absenceDuN2(f: FicheSuivie): { libelle: string; precision: string } {
+/**
+ * Sans N+2 à montrer, pourquoi : il n'y en a pas, ou la fiche n'a pas été
+ * envoyée au N+2. « Aucun N+2 » se suffit : l'étape « Validation par
+ * l'agent » du workflow dit la suite (ADR-0353).
+ */
+function absenceDuN2(f: FicheSuivie): { libelle: string; precision?: string } {
   if (f.n2 && f.parcours.evaluationTransmiseLe && !f.parcours.envoyeeAuN2Le) {
     return { libelle: 'Non sollicité', precision: 'La fiche n’a pas été envoyée au N+2.' };
   }
-  return { libelle: 'Aucun N+2', precision: 'La validation ne passe que par l’agent.' };
+  return { libelle: 'Aucun N+2' };
 }
 
 /** Un signataire : son rôle, son nom et son poste ; sans signataire, pourquoi. */

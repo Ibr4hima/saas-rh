@@ -352,9 +352,10 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0344](0344-evaluation-du-directeur.md)               | L'évaluation des capacités managériales du Directeur, dans l'auto-évaluation            | acceptée, révisée par 0346 et 0349          |
 | [0345](0345-sans-autres-commentaires.md)              | « Préoccupations et souhaits » sans « Autres commentaires »                             | acceptée                                    |
 | [0346](0346-capacites-manageriales-du-directeur.md)   | L'évaluation du Directeur sur les cinq capacités managériales de la grille              | acceptée                                    |
-| [0347](0347-fiche-de-suivi-de-la-dch.md)              | La fiche de suivi de la DCH : où en est l'évaluation de chaque agent, et son parcours   | acceptée, révisée par 0352                  |
+| [0347](0347-fiche-de-suivi-de-la-dch.md)              | La fiche de suivi de la DCH : où en est l'évaluation de chaque agent, et son parcours   | acceptée, révisée par 0352 et 0353          |
 | [0348](0348-entretien-sans-planification.md)          | L'entretien ne se fixe plus sur la plateforme : ni date, ni Teams, ni Outlook           | acceptée                                    |
 | [0349](0349-directeurs-sans-attendre.md)              | Les résultats de l'évaluation des Directeurs se lisent dès la première réponse          | acceptée                                    |
 | [0350](0350-telecharger-sur-le-bandeau.md)            | « Télécharger » sur le bandeau de l'auto-évaluation, à côté de « Modifier »             | acceptée                                    |
 | [0351](0351-seuils-3-5-et-1-5.md)                     | À valoriser au-dessus de 3,5, à accompagner sous 1,5                                    | acceptée                                    |
 | [0352](0352-fiche-de-suivi-en-workflow.md)            | La fiche de suivi sans « Où en est la fiche », le parcours en « Workflow »              | acceptée                                    |
+| [0353](0353-aucun-n2-sans-phrase.md)                  | « Aucun N+2 » sans phrase sur la fiche de suivi                                         | acceptée                                    |
