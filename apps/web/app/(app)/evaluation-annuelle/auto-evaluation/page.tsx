@@ -261,22 +261,14 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
       {vue.modifiable ? (
         <>
           {validee ? (
-            <>
-              {/* La partie de l'agent, en PDF ; « Modifier » se tient sur le
-                  bandeau et dans la barre (ADR-0242). */}
-              <ApercuEnPdf
-                chemin={`${CHEMIN}/apercu`}
-                corps={{ auto }}
-                cle={CLE_AUTO}
-                titre={`Mon auto-évaluation ${vue.annee}`}
-              />
-              {directeur ? (
-                <p className="flex items-start gap-2 text-[12.5px] leading-relaxed text-ink-muted">
-                  <Icon name="lock" size={16} className="mt-0.5 shrink-0" />
-                  {`L’${intituleDeLEvaluationDuDirecteur(directeur.genre).replace(/^É/, 'é')} n’est pas dans la fiche : elle part à la DCH, de façon anonyme.`}
-                </p>
-              ) : null}
-            </>
+            // La partie de l'agent, en PDF ; « Modifier » se tient sur le
+            // bandeau et dans la barre (ADR-0242).
+            <ApercuEnPdf
+              chemin={`${CHEMIN}/apercu`}
+              corps={{ auto }}
+              cle={CLE_AUTO}
+              titre={`Mon auto-évaluation ${vue.annee}`}
+            />
           ) : (
             <>
               <SaisieDeLAuto
@@ -359,7 +351,7 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
           votre N+1 n’aura pas commencé votre évaluation.
           {aEvaluer && directeur ? (
             <span className="mt-2.5 block">
-              {`L’${intituleDeLEvaluationDuDirecteur(directeur.genre).replace(/^É/, 'é')} part en même temps à la DCH, de façon anonyme : votre N+1 ne la reçoit pas, et elle ne pourra plus être modifiée.`}
+              {`L’${intituleDeLEvaluationDuDirecteur(directeur.genre).replace(/^É/, 'é')} sera automatiquement et uniquement transmise à la DCH de façon anonyme. Elle ne pourra plus être modifiée après transmission.`}
             </span>
           ) : null}
         </Confirmation>

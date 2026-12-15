@@ -335,7 +335,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0327](0327-bouton-evaluation-des-n1-du-bandeau.md)   | Le bouton « Évaluation des N+1 » au style du bandeau ; « Synthèse des évaluations »     | acceptée, compl. 0332, révisée par 0344     |
 | [0328](0328-questions-de-l-evaluation-des-n1.md)      | Évaluation des N+1 : sept compétences de A à D, des réponses comptées sans leur auteur  | révisée par 0329, 0330 et 0344              |
 | [0329](0329-brouillon-de-l-evaluation-du-n1.md)       | Évaluer son N+1 se reprend : brouillon dans le navigateur, sans phrase d'introduction   | remplacée par 0344                          |
-| [0330](0330-competences-du-n1-pour-chaque-agent.md)   | Évaluer son N+1 : des compétences qui parlent à chaque agent, tous les totaux à la DCH  | acceptée, compl. 0331, révisée par 0344     |
+| [0330](0330-competences-du-n1-pour-chaque-agent.md)   | Évaluer son N+1 : des compétences qui parlent à chaque agent, tous les totaux à la DCH  | acceptée, compl. 0331, rév. 0344/0346       |
 | [0331](0331-merci-de-l-evaluation-du-n1.md)           | Le merci de l'évaluation du N+1, sans phrase                                            | remplacée par 0344                          |
 | [0332](0332-synthese-des-evaluations.md)              | Synthèse des évaluations : compétences, écarts, avis sur les N+1, agents à accompagner  | acceptée, compl. 0333, rév. 0334/0335/0344  |
 | [0333](0333-simuler-une-campagne.md)                  | Simuler une campagne complète en local : pnpm campagne:simuler                          | acceptée, révisée par 0344                  |
@@ -349,5 +349,6 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0341](0341-poids-sans-objectifs-avec-equipe.md)      | Sans objectifs, avec une équipe : compétences 70 % et capacités managériales 30 %       | acceptée                                    |
 | [0342](0342-minimum-de-caracteres-en-haut.md)         | « Min 30 caractères » d'emblée, puis « Encore x caractères », en haut à droite du champ | acceptée                                    |
 | [0343](0343-remise-a-zero-de-l-evaluation-des-n1.md)  | La remise à zéro de la campagne efface aussi l'évaluation des N+1 de l'année            | acceptée, révisée par 0344                  |
-| [0344](0344-evaluation-du-directeur.md)               | L'évaluation des capacités managériales du Directeur, dans l'auto-évaluation            | acceptée                                    |
+| [0344](0344-evaluation-du-directeur.md)               | L'évaluation des capacités managériales du Directeur, dans l'auto-évaluation            | acceptée, révisée par 0346                  |
 | [0345](0345-sans-autres-commentaires.md)              | « Préoccupations et souhaits » sans « Autres commentaires »                             | acceptée                                    |
+| [0346](0346-capacites-manageriales-du-directeur.md)   | L'évaluation du Directeur sur les cinq capacités managériales de la grille              | acceptée                                    |

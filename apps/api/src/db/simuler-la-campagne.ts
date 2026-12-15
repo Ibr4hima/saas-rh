@@ -153,13 +153,11 @@ const DECALAGES: Partial<Record<CleDeCompetence, number>> = {
 };
 
 const DECALAGES_DU_DIRECTEUR: Record<CleDeLEvaluationDuDirecteur, number> = {
-  vision: 0.02,
-  mobilisation: -0.02,
+  management: 0.02,
+  accompagnement: -0.07,
   delegation: -0.05,
-  developpement: -0.07,
-  decision: 0,
-  performance: 0.01,
-  communication: 0.03,
+  cohesion: -0.02,
+  exemplarite: 0.03,
 };
 
 const OBJECTIFS = [

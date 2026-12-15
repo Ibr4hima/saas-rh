@@ -19,6 +19,8 @@ import {
   additionDesComptes,
   brouillonDuDirecteurSchema,
   CLES_DE_L_EVALUATION_DU_DIRECTEUR,
+  COMPETENCES,
+  COMPETENCES_DU_DIRECTEUR,
   competencesDe,
   dateEnLettres,
   datesDeLaCampagneSchema,
@@ -2712,7 +2714,7 @@ describe('les notes des objectifs (ADR-0275)', () => {
 describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', () => {
   const enc = new EncryptionService();
   const TABLES = ['evaluation_des_directeurs_reponses', 'evaluation_des_directeurs_resultats'];
-  /** Les sept niveaux : `niveau` partout, sauf où `autres` en décide. */
+  /** Les cinq niveaux : `niveau` partout, sauf où `autres` en décide. */
   const niveaux = (
     niveau: Niveau,
     autres: Partial<ReponsesAuDirecteur['niveaux']> = {},
@@ -2835,30 +2837,40 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
     );
   });
 
+  it('reprend mot pour mot les capacités managériales de la grille, de 11 à 15 (ADR-0346)', () => {
+    const grille = COMPETENCES.filter((c) => c.manageriale);
+    expect(COMPETENCES.indexOf(grille[0]!)).toBe(10);
+    expect(grille).toHaveLength(5);
+    expect([...CLES_DE_L_EVALUATION_DU_DIRECTEUR]).toEqual(grille.map((c) => c.cle));
+    expect(COMPETENCES_DU_DIRECTEUR).toEqual(
+      grille.map((c) => ({ cle: c.cle, intitule: c.intitule, niveaux: c.niveaux })),
+    );
+  });
+
   it('le brouillon s’enregistre au fil des choix, sans journal d’audit, et se relit', async () => {
     const avant = await raw(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1`, [
       tenantId,
     ]);
     expect(
-      await campagne.enregistrerMonDirecteur(session('ousmane'), { niveaux: { vision: 'A' } }),
-    ).toMatchObject({ prenom: 'Ibou', envoyee: false, niveaux: { vision: 'A' } });
+      await campagne.enregistrerMonDirecteur(session('ousmane'), { niveaux: { management: 'A' } }),
+    ).toMatchObject({ prenom: 'Ibou', envoyee: false, niveaux: { management: 'A' } });
     await campagne.enregistrerMonDirecteur(session('ousmane'), {
-      niveaux: { vision: 'A', decision: 'C' },
+      niveaux: { management: 'A', cohesion: 'C' },
     });
     const apres = await raw(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1`, [
       tenantId,
     ]);
     expect(apres.rows[0].n).toBe(avant.rows[0].n);
     expect((await campagne.monAuto(session('ousmane'))).directeur?.niveaux).toEqual({
-      vision: 'A',
-      decision: 'C',
+      management: 'A',
+      cohesion: 'C',
     });
     // Un brouillon ne compte pas : personne n'a encore de comptes.
     expect(await comptesDe('ibou')).toBeNull();
     // Sans personne à évaluer, pas de brouillon.
     await raw(`UPDATE org_units SET manager_employee_id = NULL WHERE id = $1`, [unites.generale]);
     await expect(
-      campagne.enregistrerMonDirecteur(session('ibou'), { niveaux: { vision: 'A' } }),
+      campagne.enregistrerMonDirecteur(session('ibou'), { niveaux: { management: 'A' } }),
     ).rejects.toMatchObject({
       problem: { status: 403, code: 'campagne.pas_de_directeur_a_evaluer' },
     });
@@ -2867,14 +2879,18 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
       unites.generale,
     ]);
     // Des niveaux connus seulement ; le brouillon peut en manquer, l'envoi non.
-    expect(brouillonDuDirecteurSchema.safeParse({ niveaux: { vision: 'E' } }).success).toBe(false);
+    expect(brouillonDuDirecteurSchema.safeParse({ niveaux: { management: 'E' } }).success).toBe(
+      false,
+    );
     expect(reponsesAuDirecteurSchema.safeParse({ niveaux: niveaux('B') }).success).toBe(true);
-    expect(reponsesAuDirecteurSchema.safeParse({ niveaux: { vision: 'A' } }).success).toBe(false);
+    expect(reponsesAuDirecteurSchema.safeParse({ niveaux: { management: 'A' } }).success).toBe(
+      false,
+    );
   });
 
   it('la transmission l’exige complète, puis l’envoie avec elle, une fois', async () => {
     await expect(
-      campagne.transmettreMonAuto(session('ousmane'), complete(), { vision: 'A' }),
+      campagne.transmettreMonAuto(session('ousmane'), complete(), { management: 'A' }),
     ).rejects.toMatchObject({
       problem: {
         status: 422,
@@ -2888,7 +2904,7 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
     const t = await campagne.transmettreMonAuto(
       session('ousmane'),
       complete(),
-      niveaux('B', { vision: 'A' }),
+      niveaux('B', { management: 'A' }),
     );
     expect(t.etat).toBe('transmise');
     // Elle se relit dans son auto-évaluation, et ne change plus.
@@ -2897,20 +2913,20 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
       nom: 'Ndiaye',
       genre: 'male',
       envoyee: true,
-      niveaux: niveaux('B', { vision: 'A' }),
+      niveaux: niveaux('B', { management: 'A' }),
     });
     expect(await comptesDe('ibou')).toMatchObject({ reponses: 1 });
 
     // Reprise puis transmise à nouveau, l'auto-évaluation n'envoie rien de plus.
     await campagne.reprendreMonAuto(session('ousmane'));
     await expect(
-      campagne.enregistrerMonDirecteur(session('ousmane'), { niveaux: { vision: 'D' } }),
+      campagne.enregistrerMonDirecteur(session('ousmane'), { niveaux: { management: 'D' } }),
     ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.directeur_deja_evalue' } });
     await campagne.transmettreMonAuto(session('ousmane'), complete(), niveaux('D'));
     const ibou = await comptesDe('ibou');
     expect(ibou?.reponses).toBe(1);
-    expect(ibou?.niveaux.vision).toEqual({ A: 1, B: 0, C: 0, D: 0 });
-    expect(ibou?.niveaux.decision).toEqual({ A: 0, B: 1, C: 0, D: 0 });
+    expect(ibou?.niveaux.management).toEqual({ A: 1, B: 0, C: 0, D: 0 });
+    expect(ibou?.niveaux.cohesion).toEqual({ A: 0, B: 1, C: 0, D: 0 });
 
     // Sans niveaux dans la transmission, le brouillon enregistré part.
     await campagne.enregistrerMonDirecteur(session('fatou'), { niveaux: niveaux('C') });
@@ -2920,7 +2936,7 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
   });
 
   it('la base ne garde ni nom, ni heure, ni rien en clair, ni journal d’audit', async () => {
-    await campagne.enregistrerMonDirecteur(session('awa'), { niveaux: { vision: 'A' } });
+    await campagne.enregistrerMonDirecteur(session('awa'), { niveaux: { management: 'A' } });
     const identifiants = [...Object.values(agents), ...Object.values(comptes)].map((id) =>
       id.replaceAll('-', ''),
     );
@@ -2942,7 +2958,7 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
       expect(ligne.empreinte).toHaveLength(32);
       const hex = ligne.empreinte.toString('hex');
       for (const id of identifiants) expect(hex).not.toContain(id);
-      expect(ligne.reponse.toString('latin1')).not.toMatch(/vision|niveaux|directeur/);
+      expect(ligne.reponse.toString('latin1')).not.toMatch(/management|niveaux|directeur/);
       expect(ligne.reponse.toString('hex')).not.toContain(agents.ibou.replaceAll('-', ''));
     }
     const resultats = await raw(
@@ -2956,7 +2972,7 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
       'directeur_employee_id',
       'tenant_id',
     ]);
-    expect(resultats.rows[0].comptes.toString('latin1')).not.toMatch(/reponses|vision|niveaux/);
+    expect(resultats.rows[0].comptes.toString('latin1')).not.toMatch(/reponses|management|niveaux/);
 
     // Ni heure, ni déclencheur sur ces tables : l'audit y noterait l'auteur.
     const heures = await raw(
@@ -2989,7 +3005,7 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
         )
         .toString('utf8'),
     );
-    expect(lue).toMatchObject({ directeur: agents.ibou, niveaux: { vision: 'A' } });
+    expect(lue).toMatchObject({ v: 2, directeur: agents.ibou, niveaux: { management: 'A' } });
     // Recopiée sous l'empreinte d'un autre agent, elle ne se déchiffre pas.
     const autre = empreinteDeLAgent(enc, tenantId, ANNEE, agents.fatou);
     expect(() =>
@@ -3012,10 +3028,66 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
     ).toThrow();
   });
 
+  it('les réponses et les comptes des sept compétences ne se relisent plus (ADR-0346)', async () => {
+    /** Un chiffré de la forme 1, comme l'écrivait l'ADR-0344. */
+    const formeUn = (place: string, contenu: object) => {
+      const clair = Buffer.alloc(512, ' ');
+      Buffer.from(JSON.stringify({ v: 1, ...contenu }), 'utf8').copy(clair);
+      return enc.chiffrerOctets(clair, place, 'evaluation-des-directeurs');
+    };
+    // Envoyée sur les sept compétences, la réponse d'Awa Diop n'a plus de
+    // niveau à relire : la partie ne s'affiche plus, et ne bloque rien.
+    const empreinte = empreinteDeLAgent(enc, tenantId, ANNEE, agents.awa);
+    await raw(
+      `INSERT INTO evaluation_des_directeurs_reponses (tenant_id, annee, empreinte, reponse, envoyee)
+       VALUES ($1, $2, $3, $4, true)
+       ON CONFLICT (tenant_id, annee, empreinte)
+       DO UPDATE SET reponse = EXCLUDED.reponse, envoyee = true`,
+      [
+        tenantId,
+        ANNEE,
+        empreinte,
+        formeUn(placeDeLaReponse(tenantId, ANNEE, empreinte), {
+          directeur: agents.ibou,
+          niveaux: { vision: 'A', delegation: 'B' },
+        }),
+      ],
+    );
+    expect((await campagne.monAuto(session('awa'))).directeur).toBeNull();
+    // Des comptes de la forme 1 ne comptent plus ; la réponse suivante les remplace.
+    const place = placeDesComptes(tenantId, ANNEE, agents.dg);
+    await raw(
+      `INSERT INTO evaluation_des_directeurs_resultats (tenant_id, annee, directeur_employee_id, comptes)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (tenant_id, annee, directeur_employee_id) DO UPDATE SET comptes = EXCLUDED.comptes`,
+      [
+        tenantId,
+        ANNEE,
+        agents.dg,
+        formeUn(place, { reponses: 3, niveaux: { delegation: { A: 3, B: 0, C: 0, D: 0 } } }),
+      ],
+    );
+    expect(await comptesDe('dg')).toMatchObject({ reponses: 0 });
+    expect(
+      await db.withTenant({ tenantId, userId: comptes.ibou }, (tx) =>
+        envoyerLaReponse(tx, enc, {
+          tenantId,
+          annee: ANNEE,
+          moi: agents.ibou,
+          directeur: agents.dg,
+          reponses: { niveaux: niveaux('C') },
+        }),
+      ),
+    ).toBe(true);
+    const dg = await comptesDe('dg');
+    expect(dg?.reponses).toBe(1);
+    expect(dg?.niveaux.delegation).toEqual({ A: 0, B: 0, C: 1, D: 0 });
+  });
+
   it('pendant l’auto-évaluation seulement', async () => {
     await periode(-10, -1, 10);
     await expect(
-      campagne.enregistrerMonDirecteur(session('awa'), { niveaux: { vision: 'B' } }),
+      campagne.enregistrerMonDirecteur(session('awa'), { niveaux: { management: 'B' } }),
     ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.auto_fermee' } });
     await periode(-2, 3, 10);
   });
@@ -3227,7 +3299,7 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
   it('les personnes qui dirigent une direction, vues par leurs agents : l’auto-évaluation close, seulement', async () => {
     // Ibou Ndiaye dirige la DCH ici : trois agents de la DCH l'évaluent.
     expect(await evalue('moussa', 'ibou', reponses('A'))).toBe(true);
-    expect(await evalue('fatou', 'ibou', reponses('C', { vision: 'B' }))).toBe(true);
+    expect(await evalue('fatou', 'ibou', reponses('C', { management: 'B' }))).toBe(true);
     expect(await evalue('awa', 'ibou', reponses('B'))).toBe(true);
     // Une seule réponse par agent et par année.
     expect(await evalue('awa', 'ibou', reponses('D'))).toBe(false);
@@ -3248,8 +3320,8 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       direction: 'DCH',
       directionNom: 'Direction du Capital Humain',
     });
-    expect(ibou!.niveaux.vision).toEqual({ A: 1, B: 2, C: 0, D: 0 });
-    expect(ibou!.niveaux.decision).toEqual({ A: 1, B: 1, C: 1, D: 0 });
+    expect(ibou!.niveaux.management).toEqual({ A: 1, B: 2, C: 0, D: 0 });
+    expect(ibou!.niveaux.cohesion).toEqual({ A: 1, B: 1, C: 1, D: 0 });
     // Des comptes, rien qui dise qui a répondu quoi.
     expect(Object.keys(ibou!).sort()).toEqual([
       'direction',
@@ -3262,9 +3334,9 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       'reponses',
     ]);
     // En moyenne sur 4 : A vaut 4, B 3, C 2, D 1 (ADR-0338).
-    expect(moyenneDesComptes(ibou!.niveaux.decision)).toBe(3);
+    expect(moyenneDesComptes(ibou!.niveaux.cohesion)).toBe(3);
     expect(moyenneDesComptes({ A: 0, B: 0, C: 0, D: 0 })).toBeNull();
-    expect(additionDesComptes([ibou!.niveaux.vision, ibou!.niveaux.decision])).toEqual({
+    expect(additionDesComptes([ibou!.niveaux.management, ibou!.niveaux.cohesion])).toEqual({
       A: 2,
       B: 3,
       C: 1,

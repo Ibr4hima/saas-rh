@@ -23,11 +23,11 @@ import { CHIFFRES_DES_NIVEAUX, ChoixDeNiveau, messageDe, NiveauDonne } from './s
    « Préoccupations et souhaits ».
 
    Le titre dit « du Directeur » ou « de la Directrice », et le nom ;
-   dessous, le cadenas et la phrase de l'anonymat. Puis les sept
-   compétences, notées de 4 à 1 comme la grille des compétences. Chaque
-   choix s'enregistre aussitôt sur le serveur, à part de la fiche. La partie
-   part avec la transmission ; elle ne va pas au N+1, et se relit ensuite
-   ici, sans plus changer.
+   dessous, le cadenas et la phrase de l'anonymat. Puis les cinq
+   capacités managériales de la grille des compétences, avec ses phrases,
+   notées de 4 à 1 (ADR-0346). Chaque choix s'enregistre aussitôt sur le
+   serveur, à part de la fiche. La partie part avec la transmission ; elle
+   ne va pas au N+1, et se relit ensuite ici, sans plus changer.
    ──────────────────────────────────────────────────────────────── */
 
 /** Sous le titre, le cadenas et la phrase de l'anonymat, comme l'évaluation des N+1 le disait. */

@@ -151,9 +151,9 @@ export function lignesDesCompetences(
 }
 
 /**
- * Les sept compétences d'une personne évaluée par les agents de sa
- * direction (ADR-0344), dans l'ordre de l'évaluation : d'une carte à
- * l'autre, chaque compétence garde sa place.
+ * Les cinq capacités managériales d'une personne évaluée par les agents
+ * de sa direction (ADR-0344, ADR-0346), dans l'ordre de la grille : d'une
+ * carte à l'autre, chaque compétence garde sa place.
  */
 export function lignesDuDirecteur(d: DirecteurPercu): LigneDeNiveaux[] {
   return COMPETENCES_DU_DIRECTEUR.map((c) => {
@@ -162,7 +162,7 @@ export function lignesDuDirecteur(d: DirecteurPercu): LigneDeNiveaux[] {
   });
 }
 
-/** Toutes les réponses reçues par une personne évaluée, ses sept compétences réunies. */
+/** Toutes les réponses reçues par une personne évaluée, ses cinq capacités managériales réunies. */
 export const comptesDuDirecteur = (d: DirecteurPercu): ComptesDesNiveaux =>
   additionDesComptes(COMPETENCES_DU_DIRECTEUR.map((c) => d.niveaux[c.cle]));
 

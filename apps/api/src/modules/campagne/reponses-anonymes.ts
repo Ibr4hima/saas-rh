@@ -53,8 +53,15 @@ export const comptesVides = (): ComptesDuDirecteur => ({
  */
 const TAILLE_DU_CLAIR = 512;
 
+/**
+ * La forme des chiffrés : 2 depuis les cinq capacités managériales de la
+ * grille (ADR-0346). Ceux de la forme 1, sur les sept compétences de
+ * l'ADR-0344, ne se relisent plus : leurs niveaux ne disent plus rien.
+ */
+const FORME = 2;
+
 function chiffrer(enc: EncryptionService, place: string, contenu: object): Buffer {
-  const json = Buffer.from(JSON.stringify({ v: 1, ...contenu }), 'utf8');
+  const json = Buffer.from(JSON.stringify({ v: FORME, ...contenu }), 'utf8');
   const clair = Buffer.alloc(Math.ceil(json.length / TAILLE_DU_CLAIR) * TAILLE_DU_CLAIR, ' ');
   json.copy(clair);
   return enc.chiffrerOctets(clair, place, 'evaluation-des-directeurs');
@@ -80,7 +87,10 @@ export function dechiffrerLesComptes(
   place: string,
   stocke: Buffer,
 ): ComptesDuDirecteur {
-  const lu = dechiffrer(enc, place, stocke) as ComptesDuDirecteur;
+  const lu = dechiffrer(enc, place, stocke) as ComptesDuDirecteur & { v?: number };
+  // Des comptes de la forme 1 ne comptent plus : la première réponse de
+  // la forme 2 repart de zéro, et les remplace (ADR-0346).
+  if (lu.v !== FORME) return comptesVides();
   // Une compétence ajoutée après les premières réponses part de zéro.
   const niveaux = { ...comptesVides().niveaux, ...lu.niveaux };
   return { reponses: lu.reponses, niveaux };
@@ -158,10 +168,13 @@ export async function maReponse(
   const r = rows[0];
   if (!r) return null;
   const lue = dechiffrer(enc, placeDeLaReponse(tenantId, annee, empreinte), r.reponse) as {
+    v?: number;
     directeur: string;
     niveaux: unknown;
   };
-  return { directeur: lue.directeur, niveaux: niveauxRelus(lue.niveaux), envoyee: r.envoyee };
+  // Une réponse de la forme 1 n'a plus de niveau à relire (ADR-0346).
+  const niveaux = lue.v === FORME ? niveauxRelus(lue.niveaux) : {};
+  return { directeur: lue.directeur, niveaux, envoyee: r.envoyee };
 }
 
 /**

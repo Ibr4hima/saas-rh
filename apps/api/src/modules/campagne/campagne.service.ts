@@ -3599,6 +3599,9 @@ async function directeurAEvaluer(
 ): Promise<DirecteurAEvaluer | null> {
   const reponse = await maReponse(tx, enc, tenantId, annee, moi);
   if (reponse?.envoyee) {
+    // Envoyée sur les sept compétences de l'ADR-0344, elle n'a plus de
+    // niveau à relire : la partie ne s'affiche plus (ADR-0346).
+    if (Object.keys(reponse.niveaux).length === 0) return null;
     const evaluee = await personneEvaluee(tx, reponse.directeur);
     return evaluee ? { ...evaluee, envoyee: true, niveaux: reponse.niveaux } : null;
   }
