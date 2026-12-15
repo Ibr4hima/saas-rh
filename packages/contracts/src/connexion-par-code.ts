@@ -36,6 +36,102 @@ export function adresseProfessionnelle(saisie: string): string | null {
   return locale ? `${locale}@${DOMAINE_COURRIEL_PRO}` : '';
 }
 
+/** Un caractère de la partie locale d'une adresse : ceux que l'import admet (ADR-0158). */
+const CARACTERE_LOCAL = /^[a-z0-9._%+'-]$/;
+
+/** Le texte en minuscules et sans accents (« Cissé » se lit « cisse »), caractère par caractère. */
+function caracteresLocaux(texte: string): string[] {
+  return [
+    ...texte
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .normalize('NFC')
+      .toLowerCase(),
+  ];
+}
+
+/**
+ * Ce qu'un texte saisi ou collé laisse dans le champ de l'adresse
+ * professionnelle, dont le domaine est posé (ADR-0354) : la partie locale,
+ * en minuscules et sans accents, sans « @ », sans espace ni caractère
+ * qu'une adresse ne porte pas. D'une adresse ne reste que ce qui touche
+ * « @ » par devant : « M.Cisse@apix.sn », « mailto:m.cisse@apix.sn » et
+ * « Mariama Cissé <m.cisse@apix.sn> » donnent « m.cisse » ; « @ » seul, rien.
+ */
+export function partieLocaleDe(texte: string): string {
+  const caracteres = caracteresLocaux(texte);
+  const arobase = caracteres.indexOf('@');
+  if (arobase === -1) return caracteres.filter((c) => CARACTERE_LOCAL.test(c)).join('');
+  let debut = arobase;
+  while (debut > 0 && CARACTERE_LOCAL.test(caracteres[debut - 1]!)) debut--;
+  return caracteres.slice(debut, arobase).join('');
+}
+
+/** Ce qui suit la partie locale : « @ » et le domaine. */
+const SUITE_DE_L_ADRESSE = `@${DOMAINE_COURRIEL_PRO}`;
+
+/** Le champ de l'adresse professionnelle, corrigé après une frappe ou un collage. */
+export interface SaisieDeLaPartieLocale {
+  valeur: string;
+  /** La place du curseur : juste après ce qui est entré. */
+  curseur: number;
+  /**
+   * Combien de caractères de « @apix.sn » viennent d'être tapés au bout du
+   * champ sans s'y écrire, la suite attendue ne s'écrivant pas non plus.
+   * null : rien en cours.
+   */
+  domaine: number | null;
+}
+
+/**
+ * Le champ de l'adresse professionnelle après une frappe, un collage ou un
+ * dépôt (ADR-0354), de `avant` à `apres` : ce qui vient d'entrer passe par
+ * partieLocaleDe, ce qui était là reste. « @ » tapé ne s'écrit donc pas,
+ * même au milieu, et une adresse collée n'y laisse que sa partie locale.
+ * Qui tape l'adresse entière par habitude tape ensuite le domaine : tapé au
+ * bout du champ, à la suite de « @ », il ne s'écrit pas non plus.
+ * `domaine` : ce que la saisie précédente a rendu.
+ */
+export function saisieDeLaPartieLocale(
+  avant: string,
+  apres: string,
+  domaine: number | null = null,
+): SaisieDeLaPartieLocale {
+  // Ce qui a changé : entre ce que les deux textes ont en commun au début et à la fin.
+  const commun = Math.min(avant.length, apres.length);
+  let debut = 0;
+  while (debut < commun && avant[debut] === apres[debut]) debut++;
+  let fin = 0;
+  while (fin < commun - debut && avant[avant.length - 1 - fin] === apres[apres.length - 1 - fin]) {
+    fin++;
+  }
+  const entre = apres.slice(debut, apres.length - fin);
+
+  // Au bout du champ, rien d'effacé : la suite de « @apix.sn » déjà commencée, ou un « @ » qui la commence.
+  if (entre && fin === 0 && debut === avant.length) {
+    const tape = entre.toLowerCase();
+    for (const deja of domaine === null ? [0] : [domaine, 0]) {
+      if (SUITE_DE_L_ADRESSE.startsWith(tape, deja)) {
+        const total = deja + tape.length;
+        return {
+          valeur: avant,
+          curseur: avant.length,
+          domaine: total < SUITE_DE_L_ADRESSE.length ? total : null,
+        };
+      }
+    }
+  }
+
+  const garde = (texte: string) =>
+    caracteresLocaux(texte)
+      .filter((c) => CARACTERE_LOCAL.test(c))
+      .join('');
+  const tete = garde(apres.slice(0, debut));
+  const local = partieLocaleDe(entre);
+  const queue = garde(apres.slice(apres.length - fin));
+  return { valeur: tete + local + queue, curseur: tete.length + local.length, domaine: null };
+}
+
 export const demandeDeCodeSchema = z.object({
   nom: z.string().max(80),
   /** Ce qui précède « @ » (le domaine est imposé), ou l'adresse entière. */

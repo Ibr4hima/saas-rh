@@ -209,7 +209,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0201](0201-cni-seule-piece-du-dossier.md)            | La pièce d'identité d'un dossier est la CNI, et seulement elle                          | acceptée, précisée par 0202                 |
 | [0202](0202-cni-rib-et-domiciliation-sur-la-fiche.md) | La fiche d'un agent : CNI et RIB en chiffres groupés, domiciliation par oui ou par non  | acceptée                                    |
 | [0203](0203-documents-en-noir-ancien-pied.md)         | Les documents de la DCH en noir, l'ancien pied de page de l'APIX remis au propre        | acceptée, révisée par 0337                  |
-| [0204](0204-connexion-par-code.md)                    | La connexion par code : nom de famille, adresse professionnelle, code reçu par email    | compl. 0210, 0246, 0247, rév. 0229, 0321    |
+| [0204](0204-connexion-par-code.md)                    | La connexion par code : nom de famille, adresse professionnelle, code reçu par email    | compl. 0210/0246/0247, rév. 0229/0321/0354  |
 | [0205](0205-fiche-d-entretien-annuel.md)              | La fiche d'entretien annuel d'évaluation S1/EN05 : son texte corrigé et son PDF         | acceptée, révisée 7 fois, de 0206 à 0324    |
 | [0206](0206-fiche-a-l-en-tete-du-modele.md)           | La fiche d'entretien à l'en-tête du modèle, avec le bleu et l'orange de l'APIX          | acceptée, couleurs retouchées : 0207        |
 | [0207](0207-fiche-titre-noir-sections-en-bleu.md)     | La fiche d'entretien : titre en noir, numéros de section en bleu, sans barres en pied   | acceptée                                    |
@@ -359,3 +359,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0351](0351-seuils-3-5-et-1-5.md)                     | À valoriser au-dessus de 3,5, à accompagner sous 1,5                                    | acceptée                                    |
 | [0352](0352-fiche-de-suivi-en-workflow.md)            | La fiche de suivi sans « Où en est la fiche », le parcours en « Workflow »              | acceptée                                    |
 | [0353](0353-aucun-n2-sans-phrase.md)                  | « Aucun N+2 » sans phrase sur la fiche de suivi                                         | acceptée                                    |
+| [0354](0354-adresse-sans-arobase.md)                  | L'adresse professionnelle se tape sans « @ » : la partie locale seule                   | acceptée                                    |

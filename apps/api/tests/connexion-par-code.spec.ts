@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { codeSaisi } from '@teranga/contracts';
+import { codeSaisi, partieLocaleDe, saisieDeLaPartieLocale } from '@teranga/contracts';
 import { EncryptionService } from '../src/common/encryption.service';
 import { Limiteur } from '../src/common/limiteur';
 import { ProblemException } from '../src/common/problem';
@@ -300,6 +300,66 @@ describe('la saisie', () => {
   it('l’adresse se cache à demi', () => {
     expect(masquerEmail('moussa.sarr@apix.sn')).toBe('mo•••••••••@apix.sn');
     expect(masquerEmail('ab@apix.sn')).toBe('ab••@apix.sn');
+  });
+
+  it('d’un texte, le champ de l’adresse ne garde que la partie locale (ADR-0354)', () => {
+    expect(partieLocaleDe('M.Cisse@APIX.SN')).toBe('m.cisse');
+    expect(partieLocaleDe('mailto:m.cisse@apix.sn')).toBe('m.cisse');
+    expect(partieLocaleDe('Mariama Cissé <m.cisse@apix.sn>')).toBe('m.cisse');
+    // Le domaine est celui de l'APIX, quel que soit celui du texte.
+    expect(partieLocaleDe('m.cisse@gmail.com')).toBe('m.cisse');
+    expect(partieLocaleDe('@')).toBe('');
+    expect(partieLocaleDe('@apix.sn')).toBe('');
+    expect(partieLocaleDe(' Cissé ')).toBe('cisse');
+    // Les caractères que l'import admet restent ; les autres tombent.
+    expect(partieLocaleDe("o'neil+rh_2%x-y")).toBe("o'neil+rh_2%x-y");
+    expect(partieLocaleDe('a,b;c d/é!')).toBe('abcde');
+  });
+
+  it('« @ » tapé ne s’écrit pas, ni le domaine qui le suit ; une adresse collée laisse sa partie locale', () => {
+    /** La frappe, touche après touche, au bout du champ. */
+    const taper = (texte: string, depart = '') => {
+      let valeur = depart;
+      let domaine: number | null = null;
+      for (const touche of texte) {
+        ({ valeur, domaine } = saisieDeLaPartieLocale(valeur, valeur + touche, domaine));
+      }
+      return valeur;
+    };
+    expect(taper('M.Cisse@apix.sn')).toBe('m.cisse');
+    expect(taper('@APIX.SN', 'm.cisse')).toBe('m.cisse');
+    expect(taper('m.cisse@@apix.sn')).toBe('m.cisse');
+    // « @ » tapé par erreur : la suite de la partie locale s'écrit.
+    expect(taper('m.ci@sse')).toBe('m.cisse');
+    expect(taper('apix.rh')).toBe('apix.rh');
+
+    // Au milieu, « @ » ne s'écrit pas non plus, et le curseur reste où il tombait.
+    expect(saisieDeLaPartieLocale('m.cisse', 'm.ci@sse')).toEqual({
+      valeur: 'm.cisse',
+      curseur: 4,
+      domaine: null,
+    });
+    // Collée dans le champ vide, au bout, ou à la place de tout le texte.
+    expect(saisieDeLaPartieLocale('', 'Mariama Cissé <M.Cisse@apix.sn>')).toEqual({
+      valeur: 'm.cisse',
+      curseur: 7,
+      domaine: null,
+    });
+    expect(saisieDeLaPartieLocale('m.', 'm.cisse@apix.sn').valeur).toBe('m.cisse');
+    expect(saisieDeLaPartieLocale('m.cisse', 'm.cisse@apix.sn').valeur).toBe('m.cisse');
+    expect(saisieDeLaPartieLocale('m.cisse', 'a.diop@apix.sn')).toEqual({
+      valeur: 'a.diop',
+      curseur: 6,
+      domaine: null,
+    });
+    // Majuscules, accents et espaces tapés ; un effacement laisse le reste.
+    expect(saisieDeLaPartieLocale('m.ciss', 'm.cissÉ').valeur).toBe('m.cisse');
+    expect(saisieDeLaPartieLocale('m.cisse', 'm.cisse ').valeur).toBe('m.cisse');
+    expect(saisieDeLaPartieLocale('m.cisse', 'm.cise')).toEqual({
+      valeur: 'm.cise',
+      curseur: 5,
+      domaine: null,
+    });
   });
 
   it('les deux champs sont requis, et l’adresse est celle de l’APIX', async () => {
