@@ -8,13 +8,27 @@ interface FieldProps {
   /** Précision sous le champ : ce que la saisie implique, pas une répétition du label. */
   hint?: string;
   required?: boolean;
+  /**
+   * À droite du libellé, sur sa ligne : une indication brève qui suit la
+   * saisie, comme ce qu'il reste à écrire.
+   */
+  aside?: React.ReactNode;
   /** La place du champ dans la grille d'un formulaire : deux colonnes, une ligne à ouvrir. */
   className?: string;
   children: React.ReactNode;
 }
 
 /** Champ de formulaire : label + contrôle + erreur inline (ch. 05 : les erreurs disent quoi faire). */
-export function Field({ label, htmlFor, error, hint, required, className, children }: FieldProps) {
+export function Field({
+  label,
+  htmlFor,
+  error,
+  hint,
+  required,
+  aside,
+  className,
+  children,
+}: FieldProps) {
   const messageId = htmlFor && (error || hint) ? `${htmlFor}-message` : undefined;
   // Le message sous le champ doit être ANNONCÉ par le lecteur d'écran, pas
   // seulement affiché : sans aria-describedby, « Facultatif — DCH… » et les
@@ -34,12 +48,22 @@ export function Field({ label, htmlFor, error, hint, required, className, childr
               .join(' ') || undefined,
         })
       : children;
+  const libelle = (
+    <Label htmlFor={htmlFor} className={aside ? 'mb-0 min-w-0' : undefined}>
+      {label}
+      {required ? <span className="text-danger"> *</span> : null}
+    </Label>
+  );
   return (
     <div className={className}>
-      <Label htmlFor={htmlFor}>
-        {label}
-        {required ? <span className="text-danger"> *</span> : null}
-      </Label>
+      {aside ? (
+        <div className="mb-1.5 flex items-baseline justify-between gap-3">
+          {libelle}
+          {aside}
+        </div>
+      ) : (
+        libelle
+      )}
       {described}
       {/* L'erreur prime sur l'indication : deux messages sous un champ se
           concurrencent, et c'est l'erreur qui demande une action. */}

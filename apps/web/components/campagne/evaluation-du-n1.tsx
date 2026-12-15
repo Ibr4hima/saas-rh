@@ -25,7 +25,7 @@ import {
 } from '@teranga/contracts';
 import { Card, Checkbox, cn, DateInput, Field } from '@teranga/ui';
 import { BoutonAjouter } from '../bouton-ajouter';
-import { ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from './saisie';
+import { ChoixDeNiveau, MinimumDeCaracteres, NiveauDonne, ZoneDeTexte } from './saisie';
 import { Icon } from '../icons';
 import {
   AppreciationDeLAgentEnLecture,
@@ -259,21 +259,34 @@ function SousPartie({
   titre,
   chapeau,
   requise = false,
+  aside,
   children,
 }: {
   titre: string;
   chapeau?: string;
   /** Marquée d'un astérisque, comme un champ obligatoire. */
   requise?: boolean;
+  /** À droite du titre, sur sa ligne : ce qu'il reste à écrire (ADR-0342). */
+  aside?: ReactNode;
   children: ReactNode;
 }) {
+  const intitule = (
+    <h3 className="min-w-0 text-[13.5px] leading-snug font-bold text-ink-strong">
+      {titre}
+      {requise ? <span className="text-danger"> *</span> : null}
+    </h3>
+  );
   return (
     <section className="border-b border-line-soft last:border-b-0">
       <div className="px-5 pt-5">
-        <h3 className="text-[13.5px] leading-snug font-bold text-ink-strong">
-          {titre}
-          {requise ? <span className="text-danger"> *</span> : null}
-        </h3>
+        {aside ? (
+          <div className="flex items-baseline justify-between gap-3">
+            {intitule}
+            {aside}
+          </div>
+        ) : (
+          intitule
+        )}
         {chapeau ? <p className="mt-1 text-[12.5px] text-ink-muted">{chapeau}</p> : null}
       </div>
       {children}
@@ -732,7 +745,7 @@ function CaseLue({ texte }: { texte: string }) {
  * La partie strictement réservée à la hiérarchie : la synthèse générale et
  * le bilan général du N+1, puis les commentaires du N+2. Chaque partie dit
  * qui l'écrit, comme sur la fiche. Le bilan tient en une phrase au moins
- * (ADR-0320).
+ * (ADR-0320) : ce qu'il lui manque s'affiche à droite de son titre (ADR-0342).
  */
 function Reservee({
   reservee: r,
@@ -745,6 +758,7 @@ function Reservee({
 }) {
   const choisir = (cle: 'comprehension' | 'tenue', niveau: Niveau | null) =>
     onChange?.(cle === 'comprehension' ? { comprehension: niveau } : { tenue: niveau });
+  const minimumDuBilan = `${useId()}-minimum`;
   return (
     <CarteDeLaFiche
       titre="Partie strictement réservée à la hiérarchie"
@@ -776,14 +790,22 @@ function Reservee({
           })}
         </div>
       </SousPartie>
-      <SousPartie titre={BILAN_GENERAL_DU_N1} requise={Boolean(onChange)}>
+      <SousPartie
+        titre={BILAN_GENERAL_DU_N1}
+        requise={Boolean(onChange)}
+        aside={
+          onChange ? (
+            <MinimumDeCaracteres id={minimumDuBilan} min={UNE_PHRASE} valeur={r.observations} />
+          ) : undefined
+        }
+      >
         <div className="px-5 pt-3 pb-5">
           {onChange ? (
             <ZoneDeTexte
               aria-label={BILAN_GENERAL_DU_N1}
               aria-required
+              aria-describedby={minimumDuBilan}
               max={LONGUEURS_DE_LA_FICHE.texte}
-              min={UNE_PHRASE}
               value={r.observations}
               onChange={(ev) => onChange({ observations: ev.target.value })}
             />

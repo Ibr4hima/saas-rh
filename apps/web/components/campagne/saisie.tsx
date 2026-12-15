@@ -193,21 +193,50 @@ function NonRenseigne() {
 }
 
 /**
+ * Ce qu'une réponse en une phrase demande encore (ADR-0320, ADR-0342), en
+ * haut à droite de son champ, sur la ligne du libellé : « Min 30 caractères »
+ * tant qu'elle est vide, puis, dès la première frappe, « Encore 12
+ * caractères » ; plus rien une fois le minimum atteint. La zone de texte la
+ * cite dans sa description (`aria-describedby`) : un lecteur d'écran la lit
+ * en entrant dans le champ, sans l'annoncer à chaque frappe.
+ */
+export function MinimumDeCaracteres({
+  id,
+  min,
+  valeur,
+}: {
+  id: string;
+  /** Le nombre de caractères attendus au moins, comptés comme l'API les compte. */
+  min: number;
+  valeur: string;
+}) {
+  const longueur = longueurDUneReponse(valeur);
+  const reste = min - longueur;
+  return (
+    <span id={id} className="shrink-0 text-[11px] whitespace-nowrap text-ink-muted tabular-nums">
+      {reste <= 0
+        ? null
+        : longueur === 0
+          ? `Min ${min} caractères`
+          : `Encore ${reste} caractère${reste > 1 ? 's' : ''}`}
+    </span>
+  );
+}
+
+/**
  * Une zone de texte qui grandit avec ce qu'on y écrit : on relit tout son
  * texte sans faire défiler une petite boîte. Près de sa limite, celle de la
- * place que le texte a sur le PDF, elle compte ses caractères. Avec `min`,
- * une réponse commencée dit ce qui lui manque encore (ADR-0320).
+ * place que le texte a sur le PDF, elle compte ses caractères, sous la zone :
+ * dans un long texte, c'est là qu'on écrit. Le minimum d'une réponse en une
+ * phrase s'affiche au-dessus, avec `MinimumDeCaracteres` (ADR-0342).
  */
 export function ZoneDeTexte({
   max,
-  min,
   value,
   className,
   ...props
 }: Omit<ComponentProps<typeof Textarea>, 'maxLength' | 'minLength' | 'value'> & {
   max: number;
-  /** Le nombre de caractères attendus au moins, comptés comme l'API les compte. */
-  min?: number;
   value: string;
 }) {
   const cadre = useRef<HTMLDivElement>(null);
@@ -219,8 +248,6 @@ export function ZoneDeTexte({
     zone.style.height = `${zone.scrollHeight + 2}px`;
   }, []);
   useLayoutEffect(ajuster, [value, ajuster]);
-  // Ce qui manque encore pour atteindre le minimum.
-  const reste = min ? min - longueurDUneReponse(value) : 0;
   // Plus étroite, la zone remet ses lignes à la ligne : elle se remesure.
   useEffect(() => {
     window.addEventListener('resize', ajuster);
@@ -235,11 +262,7 @@ export function ZoneDeTexte({
         className={cn('min-h-[58px] resize-none overflow-hidden text-[12.5px]', className)}
         {...props}
       />
-      {min && reste > 0 && reste < min ? (
-        <p className="mt-1 text-right text-[11px] text-ink-muted tabular-nums">
-          Encore {reste} caractère{reste > 1 ? 's' : ''}
-        </p>
-      ) : value.length >= max * 0.8 ? (
+      {value.length >= max * 0.8 ? (
         <p className="mt-1 text-right text-[11px] text-ink-muted tabular-nums">
           {value.length} / {max}
         </p>

@@ -20,7 +20,13 @@ import {
 } from '@teranga/contracts';
 import { Card, cn, Field } from '@teranga/ui';
 import { insecables } from '../../lib/mots';
-import { CHIFFRES_DES_NIVEAUX, ChoixDeNiveau, NiveauDonne, ZoneDeTexte } from './saisie';
+import {
+  CHIFFRES_DES_NIVEAUX,
+  ChoixDeNiveau,
+  MinimumDeCaracteres,
+  NiveauDonne,
+  ZoneDeTexte,
+} from './saisie';
 import { type IconName } from '../icons';
 import { OuiNon } from '../saisie-de-fiche';
 import { TitreDeSection } from './charte';
@@ -181,23 +187,25 @@ export function Question({
   requise?: boolean;
   /** Sur toute la largeur de la grille. */
   large?: boolean;
-  /** Le nombre de caractères attendus au moins (ADR-0320). */
+  /** Le nombre de caractères attendus au moins (ADR-0320), dit en haut à droite (ADR-0342). */
   min?: number;
   valeur: string;
   onChange: (texte: string) => void;
 }) {
   const id = useId();
+  const minimum = `${id}-minimum`;
   return (
     <Field
       label={insecables(question)}
       htmlFor={id}
       required={requise}
+      aside={min ? <MinimumDeCaracteres id={minimum} min={min} valeur={valeur} /> : undefined}
       className={cn(large && 'lg:col-span-2')}
     >
       <ZoneDeTexte
         id={id}
         max={MAX}
-        min={min}
+        aria-describedby={min ? minimum : undefined}
         value={valeur}
         onChange={(e) => onChange(e.target.value)}
       />

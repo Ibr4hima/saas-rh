@@ -325,7 +325,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0317](0317-fiches-des-annees-passees.md)             | L'agent et la DCH relisent les fiches des années passées, le N+1 non                    | acceptée, complétée par 0319                |
 | [0318](0318-suivi-fige-a-la-transmission.md)          | Le suivi lit la direction et l'évaluateur figés, même unité renommée ou supprimée       | acceptée                                    |
 | [0319](0319-annees-passees-depuis-le-suivi.md)        | La DCH relit les années passées d'un agent depuis le suivi                              | acceptée                                    |
-| [0320](0320-une-phrase-au-moins.md)                   | Une phrase au moins : vécu de l'année, avenir professionnel, bilan général du N+1       | acceptée, complétée par 0339                |
+| [0320](0320-une-phrase-au-moins.md)                   | Une phrase au moins : vécu de l'année, avenir professionnel, bilan général du N+1       | acceptée, compl. 0339, rév. 0342            |
 | [0321](0321-mot-de-passe-apres-le-code.md)            | Connexion : le code une fois, puis le mot de passe ; la clé d'accès facultative         | acceptée                                    |
 | [0322](0322-notes-des-competences-sur-100.md)         | Compétences : coefficients de 2 à 6, note sur 100, note à part pour le management       | acceptée, compl. 0323 et 0336, rév. 0338    |
 | [0323](0323-objectifs-sur-100-et-note-obtenue.md)     | Objectifs notés sur 100, arrondi à 50, et la note obtenue dans la synthèse              | acceptée, rév. 0324/0338/0340, compl. 0337  |
@@ -347,3 +347,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0339](0339-commentaires-des-objectifs.md)            | Note 3 « Atteint » ; l'agent ne commente plus ses objectifs, le N+1 en une phrase       | acceptée                                    |
 | [0340](0340-poids-de-la-note-obtenue.md)              | Note obtenue : objectifs 60 % et compétences 40 % ; avec une équipe, 40 %, 40 % et 20 % | acceptée, révisée par 0341                  |
 | [0341](0341-poids-sans-objectifs-avec-equipe.md)      | Sans objectifs, avec une équipe : compétences 70 % et capacités managériales 30 %       | acceptée                                    |
+| [0342](0342-minimum-de-caracteres-en-haut.md)         | « Min 30 caractères » d'emblée, puis « Encore x caractères », en haut à droite du champ | acceptée                                    |
