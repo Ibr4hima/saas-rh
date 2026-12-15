@@ -2,9 +2,11 @@
  * Remettre à zéro les fiches de la campagne après des essais (ADR-0270) : à
  * blanc rien ne bouge ; confirmé, ce que la campagne a écrit s'en va, les
  * objectifs et l'évaluateur choisi restent, et ni une autre année ni
- * l'organisation voisine ne sont touchées.
+ * l'organisation voisine ne sont touchées. Avec toutes les fiches,
+ * l'évaluation des N+1 de l'année repart de zéro, ses dates gardées ; avec
+ * --agent, elle ne bouge pas (ADR-0343).
  */
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/config/env';
@@ -29,6 +31,22 @@ const agents: Record<'awa' | 'moussa' | 'fatou' | 'cheikh' | 'voisin', string> =
 };
 const fiches = { awa: randomUUID(), awa2025: randomUUID(), moussa: randomUUID() };
 const compteDeMoussa = randomUUID();
+// Les réponses anonymes de l'évaluation des N+1 : une empreinte de 32 octets
+// par participation, des comptes chiffrés par N+1 (ADR-0328).
+const empreinte = () => randomBytes(32);
+const COMPTES = Buffer.from('comptes chiffrés');
+const lignesDesN1 = async (tenant: string, annee: number) =>
+  (
+    await raw(
+      `SELECT (SELECT count(*)::int FROM evaluation_des_n1_participations
+                WHERE tenant_id = $1 AND annee = $2) AS reponses,
+              (SELECT count(*)::int FROM evaluation_des_n1_resultats
+                WHERE tenant_id = $1 AND annee = $2) AS n1,
+              (SELECT count(*)::int FROM evaluation_des_n1_periodes
+                WHERE tenant_id = $1 AND annee = $2) AS periode`,
+      [tenant, annee],
+    )
+  ).rows[0] as { reponses: number; n1: number; periode: number };
 const fiche = async (id: string) =>
   (await raw(`SELECT * FROM fiches_entretien WHERE id = $1`, [id])).rows[0] as Record<
     string,
@@ -102,11 +120,48 @@ beforeAll(async () => {
      VALUES ($1,$2,$3,$4,'{"bilan":"Voisine."}')`,
     [randomUUID(), voisinId, agents.voisin, ANNEE],
   );
+  // L'évaluation des N+1, ouverte : deux agents ont évalué Cheikh Mbaye
+  // cette année, un l'année d'avant ; la voisine a sa réponse.
+  for (const [tenant, annee, n1] of [
+    [tenantId, ANNEE, agents.cheikh],
+    [tenantId, 2025, agents.cheikh],
+    [voisinId, ANNEE, agents.voisin],
+  ] as const) {
+    await raw(
+      `INSERT INTO evaluation_des_n1_periodes (id, tenant_id, annee, ouverture, fermeture)
+       VALUES ($1,$2,$3, now() - interval '1 day', now() + interval '1 day')`,
+      [randomUUID(), tenant, annee],
+    );
+    await raw(
+      `INSERT INTO evaluation_des_n1_resultats (tenant_id, annee, n1_employee_id, comptes)
+       VALUES ($1,$2,$3,$4)`,
+      [tenant, annee, n1, COMPTES],
+    );
+  }
+  for (const [tenant, annee] of [
+    [tenantId, ANNEE],
+    [tenantId, ANNEE],
+    [tenantId, 2025],
+    [voisinId, ANNEE],
+  ] as const) {
+    await raw(
+      `INSERT INTO evaluation_des_n1_participations (tenant_id, annee, empreinte)
+       VALUES ($1,$2,$3)`,
+      [tenant, annee, empreinte()],
+    );
+  }
 });
 
 afterAll(async () => {
   for (const t of [tenantId, voisinId]) {
-    for (const table of ['fiches_entretien', 'employees', 'persons']) {
+    for (const table of [
+      'evaluation_des_n1_participations',
+      'evaluation_des_n1_resultats',
+      'evaluation_des_n1_periodes',
+      'fiches_entretien',
+      'employees',
+      'persons',
+    ]) {
       await raw(`DELETE FROM ${table} WHERE tenant_id = $1`, [t]);
     }
     await raw(`DELETE FROM audit_log WHERE tenant_id = $1`, [t]);
@@ -134,10 +189,13 @@ describe('remettre à zéro les fiches de la campagne', () => {
           etape: 'auto-évaluation commencée',
         },
       ],
+      // Les deux réponses de l'année, sur les comptes de Cheikh Mbaye.
+      evaluationDesN1: { reponses: 2, n1: 1 },
       applique: false,
     });
     expect((await fiche(fiches.awa)).transmise_dch_le).not.toBeNull();
     expect((await fiche(fiches.moussa)).auto).not.toBeNull();
+    expect(await lignesDesN1(tenantId, ANNEE)).toEqual({ reponses: 2, n1: 1, periode: 1 });
   });
 
   it('avec --agent, ne remet à zéro que la fiche de cet agent, et garde ses objectifs', async () => {
@@ -147,6 +205,10 @@ describe('remettre à zéro les fiches de la campagne', () => {
       appliquer: true,
     });
     expect(bilan.fiches.map((f) => f.matricule)).toEqual(['CAMP-AWA']);
+    // Anonyme, la réponse d'Awa Diop ne se retire pas des comptes : l'évaluation
+    // des N+1 ne bouge pas.
+    expect(bilan.evaluationDesN1).toBeNull();
+    expect(await lignesDesN1(tenantId, ANNEE)).toEqual({ reponses: 2, n1: 1, periode: 1 });
     const awa = await fiche(fiches.awa);
     for (const colonne of [
       'auto',
@@ -194,6 +256,12 @@ describe('remettre à zéro les fiches de la campagne', () => {
     });
     expect(bilan.fiches.map((f) => f.matricule)).toEqual(['CAMP-MOUSSA']);
     expect((await fiche(fiches.moussa)).auto).toBeNull();
+    // L'évaluation des N+1 de l'année repart de zéro ; ses dates restent, et
+    // ni l'année d'avant ni la voisine ne bougent (ADR-0343).
+    expect(bilan.evaluationDesN1).toEqual({ reponses: 2, n1: 1 });
+    expect(await lignesDesN1(tenantId, ANNEE)).toEqual({ reponses: 0, n1: 0, periode: 1 });
+    expect(await lignesDesN1(tenantId, 2025)).toEqual({ reponses: 1, n1: 1, periode: 1 });
+    expect(await lignesDesN1(voisinId, ANNEE)).toEqual({ reponses: 1, n1: 1, periode: 1 });
     const voisine = await raw(
       `SELECT count(*)::int AS n FROM fiches_entretien WHERE tenant_id = $1 AND auto IS NOT NULL`,
       [voisinId],
@@ -205,6 +273,7 @@ describe('remettre à zéro les fiches de la campagne', () => {
       appliquer: true,
     });
     expect(encore.fiches).toEqual([]);
+    expect(encore.evaluationDesN1).toEqual({ reponses: 0, n1: 0 });
   });
 
   it('refuse une adresse qui ne correspond à aucun agent', async () => {

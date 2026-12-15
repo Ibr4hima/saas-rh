@@ -2,7 +2,9 @@
  * Remettre à zéro les fiches de la campagne d'une année, pour recommencer
  * après des essais (ADR-0270) : l'auto-évaluation, l'évaluation du N+1 et
  * la partie réservée, la validation de l'agent, les commentaires du N+2 et
- * la transmission à la DCH.
+ * la transmission à la DCH. Avec toutes les fiches, l'évaluation des N+1 de
+ * l'année repart aussi de zéro : ses réponses et les comptes de chaque N+1
+ * s'effacent, et les agents peuvent de nouveau évaluer leur N+1 (ADR-0343).
  *
  *   pnpm campagne:reinitialiser                   essai à blanc : rien ne change
  *   pnpm campagne:reinitialiser --confirmer       remet les fiches à zéro
@@ -12,10 +14,15 @@
  *   --organisation <identifiant>                  quand la base en compte plusieurs
  *
  * Gardé : les objectifs de l'année, l'évaluateur choisi par
- * l'administration, les dates de la campagne, les comptes. Le journal
- * d'audit garde la trace de la remise à zéro, avec ce que la fiche
- * contenait. Le bouton « Remettre à zéro » de l'administration efface la
- * même chose, une fiche à la fois (ADR-0271).
+ * l'administration, les dates de la campagne et de l'évaluation des N+1,
+ * les comptes. Le journal d'audit garde la trace de la remise à zéro, avec
+ * ce que la fiche contenait ; les réponses anonymes de l'évaluation des N+1
+ * n'y passent pas (ADR-0328). Le bouton « Remettre à zéro » de
+ * l'administration efface la même chose, une fiche à la fois (ADR-0271).
+ *
+ * Avec `--agent`, l'évaluation des N+1 ne bouge pas : anonyme, la réponse
+ * d'un agent ne se retrouve pas dans les comptes de son N+1, et effacer sa
+ * seule participation permettrait de répondre deux fois.
  *
  * Tout se joue dans UNE transaction : à blanc, elle s'annule à la fin, et le
  * bilan dit exactement ce que la remise à zéro ferait.
@@ -42,6 +49,12 @@ export interface BilanDeLaRemiseAZero {
   annee: number;
   /** Les fiches remises à zéro (ou qui le seraient), par ordre alphabétique. */
   fiches: FicheRemiseAZero[];
+  /**
+   * L'évaluation des N+1 de l'année (ADR-0343) : les réponses effacées (ou
+   * qui le seraient), et les N+1 dont les comptes partent avec elles.
+   * `null` avec `--agent`, qui n'y touche pas.
+   */
+  evaluationDesN1: { reponses: number; n1: number } | null;
   applique: boolean;
 }
 
@@ -58,6 +71,9 @@ export async function reinitialiserLaCampagne(
     // Pas d'attente silencieuse derrière un verrou : un serveur qui écrit
     // encore sur une fiche le dit tout de suite.
     await client.query(`SET LOCAL lock_timeout = '5s'`);
+    // L'organisation de la transaction : les tables de l'évaluation des N+1
+    // imposent leur cloisonnement même au propriétaire de la base.
+    await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenantId]);
     // L'agent, par son adresse professionnelle ou celle de son compte : un
     // dossier sans adresse professionnelle se retrouve aussi.
     let employeeIds: string[] | null = null;
@@ -112,6 +128,21 @@ export async function reinitialiserLaCampagne(
         [rows.map((r) => r.id)],
       );
     }
+    // L'évaluation des N+1 de l'année repart de zéro avec toutes les fiches ;
+    // ses dates restent, comme celles de la campagne (ADR-0343).
+    const efface = async (table: string) =>
+      (
+        await client.query(`DELETE FROM ${table} WHERE tenant_id = $1 AND annee = $2`, [
+          tenantId,
+          annee,
+        ])
+      ).rowCount ?? 0;
+    const evaluationDesN1 = employeeIds
+      ? null
+      : {
+          reponses: await efface('evaluation_des_n1_participations'),
+          n1: await efface('evaluation_des_n1_resultats'),
+        };
     await client.query(appliquer ? 'COMMIT' : 'ROLLBACK');
     return {
       annee,
@@ -121,6 +152,7 @@ export async function reinitialiserLaCampagne(
         nom: r.nom,
         etape: enMinuscule(LIBELLES_DE_L_AVANCEMENT[r.avancement]),
       })),
+      evaluationDesN1,
       applique: appliquer,
     };
   } catch (err) {
@@ -184,17 +216,37 @@ async function principal(): Promise<void> {
       agent,
       appliquer,
     });
-    if (bilan.fiches.length === 0) {
-      console.log('Rien à remettre à zéro : aucune fiche n’a été commencée.');
+    const n1 = bilan.evaluationDesN1;
+    const reponsesDesN1 = n1 !== null && (n1.reponses > 0 || n1.n1 > 0);
+    if (bilan.fiches.length === 0 && !reponsesDesN1) {
+      console.log(
+        agent
+          ? 'Rien à remettre à zéro : aucune fiche n’a été commencée.'
+          : 'Rien à remettre à zéro : aucune fiche n’a été commencée, et personne n’a évalué son N+1.',
+      );
       return;
     }
-    const largeur = Math.max(...bilan.fiches.map((f) => f.matricule.length));
-    console.log(`${appliquer ? 'Remises à zéro' : 'À remettre à zéro'} (${bilan.fiches.length}) :`);
-    for (const f of bilan.fiches) {
-      console.log(`  ${f.matricule.padEnd(largeur)}  ${f.prenom} ${f.nom}  (${f.etape})`);
+    if (bilan.fiches.length > 0) {
+      const largeur = Math.max(...bilan.fiches.map((f) => f.matricule.length));
+      console.log(
+        `${appliquer ? 'Remises à zéro' : 'À remettre à zéro'} (${bilan.fiches.length}) :`,
+      );
+      for (const f of bilan.fiches) {
+        console.log(`  ${f.matricule.padEnd(largeur)}  ${f.prenom} ${f.nom}  (${f.etape})`);
+      }
+    }
+    if (n1 && reponsesDesN1) {
+      const s = n1.reponses > 1 ? 's' : '';
+      console.log(
+        `\nÉvaluation des N+1 : ${n1.reponses} réponse${s} ${appliquer ? `effacée${s}` : 'à effacer'}, sur les comptes de ${n1.n1} N+1.`,
+      );
+    } else if (!n1) {
+      console.log(
+        '\nL’évaluation des N+1 ne bouge pas : anonyme, la réponse d’un agent ne se retire pas des comptes de son N+1. Sans --agent, la remise à zéro l’efface pour toute l’année.',
+      );
     }
     console.log(
-      '\nGardés : les objectifs de l’année, l’évaluateur choisi par l’administration, les dates de la campagne, les comptes. Le journal d’audit garde la trace de la remise à zéro.',
+      '\nGardés : les objectifs de l’année, l’évaluateur choisi par l’administration, les dates de la campagne et de l’évaluation des N+1, les comptes. Le journal d’audit garde la trace de la remise à zéro.',
     );
     const commande = [
       'pnpm campagne:reinitialiser --confirmer',
@@ -202,9 +254,15 @@ async function principal(): Promise<void> {
       ...(anneeDemandee ? ['--annee', anneeDemandee] : []),
       ...(identifiant ? ['--organisation', identifiant] : []),
     ].join(' ');
+    const repartent = [
+      bilan.fiches.length > 0 ? 'ces fiches repartent de l’auto-évaluation' : null,
+      reponsesDesN1 ? 'l’évaluation des N+1 repart de zéro' : null,
+    ]
+      .filter(Boolean)
+      .join(', et ');
     console.log(
       appliquer
-        ? '\nC’est fait : ces fiches repartent de l’auto-évaluation.'
+        ? `\nC’est fait : ${repartent}.`
         : `\nEssai à blanc : rien n’a changé. Pour remettre à zéro : ${commande}`,
     );
   } finally {

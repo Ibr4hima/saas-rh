@@ -275,7 +275,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0267](0267-validation-sans-renvoi.md)                | L'agent valide son évaluation, sans pouvoir la renvoyer au N+1                          | acceptée, révisée par 0285                  |
 | [0268](0268-telechargement-par-l-agent.md)            | Télécharger : l'agent enregistre son évaluation en PDF, sans la partie réservée         | acceptée, rév. 0269, compl. 0279 et 0317    |
 | [0269](0269-telechargement-apres-validation.md)       | Télécharger n'apparaît qu'une fois l'évaluation validée                                 | acceptée                                    |
-| [0270](0270-remise-a-zero-de-la-campagne.md)          | Remettre à zéro les fiches de la campagne après des essais                              | acceptée, compl. 0271 et 0333               |
+| [0270](0270-remise-a-zero-de-la-campagne.md)          | Remettre à zéro les fiches de la campagne après des essais                              | acceptée, compl. 0271, 0333 et 0343         |
 | [0271](0271-remise-a-zero-dans-l-administration.md)   | Remettre à zéro : l'administration remet la fiche d'un agent à zéro                     | acceptée                                    |
 | [0272](0272-evaluation-sans-objectifs-a-venir.md)     | L'évaluation ne fixe plus les objectifs de l'année suivante                             | acceptée, compl. 0274, révisée par 0292     |
 | [0273](0273-fiche-verrouillee-a-la-fin.md)            | À la fin de l'évaluation, la fiche est verrouillée                                      | acceptée                                    |
@@ -348,3 +348,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0340](0340-poids-de-la-note-obtenue.md)              | Note obtenue : objectifs 60 % et compétences 40 % ; avec une équipe, 40 %, 40 % et 20 % | acceptée, révisée par 0341                  |
 | [0341](0341-poids-sans-objectifs-avec-equipe.md)      | Sans objectifs, avec une équipe : compétences 70 % et capacités managériales 30 %       | acceptée                                    |
 | [0342](0342-minimum-de-caracteres-en-haut.md)         | « Min 30 caractères » d'emblée, puis « Encore x caractères », en haut à droite du champ | acceptée                                    |
+| [0343](0343-remise-a-zero-de-l-evaluation-des-n1.md)  | La remise à zéro de la campagne efface aussi l'évaluation des N+1 de l'année            | acceptée                                    |
