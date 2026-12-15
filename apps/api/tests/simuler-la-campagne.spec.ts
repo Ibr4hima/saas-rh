@@ -192,7 +192,6 @@ describe('simuler une campagne complète (ADR-0333)', () => {
     // Mariama Cissé évalue le DG.
     expect(b.evaluationsDesDirecteurs).toBe(3);
     expect(b.directeurs).toBe(2);
-    expect(b.resultatsApres).toBeNull();
     expect(b.dchDirigee).toBe(true);
 
     expect(await ficheDe('mariama')).toBeUndefined();
@@ -253,7 +252,7 @@ describe('simuler une campagne complète (ADR-0333)', () => {
       expect(f.note.n1).not.toBeNull();
       expect(f.note.agent).not.toBeNull();
     }
-    expect(s.directeurs?.map((d) => [d.nom, d.reponses])).toEqual([
+    expect(s.directeurs.map((d) => [d.nom, d.reponses])).toEqual([
       ['Cissé', 2],
       ['Mbaye', 1],
     ]);
@@ -329,7 +328,6 @@ describe('simuler une campagne complète (ADR-0333)', () => {
       sansEvaluateur: 1,
       evaluationsDesDirecteurs: 28,
       directeurs: 9,
-      resultatsApres: '2026-12-31',
       dchDirigee: true,
       applique: false,
     };
@@ -342,7 +340,6 @@ describe('simuler une campagne complète (ADR-0333)', () => {
     expect(fait).toContain(
       'Évaluation des capacités managériales : 28 évaluations, sur 9 personnes qui dirigent une direction',
     );
-    expect(fait).toContain('après le 31 décembre 2026');
     expect(aBlanc).toContain('28 évaluations à ajouter');
     expect(fait).toContain('pnpm campagne:simuler --annuler --confirmer --annee 2026');
     expect(lignesDeLaSimulation({ ...bilan, dchDirigee: false }).join('\n')).toContain(

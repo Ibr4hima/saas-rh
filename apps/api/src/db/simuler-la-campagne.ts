@@ -43,7 +43,6 @@ import {
   autoEvaluationVide,
   CLES_DE_L_EVALUATION_DU_DIRECTEUR,
   competencesDe,
-  dateEnLettres,
   evaluationDuN1Schema,
   evaluationDuN1Vide,
   objectifEvalueSchema,
@@ -225,11 +224,6 @@ export interface BilanDeLaSimulation {
    */
   evaluationsDesDirecteurs: number;
   directeurs: number;
-  /**
-   * AAAA-MM-JJ : la fin de l'auto-évaluation, quand elle n'est pas encore
-   * passée ; la synthèse ne montre ces évaluations qu'après. `null` sinon.
-   */
-  resultatsApres: string | null;
   /** Une direction du personnel a son responsable : la synthèse s'ouvre pour cette personne. */
   dchDirigee: boolean;
   applique: boolean;
@@ -512,11 +506,6 @@ async function simulerDans(
       directeursEvalues.add(directeur.id);
     }
   }
-  // La synthèse ne les montre qu'une fois l'auto-évaluation close.
-  const { rows: fin } = await tx.execute<{ fin: string }>(sql`
-    SELECT COALESCE(auto_au, au)::text AS fin FROM evaluation_periodes
-     WHERE annee = ${annee} AND CURRENT_DATE <= COALESCE(auto_au, au)`);
-
   const { rows: dch } = await tx.execute<{ dirigee: boolean }>(sql`
     SELECT EXISTS (SELECT 1 FROM org_units
                     WHERE tenant_id = ${tenantId} AND direction_du_personnel
@@ -530,7 +519,6 @@ async function simulerDans(
     sansEvaluateur,
     evaluationsDesDirecteurs,
     directeurs: directeursEvalues.size,
-    resultatsApres: evaluationsDesDirecteurs > 0 ? (fin[0]?.fin ?? null) : null,
     dchDirigee: dch[0]?.dirigee === true,
   };
 }
@@ -566,17 +554,6 @@ export async function annulerLaSimulation(
                 updated_at = now()
           WHERE id = ANY($1::uuid[])`,
         [fiches, sansObjectifs],
-      );
-      // Un entretien fixé sur une fiche simulée s'annule avec elle, comme à
-      // la remise à zéro (ADR-0301).
-      await client.query(
-        `UPDATE entretiens
-            SET annule_le = now(), version = version + 1, updated_at = now(),
-                calendrier = CASE WHEN evenement_id IS NOT NULL THEN 'a_faire' ELSE calendrier END,
-                calendrier_changement = CASE WHEN evenement_id IS NOT NULL THEN 'annule'
-                                             ELSE calendrier_changement END
-          WHERE fiche_id = ANY($1::uuid[]) AND annule_le IS NULL`,
-        [fiches],
       );
     }
     const efface = async (table: string) =>
@@ -648,11 +625,6 @@ export function lignesDeLaSimulation(b: BilanDeLaSimulation, options: string[] =
           )
       : '  Évaluation des capacités managériales : aucune évaluation à ajouter',
   );
-  if (b.resultatsApres) {
-    lignes.push(
-      `  Elles se liront dans la synthèse une fois l’auto-évaluation close, après le ${dateEnLettres(b.resultatsApres)}.`,
-    );
-  }
   if (!b.dchDirigee) {
     lignes.push(
       '',

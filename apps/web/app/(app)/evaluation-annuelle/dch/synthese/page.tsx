@@ -5,7 +5,6 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  dateEnLettres,
   moyenneDesComptes,
   NOTE_SUR,
   PERSONNELS_DE_LA_FICHE,
@@ -192,10 +191,9 @@ function Synthese({ synthese: s }: { synthese: SyntheseDesEvaluations }) {
   }, [onglet, direction, personnel]);
 
   const fiches = filtrer(s.fiches, { direction, personnel });
-  const directeurs =
-    s.directeurs?.filter(
-      (d) => direction === null || (d.direction ?? 'Sans direction') === direction,
-    ) ?? null;
+  const directeurs = s.directeurs.filter(
+    (d) => direction === null || (d.direction ?? 'Sans direction') === direction,
+  );
 
   return (
     <>
@@ -240,11 +238,7 @@ function Synthese({ synthese: s }: { synthese: SyntheseDesEvaluations }) {
         className="flex flex-col gap-4"
       >
         {onglet === 'directeurs' ? (
-          <OngletDesDirecteurs
-            directeurs={directeurs}
-            fin={s.finDeLAutoEvaluation}
-            personnel={personnel}
-          />
+          <OngletDesDirecteurs directeurs={directeurs} personnel={personnel} />
         ) : fiches.length === 0 ? (
           <Card>
             <EmptyState
@@ -505,33 +499,16 @@ function Compte({ valeur, libelle, detail }: { valeur: number; libelle: string; 
 /**
  * L'évaluation des capacités managériales des personnes qui dirigent une
  * direction (ADR-0344) : une carte par personne, avec la moyenne de chacune
- * des cinq capacités managériales (ADR-0346), et leur moyenne à toutes.
- * Rien avant la fin de l'auto-évaluation : deux lectures, l'une avant une
- * transmission et l'autre après, diraient ce que contient la réponse d'un
- * agent.
+ * des cinq capacités managériales (ADR-0346), et leur moyenne à toutes. Les
+ * résultats se lisent dès la première réponse (ADR-0349).
  */
 function OngletDesDirecteurs({
   directeurs,
-  fin,
   personnel,
 }: {
-  directeurs: DirecteurPercu[] | null;
-  /** AAAA-MM-JJ : la fin de l'auto-évaluation. */
-  fin: string | null;
+  directeurs: DirecteurPercu[];
   personnel: PersonnelDeLaFiche | null;
 }) {
-  if (directeurs === null) {
-    return (
-      <Card>
-        <EmptyState
-          className="py-12"
-          icon={<Icon name="lock" size={22} />}
-          title="Les résultats s’afficheront à la fin de l’auto-évaluation"
-          description={fin ? `Après le ${dateEnLettres(fin)}` : undefined}
-        />
-      </Card>
-    );
-  }
   if (directeurs.length === 0) {
     return (
       <Card>

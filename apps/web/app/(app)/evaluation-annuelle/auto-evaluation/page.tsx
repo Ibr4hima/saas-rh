@@ -34,7 +34,7 @@ import {
 } from '../../../../components/campagne/fiche';
 import { Repere } from '../../../../components/fiche';
 import { ApercuEnPdf, TelechargerApresApercu } from '../../../../components/campagne/apercu';
-import { BandeauDePage } from '../../../../components/campagne/charte';
+import { BandeauDePage, GestesDuBandeau } from '../../../../components/campagne/charte';
 import {
   EvaluationDuDirecteur,
   useBrouillonDuDirecteur,
@@ -57,10 +57,10 @@ import { ACCUEIL_DE_LA_CAMPAGNE, CLE_CAMPAGNE } from '../../../../lib/campagne';
    montre la fiche de l'agent en PDF, comme un document généré ;
    « Modifier » rouvre la saisie. Transmise, l'auto-évaluation se lit ;
    « Modifier » la reprend en brouillon, pendant la période d'auto-évaluation
-   et tant que le N+1 n'a rien saisi (ADR-0296). « Télécharger », en haut, à
-   gauche de la date, l'ouvre en PDF dans une fenêtre, d'où elle s'enregistre
-   (ADR-0303). Sans auto-évaluation à faire (au sommet de l'organigramme, en
-   stage), la page renvoie à l'accueil.
+   et tant que le N+1 n'a rien saisi (ADR-0296). « Télécharger », sur le
+   bandeau à côté de « Modifier » (ADR-0350), l'ouvre en PDF dans une
+   fenêtre, d'où elle s'enregistre (ADR-0303). Sans auto-évaluation à faire
+   (au sommet de l'organigramme, en stage), la page renvoie à l'accueil.
 
    Après les cartes de la fiche, la dernière partie : l'évaluation des
    capacités managériales de la personne qui dirige la direction (ADR-0344).
@@ -199,36 +199,40 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {transmise ? (
-        <TelechargerApresApercu
-          chemin={`${CHEMIN}/pdf`}
-          nom={nomDeLAutoEvaluation(vue.annee, vue.matricule)}
-          titre={`Mon auto-évaluation ${vue.annee}`}
-        />
-      ) : null}
       <RetourALAccueil libelle="Accueil" horsCampagne={{ libelle: 'Mon évaluation' }} />
       <BandeauDePage
         titre="Mon auto-évaluation"
         marque={transmise ? <AutoFaite le={vue.transmiseLe} /> : null}
         sousTitre={periodeDeLAuto(vue.periode)}
-        // La fiche affichée, « Modifier » rouvre la saisie depuis le bandeau
-        // (ADR-0242) ; transmise, il reprend l'auto-évaluation (ADR-0296).
         action={
-          vue.modifiable && validee ? (
-            <button type="button" className={BOUTON_DU_BANDEAU} onClick={() => basculer(false)}>
-              <Icon name="edit" size={17} />
-              Modifier
-            </button>
-          ) : transmise && vue.reprenable ? (
-            <button
-              type="button"
-              className={BOUTON_DU_BANDEAU}
-              onClick={() => setConfirmerLaReprise(true)}
-            >
-              <Icon name="edit" size={17} />
-              Modifier
-            </button>
-          ) : undefined
+          <GestesDuBandeau>
+            {/* Transmise, elle se télécharge, d'abord en aperçu (ADR-0303, ADR-0350). */}
+            {transmise ? (
+              <TelechargerApresApercu
+                chemin={`${CHEMIN}/pdf`}
+                nom={nomDeLAutoEvaluation(vue.annee, vue.matricule)}
+                titre={`Mon auto-évaluation ${vue.annee}`}
+              />
+            ) : null}
+            {/* La fiche affichée, « Modifier » rouvre la saisie depuis le
+                bandeau (ADR-0242) ; transmise, il reprend l'auto-évaluation
+                (ADR-0296). */}
+            {vue.modifiable && validee ? (
+              <button type="button" className={BOUTON_DU_BANDEAU} onClick={() => basculer(false)}>
+                <Icon name="edit" size={17} />
+                Modifier
+              </button>
+            ) : transmise && vue.reprenable ? (
+              <button
+                type="button"
+                className={BOUTON_DU_BANDEAU}
+                onClick={() => setConfirmerLaReprise(true)}
+              >
+                <Icon name="edit" size={17} />
+                Modifier
+              </button>
+            ) : null}
+          </GestesDuBandeau>
         }
         // Quatre repères : quatre colonnes sur un grand écran, deux sur un
         // téléphone, où trois serraient la date limite jusqu'à la couper.

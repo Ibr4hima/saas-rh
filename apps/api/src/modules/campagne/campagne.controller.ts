@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   HttpCode,
   Inject,
@@ -26,7 +25,6 @@ import {
   ecritureDeLEvaluationSchema,
   ecritureDesCommentairesSchema,
   ecritureDesObjectifsSchema,
-  planificationDeLEntretienSchema,
   transmissionDeLAutoSchema,
   transmissionDeLEvaluationSchema,
   type AnneeDEvaluation,
@@ -39,7 +37,6 @@ import {
   type EcritureDeLEvaluation,
   type EcritureDesCommentaires,
   type EcritureDesObjectifs,
-  type PlanificationDeLEntretien,
   type TransmissionDeLAuto,
   type TransmissionDeLEvaluation,
 } from '@teranga/contracts';
@@ -157,25 +154,6 @@ export class CampagneController {
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
   ) {
     return this.campagne.reprendreAuN2(req.sessionUser, employeeId);
-  }
-
-  /** L'entretien avec l'agent, fixé ou déplacé par son N+1 (ADR-0301). */
-  @Put('equipe/:employeeId/entretien')
-  planifierLEntretien(
-    @Req() req: AuthenticatedRequest,
-    @Param('employeeId', ParseUUIDPipe) employeeId: string,
-    @Body(new ZodValidationPipe(planificationDeLEntretienSchema)) body: PlanificationDeLEntretien,
-  ) {
-    return this.campagne.planifierLEntretien(req.sessionUser, employeeId, body);
-  }
-
-  /** L'entretien annulé par le N+1 (ADR-0301). */
-  @Delete('equipe/:employeeId/entretien')
-  annulerLEntretien(
-    @Req() req: AuthenticatedRequest,
-    @Param('employeeId', ParseUUIDPipe) employeeId: string,
-  ) {
-    return this.campagne.annulerLEntretien(req.sessionUser, employeeId);
   }
 
   /**

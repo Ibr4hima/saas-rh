@@ -184,13 +184,7 @@ export function AccueilDeLaCampagne({ vue = 'accueil' }: { vue?: 'accueil' | 'eq
       ) : null}
       {auto ? (
         <Bloc rang={rang++}>
-          <CarteDeLaPeriode
-            annee={v.annee}
-            periode={v.periode}
-            auto={auto}
-            recue={recue}
-            entretien={v.monEntretien}
-          />
+          <CarteDeLaPeriode annee={v.annee} periode={v.periode} auto={auto} recue={recue} />
         </Bloc>
       ) : null}
       {v.mesFichesPassees.length > 0 ? (

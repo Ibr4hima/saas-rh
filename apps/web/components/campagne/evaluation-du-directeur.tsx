@@ -50,8 +50,9 @@ function Anonymat() {
 }
 
 /**
- * La partie, à remplir (`onChange`) ou en lecture une fois envoyée. Pendant
- * la saisie, chaque compétence est obligatoire, marquée d'un astérisque.
+ * La partie, à remplir (`onChange`) ou en lecture une fois envoyée, sans
+ * mention de plus (ADR-0349). Pendant la saisie, chaque compétence est
+ * obligatoire, marquée d'un astérisque.
  */
 export function EvaluationDuDirecteur({
   directeur,
@@ -122,11 +123,6 @@ export function EvaluationDuDirecteur({
             className="border-t border-line-soft px-5 py-3 text-[12px] leading-relaxed text-danger"
           >
             {erreur}
-          </p>
-        ) : directeur.envoyee ? (
-          <p className="flex items-center gap-1.5 border-t border-line-soft px-5 py-3 text-[12px] leading-relaxed font-semibold text-ink-muted">
-            <Icon name="check" size={14} />
-            Envoyée avec votre auto-évaluation : elle ne se modifie plus.
           </p>
         ) : null}
       </Card>

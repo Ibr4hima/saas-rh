@@ -350,4 +350,47 @@ describe('les courriels d’étape (ADR-0299)', () => {
     await sansCourriel.transmettreMonAuto(session('fatou'), AUTO, DIRECTEUR);
     expect(await enFile()).toHaveLength(avant);
   });
+
+  it('l’annonce d’un entretien restée en file ne part pas : l’entretien ne se fixe plus sur la plateforme (ADR-0348)', async () => {
+    // Telle que l'ADR-0301 la mettait en file, avant le retrait.
+    const annonce = {
+      nom: 'entretien_fixe',
+      pour: 'agent',
+      prenom: 'Moussa',
+      organisation: 'APIX',
+      annee: ANNEE,
+      agent: 'Moussa Sarr',
+      agentId: agents.moussa,
+      agentPrevenu: true,
+      n1: 'Awa Diop',
+      debut: `${jour(2)}T10:00:00.000Z`,
+      duree: 60,
+      mode: 'presentiel',
+      lieu: null,
+    };
+    for (const kind of ['entretien_fixe', 'entretien_deplace', 'entretien_annule']) {
+      const id = randomUUID();
+      await raw(
+        `INSERT INTO outbound_emails (id, tenant_id, kind, subject_id, recipient, subject, body_encrypted)
+         VALUES ($1,$2,$3,$4,$5,'Votre entretien d’évaluation',$6)`,
+        [
+          id,
+          tenantId,
+          kind,
+          randomUUID(),
+          ADRESSES.moussa,
+          enc.chiffrerTexte(
+            JSON.stringify({ ...annonce, nom: kind }),
+            `${tenantId}:outbound_emails:${id}:body`,
+          ),
+        ],
+      );
+    }
+    expect(await envoyer()).toEqual([]);
+    expect((await enFile()).slice(-3)).toEqual(
+      ['entretien_fixe', 'entretien_deplace', 'entretien_annule'].map((kind) =>
+        expect.objectContaining({ kind, status: 'cancelled' }),
+      ),
+    );
+  });
 });

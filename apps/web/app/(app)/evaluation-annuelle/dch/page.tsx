@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -14,6 +13,7 @@ import { ActionDeLaBarre, BoutonDeLaBarre } from '../../../../components/campagn
 import { RetourALAccueil } from '../../../../components/campagne/fiche';
 import { Repere } from '../../../../components/fiche';
 import { BandeauDePage, TitreDeSection } from '../../../../components/campagne/charte';
+import { FicheDeSuivi } from '../../../../components/campagne/fiche-de-suivi';
 import { CartePleine, CorpsDefilant } from '../../../../components/gabarit';
 import { Icon } from '../../../../components/icons';
 import {
@@ -23,7 +23,7 @@ import {
   type ChoixDuFiltre,
 } from '../../../../components/tableau';
 import { api, ApiError } from '../../../../lib/api';
-import { CLE_CAMPAGNE, ficheDeLaDCH, SYNTHESE_DES_EVALUATIONS } from '../../../../lib/campagne';
+import { CLE_CAMPAGNE, SYNTHESE_DES_EVALUATIONS } from '../../../../lib/campagne';
 import { useMe } from '../../../../lib/hooks';
 
 /* ────────────────────────────────────────────────────────────────
@@ -32,9 +32,11 @@ import { useMe } from '../../../../lib/hooks';
    dessous, la liste, qu'on cherche par nom ou matricule. Pour chaque agent,
    son matricule, sa direction, son évaluateur, et deux réponses, OUI ou
    NON : l'auto-évaluation est-elle faite, l'évaluation transmise à la DCH
-   (ADR-0307) ? Le chevron de ces deux colonnes les filtre (ADR-0309). Une
-   fiche transmise s'ouvre en entier, avec celles des années passées
-   (ADR-0319). La page demande l'habilitation « Tableau de bord » ; elle
+   (ADR-0307) ? Le chevron de ces deux colonnes les filtre (ADR-0309).
+   Chaque ligne s'ouvre sur la fiche de suivi de l'agent : où en est son
+   évaluation, et son parcours (ADR-0347) ; une fiche transmise s'ouvre de
+   là en entier, avec celles des années passées (ADR-0319). La page
+   demande l'habilitation « Tableau de bord » ; elle
    s'ouvre depuis le bouton « Suivi des évaluations » de la barre du haut.
    Pour la personne qui dirige la DCH, ce bouton laisse ici la place à
    « Synthèse des évaluations » (ADR-0326, ADR-0327).
@@ -68,6 +70,8 @@ export default function SuiviDeLaDCHPage() {
   const [recherche, setRecherche] = useState('');
   const [filtreAuto, setFiltreAuto] = useState<Reponse>('tout');
   const [filtreEvaluation, setFiltreEvaluation] = useState<Reponse>('tout');
+  // La fiche de suivi ouverte, par son agent : elle suit le suivi relu.
+  const [ouverte, setOuverte] = useState<string | null>(null);
   const v = suivi.data;
 
   if (suivi.error) {
@@ -207,13 +211,25 @@ export default function SuiviDeLaDCHPage() {
                     </td>
                   </tr>
                 ) : (
-                  visibles.map((f) => <Ligne key={f.employeeId} fiche={f} />)
+                  visibles.map((f) => (
+                    <Ligne key={f.employeeId} fiche={f} onOuvrir={() => setOuverte(f.employeeId)} />
+                  ))
                 )}
               </TBody>
             </Table>
           )}
         </CartePleine>
       </section>
+      {fiches.map((f) =>
+        f.employeeId === ouverte ? (
+          <FicheDeSuivi
+            key={f.employeeId}
+            fiche={f}
+            periode={v?.periode ?? null}
+            onClose={() => setOuverte(null)}
+          />
+        ) : null,
+      )}
     </div>
   );
 }
@@ -229,28 +245,26 @@ function OuiNon({ fait }: { fait: boolean }) {
 
 /**
  * Un agent du suivi : son matricule et son nom, sa direction, son
- * évaluateur, son auto-évaluation et son évaluation, faites ou non.
+ * évaluateur, son auto-évaluation et son évaluation, faites ou non. Toute
+ * la ligne ouvre sa fiche de suivi (ADR-0347) ; au clavier, son nom.
  */
-function Ligne({ fiche: f }: { fiche: FicheSuivie }) {
-  // La ligne s'ouvre dès qu'une fiche de l'agent est transmise, de l'année ou
-  // d'une année passée (ADR-0319) ; sa propre fiche, non (ADR-0289), sauf
-  // pour la personne qui dirige la DCH (ADR-0311).
-  const ouvrable = f.ouvrable;
+function Ligne({ fiche: f, onOuvrir }: { fiche: FicheSuivie; onOuvrir: () => void }) {
   const nom = `${f.prenom} ${f.nom}`;
   return (
-    <Tr>
+    <Tr className="cursor-pointer" onClick={onOuvrir}>
       <Td className="font-mono text-xs whitespace-nowrap text-ink-muted">{f.matricule}</Td>
       <Td>
-        {ouvrable ? (
-          <Link
-            href={ficheDeLaDCH(f.employeeId)}
-            className="font-semibold text-ink-strong hover:text-primary"
-          >
-            {nom}
-          </Link>
-        ) : (
-          <span className="font-semibold text-ink-strong">{nom}</span>
-        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOuvrir();
+          }}
+          aria-haspopup="dialog"
+          className="rounded-controle-sm text-left font-semibold text-ink-strong hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+        >
+          {nom}
+        </button>
       </Td>
       {/* L'abrégé, comme au personnel ; le nom entier en infobulle (ADR-0309). */}
       <Td className="max-md:hidden" title={f.directionNom ?? undefined}>
@@ -263,17 +277,14 @@ function Ligne({ fiche: f }: { fiche: FicheSuivie }) {
       <Td>
         <OuiNon fait={evaluationFaite(f)} />
       </Td>
+      {/* Le chevron dit que la ligne s'ouvre ; le nom porte le geste au clavier. */}
       <Td className="w-12 text-right">
-        {ouvrable ? (
-          <Link
-            href={ficheDeLaDCH(f.employeeId)}
-            aria-label={`Fiche de ${nom}`}
-            title="Ouvrir la fiche"
-            className="inline-flex size-8 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-primary/[0.08] hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
-          >
-            <Icon name="chevron_right" size={18} />
-          </Link>
-        ) : null}
+        <span
+          aria-hidden
+          className="inline-flex size-8 items-center justify-center rounded-full text-ink-muted"
+        >
+          <Icon name="chevron_right" size={18} />
+        </span>
       </Td>
     </Tr>
   );

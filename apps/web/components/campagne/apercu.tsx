@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, type QueryKey } from '@tanstack/react-query';
 import { Button, Card, EmptyState } from '@teranga/ui';
 import { enregistrerFichier, lireFichier } from '../../lib/fichiers';
@@ -8,7 +9,7 @@ import { messageDe } from './saisie';
 import { Icon } from '../icons';
 import { Modal } from '../modal';
 import { PdfEnLargeur } from '../pdf-viewer';
-import { ActionDeLaBarre } from './coque';
+import { BOUTON_DU_BANDEAU } from './fiche';
 
 /**
  * Une fiche en PDF, telle que « Valider » la montre, à la largeur de la
@@ -44,11 +45,13 @@ export function ApercuEnPdf({
 }
 
 /**
- * « Télécharger », en haut, à gauche de la date (ADR-0303) : la fiche
- * s'ouvre d'abord en aperçu, dans une fenêtre un peu plus large que celle
- * d'un formulaire, pour que la fiche se lise sans effort (ADR-0304) ; le
- * « Télécharger » du pied de la fenêtre l'enregistre sur le poste. Le PDF se
- * relit à chaque ouverture : il suit la fiche telle qu'elle est.
+ * « Télécharger », dans le bandeau bleu de la page, le bouton blanc de ses
+ * gestes, à côté de « Modifier » (ADR-0350) : la fiche s'ouvre d'abord en
+ * aperçu, dans une fenêtre un peu plus large que celle d'un formulaire, pour
+ * que la fiche se lise sans effort (ADR-0304) ; le « Télécharger » du pied de
+ * la fenêtre l'enregistre sur le poste. Le PDF se relit à chaque ouverture :
+ * il suit la fiche telle qu'elle est. La fenêtre s'ouvre hors du bandeau, à
+ * la racine de la page : le bleu ne la teinte pas et ne l'enferme pas.
  */
 export function TelechargerApresApercu({
   chemin,
@@ -65,18 +68,21 @@ export function TelechargerApresApercu({
   const [ouverte, setOuverte] = useState(false);
   return (
     <>
-      <ActionDeLaBarre>
-        <Button
-          className="h-9 shrink-0 bg-clip-padding px-3 whitespace-nowrap"
-          onClick={() => setOuverte(true)}
-        >
-          <Icon name="download" size={18} />
-          Télécharger
-        </Button>
-      </ActionDeLaBarre>
-      {ouverte ? (
-        <FenetreDApercu chemin={chemin} nom={nom} titre={titre} onClose={() => setOuverte(false)} />
-      ) : null}
+      <button type="button" className={BOUTON_DU_BANDEAU} onClick={() => setOuverte(true)}>
+        <Icon name="download" size={17} />
+        Télécharger
+      </button>
+      {ouverte
+        ? createPortal(
+            <FenetreDApercu
+              chemin={chemin}
+              nom={nom}
+              titre={titre}
+              onClose={() => setOuverte(false)}
+            />,
+            document.body,
+          )
+        : null}
     </>
   );
 }

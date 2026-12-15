@@ -1,8 +1,8 @@
 /* ────────────────────────────────────────────────────────────────
    Le jeton d'une application enregistrée dans Entra ID (Microsoft 365),
-   pour l'API Microsoft Graph : les courriels (ADR-0015) et les calendriers
-   (ADR-0302). Le flux « client credentials » : un secret d'application,
-   révocable, jamais le mot de passe d'une boîte.
+   pour l'API Microsoft Graph : les courriels (ADR-0015). Le flux « client
+   credentials » : un secret d'application, révocable, jamais le mot de
+   passe d'une boîte.
    ──────────────────────────────────────────────────────────────── */
 
 export class JetonDApplication {

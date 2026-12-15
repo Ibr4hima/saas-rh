@@ -71,15 +71,12 @@ export interface SyntheseDesEvaluations {
   agents: number;
   /** Les fiches de l'année transmises à la DCH, par ordre alphabétique. */
   fiches: FicheDeLaSynthese[];
-  /** AAAA-MM-JJ : le dernier jour de l'auto-évaluation ; `null` sans période fixée. */
-  finDeLAutoEvaluation: string | null;
   /**
-   * Les personnes qui dirigent une direction, évaluées dans l'année, une
-   * fois l'auto-évaluation close ; `null` avant : pendant l'auto-évaluation,
-   * deux lectures diraient ce que contient la réponse d'un agent qui vient
-   * de transmettre (ADR-0330, ADR-0344).
+   * Les personnes qui dirigent une direction, évaluées dans l'année : les
+   * résultats se lisent dès la première réponse, pendant l'auto-évaluation
+   * aussi (ADR-0344, ADR-0349).
    */
-  directeurs: DirecteurPercu[] | null;
+  directeurs: DirecteurPercu[];
 }
 
 /** La moyenne sur 4 de niveaux comptés : A vaut 4, B 3, C 2, D 1 ; `null` sans niveau. */

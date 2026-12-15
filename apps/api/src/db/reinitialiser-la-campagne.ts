@@ -120,16 +120,6 @@ export async function reinitialiserLaCampagne(
           WHERE id = ANY($1::uuid[])`,
         [rows.map((r) => r.id)],
       );
-      // L'entretien fixé s'annule avec la fiche (ADR-0301).
-      await client.query(
-        `UPDATE entretiens
-            SET annule_le = now(), version = version + 1, updated_at = now(),
-                calendrier = CASE WHEN evenement_id IS NOT NULL THEN 'a_faire' ELSE calendrier END,
-                calendrier_changement = CASE WHEN evenement_id IS NOT NULL THEN 'annule'
-                                             ELSE calendrier_changement END
-          WHERE fiche_id = ANY($1::uuid[]) AND annule_le IS NULL`,
-        [rows.map((r) => r.id)],
-      );
     }
     // L'évaluation des capacités managériales de l'année repart de zéro avec
     // toutes les fiches (ADR-0343, ADR-0344).

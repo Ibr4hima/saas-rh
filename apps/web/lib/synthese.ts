@@ -35,13 +35,10 @@ export function moyenne(valeurs: readonly (number | null | undefined)[]): number
 export const totalDes = (comptes: ComptesDesNiveaux) =>
   NIVEAUX.reduce((n, niveau) => n + comptes[niveau], 0);
 
-/**
- * À valoriser : une note obtenue supérieure à 3,6 sur 4, soit 90 % de la note
- * (ADR-0335, ADR-0338).
- */
-export const SEUIL_A_VALORISER = 3.6;
-/** À accompagner : une note obtenue inférieure à 2,4 sur 4, soit 60 % (ADR-0335, ADR-0338). */
-export const SEUIL_A_ACCOMPAGNER = 2.4;
+/** À valoriser : une note obtenue supérieure à 3,5 sur 4 (ADR-0351). */
+export const SEUIL_A_VALORISER = 3.5;
+/** À accompagner : une note obtenue inférieure à 1,5 sur 4 (ADR-0351). */
+export const SEUIL_A_ACCOMPAGNER = 1.5;
 /** À 0,2 point près, l'agent et le N+1 s'accordent (ADR-0338). */
 export const ECART_PROCHE = 0.2;
 
@@ -232,13 +229,13 @@ export function sensDesEcarts(fiches: readonly FicheDeLaSynthese[]): Record<Sens
   return sens;
 }
 
-/** Les fiches à valoriser, note obtenue supérieure à 3,6, de la meilleure à la moins bonne. */
+/** Les fiches à valoriser, note obtenue supérieure à 3,5, de la meilleure à la moins bonne. */
 export const aValoriser = (fiches: readonly FicheDeLaSynthese[]) =>
   fiches
     .filter((f) => f.note.n1 !== null && f.note.n1 > SEUIL_A_VALORISER)
     .sort((a, b) => b.note.n1! - a.note.n1!);
 
-/** Les fiches à accompagner, note obtenue inférieure à 2,4, de la plus basse à la plus haute. */
+/** Les fiches à accompagner, note obtenue inférieure à 1,5, de la plus basse à la plus haute. */
 export const aAccompagner = (fiches: readonly FicheDeLaSynthese[]) =>
   fiches
     .filter((f) => f.note.n1 !== null && f.note.n1 < SEUIL_A_ACCOMPAGNER)

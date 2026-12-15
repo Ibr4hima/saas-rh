@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { sql, type SQL } from 'drizzle-orm';
 import {
   ancienneteEnLettres,
@@ -50,6 +50,7 @@ import {
   type DatesDesObjectifs,
   type EcritureDeLEvaluation,
   type EtapeDeLaFiche,
+  type FaitsDuParcours,
   type FicheDeLaSynthese,
   type EvaluateurDeLAgent,
   type EtatDeLaTransmission,
@@ -75,7 +76,6 @@ import {
   type ObjectifsDeLAgent,
   type PartieReservee,
   type PeriodeDeLaCampagne,
-  type PlanificationDeLEntretien,
   type ReponsesAuDirecteur,
   type BrouillonDuDirecteur,
   type NiveauxDuDirecteur,
@@ -92,9 +92,9 @@ import {
 } from '@teranga/contracts';
 import { v7 as uuidv7 } from 'uuid';
 import { EncryptionService } from '../../common/encryption.service';
-import { pourLeJournal, problem } from '../../common/problem';
+import { problem } from '../../common/problem';
 import { loadEnv } from '../../config/env';
-import { FUSEAU_HORAIRE, TenantDb, type Tx } from '../../db/tenant-db';
+import { TenantDb, type Tx } from '../../db/tenant-db';
 import {
   ficheDEntretienPdf,
   ficheDeLAgentPdf,
@@ -114,14 +114,6 @@ import { identiteFigeeSchema, type IdentiteFigee } from './identite-figee';
 import { placerSousLeN1 } from './organigramme';
 import { unitesDe } from './unites';
 import { annoncerLEtape } from './courriels';
-import {
-  annoncerLEntretien,
-  entretienDe,
-  entretienDeLAgent,
-  ligneDeLAgent,
-  type ChangementDEntretien,
-} from './entretien';
-import { CalendriersDesEntretiens } from '../calendriers/entretiens';
 import { ExpediteurCourriels } from '../courriels/expediteur';
 import { directionDuPersonnel } from '../acces/dch';
 import { directionDeLUnite } from '../people/chaine';
@@ -186,18 +178,10 @@ export class CampagneService {
   constructor(
     @Inject(TenantDb) private readonly db: TenantDb,
     @Inject(ExpediteurCourriels) private readonly expediteur?: ExpediteurCourriels,
-    @Inject(CalendriersDesEntretiens) private readonly calendriers?: CalendriersDesEntretiens,
     // Les réponses à l'évaluation des capacités managériales s'y chiffrent,
     // et chaque agent y prend son empreinte (ADR-0328, ADR-0344).
     @Inject(EncryptionService) private readonly chiffrement = new EncryptionService(),
   ) {}
-
-  private readonly logger = new Logger('Campagne');
-
-  /** Les calendriers Microsoft 365 branchés : la réunion Teams se crée avec son lien (ADR-0302). */
-  private get calendriersBranches(): boolean {
-    return this.calendriers?.actif ?? false;
-  }
 
   /** Ce que l'accueil montre à la personne connectée. */
   async accueil(user: SessionUser): Promise<AccueilDeLaCampagne> {
@@ -214,7 +198,6 @@ export class CampagneService {
           moi: null,
           equipe: [],
           monEvaluation: null,
-          monEntretien: null,
           aCommenter: [],
           dch,
           administration: user.role === 'admin',
@@ -231,11 +214,6 @@ export class CampagneService {
         moi: fiche,
         equipe: await equipeDe(tx, moi, annee),
         monEvaluation: annuelle ? evaluationRecue(annuelle) : null,
-        // L'entretien à venir : l'évaluation transmise, il a eu lieu (ADR-0301).
-        monEntretien:
-          annuelle && !annuelle.evaluationTransmiseLe
-            ? await entretienDeLAgent(tx, moi, annee)
-            : null,
         aCommenter: await aCommenterDe(tx, moi, annee),
         dch,
         administration: user.role === 'admin',
@@ -252,7 +230,7 @@ export class CampagneService {
    */
   async agentDeLEquipe(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
-      agentDans(tx, user, employeeId, this.calendriersBranches),
+      agentDans(tx, user, employeeId),
     );
   }
 
@@ -310,7 +288,7 @@ export class CampagneService {
   ): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await ecrireEvaluation(tx, user, employeeId, ecriture, false);
-      return agentDans(tx, user, employeeId, this.calendriersBranches);
+      return agentDans(tx, user, employeeId);
     });
   }
 
@@ -331,7 +309,7 @@ export class CampagneService {
       if (envoyerAuN2) {
         await annoncerLEtape(tx, this.expediteur, user.tenantId, 'fiche_au_n2', ficheId);
       }
-      return agentDans(tx, user, employeeId, this.calendriersBranches);
+      return agentDans(tx, user, employeeId);
     });
   }
 
@@ -371,7 +349,7 @@ export class CampagneService {
   async transmettreALaDCH(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await transmettreALaDCHDans(tx, user, employeeId);
-      return agentDans(tx, user, employeeId, this.calendriersBranches);
+      return agentDans(tx, user, employeeId);
     });
   }
 
@@ -379,72 +357,8 @@ export class CampagneService {
   async reprendreAuN2(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await reprendreAuN2Dans(tx, user, employeeId);
-      return agentDans(tx, user, employeeId, this.calendriersBranches);
+      return agentDans(tx, user, employeeId);
     });
-  }
-
-  /**
-   * Le N+1 fixe l'entretien avec l'agent, ou le déplace (ADR-0301) : l'agent
-   * et le N+1 reçoivent l'invitation pour leur calendrier. Le même entretien,
-   * envoyé deux fois, ne change rien et ne fait rien partir.
-   */
-  async planifierLEntretien(
-    user: SessionUser,
-    employeeId: string,
-    p: PlanificationDeLEntretien,
-  ): Promise<EvaluationDeLAgent> {
-    const session = { tenantId: user.tenantId, userId: user.userId };
-    const fait = await this.db.withTenant(session, async (tx) => {
-      const f = await planifierDans(tx, user, employeeId, p);
-      if (f) await this.annoncerLEntretien(tx, user.tenantId, f.id, f.changement);
-      return f;
-    });
-    if (fait) await this.mettreDansOutlook(user.tenantId, fait.id);
-    return this.db.withTenant(session, (tx) =>
-      agentDans(tx, user, employeeId, this.calendriersBranches),
-    );
-  }
-
-  /** Le N+1 annule l'entretien fixé (ADR-0301) : l'annulation part à qui avait l'invitation. */
-  async annulerLEntretien(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
-    const session = { tenantId: user.tenantId, userId: user.userId };
-    const id = await this.db.withTenant(session, async (tx) => {
-      const annule = await annulerDans(tx, user, employeeId);
-      await this.annoncerLEntretien(tx, user.tenantId, annule, 'annule');
-      return annule;
-    });
-    await this.mettreDansOutlook(user.tenantId, id);
-    return this.db.withTenant(session, (tx) =>
-      agentDans(tx, user, employeeId, this.calendriersBranches),
-    );
-  }
-
-  /**
-   * Le changement de l'entretien, dans la transaction du geste : noté pour
-   * le calendrier du N+1 quand les calendriers sont branchés (ADR-0302),
-   * sinon annoncé par courriel avec l'invitation (ADR-0301).
-   */
-  private async annoncerLEntretien(
-    tx: Tx,
-    tenantId: string,
-    entretienId: string,
-    changement: ChangementDEntretien,
-  ): Promise<void> {
-    if (this.calendriers?.actif) {
-      await this.calendriers.noter(tx, tenantId, entretienId, changement);
-    } else {
-      await annoncerLEntretien(tx, this.expediteur, tenantId, entretienId, changement);
-    }
-  }
-
-  /** Le geste validé, le calendrier du N+1 se met à jour ; manqué, la veille le rattrape. */
-  private async mettreDansOutlook(tenantId: string, entretienId: string): Promise<void> {
-    if (!this.calendriers?.actif) return;
-    try {
-      await this.calendriers.synchroniser(tenantId, entretienId);
-    } catch (e) {
-      this.logger.error(`Entretien ${entretienId} : calendrier`, pourLeJournal(e));
-    }
   }
 
   /** Le suivi de la DCH : chaque agent à évaluer cette année, et où en est sa fiche. */
@@ -457,9 +371,9 @@ export class CampagneService {
   /**
    * La synthèse des évaluations de l'année, pour la personne qui dirige la
    * DCH (ADR-0332) : les fiches transmises à la DCH, la note que l'agent
-   * s'est donnée face à celle du N+1, et, une fois l'auto-évaluation close,
-   * ce que les agents pensent de la personne qui dirige leur direction
-   * (ADR-0344).
+   * s'est donnée face à celle du N+1, et ce que les agents pensent de la
+   * personne qui dirige leur direction (ADR-0344), dès la première réponse
+   * (ADR-0349).
    */
   async syntheseDesEvaluations(user: SessionUser): Promise<SyntheseDesEvaluations> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
@@ -613,9 +527,7 @@ export class CampagneService {
   /**
    * L'évaluateur d'un agent pour la campagne ; `null` : le N+1 de
    * l'organigramme. Avec `definirCommeN1`, l'évaluateur devient aussi son N+1,
-   * et l'agent passe dans son unité (ADR-0310). L'entretien fixé avec
-   * l'évaluateur d'avant s'annule : l'annonce part comme si le N+1 l'avait
-   * annulé.
+   * et l'agent passe dans son unité (ADR-0310).
    */
   async choisirLEvaluateur(
     user: SessionUser,
@@ -623,14 +535,10 @@ export class CampagneService {
     evaluateurId: string | null,
     definirCommeN1 = false,
   ): Promise<AdministrationDeLaCampagne> {
-    const session = { tenantId: user.tenantId, userId: user.userId };
-    const annule = await this.db.withTenant(session, async (tx) => {
-      const id = await choisirLEvaluateurDans(tx, user, employeeId, evaluateurId, definirCommeN1);
-      if (id) await this.annoncerLEntretien(tx, user.tenantId, id, 'annule');
-      return id;
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      await choisirLEvaluateurDans(tx, user, employeeId, evaluateurId, definirCommeN1);
+      return administrationDans(tx, user);
     });
-    if (annule) await this.mettreDansOutlook(user.tenantId, annule);
-    return this.db.withTenant(session, (tx) => administrationDans(tx, user));
   }
 
   /**
@@ -892,7 +800,6 @@ async function agentDans(
   tx: Tx,
   user: SessionUser,
   employeeId: string,
-  calendriersBranches = false,
 ): Promise<EvaluationDeLAgent> {
   const annee = await anneeDeLaCampagne(tx);
   const moi = await employeDuCompte(tx, user.userId);
@@ -934,10 +841,6 @@ async function agentDans(
       evaluationOuverte(phase) &&
       etatDeLEvaluation !== 'transmise' &&
       etatDeLEvaluation !== 'validee',
-    ...(await (async () => {
-      const { entretien, horsOutlook } = await ligneDeLAgent(tx, employeeId, annee);
-      return { entretien, entretienHorsOutlook: calendriersBranches && horsOutlook };
-    })()),
   };
 }
 
@@ -1064,97 +967,6 @@ function ficheModifiee(): never {
     'La fiche vient de changer',
     'Rechargez la page pour la voir telle qu’elle est.',
   );
-}
-
-// ──────────────────────────────────────────────── l'entretien (ADR-0301)
-
-/**
- * La fiche d'un agent de son équipe, verrouillée pour fixer l'entretien :
- * dans les conditions de l'évaluation (l'auto-évaluation transmise, la
- * période ouverte, l'évaluation pas encore transmise) ; sinon, le refus
- * qui dit pourquoi.
- */
-async function ficheDeLEntretien(
-  tx: Tx,
-  user: SessionUser,
-  employeeId: string,
-): Promise<{ ficheId: string; moi: string; annee: number; periode: PeriodeDeLaCampagne | null }> {
-  const { annee, moi } = await evaluationEcrivable(tx, user, employeeId);
-  const { rows } = await tx.execute<{ id: string }>(sql`
-    SELECT f.id FROM fiches_entretien f JOIN employees e ON e.id = f.employee_id
-     WHERE f.employee_id = ${employeeId} AND f.annee = ${annee}
-       AND f.auto_transmise_le IS NOT NULL
-       AND f.evaluation_transmise_le IS NULL AND f.validee_le IS NULL
-       AND ${EVALUATEUR} = ${moi}
-       FOR UPDATE OF f`);
-  if (!rows[0]) {
-    await evaluationEcrivable(tx, user, employeeId);
-    ficheModifiee();
-  }
-  const { periode } = await periodeDe(tx, annee);
-  return { ficheId: rows[0].id, moi, annee, periode };
-}
-
-/**
- * Fixe ou déplace l'entretien : un jour et une heure à venir, au plus tard
- * le dernier jour de la période ; en présentiel, un lieu. Rend ce qui a
- * changé, ou `null` quand rien n'a changé.
- */
-async function planifierDans(
-  tx: Tx,
-  user: SessionUser,
-  employeeId: string,
-  p: PlanificationDeLEntretien,
-): Promise<{ id: string; changement: ChangementDEntretien } | null> {
-  const { ficheId, moi, periode } = await ficheDeLEntretien(tx, user, employeeId);
-  const { rows: quand } = await tx.execute<{ passe: boolean }>(sql`
-    SELECT (${p.date}::date + ${p.heure}::time) AT TIME ZONE ${FUSEAU_HORAIRE} <= now() AS passe`);
-  if (quand[0]?.passe) {
-    problem(422, 'campagne.entretien_passe', 'Choisissez un jour et une heure à venir.');
-  }
-  if (periode && p.date > periode.au) {
-    problem(
-      422,
-      'campagne.entretien_hors_periode',
-      `L’entretien a lieu au plus tard le ${dateEnLettres(periode.au)}.`,
-    );
-  }
-  const avant = await entretienDe(tx, ficheId, true);
-  const enCours = avant !== null && !avant.annule;
-  if (
-    enCours &&
-    avant.date === p.date &&
-    avant.heure === p.heure &&
-    avant.duree === p.duree &&
-    avant.mode === p.mode &&
-    avant.par_employee_id === moi
-  ) {
-    return null;
-  }
-  const { rows } = await tx.execute<{ id: string }>(sql`
-    INSERT INTO entretiens (id, tenant_id, fiche_id, debut, duree, mode, lieu, par_employee_id)
-    VALUES (${uuidv7()}, ${user.tenantId}, ${ficheId},
-            (${p.date}::date + ${p.heure}::time) AT TIME ZONE ${FUSEAU_HORAIRE},
-            ${p.duree}, ${p.mode}, NULL, ${moi})
-    ON CONFLICT (fiche_id) DO UPDATE
-       SET debut = EXCLUDED.debut, duree = EXCLUDED.duree, mode = EXCLUDED.mode,
-           lieu = EXCLUDED.lieu, par_employee_id = EXCLUDED.par_employee_id,
-           version = entretiens.version + 1, annule_le = NULL, updated_at = now()
-    RETURNING id`);
-  return { id: rows[0]!.id, changement: enCours ? 'deplace' : 'fixe' };
-}
-
-/** Annule l'entretien fixé ; sans entretien, le refus le dit. */
-async function annulerDans(tx: Tx, user: SessionUser, employeeId: string): Promise<string> {
-  const { ficheId } = await ficheDeLEntretien(tx, user, employeeId);
-  const { rows } = await tx.execute<{ id: string }>(sql`
-    UPDATE entretiens SET annule_le = now(), version = version + 1, updated_at = now()
-     WHERE fiche_id = ${ficheId} AND annule_le IS NULL
-    RETURNING id`);
-  if (!rows[0]) {
-    problem(409, 'campagne.sans_entretien', 'Aucun entretien n’est fixé');
-  }
-  return rows[0].id;
 }
 
 /**
@@ -2476,17 +2288,20 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
     poste: string | null;
     direction: string | null;
     direction_nom: string | null;
-    auto_transmise: boolean;
+    auto_transmise_le: string | null;
     evaluation_commencee: boolean;
-    evaluation_transmise: boolean;
-    evaluation_validee: boolean;
-    commentaires_transmis: boolean;
-    reprise: boolean;
-    envoyee_n2: boolean;
+    evaluation_transmise_le: string | null;
+    envoyee_n2_le: string | null;
+    validee_le: string | null;
+    commentaires_n2_le: string | null;
+    reprise_n2_le: string | null;
     transmise_le: string | null;
     n1_prenom: string | null;
     n1_nom: string | null;
     n1_poste: string | null;
+    n2_prenom: string | null;
+    n2_nom: string | null;
+    n2_poste: string | null;
     identite_figee: unknown;
     une_fiche_transmise: boolean;
   }>(sql`
@@ -2494,15 +2309,17 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
            a.position_title AS poste,
            ${directionDeLUnite(sql`a.org_unit_id`, 'short_name')} AS direction,
            ${directionDeLUnite(sql`a.org_unit_id`, 'name')} AS direction_nom,
-           f.auto_transmise_le IS NOT NULL AS auto_transmise,
-           f.evaluation IS NOT NULL AS evaluation_commencee,
-           f.evaluation_transmise_le IS NOT NULL AS evaluation_transmise,
-           f.validee_le IS NOT NULL AS evaluation_validee,
-           f.commentaires_n2_transmis_le IS NOT NULL AS commentaires_transmis,
-           f.reprise_n2_le IS NOT NULL AS reprise,
-           f.envoyee_n2_le IS NOT NULL AS envoyee_n2,
+           f.auto_transmise_le::date::text AS auto_transmise_le,
+           -- Le N+1 a écrit : l'évaluation, ou la partie réservée seule.
+           (f.evaluation IS NOT NULL OR f.reservee IS NOT NULL) IS TRUE AS evaluation_commencee,
+           f.evaluation_transmise_le::date::text AS evaluation_transmise_le,
+           f.envoyee_n2_le::date::text AS envoyee_n2_le,
+           f.validee_le::date::text AS validee_le,
+           f.commentaires_n2_transmis_le::date::text AS commentaires_n2_le,
+           f.reprise_n2_le::date::text AS reprise_n2_le,
            f.transmise_dch_le::date::text AS transmise_le,
            p1.given_name AS n1_prenom, p1.family_name AS n1_nom, a1.position_title AS n1_poste,
+           p2.given_name AS n2_prenom, p2.family_name AS n2_nom, a2.position_title AS n2_poste,
            f.identite_figee,
            EXISTS (SELECT 1 FROM fiches_entretien t
                     WHERE t.employee_id = e.id AND t.transmise_dch_le IS NOT NULL)
@@ -2514,6 +2331,16 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
       LEFT JOIN employees n1 ON n1.id = ${EVALUATEUR}
       LEFT JOIN persons p1 ON p1.id = n1.person_id
       LEFT JOIN assignments a1 ON a1.employee_id = n1.id AND a1.validity @> CURRENT_DATE
+      -- Le N+2 : la personne qui a reçu la fiche, au poste du jour de
+      -- l'envoi ; sans envoi, le N+2 d'aujourd'hui, en activité (ADR-0347).
+      LEFT JOIN fiches_entretien f1 ON f1.employee_id = n1.id AND f1.annee = ${annee}
+      LEFT JOIN employees n2
+             ON n2.id = CASE WHEN f.envoyee_n2_le IS NOT NULL THEN f.envoyee_n2_a ELSE ${N2} END
+            AND n2.id <> e.id
+            AND (f.envoyee_n2_le IS NOT NULL OR n2.status = 'active')
+      LEFT JOIN persons p2 ON p2.id = n2.person_id
+      LEFT JOIN assignments a2 ON a2.employee_id = n2.id
+                              AND a2.validity @> COALESCE(f.envoyee_n2_le::date, CURRENT_DATE)
      WHERE ${evaluable(sql`e`)}
      ORDER BY p.family_name, p.given_name`);
   return {
@@ -2533,6 +2360,16 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
         : r.n1_nom
           ? { prenom: r.n1_prenom!, nom: r.n1_nom, poste: r.n1_poste }
           : null;
+      const parcours: FaitsDuParcours = {
+        autoTransmiseLe: r.auto_transmise_le,
+        evaluationCommencee: r.evaluation_commencee,
+        evaluationTransmiseLe: r.evaluation_transmise_le,
+        envoyeeAuN2Le: r.envoyee_n2_le,
+        valideeLe: r.validee_le,
+        commentairesDuN2Le: r.commentaires_n2_le,
+        repriseAuN2Le: r.reprise_n2_le,
+        transmiseALaDCHLe: r.transmise_le,
+      };
       return {
         employeeId: r.id,
         prenom: r.prenom,
@@ -2542,7 +2379,9 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
         direction: figee ? figee.directionAbregee : r.direction,
         directionNom: figee ? figee.direction : r.direction_nom,
         n1: n1 ? { prenom: n1.prenom, nom: n1.nom, poste: n1.poste } : null,
-        etape: etapeDe(r),
+        n2: r.n2_nom ? { prenom: r.n2_prenom!, nom: r.n2_nom, poste: r.n2_poste } : null,
+        etape: etapeDe(parcours),
+        parcours,
         transmiseLe: r.transmise_le,
         // La page d'un agent s'ouvre dès qu'une de ses fiches est transmise,
         // celle de l'année ou d'une année passée (ADR-0319). Sa propre fiche
@@ -2557,9 +2396,9 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
 /**
  * La synthèse des évaluations de l'année (ADR-0332), réservée à la personne
  * qui dirige la DCH : chaque fiche de l'année transmise à la DCH, avec ce
- * que l'agent s'est donné à l'auto-évaluation et ce que le N+1 a retenu.
- * Les comptes de l'évaluation des personnes qui dirigent une direction ne
- * se lisent qu'une fois l'auto-évaluation close (ADR-0330, ADR-0344).
+ * que l'agent s'est donné à l'auto-évaluation et ce que le N+1 a retenu,
+ * puis les comptes de l'évaluation des personnes qui dirigent une
+ * direction, dès la première réponse (ADR-0344, ADR-0349).
  */
 async function syntheseDans(
   tx: Tx,
@@ -2600,18 +2439,12 @@ async function syntheseDans(
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
      WHERE ${evaluable(sql`e`)} AND f.transmise_dch_le IS NOT NULL
      ORDER BY p.family_name, p.given_name`);
-  // Pendant l'auto-évaluation, deux lectures, l'une avant une transmission
-  // et l'autre après, diraient ce que contient la réponse de l'agent.
-  const { periode, phase } = await periodeDe(tx, annee);
   return {
     annee,
     agents: (await suiviEnBref(tx, annee)).fiches,
     fiches: rows.map(ficheDeLaSynthese),
-    finDeLAutoEvaluation: periode ? (periode.autoAu ?? periode.au) : null,
-    directeurs:
-      phase === 'evaluation' || phase === 'terminee'
-        ? await directeursPercus(tx, enc, user.tenantId, annee)
-        : null,
+    // Dès la première réponse, pendant l'auto-évaluation aussi (ADR-0349).
+    directeurs: await directeursPercus(tx, enc, user.tenantId, annee),
   };
 }
 
@@ -2731,31 +2564,25 @@ async function directeursPercus(
 }
 
 /**
- * L'étape d'une fiche, pour le suivi de la DCH. L'auto-évaluation est faite
- * ou ne l'est pas : un brouillon ne compte pas (ADR-0226).
+ * L'étape d'une fiche, pour les nombres du suivi de la DCH. L'auto-évaluation
+ * est faite ou ne l'est pas : un brouillon ne compte pas (ADR-0226). Le
+ * statut de la fiche de suivi se lit des mêmes faits (ADR-0347).
  */
-function etapeDe(r: {
-  auto_transmise: boolean;
-  evaluation_commencee: boolean;
-  evaluation_transmise: boolean;
-  evaluation_validee: boolean;
-  commentaires_transmis: boolean;
-  reprise: boolean;
-  envoyee_n2: boolean;
-  transmise_le: string | null;
-}): EtapeDeLaFiche {
-  if (r.transmise_le) return 'transmise';
-  if (!r.auto_transmise) return 'auto_non_faite';
+function etapeDe(f: FaitsDuParcours): EtapeDeLaFiche {
+  if (f.transmiseALaDCHLe) return 'transmise';
+  if (!f.autoTransmiseLe) return 'auto_non_faite';
   const evaluation = etatDeLEvaluation({
-    commencee: r.evaluation_commencee,
-    transmise: r.evaluation_transmise,
-    validee: r.evaluation_validee,
+    commencee: f.evaluationCommencee,
+    transmise: f.evaluationTransmiseLe !== null,
+    validee: f.valideeLe !== null,
   });
   if (evaluation === 'transmise') return 'chez_l_agent';
   if (evaluation !== 'validee') return 'chez_le_n1';
   // Chez l'agent d'abord : sa validation compte, même quand le N+2 a la
   // fiche en même temps (ADR-0278).
-  return r.envoyee_n2 && !r.commentaires_transmis && !r.reprise ? 'chez_le_n2' : 'a_transmettre';
+  return f.envoyeeAuN2Le && !f.commentairesDuN2Le && !f.repriseAuN2Le
+    ? 'chez_le_n2'
+    : 'a_transmettre';
 }
 
 /** Une fiche transmise, et ce que le PDF imprime en plus : la prise du poste, le jour. */
@@ -3171,17 +2998,6 @@ async function remettreAZeroDans(tx: Tx, user: SessionUser, employeeId: string):
        SET ${sql.raw(REMISE_A_ZERO)}, updated_at = now()
      WHERE f.employee_id = ${employeeId} AND f.annee = ${annee}
        AND ${sql.raw(ficheCommencee('f'))}`);
-  // L'entretien fixé s'annule avec la fiche ; son invitation qui attend ne part plus.
-  // La réunion du calendrier Outlook, s'il y en a une, s'annule à la veille (ADR-0302).
-  await tx.execute(sql`
-    UPDATE entretiens e
-       SET annule_le = now(), version = e.version + 1, updated_at = now(),
-           calendrier = CASE WHEN e.evenement_id IS NOT NULL THEN 'a_faire' ELSE e.calendrier END,
-           calendrier_changement = CASE WHEN e.evenement_id IS NOT NULL THEN 'annule'
-                                        ELSE e.calendrier_changement END
-      FROM fiches_entretien f
-     WHERE e.fiche_id = f.id AND f.employee_id = ${employeeId} AND f.annee = ${annee}
-       AND e.annule_le IS NULL`);
 }
 
 /**
@@ -3192,9 +3008,7 @@ async function remettreAZeroDans(tx: Tx, user: SessionUser, employeeId: string):
  * DCH, elle ne change plus d'évaluateur.
  *
  * « Définir comme N+1 » (ADR-0310) : l'évaluateur devient le N+1 de
- * l'organigramme, et l'agent passe dans son unité, librement. Rend
- * l'entretien annulé, s'il y en a un : fixé avec l'évaluateur d'avant, et
- * pas encore passé.
+ * l'organigramme, et l'agent passe dans son unité, librement.
  */
 async function choisirLEvaluateurDans(
   tx: Tx,
@@ -3202,7 +3016,7 @@ async function choisirLEvaluateurDans(
   employeeId: string,
   evaluateurId: string | null,
   definirCommeN1: boolean,
-): Promise<string | null> {
+): Promise<void> {
   reserveALAdministration(user);
   const annee = await anneeDeLaCampagne(tx);
   const lire = async () => {
@@ -3257,20 +3071,6 @@ async function choisirLEvaluateurDans(
     RETURNING id`);
   // Transmise à la DCH pendant ce choix : elle garde son évaluateur.
   if (ecrits.length === 0) ficheTransmise();
-
-  // Un autre évaluateur : l'entretien fixé avec l'évaluateur d'avant, s'il
-  // est à venir, n'a plus lieu. L'évaluateur choisi fixe le sien.
-  const apres = (await lire())?.evaluateur ?? null;
-  if (apres === agent.evaluateur) return null;
-  const { rows: annules } = await tx.execute<{ id: string }>(sql`
-    UPDATE entretiens en
-       SET annule_le = now(), version = en.version + 1, updated_at = now()
-      FROM fiches_entretien f
-     WHERE en.fiche_id = f.id AND f.employee_id = ${employeeId} AND f.annee = ${annee}
-       AND en.annule_le IS NULL AND en.debut > now()
-       AND en.par_employee_id IS DISTINCT FROM ${apres}
-    RETURNING en.id`);
-  return annules[0]?.id ?? null;
 }
 
 // ──────────────────────────────────────────────── la fixation des objectifs (ADR-0274)

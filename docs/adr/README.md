@@ -247,7 +247,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0239](0239-trois-a-cinq-objectifs-a-venir.md)        | De trois à cinq objectifs pour l'année à venir, fixés par le N+1                        | compl. 0262, rempl. 0272, reprise 0274      |
 | [0240](0240-titres-de-section-plus-petits.md)         | Les titres de section de la campagne, un peu plus petits                                | acceptée                                    |
 | [0241](0241-valider-l-auto-evaluation.md)             | Valider son auto-évaluation, la fiche en PDF, et la barre au bas de la page             | rév. 0242/0254/0289/0297, compl. 0260/0303  |
-| [0242](0242-bandeau-de-l-auto-evaluation.md)          | Le bandeau de l'auto-évaluation, sans icône, Modifier à droite                          | acceptée                                    |
+| [0242](0242-bandeau-de-l-auto-evaluation.md)          | Le bandeau de l'auto-évaluation, sans icône, Modifier à droite                          | acceptée, complétée par 0350                |
 | [0243](0243-date-de-la-campagne-dans-un-cadre.md)     | La date de la barre de la campagne, dans un cadre                                       | acceptée                                    |
 | [0244](0244-fiche-sans-objectif-sans-echelle.md)      | La fiche sans objectif, la mention seule, sans l'échelle                                | acceptée, compl. 0275, révisée par 0324     |
 | [0245](0245-puce-de-l-entretien-avec-le-n1.md)        | La puce de l'entretien : votre N+1, au lieu de votre supérieur hiérarchique             | acceptée                                    |
@@ -306,16 +306,16 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0298](0298-puce-des-objectifs-de-l-annee-ecoulee.md) | La puce des objectifs à évaluer : l'année écoulée, au lieu de l'année en cours          | acceptée                                    |
 | [0299](0299-courriels-d-etape-de-la-campagne.md)      | Un courriel à chaque étape de la campagne, à qui doit agir ensuite                      | acceptée, complétée par 0300 et 0301        |
 | [0300](0300-recapitulatif-quotidien-de-la-dch.md)     | Chaque jour ouvré à 16 h, la DCH reçoit le nombre de fiches transmises                  | acceptée, complétée par 0308                |
-| [0301](0301-entretien-fixe-par-le-n1.md)              | Le N+1 fixe l'entretien d'évaluation, et l'invitation part aux deux calendriers         | acceptée, compl. 0302/0310, rév. 0305/0306  |
-| [0302](0302-entretien-dans-le-calendrier-du-n1.md)    | L'entretien dans le calendrier Microsoft 365 du N+1, et sur Teams                       | acceptée, révisée par 0305                  |
-| [0303](0303-telecharger-l-auto-evaluation.md)         | « Télécharger » sur l'auto-évaluation transmise : l'aperçu du PDF, puis le fichier      | acceptée, complétée par 0304                |
+| [0301](0301-entretien-fixe-par-le-n1.md)              | Le N+1 fixe l'entretien d'évaluation, et l'invitation part aux deux calendriers         | remplacée par 0348                          |
+| [0302](0302-entretien-dans-le-calendrier-du-n1.md)    | L'entretien dans le calendrier Microsoft 365 du N+1, et sur Teams                       | remplacée par 0348                          |
+| [0303](0303-telecharger-l-auto-evaluation.md)         | « Télécharger » sur l'auto-évaluation transmise : l'aperçu du PDF, puis le fichier      | acceptée, compl. 0304, révisée par 0350     |
 | [0304](0304-apercu-plus-large.md)                     | L'aperçu de l'auto-évaluation, dans une fenêtre un peu plus large                       | acceptée                                    |
-| [0305](0305-lieu-de-l-entretien-au-choix.md)          | Le lieu de l'entretien : présentiel ou réunion Teams, au choix, sans rien à saisir      | acceptée                                    |
-| [0306](0306-ajouter-au-calendrier.md)                 | Courriels de l'entretien : « Ajouter au calendrier » vers Outlook, sans pièce jointe    | acceptée                                    |
+| [0305](0305-lieu-de-l-entretien-au-choix.md)          | Le lieu de l'entretien : présentiel ou réunion Teams, au choix, sans rien à saisir      | remplacée par 0348                          |
+| [0306](0306-ajouter-au-calendrier.md)                 | Courriels de l'entretien : « Ajouter au calendrier » vers Outlook, sans pièce jointe    | remplacée par 0348                          |
 | [0307](0307-suivi-oui-ou-non.md)                      | Le suivi des évaluations : Oui ou Non pour l'auto-évaluation et l'évaluation            | acceptée, révisée par 0309                  |
 | [0308](0308-recapitulatif-sans-campagne.md)           | Pas de récapitulatif de la DCH pour une organisation sans fiche d'évaluation            | acceptée                                    |
 | [0309](0309-suivi-filtre-dans-l-en-tete.md)           | Le suivi : le matricule en colonne, OUI ou NON en texte, le filtre dans l'en-tête       | acceptée, complétée par 0318                |
-| [0310](0310-definir-comme-n1.md)                      | Qui évalue qui : « Définir comme N+1 » construit l'organigramme                         | acceptée                                    |
+| [0310](0310-definir-comme-n1.md)                      | Qui évalue qui : « Définir comme N+1 » construit l'organigramme                         | acceptée, révisée par 0348                  |
 | [0311](0311-la-direction-de-la-dch-lit-sa-fiche.md)   | La personne qui dirige la DCH lit sa propre fiche, partie réservée comprise             | acceptée                                    |
 | [0312](0312-plateforme-complete-en-local.md)          | La plateforme complète à côté de la campagne, en local : pnpm dev:complet               | acceptée                                    |
 | [0313](0313-fiches-d-evaluation-au-dossier.md)        | Le dossier de l'agent montre ses fiches d'évaluation annuelle, plus les grilles         | acceptée, complétée par 0314, 0317 et 0319  |
@@ -324,7 +324,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0316](0316-ancien-modele-d-evaluation-retire.md)     | L'ancien modèle d'évaluation retiré : ses grilles, son API, son éditeur, ses polices    | acceptée                                    |
 | [0317](0317-fiches-des-annees-passees.md)             | L'agent et la DCH relisent les fiches des années passées, le N+1 non                    | acceptée, complétée par 0319                |
 | [0318](0318-suivi-fige-a-la-transmission.md)          | Le suivi lit la direction et l'évaluateur figés, même unité renommée ou supprimée       | acceptée                                    |
-| [0319](0319-annees-passees-depuis-le-suivi.md)        | La DCH relit les années passées d'un agent depuis le suivi                              | acceptée                                    |
+| [0319](0319-annees-passees-depuis-le-suivi.md)        | La DCH relit les années passées d'un agent depuis le suivi                              | acceptée, révisée par 0347                  |
 | [0320](0320-une-phrase-au-moins.md)                   | Une phrase au moins : vécu de l'année, avenir professionnel, bilan général du N+1       | acceptée, compl. 0339, rév. 0342            |
 | [0321](0321-mot-de-passe-apres-le-code.md)            | Connexion : le code une fois, puis le mot de passe ; la clé d'accès facultative         | acceptée                                    |
 | [0322](0322-notes-des-competences-sur-100.md)         | Compétences : coefficients de 2 à 6, note sur 100, note à part pour le management       | acceptée, compl. 0323 et 0336, rév. 0338    |
@@ -338,17 +338,22 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0330](0330-competences-du-n1-pour-chaque-agent.md)   | Évaluer son N+1 : des compétences qui parlent à chaque agent, tous les totaux à la DCH  | acceptée, compl. 0331, rév. 0344/0346       |
 | [0331](0331-merci-de-l-evaluation-du-n1.md)           | Le merci de l'évaluation du N+1, sans phrase                                            | remplacée par 0344                          |
 | [0332](0332-synthese-des-evaluations.md)              | Synthèse des évaluations : compétences, écarts, avis sur les N+1, agents à accompagner  | acceptée, compl. 0333, rév. 0334/0335/0344  |
-| [0333](0333-simuler-une-campagne.md)                  | Simuler une campagne complète en local : pnpm campagne:simuler                          | acceptée, révisée par 0344                  |
+| [0333](0333-simuler-une-campagne.md)                  | Simuler une campagne complète en local : pnpm campagne:simuler                          | acceptée, révisée par 0344 et 0349          |
 | [0334](0334-synthese-en-cinq-onglets.md)              | Synthèse des évaluations simplifiée : cinq onglets, des barres simples                  | acceptée, rév. 0335/0338/0340/0344          |
-| [0335](0335-seuils-valoriser-accompagner.md)          | À valoriser au-dessus de 90, à accompagner sous 60 : la note obtenue seule              | acceptée, révisée par 0338                  |
+| [0335](0335-seuils-valoriser-accompagner.md)          | À valoriser au-dessus de 90, à accompagner sous 60 : la note obtenue seule              | acceptée, révisée par 0338 et 0351          |
 | [0336](0336-poids-des-competences.md)                 | Le poids des compétences en pour cent : 60 % au lieu du coefficient 6                   | remplacée par 0338                          |
 | [0337](0337-fiche-sans-pied-et-poids-vierge.md)       | La fiche en PDF sans pied de page ; la fiche vierge porte les poids de la note obtenue  | acceptée, révisée par 0338 et 0340          |
-| [0338](0338-notes-sur-4-sans-poids.md)                | Notes sur 4 : objectifs de Dépassé à Non réalisé ; compétences de 4 à 1, sans poids     | acceptée, révisée par 0339 et 0340          |
+| [0338](0338-notes-sur-4-sans-poids.md)                | Notes sur 4 : objectifs de Dépassé à Non réalisé ; compétences de 4 à 1, sans poids     | acceptée, révisée par 0339, 0340 et 0351    |
 | [0339](0339-commentaires-des-objectifs.md)            | Note 3 « Atteint » ; l'agent ne commente plus ses objectifs, le N+1 en une phrase       | acceptée                                    |
 | [0340](0340-poids-de-la-note-obtenue.md)              | Note obtenue : objectifs 60 % et compétences 40 % ; avec une équipe, 40 %, 40 % et 20 % | acceptée, révisée par 0341                  |
 | [0341](0341-poids-sans-objectifs-avec-equipe.md)      | Sans objectifs, avec une équipe : compétences 70 % et capacités managériales 30 %       | acceptée                                    |
 | [0342](0342-minimum-de-caracteres-en-haut.md)         | « Min 30 caractères » d'emblée, puis « Encore x caractères », en haut à droite du champ | acceptée                                    |
 | [0343](0343-remise-a-zero-de-l-evaluation-des-n1.md)  | La remise à zéro de la campagne efface aussi l'évaluation des N+1 de l'année            | acceptée, révisée par 0344                  |
-| [0344](0344-evaluation-du-directeur.md)               | L'évaluation des capacités managériales du Directeur, dans l'auto-évaluation            | acceptée, révisée par 0346                  |
+| [0344](0344-evaluation-du-directeur.md)               | L'évaluation des capacités managériales du Directeur, dans l'auto-évaluation            | acceptée, révisée par 0346 et 0349          |
 | [0345](0345-sans-autres-commentaires.md)              | « Préoccupations et souhaits » sans « Autres commentaires »                             | acceptée                                    |
 | [0346](0346-capacites-manageriales-du-directeur.md)   | L'évaluation du Directeur sur les cinq capacités managériales de la grille              | acceptée                                    |
+| [0347](0347-fiche-de-suivi-de-la-dch.md)              | La fiche de suivi de la DCH : où en est l'évaluation de chaque agent, et son parcours   | acceptée                                    |
+| [0348](0348-entretien-sans-planification.md)          | L'entretien ne se fixe plus sur la plateforme : ni date, ni Teams, ni Outlook           | acceptée                                    |
+| [0349](0349-directeurs-sans-attendre.md)              | Les résultats de l'évaluation des Directeurs se lisent dès la première réponse          | acceptée                                    |
+| [0350](0350-telecharger-sur-le-bandeau.md)            | « Télécharger » sur le bandeau de l'auto-évaluation, à côté de « Modifier »             | acceptée                                    |
+| [0351](0351-seuils-3-5-et-1-5.md)                     | À valoriser au-dessus de 3,5, à accompagner sous 1,5                                    | acceptée                                    |

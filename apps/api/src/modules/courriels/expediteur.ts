@@ -89,8 +89,9 @@ const contexteDuCorps = (tenantId: string, id: string) => `${tenantId}:outbound_
  * ou effacée, ou l'accès de son destinataire a été coupé ; la candidature
  * a été supprimée (ou rouverte, pour un refus) ; l'étape de la campagne
  * qu'il annonce ne tient plus (une auto-évaluation reprise, une fiche remise
- * à zéro, ADR-0299). Vérifié au moment d'envoyer, quel que soit le chemin
- * qui y a mené.
+ * à zéro, ADR-0299) ; il annonce un entretien, qui ne se fixe plus sur la
+ * plateforme (ADR-0348). Vérifié au moment d'envoyer, quel que soit le
+ * chemin qui y a mené.
  */
 async function annulerCeQuiNaPlusLieu(tx: Tx): Promise<void> {
   await tx.execute(sql`
@@ -143,13 +144,11 @@ async function annulerCeQuiNaPlusLieu(tx: Tx): Promise<void> {
                SELECT 1 FROM fiches_entretien f
                 WHERE f.id = o.subject_id AND f.commentaires_n2_transmis_le IS NOT NULL
                   AND f.transmise_dch_le IS NULL)
-             -- L'entretien (ADR-0301) : fixé, il l'est toujours ; annulé, il l'est toujours.
-             WHEN 'entretien_fixe' THEN NOT EXISTS (
-               SELECT 1 FROM entretiens e WHERE e.id = o.subject_id AND e.annule_le IS NULL)
-             WHEN 'entretien_deplace' THEN NOT EXISTS (
-               SELECT 1 FROM entretiens e WHERE e.id = o.subject_id AND e.annule_le IS NULL)
-             WHEN 'entretien_annule' THEN NOT EXISTS (
-               SELECT 1 FROM entretiens e WHERE e.id = o.subject_id AND e.annule_le IS NOT NULL)
+             -- L'entretien ne se fixe plus sur la plateforme (ADR-0348) : ce
+             -- qui en restait en file ne part pas.
+             WHEN 'entretien_fixe' THEN TRUE
+             WHEN 'entretien_deplace' THEN TRUE
+             WHEN 'entretien_annule' THEN TRUE
              ELSE FALSE
            END`);
 }

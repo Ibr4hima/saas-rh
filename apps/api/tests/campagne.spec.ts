@@ -28,6 +28,7 @@ import {
   evaluationDuN1Schema,
   evaluationDuN1Vide,
   moyenneDesComptes,
+  parcoursDeLaFiche,
   partieReserveeVide,
   reponsesAuDirecteurSchema,
   titreDeLEvaluationDuDirecteur,
@@ -1752,6 +1753,33 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       n1: { prenom: 'Awa', nom: 'Diop' },
       transmiseLe: AUJOURD_HUI,
     });
+    // La fiche de suivi (ADR-0347) : les jours du parcours, et le N+2, la
+    // personne qui a reçu la fiche ou qui la recevrait. Awa Diop, que le DG
+    // évalue, n'a pas de N+2 : sa validation ne passera que par l'agent.
+    const ligne = (nom: string) => suivi.fiches.find((x) => x.nom === nom)!;
+    expect(ligne('Diop')).toMatchObject({
+      n2: null,
+      parcours: { autoTransmiseLe: null, evaluationTransmiseLe: null, transmiseALaDCHLe: null },
+    });
+    expect(ligne('Sall').n2).toMatchObject({ prenom: 'Cheikh', nom: 'Mbaye' });
+    expect(ligne('Ndiaye')).toMatchObject({
+      n2: { prenom: 'Cheikh', nom: 'Mbaye' },
+      parcours: { evaluationCommencee: true, transmiseALaDCHLe: AUJOURD_HUI },
+    });
+    const ndiaye = ligne('Ndiaye').parcours;
+    for (const fait of [
+      ndiaye.autoTransmiseLe,
+      ndiaye.evaluationTransmiseLe,
+      ndiaye.envoyeeAuN2Le,
+      ndiaye.valideeLe,
+      ndiaye.commentairesDuN2Le,
+    ]) {
+      expect(fait).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+    expect(parcoursDeLaFiche(ndiaye, { avecN2: true }).libelle).toBe('Transmis à la DCH');
+    expect(parcoursDeLaFiche(ligne('Sall').parcours, { avecN2: true }).libelle).toBe(
+      'Auto-évaluation en cours',
+    );
     expect((await campagne.accueil(session('admin'))).dch).toEqual({ fiches: 5, transmises: 3 });
     expect((await campagne.accueil(session('awa'))).dch).toBeNull();
 
@@ -3296,23 +3324,22 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
     expect(Object.keys(awa!.niveaux.n1)).toHaveLength(GENERALES.length + MANAGERIALES.length);
   });
 
-  it('les personnes qui dirigent une direction, vues par leurs agents : l’auto-évaluation close, seulement', async () => {
+  it('les personnes qui dirigent une direction, vues par leurs agents : dès la première réponse (ADR-0349)', async () => {
     // Ibou Ndiaye dirige la DCH ici : trois agents de la DCH l'évaluent.
     expect(await evalue('moussa', 'ibou', reponses('A'))).toBe(true);
+    // L'auto-évaluation encore ouverte, la réponse se lit déjà.
+    const premiere = await campagne.syntheseDesEvaluations(ibouDCH());
+    expect(premiere.directeurs.map((d) => [d.nom, d.reponses])).toEqual([['Ndiaye', 1]]);
+    expect(premiere.directeurs[0]!.niveaux.management).toEqual({ A: 1, B: 0, C: 0, D: 0 });
+
     expect(await evalue('fatou', 'ibou', reponses('C', { management: 'B' }))).toBe(true);
     expect(await evalue('awa', 'ibou', reponses('B'))).toBe(true);
     // Une seule réponse par agent et par année.
     expect(await evalue('awa', 'ibou', reponses('D'))).toBe(false);
 
-    // Pendant l'auto-évaluation, deux lectures diraient ce qu'une réponse contient.
-    const pendant = await campagne.syntheseDesEvaluations(ibouDCH());
-    expect(pendant.directeurs).toBeNull();
-    expect(pendant.finDeLAutoEvaluation).toBe(jour(3));
-
-    await periode(-10, -1, 10);
-    const close = await campagne.syntheseDesEvaluations(ibouDCH());
-    expect(close.directeurs?.map((d) => [d.nom, d.reponses])).toEqual([['Ndiaye', 3]]);
-    const [ibou] = close.directeurs!;
+    const s = await campagne.syntheseDesEvaluations(ibouDCH());
+    expect(s.directeurs.map((d) => [d.nom, d.reponses])).toEqual([['Ndiaye', 3]]);
+    const [ibou] = s.directeurs;
     expect(ibou).toMatchObject({
       employeeId: agents.ibou,
       prenom: 'Ibou',
@@ -3342,6 +3369,5 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       C: 1,
       D: 0,
     });
-    await periode(-2, 3, 10);
   });
 });

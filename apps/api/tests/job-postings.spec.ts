@@ -784,12 +784,18 @@ describe('une candidature rejetée', () => {
     for (const dossier of await jobs.applications(rh, offreId)) {
       await jobs.updateStage(rh, dossier.id, 'rejected');
     }
-    // Les noms ne sont lisibles qu'une fois déchiffrés.
+    // Les noms ne sont lisibles qu'une fois déchiffrés : chaque nom est
+    // stocké chiffré, `c1:<base64>`. Le prénom ne se cherche pas dans le chiffré :
+    // un base64 tiré au hasard peut contenir « Awa ».
     const { rows: stockes } = await raw(
       `SELECT given_name FROM applications WHERE job_posting_id = $1`,
       [offreId],
     );
-    expect(JSON.stringify(stockes)).not.toMatch(/Awa|Mamadou|Fatou|Fall/);
+    expect(stockes).toHaveLength(noms.length);
+    for (const { given_name } of stockes) {
+      expect(given_name).toMatch(/^c1:[A-Za-z0-9+/]+={0,2}$/);
+      expect(noms.map(([prenom]) => prenom)).not.toContain(given_name);
+    }
 
     // Sans recherche, la base pagine : deux par page, aucune ligne deux fois.
     const premiere = await jobs.rejetees(rh, { offset: 0, limit: 2 });

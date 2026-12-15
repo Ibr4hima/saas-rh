@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId } from 'react';
+import { Children, useId } from 'react';
 import type { AgentDeLaCampagne, PeriodeDeLaCampagne } from '@teranga/contracts';
 import { cn } from '@teranga/ui';
 import { GrilleDeReperes } from '../fiche';
@@ -207,7 +207,8 @@ export function BandeauDePage({
               </p>
             ) : null}
           </div>
-          {action ? <div className="w-full sm:w-auto">{action}</div> : null}
+          {/* Sans geste à faire, rien : pas même la place d'une ligne. */}
+          {action ? <div className="w-full empty:hidden sm:w-auto">{action}</div> : null}
         </div>
       </Bleu>
       <FiletDuBandeau />
@@ -217,6 +218,20 @@ export function BandeauDePage({
         </div>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * Les gestes d'un bandeau, côte à côte, à droite du titre ; sur un
+ * téléphone, deux se partagent la largeur (ADR-0350). Sans geste, rien.
+ */
+export function GestesDuBandeau({ children }: { children: React.ReactNode }) {
+  const gestes = Children.toArray(children);
+  if (gestes.length === 0) return null;
+  return (
+    <div className={cn('grid gap-2.5 sm:flex sm:items-center', gestes.length > 1 && 'grid-cols-2')}>
+      {gestes}
+    </div>
   );
 }
 
