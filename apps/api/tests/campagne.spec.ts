@@ -998,10 +998,7 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
         ),
         competences: competencesB(false),
         // Une ligne ajoutée puis laissée vide ne part pas.
-        formations: [
-          { intitule: 'Conduite de projet', justification: 'Piloter les études.' },
-          { intitule: ' ', justification: '' },
-        ],
+        formations: [{ intitule: 'Conduite de projet' }, { intitule: ' ' }],
         // L'entretien, confirmé le jour même de l'auto-évaluation (ADR-0265).
         entretienConfirme: true,
         dateDeLEntretien: AUJOURD_HUI,
@@ -1052,9 +1049,17 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
       false,
       AUJOURD_HUI,
     ]);
-    expect(t.evaluation.formations).toEqual([
-      { intitule: 'Conduite de projet', justification: 'Piloter les études.' },
-    ]);
+    expect(t.evaluation.formations).toEqual([{ intitule: 'Conduite de projet' }]);
+    // Une justification écrite avant la règle reste en base ; la lecture la
+    // laisse de côté (ADR-0357).
+    await raw(
+      `UPDATE fiches_entretien
+          SET evaluation = jsonb_set(evaluation, '{formations,0,justification}', '"Écrite avant."')
+        WHERE employee_id = $1 AND annee = $2`,
+      [agents.ibou, ANNEE],
+    );
+    const relue = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
+    expect(relue.evaluation.formations).toEqual([{ intitule: 'Conduite de projet' }]);
     const { equipe } = await campagne.accueil(session('awa'));
     expect(equipe.find((a) => a.employeeId === agents.ibou)?.evaluation).toBe('transmise');
     await expect(
@@ -1225,9 +1230,7 @@ describe('la validation par l’agent (ADR-0217)', () => {
     const v = await campagne.monEvaluation(session('ibou'));
     expect([v.etat, v.transmiseLe, v.validable]).toEqual(['a_valider', AUJOURD_HUI, true]);
     expect(v.encadreUneEquipe).toBe(false);
-    expect(v.evaluation?.formations).toEqual([
-      { intitule: 'Conduite de projet', justification: 'Piloter les études.' },
-    ]);
+    expect(v.evaluation?.formations).toEqual([{ intitule: 'Conduite de projet' }]);
     expect(v.evaluateur).toMatchObject({ prenom: 'Awa', nom: 'Diop' });
     expect(JSON.stringify(v)).not.toContain('comprehension');
     expect((await campagne.accueil(session('ibou'))).monEvaluation).toEqual({
@@ -1312,9 +1315,7 @@ describe('la validation par l’agent (ADR-0217)', () => {
       avecCommentaires('  Le troisième objectif dépendait d’un tiers.  '),
     );
     expect([v.etat, v.valideeLe, v.validable]).toEqual(['validee', AUJOURD_HUI, false]);
-    expect(v.evaluation?.formations).toEqual([
-      { intitule: 'Conduite de projet', justification: 'Piloter les études.' },
-    ]);
+    expect(v.evaluation?.formations).toEqual([{ intitule: 'Conduite de projet' }]);
     // La réponse part avec la validation ; le N+1 et le N+2 la lisent (ADR-0294).
     const reponse = avecCommentaires('Le troisième objectif dépendait d’un tiers.');
     expect(v.commentaires).toEqual(reponse);
@@ -1433,9 +1434,7 @@ describe('les commentaires du N+2 (ADR-0218)', () => {
     const v = await campagne.ficheDuN2(session('dg'), agents.ibou);
     expect([v.etat, v.modifiable, v.valideeLe]).toEqual(['a_commenter', true, AUJOURD_HUI]);
     expect(v.fiche?.reservee.comprehension).toBe('B');
-    expect(v.fiche?.evaluation.formations).toEqual([
-      { intitule: 'Conduite de projet', justification: 'Piloter les études.' },
-    ]);
+    expect(v.fiche?.evaluation.formations).toEqual([{ intitule: 'Conduite de projet' }]);
     expect(v.agent.evaluateur).toMatchObject({ prenom: 'Awa', nom: 'Diop' });
 
     const attente = await campagne.ficheDuN2(session('dg'), agents.fatou);

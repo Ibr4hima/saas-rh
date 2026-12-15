@@ -179,6 +179,18 @@ describe('la fiche en PDF', () => {
     expect(objectifEvalueSchema.parse(enBase)).toEqual(o);
   });
 
+  it('les besoins en formation : la formation souhaitée, sans justification (ADR-0357)', async () => {
+    // Une justification écrite avant reste en base ; la lecture la laisse de côté.
+    const formations = ficheExemple().evaluation.formations;
+    const enBase = formations.map((x) => ({ ...x, justification: 'Écrite avant la règle.' }));
+    expect(evaluationDuN1Schema.shape.formations.parse(enBase)).toEqual(formations);
+    for (const { textes, tout } of [await imprimer(ficheExemple()), await imprimerLaVierge()]) {
+      expect(textes).toContain('FORMATION SOUHAITÉE');
+      expect(tout).not.toContain('LIEN AVEC LE POSTE');
+    }
+    expect((await imprimer(ficheExemple())).textes).toContain('Prise de parole en public');
+  });
+
   it('la partie réservée s’arrête aux commentaires du N+2, sans section 8.4 (ADR-0283)', async () => {
     for (const { textes, tout } of [await imprimer(ficheExemple()), await imprimerLaVierge()]) {
       expect(textes).toContain('8.3');
@@ -462,7 +474,6 @@ describe('la fiche en PDF', () => {
         ),
         formations: Array.from({ length: MAXIMUMS_DE_LA_FICHE.formations }, () => ({
           intitule: long(LONGUEURS_DE_LA_FICHE.ligne),
-          justification: long(LONGUEURS_DE_LA_FICHE.ligne),
         })),
       },
       reservee: { comprehension: 'B', tenue: 'B', observations: texte },

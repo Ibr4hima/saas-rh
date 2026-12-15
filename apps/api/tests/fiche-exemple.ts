@@ -110,14 +110,8 @@ export function ficheExemple(o: Partial<DonneesDeLaFiche> = {}): DonneesDeLaFich
         resolution: 'B',
       },
       formations: [
-        {
-          intitule: 'Prise de parole en public',
-          justification: 'Présenter les études devant les partenaires.',
-        },
-        {
-          intitule: 'Économétrie appliquée, niveau avancé',
-          justification: 'Renforcer les modèles du tableau de bord.',
-        },
+        { intitule: 'Prise de parole en public' },
+        { intitule: 'Économétrie appliquée, niveau avancé' },
       ],
       entretienConfirme: true,
       dateDeLEntretien: '2026-12-22',

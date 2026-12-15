@@ -582,7 +582,7 @@ export const LONGUEURS_DE_LA_FICHE = {
   intitule: 600,
   /** Une réponse ou un commentaire. */
   texte: 2000,
-  /** Une cellule d'un tableau : une formation, sa justification. */
+  /** Une cellule d'un tableau : une formation souhaitée. */
   ligne: 300,
 } as const;
 
@@ -756,9 +756,13 @@ export function ceQuiManqueAuxObjectifs(
   return manque;
 }
 
+/**
+ * Une formation que le N+1 juge nécessaire : son intitulé, sans
+ * justification (ADR-0357). Une évaluation écrite avant garde en base la
+ * justification de chaque formation : la lecture la laisse de côté.
+ */
 export const formationSouhaiteeSchema = z.object({
   intitule: ligne,
-  justification: ligne,
 });
 export type FormationSouhaitee = z.infer<typeof formationSouhaiteeSchema>;
 
@@ -1006,7 +1010,7 @@ const ecrite = (...cases: (string | null)[]) => cases.some((c) => c !== null && 
 export function sansLignesVides(e: EvaluationDuN1): EvaluationDuN1 {
   return {
     ...e,
-    formations: e.formations.filter((f) => ecrite(f.intitule, f.justification)),
+    formations: e.formations.filter((f) => ecrite(f.intitule)),
   };
 }
 

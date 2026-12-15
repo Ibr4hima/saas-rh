@@ -487,7 +487,8 @@ function Synthese({
 // ──────────────────────────────────────────────── 5. les besoins en formation
 
 /**
- * Les besoins en formation, que remplit le N+1 (ADR-0272, ADR-0292). Les
+ * Les besoins en formation, que remplit le N+1 (ADR-0272, ADR-0292) : la
+ * liste des formations souhaitées, sans justification (ADR-0357). Les
  * objectifs de l'année suivante ne se fixent plus pendant l'évaluation.
  */
 function Formations({
@@ -507,13 +508,13 @@ function Formations({
         <Tableau<FormationSouhaitee>
           nom="Formation"
           leNom="la formation"
-          colonnes={['Formation souhaitée', 'Justification (lien avec le poste et les objectifs)']}
-          gabarit="@[46rem]:grid-cols-[1.75rem_minmax(0,2.35fr)_minmax(0,3.2fr)_1.75rem]"
+          colonnes={['Formation souhaitée']}
+          gabarit="@[46rem]:grid-cols-[1.75rem_minmax(0,1fr)_1.75rem]"
           lignes={e.formations}
           max={MAXIMUMS_DE_LA_FICHE.formations}
           ajouter="Ajouter une formation"
-          vide={() => ({ intitule: '', justification: '' })}
-          lecture={(f) => [f.intitule, f.justification]}
+          vide={() => ({ intitule: '' })}
+          lecture={(f) => [f.intitule]}
           saisie={(f, changer, attrs) => [
             <CelluleDeTexte
               key="intitule"
@@ -521,13 +522,6 @@ function Formations({
               max={LONGUEURS_DE_LA_FICHE.ligne}
               valeur={f.intitule}
               onChange={(intitule) => changer({ intitule })}
-            />,
-            <CelluleDeTexte
-              key="justification"
-              {...attrs(1)}
-              max={LONGUEURS_DE_LA_FICHE.ligne}
-              valeur={f.justification}
-              onChange={(justification) => changer({ justification })}
             />,
           ]}
           onChange={onChange ? (formations) => onChange((x) => ({ ...x, formations })) : undefined}
@@ -569,7 +563,8 @@ export function CelluleDeTexte({
  * Un tableau de la fiche à remplir, ligne par ligne : les formations, et
  * les objectifs de l'année que fixe le N+1 (ADR-0274). Sur une zone large, une ligne par entrée sous les titres des colonnes, comme
  * sur la fiche ; sur une zone étroite, chaque entrée s'empile, chaque case
- * sous son titre. Sans `onChange`, le tableau se lit ; vide, il dit
+ * sous son titre ; d'une seule colonne, comme les formations, la case suit
+ * le titre de l'entrée (ADR-0357). Sans `onChange`, le tableau se lit ; vide, il dit
  * « Néant », comme le PDF. Avec un minimum, il montre d'emblée autant de
  * lignes à remplir, qui ne s'enregistrent qu'à la première frappe, et n'en
  * retire pas en dessous (ADR-0239). Avec `requises`, pendant la saisie, le
@@ -692,13 +687,16 @@ export function Tableau<L>({
                   </p>
                   {cases.map((c, k) => (
                     <div key={k} className="col-span-2 min-w-0 @[46rem]:col-span-1">
-                      <p
-                        aria-hidden
-                        className="mb-1 text-[12px] font-semibold text-ink-muted @[46rem]:hidden"
-                      >
-                        {colonnes[k]}
-                        {etoile}
-                      </p>
+                      {/* Une seule colonne : le titre de l'entrée la nomme déjà (ADR-0357). */}
+                      {colonnes.length > 1 ? (
+                        <p
+                          aria-hidden
+                          className="mb-1 text-[12px] font-semibold text-ink-muted @[46rem]:hidden"
+                        >
+                          {colonnes[k]}
+                          {etoile}
+                        </p>
+                      ) : null}
                       {c}
                     </div>
                   ))}
@@ -782,9 +780,9 @@ function Reservee({
       {complete ? null : onChange ? (
         <p className="flex gap-2.5 border-b border-line-soft bg-primary-soft px-5 py-3.5 text-[13px] leading-relaxed text-ink-strong">
           <Icon name="visibility_off" size={18} className="mt-px shrink-0 text-primary" />
+          {/* Le texte de l'APIX (ADR-0357). */}
           <span>
-            Évaluation transmise pour signature. Remplissez maintenant cette partie, hors de la
-            présence de l’agent, qui ne la voit jamais.
+            Évaluation transmise pour signature. Remplissez cette partie réservée à la hiérarchie.
           </span>
         </p>
       ) : (

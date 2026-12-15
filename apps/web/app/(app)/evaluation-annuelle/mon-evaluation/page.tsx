@@ -225,7 +225,8 @@ function AValider({ vue: v, evaluation }: { vue: MonEvaluation; evaluation: Eval
           onConfirmer={() => valider.mutate()}
           onClose={fermer}
         >
-          Elle devient définitive : elle ne pourra plus être modifiée.
+          {/* Le texte de l'APIX (ADR-0357). */}
+          Elle devient définitive et ne pourra plus être modifiée.
         </Confirmation>
       ) : null}
     </>

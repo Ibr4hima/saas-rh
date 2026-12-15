@@ -168,20 +168,12 @@ const OBJECTIFS = [
   'Documenter les procédures du service',
 ];
 
+/** Les formations souhaitées, sans justification (ADR-0357). */
 const FORMATIONS = [
-  { intitule: 'Gestion de projet', justification: 'Mieux piloter les dossiers transversaux.' },
-  {
-    intitule: 'Rédaction administrative',
-    justification: 'Gagner en clarté dans les notes et les courriers.',
-  },
-  {
-    intitule: 'Outils bureautiques avancés',
-    justification: 'Automatiser les tableaux de suivi.',
-  },
-  {
-    intitule: 'Prise de parole en public',
-    justification: 'Présenter les travaux devant les partenaires.',
-  },
+  { intitule: 'Gestion de projet' },
+  { intitule: 'Rédaction administrative' },
+  { intitule: 'Outils bureautiques avancés' },
+  { intitule: 'Prise de parole en public' },
 ];
 
 const RESULTATS: Record<NoteDObjectif, string> = {

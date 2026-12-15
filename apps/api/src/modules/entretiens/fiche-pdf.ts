@@ -1787,23 +1787,20 @@ function poidsDesAutresCas(): string {
 // ──────────────────────────────────────────────── 5. Besoins en formation
 
 /**
- * Les besoins en formation, que remplit le N+1 (ADR-0292). La fiche ne fixe
- * plus les objectifs de l'année suivante : ils ont leur propre campagne, en
- * début d'année (ADR-0272).
+ * Les besoins en formation, que remplit le N+1 (ADR-0292) : la liste des
+ * formations souhaitées, sans justification (ADR-0357). La fiche vierge
+ * laisse une ligne à écrire par formation. La fiche ne fixe plus les
+ * objectifs de l'année suivante : ils ont leur propre campagne, en début
+ * d'année (ADR-0272).
  */
 function formations(f: Composition, d: DonneesDeLaFiche): void {
   const numero = (i: number) => f.intitule(String(i + 1), { taille: 8.8 });
-  const colonnesDesFormations = colonnes(
-    f,
-    ['N°', 0.3],
-    ['Formation souhaitée', 2.35],
-    ['Justification (lien avec le poste et les objectifs)', 3.2],
-  );
+  const colonnesDesFormations = colonnes(f, ['N°', 0.3], ['Formation souhaitée', 5.55]);
   const lignes = f.vierge
-    ? Array.from({ length: VIERGE.formations }, (_, i) => [numero(i), f.aEcrire(2), f.aEcrire(2)])
+    ? Array.from({ length: VIERGE.formations }, (_, i) => [numero(i), f.aEcrire()])
     : d.evaluation.formations
         .filter((x) => x.intitule.trim())
-        .map((x, i) => [numero(i), f.texte(x.intitule), f.texte(x.justification)]);
+        .map((x, i) => [numero(i), f.texte(x.intitule)]);
   const chapeau = 'Les formations que le N+1 juge nécessaires.';
   const sChapeau: Style = { coupe: 'italic', taille: 9 };
   f.section(
