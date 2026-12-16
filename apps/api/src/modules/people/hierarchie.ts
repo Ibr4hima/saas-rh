@@ -40,6 +40,12 @@ export interface LigneHierarchie {
    * au-dessus de la sienne (`null` : personne au-dessus). Absent sinon.
    */
   superieurAttendu?: string | null;
+  /**
+   * Son n+1 assure l'intérim de son unité, ou d'une unité au-dessus jusqu'à
+   * sa direction (ADR-0362) : même venu d'une autre direction, ce n+1 couvre
+   * l'agent.
+   */
+  responsableInterimaire?: boolean;
 }
 
 /**
@@ -121,6 +127,8 @@ function anomalieDe(
   }
   // 4. Le n+1 est de la même direction…
   if (l.responsableDirectionId === l.directionId) return null;
+  // … ou couvre son unité par intérim, quelle que soit sa direction (ADR-0362) …
+  if (l.responsableInterimaire) return null;
   // … sauf dans une direction sans tête : personne d'autre au-dessus que le
   // directeur général, qui couvre ses agents en attendant — l'écriture
   // l'accepte, le contrôle ne le reproche pas.

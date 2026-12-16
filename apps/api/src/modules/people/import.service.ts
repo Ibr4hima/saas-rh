@@ -14,6 +14,7 @@ import {
   posteDAdjoint,
   posteDeResponsable,
   ribGroupe,
+  uniteAvecArticle,
   type BilanDuVidage,
   type CandidatImport,
   type AgentImport,
@@ -113,6 +114,8 @@ interface Reglages {
   placements?: Record<string, number[]>;
   /** La clé d'une unité sans responsable, la personne retenue ou `aucun`. */
   responsables?: Record<string, string>;
+  /** La clé d'une unité sans responsable, qui en assure l'intérim (ADR-0362). */
+  interims?: Record<string, string>;
 }
 
 /**
@@ -189,6 +192,7 @@ export class ImportEmployesService {
       choix: [],
       rattachements: [],
       unitesSansResponsable: [],
+      interimaires: [],
       organigramme: [],
       agents: [],
       total: 0,
@@ -289,7 +293,7 @@ export class ImportEmployesService {
         WITH ${UNITES_DE_L_IMPORT}
         UPDATE org_units
            SET deleted_at = now(), manager_employee_id = NULL,
-               adjoint_employee_id = NULL, updated_at = now()
+               adjoint_employee_id = NULL, interim_employee_id = NULL, updated_at = now()
          WHERE id IN (SELECT racine FROM sous)
            AND id NOT IN (SELECT racine FROM retenues)`);
       await reconcilierLeCircuit(tx, user.tenantId);
@@ -545,6 +549,8 @@ class Passe {
   private readonly aRanger = new Map<string, ServiceARanger>();
   private readonly rattachementsDemandes: RattachementImport[] = [];
   private readonly sansResponsable: ResponsableImport[] = [];
+  /** Qui peut assurer un intérim : tout le personnel en activité, hors stagiaires et DG (ADR-0362). */
+  private interimaires: CandidatImport[] = [];
   private noeuds: NoeudImport[] = [];
   private agentsFinaux: AgentImport[] = [];
   private readonly deplacements: { service: Unite; vers: Place; lignes: number[] }[] = [];
@@ -654,6 +660,7 @@ class Passe {
       choix: [...this.choixDemandes.values()],
       rattachements: this.rattachementsDemandes,
       unitesSansResponsable: this.sansResponsable,
+      interimaires: this.interimaires,
       organigramme: this.noeuds,
       agents: this.agentsFinaux,
       total: lignes.length,
@@ -2283,13 +2290,22 @@ class Passe {
       tete_nom: string | null;
       tete_genre: 'female' | 'male' | null;
       tete_matricule: string | null;
+      interim: string | null;
+      interim_prenom: string | null;
+      interim_nom: string | null;
+      interim_genre: 'female' | 'male' | null;
+      interim_matricule: string | null;
     }>(sql`
       SELECT o.id, o.name, o.short_name, o.unit_type, o.parent_id, (o.id = ${SOMMET}) AS sommet,
              e.id AS tete, p.given_name AS tete_prenom, p.family_name AS tete_nom,
-             p.gender AS tete_genre, e.employee_number AS tete_matricule
+             p.gender AS tete_genre, e.employee_number AS tete_matricule,
+             ie.id AS interim, ip.given_name AS interim_prenom, ip.family_name AS interim_nom,
+             ip.gender AS interim_genre, ie.employee_number AS interim_matricule
         FROM org_units o
         LEFT JOIN employees e ON e.id = o.manager_employee_id AND e.status = 'active'
         LEFT JOIN persons p ON p.id = e.person_id
+        LEFT JOIN employees ie ON ie.id = o.interim_employee_id AND ie.status = 'active'
+        LEFT JOIN persons ip ON ip.id = ie.person_id
        WHERE o.deleted_at IS NULL`);
     const { rows: agents } = await this.tx.execute<{
       id: string;
@@ -2361,8 +2377,11 @@ class Passe {
   /**
    * Les unités où l'import met des agents et qui n'ont pas de responsable :
    * l'aperçu demande qui les dirige, parmi les agents de leur direction, ou
-   * de les laisser « Non désigné » (ADR-0179). La personne retenue se désigne
-   * ici, avec les règles et les cascades de l'organigramme.
+   * de les laisser « Non désigné » (ADR-0179). Faute de responsable, une
+   * personne peut en assurer l'intérim, prise dans tout le personnel
+   * (ADR-0362). La personne retenue se désigne ici, avec les règles et les
+   * cascades de l'organigramme ; les intérims viennent après les
+   * responsables.
    */
   private async designerALaMain(): Promise<void> {
     const venus = new Set(
@@ -2372,12 +2391,35 @@ class Passe {
     const etat = await this.lireLEtat();
     const cleDe = this.clesDesPersonnes();
     const dirigeants = new Set(etat.unites.map((u) => u.tete).filter((t): t is string => !!t));
-    const aDesigner: {
+    const dg = etat.unites.find((u) => u.sommet)?.tete ?? null;
+    // Qui peut assurer un intérim : tout le personnel en activité,
+    // responsables compris, quelle que soit la direction ; ni stagiaire, ni
+    // DG.
+    const interimaires = etat.agents
+      .filter((a) => !a.stage && !a.echu && a.id !== dg)
+      .map((a) => {
+        const direction = etat.directionDe(a.unite);
+        return {
+          cle: cleDe(a.id),
+          nom: `${a.prenom} ${a.nom}`,
+          detail: [
+            a.matricule,
+            a.poste,
+            direction ? (direction.short_name ?? direction.name) : etat.parId.get(a.unite)?.name,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          id: a.id,
+        };
+      });
+    type ADesigner = {
       question: ResponsableImport;
       uniteId: string;
       employeeId: string;
       nom: string;
-    }[] = [];
+    };
+    const aDesigner: ADesigner[] = [];
+    const aConfier: ADesigner[] = [];
     for (const u of etat.unites) {
       if (u.tete) continue;
       const perimetre = etat.perimetreDe(u.id);
@@ -2396,23 +2438,38 @@ class Passe {
         detail: [a.matricule, a.poste, etat.parId.get(a.unite)?.name].filter(Boolean).join(' · '),
         id: a.id,
       }));
+      // L'intérim choisi à l'aperçu, sinon celui que l'unité a déjà : un
+      // responsable choisi y met fin.
       const voulu = this.reglages.responsables?.[cle];
-      const choisi = options.find((o) => o.cle === voulu);
+      const interimVoulu = this.reglages.interims?.[cle];
+      const choisi = interimVoulu ? undefined : options.find((o) => o.cle === voulu);
+      const interim = interimVoulu
+        ? interimaires.find((o) => o.cle === interimVoulu && o.id !== u.interim)
+        : undefined;
+      const interimEnPlace =
+        !choisi && u.interim ? interimaires.find((o) => o.id === u.interim) : undefined;
       const question: ResponsableImport = {
         cle,
         unite: u.name,
         direction: direction ? (direction.short_name ?? direction.name) : u.name,
         effectif: dedans.length,
         candidats: options.map(({ cle: c, nom, detail }) => ({ cle: c, nom, detail })),
-        retenu: voulu === CHOIX_AUCUN ? CHOIX_AUCUN : (choisi?.cle ?? null),
+        retenu: interimVoulu ? null : voulu === CHOIX_AUCUN ? CHOIX_AUCUN : (choisi?.cle ?? null),
+        interim: (interim ?? interimEnPlace)?.cle ?? null,
       };
       this.sansResponsable.push(question);
-      if (choisi)
+      if (choisi) {
         aDesigner.push({ question, uniteId: u.id, employeeId: choisi.id, nom: choisi.nom });
+      } else if (interim) {
+        aConfier.push({ question, uniteId: u.id, employeeId: interim.id, nom: interim.nom });
+      }
     }
-    if (aDesigner.length === 0) return;
+    if (this.sansResponsable.length > 0) {
+      this.interimaires = interimaires.map(({ cle, nom, detail }) => ({ cle, nom, detail }));
+    }
+    if (aDesigner.length === 0 && aConfier.length === 0) return;
     if (!peut(this.user, 'organigramme')) {
-      for (const d of aDesigner) {
+      for (const d of [...aDesigner, ...aConfier]) {
         d.question.echec = 'La désignation du responsable revient à qui gère l’organigramme';
       }
       return;
@@ -2462,6 +2519,28 @@ class Passe {
       const connue = this.unites.find((x) => x.id === d.uniteId);
       if (connue) connue.tete = d.employeeId;
     }
+    // Les intérims ensuite : la personne garde son poste, qui reste celui
+    // de ses documents ; les agents de l'unité en relèvent d'office.
+    for (const d of aConfier.sort((a, b) => rang(a.uniteId) - rang(b.uniteId))) {
+      const r = await this.essayer((sp) =>
+        this.organigramme.designerDansLaTransaction(sp, this.user, journal, d.uniteId, {
+          interimEmployeeId: d.employeeId,
+        }),
+      );
+      if ('erreur' in r) {
+        d.question.echec = r.erreur;
+        continue;
+      }
+      const unite = etat.parId.get(d.uniteId)!;
+      this.designations.push({
+        poste: `Intérim ${uniteAvecArticle(
+          'de',
+          { name: unite.name, unitType: unite.unit_type, shortName: unite.short_name },
+          unite.name,
+        )}`,
+        nom: d.nom,
+      });
+    }
   }
 
   /** Le projet de l'organigramme que nomme un poste, dans la direction de l'agent (ADR-0361). */
@@ -2500,6 +2579,15 @@ class Passe {
               nomAbrege: nomAbrege(u.tete_prenom, u.tete_nom),
               genre: u.tete_genre,
               matricule: u.tete_matricule ?? '',
+            }
+          : null,
+      interim:
+        u.interim && u.interim_prenom && u.interim_nom
+          ? {
+              nom: `${u.interim_prenom} ${u.interim_nom}`,
+              nomAbrege: nomAbrege(u.interim_prenom, u.interim_nom),
+              genre: u.interim_genre,
+              matricule: u.interim_matricule ?? '',
             }
           : null,
     }));

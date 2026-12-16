@@ -157,6 +157,13 @@ export const updateOrgUnitSchema = z.object({
    */
   adjointEmployeeId: z.uuid().nullable().optional(),
   /**
+   * Hors du sommet, dans une unité sans responsable : qui en assure
+   * l'intérim (ADR-0362), quelle que soit sa direction. `null` y met fin,
+   * l'absence le laisse inchangé. La désignation se fait seule, comme celle du DGA ; un
+   * responsable désigné met fin à l'intérim.
+   */
+  interimEmployeeId: z.uuid().nullable().optional(),
+  /**
    * Avec un changement de responsable, ou de DGA : le jour de la passation,
    * où la personne désignée prend ses fonctions et où la précédente les
    * quitte. Les affectations le disent dès ce jour-là. Au plus tard
@@ -373,6 +380,21 @@ export interface AdjointDuSommet {
   depuis: string;
 }
 
+/**
+ * Qui assure l'intérim d'une unité sans responsable (ADR-0362). Le poste de
+ * la personne reste son poste officiel, ailleurs dans l'organigramme : c'est
+ * le poste que portent ses documents.
+ */
+export interface InterimDUnite {
+  employeeId: string;
+  /** Premier prénom en entier, suivants en initiales (cf. `nomAbrege`). */
+  nomAbrege: string;
+  genre: 'female' | 'male' | null;
+  matricule: string;
+  /** Son poste officiel, dans son affectation en cours. */
+  poste: string | null;
+}
+
 /** Unité enrichie pour l'organigramme : responsable et effectif direct. */
 export interface OrgUnitView extends OrgUnit {
   managerEmployeeId: string | null;
@@ -399,6 +421,8 @@ export interface OrgUnitView extends OrgUnit {
    * Générale. `null` ailleurs, ou quand la place est vacante.
    */
   adjoint: AdjointDuSommet | null;
+  /** Sans responsable, qui en assure l'intérim (ADR-0362) ; `null` sinon. */
+  interim: InterimDUnite | null;
   /**
    * L'unité est LE sommet de l'organigramme — la Direction Générale, dont le
    * responsable est le directeur général. Dit par le serveur, avec la même

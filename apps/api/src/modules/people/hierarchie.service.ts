@@ -63,6 +63,7 @@ interface LigneBrute extends Record<string, unknown> {
   est_directeur_general: boolean;
   direction_pourvue: boolean;
   a_la_direction_generale: boolean;
+  responsable_interimaire: boolean;
 }
 
 @Injectable()
@@ -154,10 +155,20 @@ async function photo(tx: Tx): Promise<LigneHierarchie[]> {
       (e.id IN (SELECT employee_id FROM directeurs))     AS dirige_une_direction,
       (e.id IS NOT DISTINCT FROM ${DG})                  AS est_directeur_general,
       (dd.manager_employee_id IS NOT NULL)               AS direction_pourvue,
-      (d.direction_id IS NOT DISTINCT FROM ${SOMMET})    AS a_la_direction_generale
+      (d.direction_id IS NOT DISTINCT FROM ${SOMMET})    AS a_la_direction_generale,
+      -- Son n+1 assure l'intérim de son unité, ou d'une unité au-dessus
+      -- jusqu'à sa direction comprise (ADR-0362).
+      EXISTS (
+        SELECT 1 FROM remontee ri
+          JOIN org_units iu ON iu.id = ri.id AND iu.deleted_at IS NULL
+         WHERE ri.depart = ue.unite AND iu.interim_employee_id = e.manager_employee_id
+           AND ri.prof <= (SELECT min(rd2.prof) FROM remontee rd2
+                            WHERE rd2.depart = ri.depart AND rd2.unit_type = 'direction'))
+                                                         AS responsable_interimaire
     FROM employees e
     JOIN persons p ON p.id = e.person_id
-    LEFT JOIN direction_de d ON d.unite_id = ${uniteEnVigueur(sql`e.id`)}
+    CROSS JOIN LATERAL (SELECT ${uniteEnVigueur(sql`e.id`)} AS unite) ue
+    LEFT JOIN direction_de d ON d.unite_id = ue.unite
     LEFT JOIN org_units dd ON dd.id = d.direction_id
     LEFT JOIN employees r ON r.id = e.manager_employee_id
     LEFT JOIN persons rp ON rp.id = r.person_id
@@ -182,5 +193,6 @@ async function photo(tx: Tx): Promise<LigneHierarchie[]> {
     estDirecteurGeneral: r.est_directeur_general,
     directionPourvue: r.direction_pourvue,
     aLaDirectionGenerale: r.a_la_direction_generale,
+    responsableInterimaire: r.responsable_interimaire,
   }));
 }

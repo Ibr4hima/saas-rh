@@ -181,6 +181,13 @@ export const responsablesDImportSchema = z
   .record(z.string().max(40), z.string().max(60))
   .refine((r) => Object.keys(r).length <= 500, 'Trop d’unités');
 
+/**
+ * Les intérims désignés à l'aperçu (ADR-0362) : la clé de l'unité sans
+ * responsable, celle de la personne qui en assure l'intérim, prise dans tout le
+ * personnel.
+ */
+export const interimsDImportSchema = responsablesDImportSchema;
+
 /** Une unité de l'organigramme tel que l'import le laisse (ADR-0179). */
 export interface NoeudImport {
   /** Sa clé, la même d'un aperçu à l'autre. */
@@ -194,6 +201,13 @@ export interface NoeudImport {
   /** Créée par cet import. */
   creee: boolean;
   responsable: {
+    nom: string;
+    nomAbrege: string;
+    genre: 'female' | 'male' | null;
+    matricule: string;
+  } | null;
+  /** Sans responsable, qui en assure l'intérim (ADR-0362). */
+  interim: {
     nom: string;
     nomAbrege: string;
     genre: 'female' | 'male' | null;
@@ -232,6 +246,11 @@ export interface ResponsableImport {
   candidats: CandidatImport[];
   /** La personne retenue, ou `aucun` ; null tant que rien n'est choisi. */
   retenu: string | null;
+  /**
+   * La personne retenue pour l'intérim (ADR-0362), parmi `interimaires` ;
+   * null : pas d'intérim.
+   */
+  interim: string | null;
   /** Pourquoi la désignation retenue n'a pas pu se faire. */
   echec?: string | null;
 }
@@ -278,6 +297,11 @@ export interface RapportImportEmployes {
   rattachements: RattachementImport[];
   /** Les unités qui attendent leur responsable avant d'appliquer. */
   unitesSansResponsable: ResponsableImport[];
+  /**
+   * Qui peut assurer un intérim (ADR-0362) : tout le personnel de
+   * l'organigramme final, responsables compris, hors stagiaires et DG.
+   */
+  interimaires: CandidatImport[];
   /** L'organigramme tel que l'import le laisse, et ses agents. */
   organigramme: NoeudImport[];
   agents: AgentImport[];

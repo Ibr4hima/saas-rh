@@ -14,6 +14,7 @@ import {
   alignerLesChefs,
   apresNouveauDG,
   apresNouveauDirecteur,
+  directeurGeneral,
   directionDeEmploye,
   directionDeLUnite,
   equipeDe,
@@ -450,6 +451,14 @@ async function inactiverLesEchus(tx: Tx, tenantId: string): Promise<number> {
       UPDATE org_units SET manager_employee_id = NULL, updated_at = now()
        WHERE manager_employee_id = ${a.id} AND deleted_at IS NULL
       RETURNING id`);
+    // L'intérim que la personne assurait prend fin avec son activité
+    // (ADR-0362) : la direction sans tête couverte revient au DG, en dernier
+    // recours.
+    const { rows: interims } = await tx.execute<{ id: string }>(sql`
+      UPDATE org_units SET interim_employee_id = NULL, updated_at = now()
+       WHERE interim_employee_id = ${a.id} AND deleted_at IS NULL
+      RETURNING id`);
+    const dgEnRecours = interims.length > 0 ? await directeurGeneral(tx) : null;
 
     // L'équipe remonte d'un cran — rattachement par rattachement, sous la
     // règle —, ou passe au responsable de sa direction.
@@ -460,6 +469,7 @@ async function inactiverLesEchus(tx: Tx, tenantId: string): Promise<number> {
       const candidats: [string | null, MotifChangement][] = [
         [a.n1, 'reprise_equipe'],
         [dOffice?.id ?? null, dOffice?.motif ?? 'responsable_de_sa_direction'],
+        [dgEnRecours, 'fin_d_interim'],
       ];
       for (const [cible, motif] of candidats) {
         if (!cible || cible === a.id) continue;

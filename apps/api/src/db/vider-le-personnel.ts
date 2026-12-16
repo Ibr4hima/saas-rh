@@ -111,8 +111,10 @@ export async function viderLePersonnel(
     );
 
     const { rowCount: tetes } = await client.query(
-      `UPDATE org_units SET manager_employee_id = NULL, adjoint_employee_id = NULL, updated_at = now()
-        WHERE tenant_id = $1 AND (manager_employee_id IS NOT NULL OR adjoint_employee_id IS NOT NULL)`,
+      `UPDATE org_units SET manager_employee_id = NULL, adjoint_employee_id = NULL,
+              interim_employee_id = NULL, updated_at = now()
+        WHERE tenant_id = $1 AND (manager_employee_id IS NOT NULL OR adjoint_employee_id IS NOT NULL
+                                  OR interim_employee_id IS NOT NULL)`,
       [tenantId],
     );
     effaces.push({ libelle: 'responsables retirés des unités', nombre: tetes ?? 0 });

@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import {
   createOrgUnitSchema,
@@ -37,6 +37,7 @@ import {
 } from '@teranga/ui';
 import { api, ApiError } from '../../../lib/api';
 import { useMe } from '../../../lib/hooks';
+import { ChoixDUnAgent } from '../../../components/choix-d-un-agent';
 import { aDesConsequences, ListeConsequences } from '../../../components/consequences-hierarchie';
 import {
   DEVENIR_INITIAL,
@@ -260,6 +261,15 @@ function UnitPanel({
   const adjointEnPlace = unit.adjoint?.employeeId ?? '';
   const [adjointId, setAdjointId] = useState(adjointEnPlace);
   useEffect(() => setAdjointId(adjointEnPlace), [adjointEnPlace]);
+  // Sans responsable, l'intérim (ADR-0362) : la case « Intérimaire » ouvre
+  // la recherche dans tout le personnel ; décochée, la case y met fin.
+  const interimEnPlace = unit.interim?.employeeId ?? null;
+  const [enInterim, setEnInterim] = useState(Boolean(interimEnPlace));
+  const [interimId, setInterimId] = useState<string | null>(interimEnPlace);
+  useEffect(() => {
+    setEnInterim(Boolean(interimEnPlace));
+    setInterimId(interimEnPlace);
+  }, [interimEnPlace]);
   const aujourdhui = new Date().toISOString().slice(0, 10);
   const [depuis, setDepuis] = useState(aujourdhui);
   const [devenir, setDevenir] = useState<Devenir>(DEVENIR_INITIAL);
@@ -308,6 +318,7 @@ function UnitPanel({
       // candidats changent, ici comme dans l'unité qu'il quitte.
       void queryClient.invalidateQueries({ queryKey: ['org-unit-members'] });
       void queryClient.invalidateQueries({ queryKey: ['org-unit-eligible-managers'] });
+      void queryClient.invalidateQueries({ queryKey: ['org-unit-interimaires'] });
     },
     onError: (err) =>
       setError(err instanceof ApiError ? err.message : 'Enregistrement impossible.'),
@@ -361,6 +372,25 @@ function UnitPanel({
   // tenant, c'était offrir des noms que le serveur refuse, et faire découvrir
   // la règle par un 422. Même principe que pour le rattachement.
   const eligible = useQuery({ ...responsablesPossiblesDe(unit.id), enabled: canManage });
+  // L'intérim se cherche dans tout le personnel, quelle que soit la direction.
+  const interimaires = useQuery({
+    queryKey: ['org-unit-interimaires', unit.id],
+    queryFn: () => api<OrgUnitMember[]>(`/org-units/${unit.id}/interimaires-possibles`),
+    enabled: canManage && enInterim,
+  });
+  const agentsInterimaires = useMemo(
+    () =>
+      (interimaires.data ?? [])
+        .filter((e) => e.employeeId !== moi.data?.employeeId)
+        .map((e) => ({
+          cle: e.employeeId,
+          nom: nomAbrege(e.givenName, e.familyName),
+          detail: [e.employeeNumber, e.positionTitle, e.unite].filter(Boolean).join(' · '),
+        })),
+    [interimaires.data, moi.data?.employeeId],
+  );
+  const interimVoulu = enInterim ? interimId : null;
+  const changeInterim = !unit.sommet && interimVoulu !== interimEnPlace;
 
   // La passation s'écrit dans les affectations : le nouveau prend ses
   // fonctions à une date, au plus tôt le début de son affectation en cours ;
@@ -728,7 +758,19 @@ function UnitPanel({
                 <DataBlock label="Effectif">
                   {unit.headcount} {unit.headcount > 1 ? 'personnes' : 'personne'}
                 </DataBlock>
-                <DataBlock label="Responsable">{responsable}</DataBlock>
+                {!unit.managerEmployeeId && unit.interim ? (
+                  <DataBlock label="Responsable par intérim">
+                    {unit.interim.nomAbrege}
+                    <span className="text-ink-muted"> · {unit.interim.matricule}</span>
+                    {unit.interim.poste ? (
+                      <span className="mt-0.5 block text-[11.5px] font-normal text-ink-muted">
+                        {unit.interim.poste}
+                      </span>
+                    ) : null}
+                  </DataBlock>
+                ) : (
+                  <DataBlock label="Responsable">{responsable}</DataBlock>
+                )}
               </>
             )}
           </DataGrid>
@@ -741,25 +783,35 @@ function UnitPanel({
               <div className={cn(unit.sommet && 'grid gap-3 sm:grid-cols-2')}>
                 <Field
                   label={unit.sommet ? 'Désigner un DG' : 'Désigner un responsable'}
-                  htmlFor="unit-manager"
+                  htmlFor={enInterim ? 'unit-interim' : 'unit-manager'}
                 >
-                  <Select
-                    id="unit-manager"
-                    aria-label={unit.sommet ? 'Désigner un DG' : 'Désigner un responsable'}
-                    value={managerId}
-                    disabled={changeAdjoint}
-                    onChange={(ev) => setManagerId(ev.target.value)}
-                    className="h-[34px]"
-                  >
-                    <option value="">Aucun</option>
-                    {(eligible.data ?? [])
-                      .filter((e) => e.employeeId !== moi.data?.employeeId)
-                      .map((e) => (
-                        <option key={e.employeeId} value={e.employeeId}>
-                          {nomAbrege(e.givenName, e.familyName)} · {e.employeeNumber}
-                        </option>
-                      ))}
-                  </Select>
+                  {enInterim ? (
+                    <ChoixDUnAgent
+                      id="unit-interim"
+                      label="Désigner un responsable par intérim"
+                      agents={agentsInterimaires}
+                      valeur={interimId}
+                      onChoisir={setInterimId}
+                    />
+                  ) : (
+                    <Select
+                      id="unit-manager"
+                      aria-label={unit.sommet ? 'Désigner un DG' : 'Désigner un responsable'}
+                      value={managerId}
+                      disabled={changeAdjoint}
+                      onChange={(ev) => setManagerId(ev.target.value)}
+                      className="h-[34px]"
+                    >
+                      <option value="">Aucun</option>
+                      {(eligible.data ?? [])
+                        .filter((e) => e.employeeId !== moi.data?.employeeId)
+                        .map((e) => (
+                          <option key={e.employeeId} value={e.employeeId}>
+                            {nomAbrege(e.givenName, e.familyName)} · {e.employeeNumber}
+                          </option>
+                        ))}
+                    </Select>
+                  )}
                 </Field>
                 {unit.sommet ? (
                   <Field label="Désigner un DGA" htmlFor="unit-adjoint">
@@ -787,6 +839,36 @@ function UnitPanel({
                   </Field>
                 ) : null}
               </div>
+              {/* Une unité sans responsable, hors du sommet : son intérim
+                  se confie à n'importe quel agent, qui garde son poste. */}
+              {!unit.sommet && !unit.managerEmployeeId && !change ? (
+                <label
+                  htmlFor="unit-interim-case"
+                  className="mt-2 flex w-fit items-center gap-2 text-[12.5px] text-ink"
+                >
+                  <Checkbox
+                    id="unit-interim-case"
+                    checked={enInterim}
+                    onChange={(ev) => {
+                      setEnInterim(ev.target.checked);
+                      if (ev.target.checked && !interimId) setInterimId(interimEnPlace);
+                    }}
+                  />
+                  Intérimaire
+                </label>
+              ) : null}
+              {changeInterim ? (
+                <div className="mt-3 flex flex-col gap-3">
+                  <Button
+                    className="self-end"
+                    loading={verification || appliquer.isPending}
+                    disabled={enInterim && !interimId}
+                    onClick={() => void verifierPuisAppliquer({ interimEmployeeId: interimVoulu })}
+                  >
+                    {interimVoulu ? 'Enregistrer' : 'Mettre fin à l’intérim'}
+                  </Button>
+                </div>
+              ) : null}
               {change ? (
                 <div className="mt-3 flex flex-col gap-3">
                   {dater ? (

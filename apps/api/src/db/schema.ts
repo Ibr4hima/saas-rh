@@ -126,6 +126,11 @@ export const orgUnits = pgTable('org_units', {
   managerEmployeeId: uuid('manager_employee_id'),
   /** Au sommet seulement : le DGA (ADR-0126). */
   adjointEmployeeId: uuid('adjoint_employee_id'),
+  /**
+   * Sans responsable, qui en assure l'intérim (ADR-0362) : les agents de
+   * l'unité en relèvent, et la personne garde son poste officiel, ailleurs.
+   */
+  interimEmployeeId: uuid('interim_employee_id'),
   /** La direction qui traite les demandes du personnel (la DCH) — une seule. */
   directionDuPersonnel: boolean('direction_du_personnel').notNull().default(false),
   /** Créée par l'import : « Vider l'import » la retire (0127). */

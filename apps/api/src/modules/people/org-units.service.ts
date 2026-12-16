@@ -26,10 +26,12 @@ import { TenantDb, Tx } from '../../db/tenant-db';
 import {
   adjointEnPlace,
   alignerLesChefs,
+  apresFinDInterim,
   apresNouveauChef,
   apresNouveauDG,
   apresNouveauDirecteur,
   apresNouvelAdjoint,
+  DG,
   directeurGeneral,
   directionDeLUnite,
   nPlusUnDuPerimetre,
@@ -100,6 +102,14 @@ function mapUniqueViolation(err: unknown): never {
       "Un responsable ne peut diriger qu'une seule unité : retirez-le de l'autre d'abord.",
     );
   }
+  if (detail.includes('org_units_un_interim_par_personne')) {
+    problem(
+      422,
+      'org.interim_deja_assure',
+      'Cette personne assure déjà un intérim',
+      'Une personne n’assure qu’un intérim à la fois : mettez d’abord fin à l’autre.',
+    );
+  }
   if (detail.includes('short_name_unique')) {
     problem(422, 'org.short_name_taken', 'Cet acronyme est déjà utilisé par une autre direction');
   }
@@ -167,6 +177,24 @@ export class OrgUnitsService {
               AND a.validity @> CURRENT_DATE
               AND ${enActivite(sql`a.employee_id`)}
             LIMIT 1)`,
+          // Qui assure l'intérim (ADR-0362), avec son poste officiel : celui
+          // de son affectation en cours, que l'intérim ne change pas.
+          interim: sql<{
+            id: string;
+            prenom: string;
+            nom: string;
+            genre: string | null;
+            matricule: string;
+            poste: string | null;
+          } | null>`(
+            SELECT json_build_object(
+                     'id', ie.id, 'prenom', ip.given_name, 'nom', ip.family_name,
+                     'genre', ip.gender, 'matricule', ie.employee_number,
+                     'poste', (SELECT ia.position_title FROM assignments ia
+                                WHERE ia.employee_id = ie.id AND ia.validity @> CURRENT_DATE
+                                LIMIT 1))
+              FROM employees ie JOIN persons ip ON ip.id = ie.person_id
+             WHERE ie.id = org_units.interim_employee_id)`,
           // Qui perdrait son rattachement en cas de dissolution : sans filtre
           // de statut, et affectations futures comprises. On compte les
           // PERSONNES, pas les affectations — c'est ce que l'avertissement
@@ -219,6 +247,16 @@ export class OrgUnitsService {
         managerPosition: r.managerPosition,
         managerDepuis: r.managerDepuis,
         adjoint: r.sommet ? adjoint : null,
+        interim: r.interim
+          ? {
+              employeeId: r.interim.id,
+              nomAbrege: nomAbrege(r.interim.prenom, r.interim.nom),
+              genre:
+                r.interim.genre === 'female' || r.interim.genre === 'male' ? r.interim.genre : null,
+              matricule: r.interim.matricule,
+              poste: r.interim.poste,
+            }
+          : null,
         sommet: Boolean(r.sommet),
         directionDuPersonnel: r.directionDuPersonnel,
         headcount: effectif.get(r.id) ?? 0,
@@ -446,7 +484,12 @@ export class OrgUnitsService {
     // lisible (« était au Service X, dissous depuis »).
     await tx
       .update(t.orgUnits)
-      .set({ deletedAt: new Date(), managerEmployeeId: null, updatedAt: new Date() })
+      .set({
+        deletedAt: new Date(),
+        managerEmployeeId: null,
+        interimEmployeeId: null,
+        updatedAt: new Date(),
+      })
       .where(eq(t.orgUnits.id, id));
 
     // Invariant relu sur l'état final : dissoudre l'unité d'un chef pour le
@@ -588,12 +631,28 @@ export class OrgUnitsService {
       return;
     }
 
+    // L'intérim se confie à part (ADR-0362), comme la désignation du DGA.
+    if (input.interimEmployeeId !== undefined) {
+      const { interimEmployeeId, ...reste } = input;
+      if (Object.values(reste).some((v) => v !== undefined)) {
+        problem(
+          422,
+          'org.interim_seul',
+          'L’intérim se confie séparément',
+          'Enregistrez d’abord les autres changements de l’unité, puis confiez l’intérim.',
+        );
+      }
+      await this.confierLInterim(tx, user, journal, id, interimEmployeeId);
+      return;
+    }
+
     const [before] = await tx
       .select({
         unitType: t.orgUnits.unitType,
         parentId: t.orgUnits.parentId,
         managerEmployeeId: t.orgUnits.managerEmployeeId,
         adjointEmployeeId: t.orgUnits.adjointEmployeeId,
+        interimEmployeeId: t.orgUnits.interimEmployeeId,
         dch: t.orgUnits.directionDuPersonnel,
         shortName: t.orgUnits.shortName,
       })
@@ -812,6 +871,9 @@ export class OrgUnitsService {
     if (input.shortName !== undefined) changes.shortName = input.shortName;
     if (input.managerEmployeeId !== undefined) {
       changes.managerEmployeeId = input.managerEmployeeId;
+      // Un responsable désigné met fin à l'intérim (ADR-0362) : ses agents
+      // suivent d'office le responsable, comme les chefs des unités dessous.
+      if (prochain !== null && before!.interimEmployeeId) changes.interimEmployeeId = null;
       // Le DGA qui prend la tête du sommet quitte sa place : elle est
       // vacante (ADR-0126).
       if (estSommet && prochain !== null && prochain === before!.adjointEmployeeId) {
@@ -875,6 +937,118 @@ export class OrgUnitsService {
         devenir,
       });
     }
+  }
+
+  /**
+   * L'intérim d'une unité sans responsable (ADR-0362). Une personne en
+   * activité, hors stage, venue de n'importe quelle unité et qui peut déjà
+   * diriger la sienne, couvre l'unité sans en prendre le poste : les agents
+   * qui relevaient d'office de la tête de l'unité, ou du DG en attendant,
+   * relèvent de cette personne, comme les chefs des unités dessous (règle
+   * 3 bis). Son poste, ses documents et son propre n+1 ne changent pas.
+   * `null` met fin à l'intérim : qui en relevait d'office suit le n+1
+   * d'office d'après, le DG à défaut.
+   */
+  private async confierLInterim(
+    tx: Tx,
+    user: SessionUser,
+    journal: ChangementRattachement[],
+    id: string,
+    interimId: string | null,
+  ): Promise<void> {
+    const [u] = await tx
+      .select({
+        responsable: t.orgUnits.managerEmployeeId,
+        interim: t.orgUnits.interimEmployeeId,
+      })
+      .from(t.orgUnits)
+      .where(eq(t.orgUnits.id, id))
+      .limit(1);
+    if (id === (await uniteRacine(tx))?.id) {
+      problem(
+        422,
+        'org.interim_au_sommet',
+        'La Direction Générale ne se confie pas par intérim',
+        'Au sommet, désignez le DG.',
+      );
+    }
+    const ancien = u!.interim;
+    if (interimId === ancien) return;
+    if (interimId !== null) {
+      if (u!.responsable) {
+        problem(
+          422,
+          'org.interim_unite_pourvue',
+          'Cette unité a un responsable',
+          'L’intérim ne se confie qu’à la tête d’une unité sans responsable.',
+        );
+      }
+      await pasSurSoi(tx, user.userId, [interimId], 'vous confier un intérim');
+      await this.assertEmployeActif(tx, interimId);
+      await exigerHorsStage(tx, interimId);
+      if (interimId === (await directeurGeneral(tx))) {
+        problem(
+          422,
+          'org.interim_dg',
+          'Le DG n’assure pas d’intérim',
+          'Le DG couvre déjà les directions sans responsable.',
+        );
+      }
+    }
+    const chefsAvant = await placesDesChefs(tx);
+    const dOfficeAvant = await nPlusUnDuPerimetre(tx, id);
+    await tx
+      .update(t.orgUnits)
+      .set({ interimEmployeeId: interimId, updatedAt: new Date() })
+      .where(eq(t.orgUnits.id, id));
+    await alignerLesChefs(tx, journal, chefsAvant);
+    await suivreLeNPlusUnDOffice(tx, journal, id, dOfficeAvant, interimId ? 'interim' : undefined);
+    if (ancien && interimId === null) {
+      await apresFinDInterim(tx, journal, id, ancien, dOfficeAvant);
+    }
+  }
+
+  /**
+   * Qui peut assurer l'intérim d'une unité (ADR-0362) : exactement ce
+   * qu'accepte `confierLInterim`. Le personnel actif, hors stage et hors
+   * DG, quelle que soit la direction, responsables compris ; sans la
+   * personne qui assure déjà un autre intérim.
+   */
+  async interimairesPossibles(user: SessionUser, id: string): Promise<OrgUnitMember[]> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      await this.requireUnit(tx, id, 'org.unit_not_found');
+      const { rows } = await tx.execute<{
+        employee_id: string;
+        employee_number: string;
+        given_name: string;
+        family_name: string;
+        position_title: string | null;
+        unite: string | null;
+      }>(sql`
+        SELECT e.id AS employee_id, e.employee_number, p.given_name, p.family_name,
+               a.position_title,
+               COALESCE(${directionDeLUnite(sql`a.org_unit_id`, 'short_name')}, o.name) AS unite
+          FROM employees e
+          JOIN persons p ON p.id = e.person_id
+          JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
+          LEFT JOIN org_units o ON o.id = a.org_unit_id
+         WHERE e.status = 'active'
+           AND NOT ${contratEchu(sql`e.id`)}
+           AND NOT ${enStage(sql`e.id`)}
+           AND e.id IS DISTINCT FROM ${DG}
+           AND NOT EXISTS (
+             SELECT 1 FROM org_units i
+              WHERE i.interim_employee_id = e.id AND i.deleted_at IS NULL AND i.id <> ${id})
+         ORDER BY p.family_name, p.given_name, e.id`);
+      return rows.map((r) => ({
+        employeeId: r.employee_id,
+        employeeNumber: r.employee_number,
+        givenName: r.given_name,
+        familyName: r.family_name,
+        positionTitle: r.position_title,
+        unite: r.unite,
+      }));
+    });
   }
 
   /**

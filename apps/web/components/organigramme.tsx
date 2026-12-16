@@ -578,7 +578,9 @@ function Bloc({
         title={`${u.name}\n${
           u.managerName
             ? [civilite(u.managerGender), u.managerName].filter(Boolean).join(' ')
-            : 'Responsable : Non désigné'
+            : u.interim
+              ? `Intérim : ${[civilite(u.interim.genre), u.interim.nomAbrege].filter(Boolean).join(' ')}`
+              : 'Responsable : Non désigné'
         }`}
         style={{ width: largeur, height: HAUTEUR_BLOC }}
         className={cn(
@@ -633,6 +635,13 @@ function Bloc({
               <>
                 {civilite(u.managerGender) ? <>{civilite(u.managerGender)}&nbsp;</> : null}
                 <span className="text-ink-muted/70">{u.managerShortName ?? u.managerName}</span>
+              </>
+            ) : u.interim ? (
+              // Sans responsable, qui en assure l'intérim (ADR-0362).
+              <>
+                Intérim&nbsp;:{' '}
+                {civilite(u.interim.genre) ? <>{civilite(u.interim.genre)}&nbsp;</> : null}
+                <span className="text-ink-muted/70">{u.interim.nomAbrege}</span>
               </>
             ) : (
               <>

@@ -39,7 +39,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0031](0031-accuse-de-reception.md)                   | L'accusé de réception d'une candidature, et des courriels sans réponse                  | acceptée                                    |
 | [0032](0032-absence-ponctuelle-a-l-heure.md)          | L'absence ponctuelle, à l'heure ou à la journée, plafonnée par demande                  | acceptée, précisée par 0135 et 0166         |
 | [0033](0033-fonction-de-responsable.md)               | La fonction de responsable s'écrit dans les affectations                                | acceptée, précisée (0038, 0064, 0126, 0127) |
-| [0034](0034-n-plus-un-des-chefs-d-unite.md)           | Le chef d'un département ou d'un service relève de l'unité au-dessus                    | précisée par 0035, 0178 et 0361             |
+| [0034](0034-n-plus-un-des-chefs-d-unite.md)           | Le chef d'un département ou d'un service relève de l'unité au-dessus                    | précisée par 0035, 0178, 0361 et 0362       |
 | [0035](0035-releve-d-un-chef-et-stagiaires.md)        | Relève d'un chef : l'équipe passe au nouveau ; aucun stagiaire n'est n+1                | précisée (0037), en partie remplacée (0178) |
 | [0036](0036-responsable-choisi-dans-la-direction.md)  | Le responsable d'un département ou d'un service se choisit dans la direction            | acceptée                                    |
 | [0037](0037-directeur-remplace-son-equipe-passe.md)   | Directeur remplacé : son équipe passe au nouveau directeur                              | acceptée                                    |
@@ -183,8 +183,8 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0175](0175-date-entre-numero-et-emetteur.md)         | La date de l'en-tête, à égale distance du numéro et de l'émetteur                       | acceptée                                    |
 | [0176](0176-sans-dossier-ou-avant-le-depart.md)       | Certificat de travail et attestation de stage, sans dossier ou avant le départ          | acceptée                                    |
 | [0177](0177-fiche-d-une-unite-stable.md)              | La fiche d'une unité s'ouvre entière, et les fenêtres se posent sans flou               | acceptée, en partie remplacée (0180)        |
-| [0178](0178-services-sous-un-departement.md)          | Les services se rangent sous un département ; le N+1 d'office est le chef de l'unité    | acceptée, précisée par 0179                 |
-| [0179](0179-organigramme-avant-l-import.md)           | Avant d'importer, l'organigramme final : agents à placer, responsables à désigner       | acceptée                                    |
+| [0178](0178-services-sous-un-departement.md)          | Les services se rangent sous un département ; le N+1 d'office est le chef de l'unité    | acceptée, précisée par 0179 et 0362         |
+| [0179](0179-organigramme-avant-l-import.md)           | Avant d'importer, l'organigramme final : agents à placer, responsables à désigner       | acceptée, précisée par 0362                 |
 | [0180](0180-fiches-au-centre.md)                      | Les fiches s'ouvrent au centre de l'écran                                               | acceptée                                    |
 | [0181](0181-matricule-en-double-et-anciennete.md)     | Un matricule en double : 50A et 50B, la lettre selon l'ancienneté                       | acceptée                                    |
 | [0182](0182-profil-de-l-offre.md)                     | L'offre : le français d'office, le niveau de chaque langue, l'expérience pour le poste  | acceptée, en partie remplacée (0184)        |
@@ -367,3 +367,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0359](0359-type-de-contrat-vide.md)                  | Un type de contrat vide reste vide : ni CDI ni CDD déduit                               | acceptée                                    |
 | [0360](0360-noms-de-famille-en-capitales.md)          | Les noms de famille en capitales, partout : base, contrats, import et écrans            | acceptée                                    |
 | [0361](0361-unite-projet.md)                          | Le projet, quatrième type d'unité, que dirige un chef ou une cheffe de projet           | acceptée                                    |
+| [0362](0362-interim.md)                               | L'intérim d'une unité sans responsable, confié à un agent déjà en poste ailleurs        | acceptée                                    |

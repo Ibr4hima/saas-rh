@@ -518,7 +518,13 @@ export class PeopleService {
         if (input.employee.managerEmployeeId) {
           const direction = await directionDeUnite(tx, input.assignment?.orgUnitId ?? null);
           await pasResponsableDeSoi(tx, user.userId, input.employee.managerEmployeeId, direction);
-          await validerRattachement(tx, employeeId, input.employee.managerEmployeeId, direction);
+          await validerRattachement(
+            tx,
+            employeeId,
+            input.employee.managerEmployeeId,
+            direction,
+            input.assignment?.orgUnitId ?? null,
+          );
         }
         if (input.employee.responsableFonctionnelId) {
           await exigerResponsableFonctionnel(tx, input.employee.responsableFonctionnelId, null);
@@ -2405,6 +2411,10 @@ export class PeopleService {
       .update(t.orgUnits)
       .set({ adjointEmployeeId: null, updatedAt: new Date() })
       .where(inArray(t.orgUnits.adjointEmployeeId, ids));
+    await tx
+      .update(t.orgUnits)
+      .set({ interimEmployeeId: null, updatedAt: new Date() })
+      .where(inArray(t.orgUnits.interimEmployeeId, ids));
     const admins = new Set(
       (
         await tx
@@ -2469,6 +2479,22 @@ export class PeopleService {
         'people.responsable_en_stage',
         `${rows[0].prenom} dirige « ${rows[0].unite} »`,
         'Un stagiaire ne peut pas diriger une unité : désignez d’abord un autre responsable.',
+      );
+    }
+    // Ni assurer un intérim (ADR-0362) : ses agents relèveraient d'un stagiaire.
+    const { rows: interims } = await tx.execute<{ prenom: string; unite: string }>(sql`
+      SELECT p.given_name AS prenom, o.name AS unite
+        FROM org_units o
+        JOIN employees e ON e.id = o.interim_employee_id
+        JOIN persons p ON p.id = e.person_id
+       WHERE o.interim_employee_id = ${employeeId} AND o.deleted_at IS NULL
+       LIMIT 1`);
+    if (interims[0]) {
+      problem(
+        422,
+        'people.interim_en_stage',
+        `${interims[0].prenom} assure l’intérim de « ${interims[0].unite} »`,
+        'Un stagiaire ne peut pas assurer un intérim : mettez-y d’abord fin.',
       );
     }
     const equipe = await equipeDe(tx, employeeId);
@@ -2572,6 +2598,14 @@ export class PeopleService {
         .where(and(eq(t.orgUnits.managerEmployeeId, cible.id), isNull(t.orgUnits.deletedAt)))
         .limit(1);
       if (unite) return `Dirige « ${unite.name} » : nommez d'abord un successeur`;
+      const [interim] = await tx
+        .select({ name: t.orgUnits.name })
+        .from(t.orgUnits)
+        .where(and(eq(t.orgUnits.interimEmployeeId, cible.id), isNull(t.orgUnits.deletedAt)))
+        .limit(1);
+      if (interim) {
+        return `Assure l'intérim de « ${interim.name} » : mettez d'abord fin à l'intérim`;
+      }
     }
     return null;
   }
@@ -2766,6 +2800,10 @@ export class PeopleService {
       .update(t.orgUnits)
       .set({ managerEmployeeId: null })
       .where(eq(t.orgUnits.managerEmployeeId, id));
+    await tx
+      .update(t.orgUnits)
+      .set({ interimEmployeeId: null })
+      .where(eq(t.orgUnits.interimEmployeeId, id));
 
     recolter(
       await tx.delete(t.employees).where(eq(t.employees.id, id)).returning({ id: t.employees.id }),

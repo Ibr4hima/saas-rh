@@ -7,6 +7,7 @@ import {
   orgUnitLabel,
   uniteAvecArticle,
   type AgentImport,
+  type CandidatImport,
   type ChoixImport,
   type InviterPlusieursResult,
   type LigneImport,
@@ -33,6 +34,7 @@ import {
 } from '@teranga/ui';
 import { api, ApiError } from '../lib/api';
 import { compte } from '../lib/mots';
+import { ChoixDUnAgent } from './choix-d-un-agent';
 import { Icon } from './icons';
 import { Modal, ModalSection } from './modal';
 import { Onglets } from './onglets';
@@ -72,6 +74,8 @@ interface Reglages {
   rattachements: Record<string, string>;
   /** Les responsables désignés : la clé de l'unité, celle de la personne. */
   responsables: Record<string, string>;
+  /** Les intérims confiés (ADR-0362) : la clé de l'unité, celle de la personne. */
+  interims: Record<string, string>;
   /** Les agents placés : la ligne du fichier, la clé de l'unité. */
   placements: Record<number, string>;
 }
@@ -81,14 +85,33 @@ const REGLAGES_VIDES: Reglages = {
   noms: {},
   rattachements: {},
   responsables: {},
+  interims: {},
   placements: {},
 };
+
+/**
+ * La tête d'une unité sans responsable : son responsable, ou qui en assure
+ * l'intérim, choisi dans tout le personnel (ADR-0362).
+ */
+interface Designation {
+  designer: (cle: string, personne: string) => void;
+  confierLInterim: (cle: string, personne: string | null) => void;
+  /** Les responsables et les intérims choisis. */
+  choisis: Pick<Reglages, 'responsables' | 'interims'>;
+  /** Qui peut assurer un intérim. */
+  interimaires: CandidatImport[];
+}
+
+/** L'unité attend encore qu'on choisisse sa tête. */
+const enAttenteDeSaTete = (u: ResponsableImport, r: Pick<Reglages, 'responsables' | 'interims'>) =>
+  !(r.responsables[u.cle] ?? r.interims[u.cle] ?? u.retenu ?? u.interim);
 
 /** Ce qu'on peut régler dans l'aperçu ; absent une fois l'import appliqué. */
 interface ActionsDeLApercu {
   departager: (cle: string, candidat: string) => void;
   rattacher: (cle: string, departement: string) => void;
   designer: (cle: string, personne: string) => void;
+  confierLInterim: (cle: string, personne: string | null) => void;
   renommer: (unite: UniteCreeeImport, nom: string) => void;
 }
 type Filtre = 'toutes' | LigneImport['etat'];
@@ -142,6 +165,7 @@ export function FenetreImportEmployes({ onClose }: { onClose: () => void }) {
       joindre('noms', r.noms);
       joindre('rattachements', r.rattachements);
       joindre('responsables', r.responsables);
+      joindre('interims', r.interims);
       // Groupés par unité : l'adresse reste courte, même pour trois cents agents.
       const parUnite: Record<string, number[]> = {};
       for (const [ligne, unite] of Object.entries(r.placements)) {
@@ -206,8 +230,7 @@ export function FenetreImportEmployes({ onClose }: { onClose: () => void }) {
   const restants = (r: Reglages) =>
     (rapport?.choix ?? []).filter((c) => !(r.departages[c.cle] ?? c.retenu)).length +
     (rapport?.rattachements ?? []).filter((x) => !(r.rattachements[x.cle] ?? x.retenu)).length +
-    (rapport?.unitesSansResponsable ?? []).filter((u) => !(r.responsables[u.cle] ?? u.retenu))
-      .length;
+    (rapport?.unitesSansResponsable ?? []).filter((u) => enAttenteDeSaTete(u, r)).length;
   // L'aperçu se rejoue une fois tout choisi, pas à chaque choix : sur trois
   // cents agents, il prend quelques secondes.
   const regler = (suite: Reglages, rejouer: 'si-complet' | 'toujours' | 'jamais') => {
@@ -226,11 +249,26 @@ export function FenetreImportEmployes({ onClose }: { onClose: () => void }) {
         { ...reglages, rattachements: { ...reglages.rattachements, [cle]: departement } },
         'si-complet',
       ),
-    designer: (cle, personne) =>
+    // Un responsable choisi met fin à l'intérim, et l'inverse (ADR-0362).
+    designer: (cle, personne) => {
+      const interims = { ...reglages.interims };
+      delete interims[cle];
       regler(
-        { ...reglages, responsables: { ...reglages.responsables, [cle]: personne } },
+        { ...reglages, responsables: { ...reglages.responsables, [cle]: personne }, interims },
         'si-complet',
-      ),
+      );
+    },
+    confierLInterim: (cle, personne) => {
+      const interims = { ...reglages.interims };
+      const responsables = { ...reglages.responsables };
+      if (personne) {
+        interims[cle] = personne;
+        delete responsables[cle];
+      } else {
+        delete interims[cle];
+      }
+      regler({ ...reglages, responsables, interims }, 'si-complet');
+    },
     // Un nom d'unité corrigé : l'aperçu se rejoue, les postes des responsables
     // suivent le nouveau nom.
     renommer: (unite, nom) => {
@@ -411,7 +449,12 @@ export function FenetreImportEmployes({ onClose }: { onClose: () => void }) {
           rapport={rapport}
           enCours={enCours}
           reglages={reglages}
-          designer={actions.designer}
+          designation={{
+            designer: actions.designer,
+            confierLInterim: actions.confierLInterim,
+            choisis: reglages,
+            interimaires: rapport.interimaires,
+          }}
           placer={placer}
           onQuitterLaFiche={rejouerLesPlacements}
         />
@@ -590,8 +633,12 @@ function Compte({
         <SansResponsable
           unites={rapport.unitesSansResponsable}
           enCours={enCours}
-          choisis={reglages.responsables}
-          designer={actions.designer}
+          designation={{
+            designer: actions.designer,
+            confierLInterim: actions.confierLInterim,
+            choisis: reglages,
+            interimaires: rapport.interimaires,
+          }}
         />
       ) : null}
 
@@ -830,13 +877,11 @@ function Rattachements({
 function SansResponsable({
   unites,
   enCours,
-  choisis,
-  designer,
+  designation,
 }: {
   unites: ResponsableImport[];
   enCours: boolean;
-  choisis: Record<string, string>;
-  designer: (cle: string, personne: string) => void;
+  designation: Designation;
 }) {
   return (
     <ModalSection title="Unités sans responsable">
@@ -855,8 +900,7 @@ function SansResponsable({
             <ChoixDuResponsable
               unite={u}
               enCours={enCours}
-              valeur={choisis[u.cle] ?? u.retenu ?? ''}
-              designer={designer}
+              designation={designation}
               className="sm:w-[22rem]"
             />
           </li>
@@ -866,38 +910,68 @@ function SansResponsable({
   );
 }
 
-/** Le responsable d'une unité qui n'en a pas : un agent de sa direction, ou « Non désigné ». */
+/**
+ * La tête d'une unité qui n'en a pas : un agent de sa direction, « Non
+ * désigné », ou, la case « Intérimaire » cochée, qui en assure l'intérim,
+ * cherché dans tout le personnel (ADR-0362). La personne garde son poste :
+ * ses documents portent ce poste.
+ */
 function ChoixDuResponsable({
   unite,
   enCours,
-  valeur,
-  designer,
+  designation: { designer, confierLInterim, choisis, interimaires },
   className,
 }: {
   unite: ResponsableImport;
   enCours: boolean;
-  valeur: string;
-  designer: (cle: string, personne: string) => void;
+  designation: Designation;
   className?: string;
 }) {
+  const interim =
+    choisis.interims[unite.cle] ?? (choisis.responsables[unite.cle] ? null : unite.interim);
+  const [enInterim, setEnInterim] = useState(Boolean(interim));
+  const idCase = `interim-${unite.cle}`;
   return (
-    <Select
-      aria-label={`Responsable de « ${unite.unite} »`}
-      className={className}
-      disabled={enCours}
-      value={valeur}
-      onChange={(e) => designer(unite.cle, e.target.value)}
-    >
-      <option value="" disabled>
-        Choisir le responsable
-      </option>
-      {unite.candidats.map((c) => (
-        <option key={c.cle} value={c.cle}>
-          {`${c.nom} · ${c.detail}`}
-        </option>
-      ))}
-      <option value={CHOIX_AUCUN}>Non désigné</option>
-    </Select>
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      {enInterim ? (
+        <ChoixDUnAgent
+          label={`Intérim de « ${unite.unite} »`}
+          agents={interimaires}
+          valeur={interim}
+          disabled={enCours}
+          onChoisir={(cle) => confierLInterim(unite.cle, cle)}
+        />
+      ) : (
+        <Select
+          aria-label={`Responsable de « ${unite.unite} »`}
+          disabled={enCours}
+          value={choisis.responsables[unite.cle] ?? unite.retenu ?? ''}
+          onChange={(e) => designer(unite.cle, e.target.value)}
+        >
+          <option value="" disabled>
+            Choisir le responsable
+          </option>
+          {unite.candidats.map((c) => (
+            <option key={c.cle} value={c.cle}>
+              {`${c.nom} · ${c.detail}`}
+            </option>
+          ))}
+          <option value={CHOIX_AUCUN}>Non désigné</option>
+        </Select>
+      )}
+      <label htmlFor={idCase} className="flex w-fit items-center gap-2 text-[12px] text-ink">
+        <Checkbox
+          id={idCase}
+          checked={enInterim}
+          disabled={enCours}
+          onChange={(e) => {
+            setEnInterim(e.target.checked);
+            if (!e.target.checked && interim) confierLInterim(unite.cle, null);
+          }}
+        />
+        Intérimaire
+      </label>
+    </div>
   );
 }
 
@@ -966,14 +1040,14 @@ function OrganigrammeFinal({
   rapport,
   enCours,
   reglages,
-  designer,
+  designation,
   placer,
   onQuitterLaFiche,
 }: {
   rapport: RapportImportEmployes;
   enCours: boolean;
   reglages: Reglages;
-  designer: (cle: string, personne: string) => void;
+  designation: Designation;
   placer: (ligne: number, unite: string) => void;
   onQuitterLaFiche: () => void;
 }) {
@@ -999,6 +1073,15 @@ function OrganigrammeFinal({
       managerPosition: null,
       managerDepuis: null,
       adjoint: null,
+      interim: n.interim
+        ? {
+            employeeId: `${n.cle}:interim`,
+            nomAbrege: n.interim.nomAbrege,
+            genre: n.interim.genre,
+            matricule: n.interim.matricule,
+            poste: null,
+          }
+        : null,
       sommet: n.sommet,
       directionDuPersonnel: false,
       headcount: effectif(n.cle),
@@ -1007,9 +1090,7 @@ function OrganigrammeFinal({
   }, [rapport, arbre]);
   // Une unité sans responsable peut apparaître après un placement : on la
   // désigne ici, sans repasser par l'aperçu.
-  const enAttente = rapport.unitesSansResponsable.filter(
-    (u) => !(reglages.responsables[u.cle] ?? u.retenu),
-  );
+  const enAttente = rapport.unitesSansResponsable.filter((u) => enAttenteDeSaTete(u, reglages));
   const noeud = ouverte ? arbre.parCle.get(ouverte) : undefined;
 
   // L'organigramme et la fiche d'une unité tiennent dans la même hauteur :
@@ -1023,7 +1104,7 @@ function OrganigrammeFinal({
           arbre={arbre}
           enCours={enCours}
           reglages={reglages}
-          designer={designer}
+          designation={designation}
           placer={placer}
           onRetour={() => {
             setOuverte(null);
@@ -1033,12 +1114,7 @@ function OrganigrammeFinal({
       ) : (
         <>
           {enAttente.length > 0 ? (
-            <SansResponsable
-              unites={enAttente}
-              enCours={enCours}
-              choisis={reglages.responsables}
-              designer={designer}
-            />
+            <SansResponsable unites={enAttente} enCours={enCours} designation={designation} />
           ) : null}
           <div className="min-h-[420px] flex-1 overflow-hidden rounded-bloc border border-line-soft bg-surface">
             <Organigramme
@@ -1064,7 +1140,7 @@ function FicheDUnite({
   arbre,
   enCours,
   reglages,
-  designer,
+  designation,
   placer,
   onRetour,
 }: {
@@ -1073,7 +1149,7 @@ function FicheDUnite({
   arbre: ReturnType<typeof useArbre>;
   enCours: boolean;
   reglages: Reglages;
-  designer: (cle: string, personne: string) => void;
+  designation: Designation;
   placer: (ligne: number, unite: string) => void;
   onRetour: () => void;
 }) {
@@ -1119,8 +1195,7 @@ function FicheDUnite({
             <ChoixDuResponsable
               unite={question}
               enCours={enCours}
-              valeur={reglages.responsables[question.cle] ?? question.retenu ?? ''}
-              designer={designer}
+              designation={designation}
               className="sm:max-w-[26rem]"
             />
             {question.echec ? (
@@ -1131,6 +1206,11 @@ function FicheDUnite({
           <p className="text-[12.5px] text-ink">
             <b className="text-ink-strong">{n.responsable.nom}</b>
             <span className="text-ink-muted"> · {n.responsable.matricule}</span>
+          </p>
+        ) : n.interim ? (
+          <p className="text-[12.5px] text-ink">
+            <b className="text-ink-strong">{n.interim.nom}</b>
+            <span className="text-ink-muted"> · {n.interim.matricule} · par intérim</span>
           </p>
         ) : (
           <p className="text-[12.5px] text-ink-muted">Non désigné</p>

@@ -131,6 +131,7 @@ const importer = (
   reglages: {
     placements?: Record<string, number[]>;
     responsables?: Record<string, string>;
+    interims?: Record<string, string>;
   } = {},
 ) => imports.importer(admin, fichier(lignes), appliquer, choix, noms, rattachements, reglages);
 
@@ -197,7 +198,8 @@ beforeAll(async () => {
 
 async function vider() {
   await raw(
-    `UPDATE org_units SET manager_employee_id = NULL, adjoint_employee_id = NULL
+    `UPDATE org_units SET manager_employee_id = NULL, adjoint_employee_id = NULL,
+                          interim_employee_id = NULL
               WHERE tenant_id = $1`,
     [tenantId],
   );
@@ -808,6 +810,7 @@ describe('l’organigramme de l’aperçu', () => {
           expect.objectContaining({ cle: 'l:4', nom: 'Analyste8 NDOYE' }),
         ],
         retenu: null,
+        interim: null,
       },
     ]);
     const cle = apercu.unitesSansResponsable[0]!.cle;
@@ -830,6 +833,79 @@ describe('l’organigramme de l’aperçu', () => {
     const r = await importer(lignes, true, {}, {}, {}, { responsables: { [cle]: 'aucun' } });
     expect(r.unitesSansResponsable[0]?.retenu).toBe('aucun');
     expect(await chefDe(unites.dsid)).toBeNull();
+  });
+});
+
+/* ─── L'intérim d'une unité sans responsable (ADR-0362) ─── */
+
+describe('l’intérim d’une unité sans responsable', () => {
+  /** Qui assure l'intérim d'une unité, tel que la base le porte. */
+  async function interimDe(uniteId: string) {
+    const r = await raw(
+      `SELECT p.given_name || ' ' || p.family_name AS nom FROM org_units o
+         JOIN employees e ON e.id = o.interim_employee_id JOIN persons p ON p.id = e.person_id
+        WHERE o.id = $1 AND o.manager_employee_id IS NULL`,
+      [uniteId],
+    );
+    return (r.rows[0] as { nom: string } | undefined)?.nom ?? null;
+  }
+
+  it('cherche dans tout le personnel, puis confie l’intérim : le poste officiel reste', async () => {
+    // La DSID n'a pas de directeur ; un chargé d'études de la DCH en assure
+    // l'intérim. La DCH, sans tête elle aussi, reste « Non désignée ».
+    const lignes = [DG, ANALYSTE(7), ANALYSTE(8), AGENT(1)];
+    const apercu = await importer(lignes, false);
+    const dsid = apercu.unitesSansResponsable.find((u) => u.direction === 'DSID')!;
+    const dch = apercu.unitesSansResponsable.find((u) => u.direction === 'DCH')!;
+    // Les candidats à l'intérim : tout le personnel, quelle que soit sa
+    // direction, sans le DG.
+    expect(apercu.interimaires.map((c) => c.cle).sort()).toEqual(['l:3', 'l:4', 'l:5']);
+    expect(dsid.candidats.map((c) => c.cle)).not.toContain('l:5');
+
+    const r = await importer(
+      lignes,
+      true,
+      {},
+      {},
+      {},
+      { interims: { [dsid.cle]: 'l:5' }, responsables: { [dch.cle]: 'aucun' } },
+    );
+    expect(r.erreurs).toBe(0);
+    expect(r.unitesSansResponsable.find((u) => u.cle === dsid.cle)).toMatchObject({
+      retenu: null,
+      interim: 'l:5',
+    });
+    expect(r.designations).toContainEqual({
+      poste: "Intérim de la Direction des Systèmes d'information et de la Digitalisation",
+      nom: 'Agent1 DIOP',
+    });
+    expect(await chefDe(unites.dsid)).toBeNull();
+    expect(await interimDe(unites.dsid)).toBe('Agent1 DIOP');
+    // Les agents de la DSID relèvent de l'intérim…
+    expect((await fiche('107'))?.n1).toBe('Agent1 DIOP');
+    expect((await fiche('108'))?.n1).toBe('Agent1 DIOP');
+    // … qui garde son poste et son unité : ceux que portent ses documents.
+    expect(await fiche('101')).toMatchObject({
+      position_title: "Chargée d'études",
+      org_unit_id: unites.dch,
+    });
+    // L'organigramme de l'aperçu le montre.
+    expect(r.organigramme.find((n) => n.cle === dsid.cle)?.interim).toMatchObject({
+      nom: 'Agent1 DIOP',
+      matricule: '101',
+    });
+  });
+
+  it('un responsable choisi l’emporte sur l’intérim, et l’intérim n’est pas un poste à pourvoir', async () => {
+    const lignes = [DG, ANALYSTE(7), ANALYSTE(8)];
+    const cle = (await importer(lignes, false)).unitesSansResponsable[0]!.cle;
+    // Sans intérim choisi, rien ne change : la question reste posée.
+    const sans = await importer(lignes, false, {}, {}, {}, { interims: {} });
+    expect(sans.unitesSansResponsable[0]).toMatchObject({ retenu: null, interim: null });
+    // Un intérim qui ne vient pas de la liste ne se confie pas.
+    const inconnu = await importer(lignes, true, {}, {}, {}, { interims: { [cle]: 'l:99' } });
+    expect(inconnu.unitesSansResponsable[0]?.interim).toBeNull();
+    expect(await interimDe(unites.dsid)).toBeNull();
   });
 });
 

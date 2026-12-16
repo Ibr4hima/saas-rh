@@ -19,6 +19,7 @@ import {
   placementsDImportSchema,
   rattachementsDImportSchema,
   responsablesDImportSchema,
+  interimsDImportSchema,
   archiveEmployeesSchema,
   corrigerAffectationSchema,
   corrigerContratSchema,
@@ -108,6 +109,7 @@ export class PeopleController {
     @Query('rattachements') rattachements: string | undefined,
     @Query('placements') placements: string | undefined,
     @Query('responsables') responsables: string | undefined,
+    @Query('interims') interims: string | undefined,
   ) {
     const fichier = (req as unknown as { body?: unknown }).body;
     if (!Buffer.isBuffer(fichier) || fichier.length === 0) {
@@ -127,6 +129,7 @@ export class PeopleController {
           responsablesDImportSchema,
           'Les responsables choisis',
         ),
+        interims: lireLeJson(interims, interimsDImportSchema, 'Les intérims choisis'),
       },
     );
   }
@@ -358,6 +361,13 @@ export class PeopleController {
   @Peut('organigramme')
   eligibleManagers(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     return this.orgUnits.eligibleManagers(req.sessionUser, id);
+  }
+
+  /** Qui peut assurer l'intérim de cette unité (ADR-0362) : tout le personnel en activité. */
+  @Get('org-units/:id/interimaires-possibles')
+  @Peut('organigramme')
+  interimairesPossibles(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.orgUnits.interimairesPossibles(req.sessionUser, id);
   }
 
   /** Annuaire interne : visible par tous les rôles (« qui se référer »). */

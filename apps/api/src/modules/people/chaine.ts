@@ -31,6 +31,12 @@ import { debutDuStage, enActivite, exigerEnActivite } from './en-activite';
      — la DIRECTION d'un agent : la plus proche direction au-dessus de
        l'unité de cette affectation.
 
+   L'INTÉRIM d'une unité sans responsable (ADR-0362) : une personne de
+   n'importe quelle unité la couvre sans en prendre le poste. Pour le n+1
+   d'office et la place des chefs, cette personne tient lieu de
+   responsable ; le poste, la passation et la tête d'une direction ne
+   connaissent que le responsable en titre.
+
    Les règles de l'APIX, dans l'ordre où elles s'appliquent :
      1. le DG ne relève de personne, et siège à la Direction Générale ;
      2. d'abord l'affectation à une direction, ensuite le n+1 — pour l'agent
@@ -60,6 +66,13 @@ export const SOMMET = sql`(SELECT so.id FROM org_units so
 
 /** L'id du DG, en sous-requête SQL (NULL s'il n'y en a pas). */
 export const DG = sql`(SELECT sd.manager_employee_id FROM org_units sd WHERE sd.id = ${SOMMET})`;
+
+/**
+ * Qui couvre une unité, en SQL : son responsable, sinon qui en assure
+ * l'intérim (ADR-0362). `u` : l'alias de l'unité dans la requête.
+ */
+const teteDe = (u: string) =>
+  sql.raw(`COALESCE(${u}.manager_employee_id, ${u}.interim_employee_id)`);
 
 /**
  * L'unité de l'affectation qui fait foi pour un agent (en cours, sinon la
@@ -147,6 +160,11 @@ export async function validerRattachement(
    * lors d'une mutation c'est la nouvelle unité qui compte, pas l'ancienne.
    */
   directionCible: { id: string; nom: string } | null,
+  /**
+   * L'unité de l'agent après l'écriture, quand elle n'est pas encore posée
+   * (à la création) ; sinon celle de son affectation qui fait foi.
+   */
+  uniteCible?: string | null,
 ): Promise<void> {
   if (managerId === employeeId) {
     problem(422, 'people.manager_is_self', 'Un agent ne peut pas être son propre N+1');
@@ -287,6 +305,10 @@ export async function validerRattachement(
 
   if (directionDuResponsable.id === directionCible.id) return;
 
+  // Qui assure l'intérim d'une unité en couvre les agents (ADR-0362), d'où
+  // que la personne vienne : sa direction est celle de son poste.
+  if (await assureLInterimDe(tx, managerId, employeeId, uniteCible)) return;
+
   // ——— Une direction SANS directeur n'a personne d'autre au-dessus que le
   // directeur général. C'est ainsi, et seulement ainsi, qu'on crée un
   // directeur : son dossier n'existe pas encore quand on le rattache, il ne
@@ -302,6 +324,32 @@ export async function validerRattachement(
     'Le responsable doit appartenir à la même direction',
     `L’agent relève de « ${directionCible.nom} », le responsable désigné de « ${directionDuResponsable.nom} ».`,
   );
+}
+
+/**
+ * Vrai quand le n+1 assure l'intérim de l'unité de l'agent, ou d'une unité
+ * au-dessus, jusqu'à sa direction comprise (ADR-0362).
+ */
+async function assureLInterimDe(
+  tx: Tx,
+  interimId: string,
+  employeeId: string,
+  uniteCible?: string | null,
+): Promise<boolean> {
+  const unite = uniteCible ? sql`${uniteCible}::uuid` : uniteEnVigueur(sql`${employeeId}::uuid`);
+  const { rows } = await tx.execute(sql`
+    WITH RECURSIVE montee AS (
+      SELECT u.id, u.unit_type, u.parent_id, u.interim_employee_id, 0 AS prof
+        FROM org_units u
+       WHERE u.id = ${unite} AND u.deleted_at IS NULL
+      UNION ALL
+      SELECT p.id, p.unit_type, p.parent_id, p.interim_employee_id, m.prof + 1
+        FROM montee m
+        JOIN org_units p ON p.id = m.parent_id AND p.deleted_at IS NULL
+       WHERE m.unit_type <> 'direction' AND m.prof < 64
+    )
+    SELECT 1 FROM montee WHERE interim_employee_id = ${interimId}::uuid LIMIT 1`);
+  return rows.length > 0;
 }
 
 /**
@@ -441,9 +489,10 @@ export interface PlaceDeChef {
 /**
  * Les chefs de département et de service, et le n+1 que leur impose leur
  * place (règle 3 bis) : en remontant depuis l'unité qu'ils dirigent, le
- * premier responsable actif, jusqu'à la direction comprise, puis le DG
- * quand elle attend sa tête. En une requête : l'organigramme compare
- * l'avant et l'après d'une opération. `chef` : celui-là seulement.
+ * premier responsable actif, ou qui assure l'intérim (ADR-0362), jusqu'à la
+ * direction comprise, puis le DG quand elle attend sa tête. En une requête :
+ * l'organigramme compare l'avant et l'après d'une opération. `chef` :
+ * celui-là seulement.
  */
 export async function placesDesChefs(tx: Tx, chef?: string): Promise<Map<string, PlaceDeChef>> {
   const { rows } = await tx.execute<{
@@ -468,12 +517,12 @@ export async function placesDesChefs(tx: Tx, chef?: string): Promise<Map<string,
        WHERE m.anc_type <> 'direction' AND m.prof < 64
     ),
     pourvue AS (
-      SELECT DISTINCT ON (m.unite) m.unite, a.manager_employee_id AS superieur,
+      SELECT DISTINCT ON (m.unite) m.unite, ${teteDe('a')} AS superieur,
              a.name AS superieur_unite
         FROM montee m
         JOIN org_units a ON a.id = m.anc
-        JOIN employees e ON e.id = a.manager_employee_id AND e.status = 'active'
-       WHERE a.manager_employee_id <> m.chef
+        JOIN employees e ON e.id = ${teteDe('a')} AND e.status = 'active'
+       WHERE ${teteDe('a')} <> m.chef
        ORDER BY m.unite, m.prof
     ),
     place AS (
@@ -689,8 +738,9 @@ export async function n1DOffice(
 /**
  * Le responsable ACTIF le plus proche d'un agent, en remontant depuis l'unité
  * de son affectation jusqu'à sa direction comprise : le chef de son service,
- * sinon le chef du département au-dessus, sinon le directeur ; jamais l'agent
- * en personne.
+ * sinon le chef du département au-dessus, sinon le directeur ; qui assure
+ * l'intérim d'une unité sans responsable en tient lieu (ADR-0362) ; jamais
+ * l'agent en personne.
  * `direction` : c'est le responsable de la direction. `null` : personne,
  * la direction attend sa tête.
  */
@@ -700,11 +750,11 @@ async function responsableDeSonUnite(
 ): Promise<{ id: string; direction: boolean } | null> {
   const { rows } = await tx.execute<{ id: string; type: string }>(sql`
     WITH RECURSIVE montee AS (
-      SELECT u.id, u.unit_type, u.parent_id, u.manager_employee_id, 0 AS prof
+      SELECT u.id, u.unit_type, u.parent_id, ${teteDe('u')} AS manager_employee_id, 0 AS prof
         FROM org_units u
        WHERE u.id = ${uniteEnVigueur(sql`${employeeId}::uuid`)} AND u.deleted_at IS NULL
       UNION ALL
-      SELECT p.id, p.unit_type, p.parent_id, p.manager_employee_id, m.prof + 1
+      SELECT p.id, p.unit_type, p.parent_id, ${teteDe('p')}, m.prof + 1
         FROM montee m
         JOIN org_units p ON p.id = m.parent_id AND p.deleted_at IS NULL
        WHERE m.unit_type <> 'direction' AND m.prof < 64
@@ -774,10 +824,11 @@ export async function nPlusUnDuPerimetre(
                           WHERE d.manager_employee_id = e.id AND d.deleted_at IS NULL)
     ),
     montee AS (
-      SELECT a.id AS agent, u.unit_type, u.parent_id, u.manager_employee_id, 0 AS prof
+      SELECT a.id AS agent, u.unit_type, u.parent_id, ${teteDe('u')} AS manager_employee_id,
+             0 AS prof
         FROM agents a JOIN org_units u ON u.id = a.unite AND u.deleted_at IS NULL
       UNION ALL
-      SELECT m.agent, p.unit_type, p.parent_id, p.manager_employee_id, m.prof + 1
+      SELECT m.agent, p.unit_type, p.parent_id, ${teteDe('p')}, m.prof + 1
         FROM montee m JOIN org_units p ON p.id = m.parent_id AND p.deleted_at IS NULL
        WHERE m.unit_type <> 'direction' AND m.prof < 64
     ),
@@ -807,6 +858,8 @@ export async function suivreLeNPlusUnDOffice(
   journal: ChangementRattachement[],
   uniteId: string,
   avant: Map<string, NPlusUnReleve>,
+  /** Le motif du journal, quand l'opération le dit (l'intérim, ADR-0362). */
+  motif?: MotifChangement,
 ): Promise<void> {
   const dg = await directeurGeneral(tx);
   for (const [agent, apres] of await nPlusUnDuPerimetre(tx, uniteId)) {
@@ -819,8 +872,31 @@ export async function suivreLeNPlusUnDOffice(
       journal,
       agent,
       apres.dOffice,
-      apres.direction ? 'responsable_de_sa_direction' : 'responsable_de_son_unite',
+      motif ?? (apres.direction ? 'responsable_de_sa_direction' : 'responsable_de_son_unite'),
     );
+  }
+}
+
+/**
+ * L'intérim d'une unité prend fin sans responsable désigné (ADR-0362) : qui
+ * relevait d'office de la personne relève du DG quand plus personne ne couvre
+ * l'unité, la direction attendant sa tête (règle 3). Qui trouve un autre n+1
+ * d'office l'a déjà suivi (cf. `suivreLeNPlusUnDOffice`).
+ */
+export async function apresFinDInterim(
+  tx: Tx,
+  journal: ChangementRattachement[],
+  uniteId: string,
+  ancien: string,
+  avant: Map<string, NPlusUnReleve>,
+): Promise<void> {
+  const dg = await directeurGeneral(tx);
+  if (!dg) return;
+  for (const [agent, apres] of await nPlusUnDuPerimetre(tx, uniteId)) {
+    const a = avant.get(agent);
+    if (!a || a.dOffice !== ancien || a.n1 !== ancien) continue;
+    if (apres.n1 !== ancien || apres.dOffice) continue;
+    await tenterRattachement(tx, journal, agent, dg, 'fin_d_interim');
   }
 }
 

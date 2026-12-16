@@ -31,6 +31,8 @@ const MOTIFS: Record<MotifChangement, string> = {
   responsable_de_sa_direction: 'a désormais pour N+1 le responsable de sa direction',
   responsable_de_son_unite: 'a désormais pour N+1 le responsable de son unité',
   retour_du_responsable: 'son N+1 est de retour',
+  interim: 'a désormais pour N+1 qui assure l’intérim de son unité',
+  fin_d_interim: 'l’intérim de son unité a pris fin : a pour N+1 le DG',
 };
 
 export function aDesConsequences(c: ConsequencesHierarchie | null | undefined): boolean {

@@ -127,7 +127,11 @@ export type MotifChangement =
    */
   | 'responsable_de_son_unite'
   /** Son responsable, parti à la fin de son contrat, est revenu : il relève de nouveau de lui. */
-  | 'retour_du_responsable';
+  | 'retour_du_responsable'
+  /** Son unité, sans responsable, est confiée par intérim : l'agent relève de qui l'assure (ADR-0362). */
+  | 'interim'
+  /** L'intérim de son unité a pris fin : l'agent relève de nouveau du DG, qui couvre la direction sans tête. */
+  | 'fin_d_interim';
 
 export interface ChangementRattachement {
   employeeId: string;
