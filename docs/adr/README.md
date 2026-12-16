@@ -391,3 +391,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0383](0383-image-postgres-de-la-ci.md)               | CI : l'image Postgres prise sur le miroir public d'Amazon                               | acceptée                                    |
 | [0384](0384-interim-evalue-par-sa-direction.md)       | L'intérim d'une direction, évalué par les agents de cette direction                     | acceptée                                    |
 | [0385](0385-catalogue-des-formations.md)              | Les besoins en formation, choisis dans un catalogue                                     | acceptée                                    |
+| [0386](0386-classeur-de-la-synthese.md)               | La synthèse des évaluations, téléchargée en classeur Excel                              | acceptée                                    |

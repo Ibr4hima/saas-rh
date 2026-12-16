@@ -44,6 +44,7 @@ import {
   type TransmissionDeLAuto,
   type TransmissionDeLEvaluation,
 } from '@teranga/contracts';
+import { TYPE_XLSX } from '../../common/classeur-xlsx';
 import { contentDisposition } from '../../common/telechargement';
 import { ZodValidationPipe } from '../../common/zod.pipe';
 import { AccesGuard, FermeAuxInactifs } from '../auth/acces.guard';
@@ -298,6 +299,19 @@ export class CampagneController {
   @Get('dch/synthese')
   syntheseDesEvaluations(@Req() req: AuthenticatedRequest) {
     return this.campagne.syntheseDesEvaluations(req.sessionUser);
+  }
+
+  /**
+   * La synthèse en classeur Excel, à télécharger (ADR-0386) : mêmes
+   * droits que la synthèse. Déclarée avant « dch/:employeeId » aussi.
+   */
+  @Get('dch/synthese/classeur')
+  async classeurDeLaSynthese(@Req() req: AuthenticatedRequest, @Res() res: Response) {
+    const { filename, xlsx } = await this.campagne.classeurDeLaSynthese(req.sessionUser);
+    res.setHeader('Content-Type', TYPE_XLSX);
+    res.setHeader('Content-Disposition', contentDisposition('attachment', filename));
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(xlsx);
   }
 
   /**

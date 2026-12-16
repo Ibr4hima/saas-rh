@@ -3,6 +3,7 @@ import { POINTS_DU_NIVEAU } from './entretien-annuel';
 import type { Gender } from './employees';
 import type { CleDeLEvaluationDuDirecteur } from './evaluation-du-directeur';
 import { NIVEAUX, type Niveau } from './evaluations';
+import { comparable } from './recherche';
 
 /* ────────────────────────────────────────────────────────────────
    La synthèse des évaluations (ADR-0332), pour la personne qui dirige la
@@ -106,4 +107,54 @@ export function additionDesComptes(listes: readonly ComptesDesNiveaux[]): Compte
   const somme: ComptesDesNiveaux = { A: 0, B: 0, C: 0, D: 0 };
   for (const comptes of listes) for (const n of NIVEAUX) somme[n] += comptes[n];
   return somme;
+}
+
+/** La direction d'une fiche, telle que la synthèse la range : son abrégé, sinon son nom. */
+export const directionDeLaSynthese = (f: {
+  direction: string | null;
+  directionNom: string | null;
+}): string => f.direction ?? f.directionNom ?? 'Sans direction';
+
+/** Un besoin en formation, et les agents pour qui un N+1 l'a noté. */
+export interface BesoinEnFormation {
+  cle: string;
+  intitule: string;
+  agents: { employeeId: string; prenom: string; nom: string; direction: string }[];
+}
+
+/** Un intitulé tel qu'il se compare : sans casse ni accents, sans blancs ni point en trop. */
+const cleDuBesoin = (intitule: string) =>
+  comparable(intitule)
+    .replace(/\s+/g, ' ')
+    .replace(/[\s.;:,!]+$/, '')
+    .trim();
+
+/**
+ * Les besoins en formation exprimés sur les fiches (ADR-0367) : un même
+ * intitulé, quelles que soient sa casse et ses accents, réunit ses agents ;
+ * les besoins qui réunissent le plus d'agents d'abord, puis l'ordre
+ * alphabétique. La page de la synthèse et son classeur (ADR-0386) comptent
+ * de la même façon.
+ */
+export function besoinsEnFormation(fiches: readonly FicheDeLaSynthese[]): BesoinEnFormation[] {
+  const besoins = new Map<string, BesoinEnFormation>();
+  for (const f of fiches) {
+    for (const intitule of f.formations) {
+      const cle = cleDuBesoin(intitule);
+      if (!cle) continue;
+      const besoin = besoins.get(cle) ?? { cle, intitule, agents: [] };
+      if (!besoin.agents.some((a) => a.employeeId === f.employeeId)) {
+        besoin.agents.push({
+          employeeId: f.employeeId,
+          prenom: f.prenom,
+          nom: f.nom,
+          direction: directionDeLaSynthese(f),
+        });
+      }
+      besoins.set(cle, besoin);
+    }
+  }
+  return [...besoins.values()].sort(
+    (a, b) => b.agents.length - a.agents.length || a.intitule.localeCompare(b.intitule, 'fr'),
+  );
 }

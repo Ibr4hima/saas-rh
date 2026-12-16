@@ -1,8 +1,8 @@
 import {
   additionDesComptes,
-  comparable,
   COMPETENCES,
   COMPETENCES_DU_DIRECTEUR,
+  directionDeLaSynthese,
   LIBELLES_DES_PARTS,
   LIBELLES_DU_PERSONNEL,
   moyenneDesComptes,
@@ -64,8 +64,7 @@ export interface FiltreDeLaSynthese {
 }
 
 /** La direction d'une fiche, telle que le filtre la range. */
-export const directionDe = (f: { direction: string | null; directionNom: string | null }) =>
-  f.direction ?? f.directionNom ?? 'Sans direction';
+export const directionDe = directionDeLaSynthese;
 
 export function filtrer(
   fiches: readonly FicheDeLaSynthese[],
@@ -227,48 +226,9 @@ export const aAccompagner = (fiches: readonly FicheDeLaSynthese[]) =>
     .filter((f) => f.note.n1 !== null && f.note.n1 < SEUIL_A_ACCOMPAGNER)
     .sort((a, b) => a.note.n1! - b.note.n1!);
 
-/** Un besoin en formation, et les agents pour qui un N+1 l'a noté. */
-export interface BesoinEnFormation {
-  cle: string;
-  intitule: string;
-  agents: { employeeId: string; prenom: string; nom: string; direction: string }[];
-}
-
-/** Un intitulé tel qu'il se compare : sans casse ni accents, sans blancs ni point en trop. */
-const cleDuBesoin = (intitule: string) =>
-  comparable(intitule)
-    .replace(/\s+/g, ' ')
-    .replace(/[\s.;:,!]+$/, '')
-    .trim();
-
-/**
- * Les besoins en formation exprimés sur les fiches (ADR-0367) : un même
- * intitulé, quelles que soient sa casse et ses accents, réunit ses agents ;
- * les besoins qui réunissent le plus d'agents d'abord, puis l'ordre
- * alphabétique.
- */
-export function besoinsEnFormation(fiches: readonly FicheDeLaSynthese[]): BesoinEnFormation[] {
-  const besoins = new Map<string, BesoinEnFormation>();
-  for (const f of fiches) {
-    for (const intitule of f.formations) {
-      const cle = cleDuBesoin(intitule);
-      if (!cle) continue;
-      const besoin = besoins.get(cle) ?? { cle, intitule, agents: [] };
-      if (!besoin.agents.some((a) => a.employeeId === f.employeeId)) {
-        besoin.agents.push({
-          employeeId: f.employeeId,
-          prenom: f.prenom,
-          nom: f.nom,
-          direction: directionDe(f),
-        });
-      }
-      besoins.set(cle, besoin);
-    }
-  }
-  return [...besoins.values()].sort(
-    (a, b) => b.agents.length - a.agents.length || a.intitule.localeCompare(b.intitule, 'fr'),
-  );
-}
+// Les besoins en formation se comptent dans les contrats, pour la page et son
+// classeur (ADR-0386).
+export { besoinsEnFormation, type BesoinEnFormation } from '@teranga/contracts';
 
 /** Une ligne du classement : la fiche et son rang ; `null` sans note du N+1. */
 export interface RangDuClassement {

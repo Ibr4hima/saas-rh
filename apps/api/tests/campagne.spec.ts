@@ -44,6 +44,7 @@ import {
   type SessionUser,
 } from '@teranga/contracts';
 import { EncryptionService } from '../src/common/encryption.service';
+import { lirePremiereFeuille } from '../src/common/xlsx';
 import { loadEnv } from '../src/config/env';
 import { runMigrations } from '../src/db/migrate';
 import { TenantDb } from '../src/db/tenant-db';
@@ -51,6 +52,7 @@ import {
   CampagneService,
   figerLesFichesTransmises,
 } from '../src/modules/campagne/campagne.service';
+import { feuillesDeLaSynthese } from '../src/modules/campagne/classeur-de-la-synthese';
 import { REMISE_A_ZERO } from '../src/modules/campagne/remise-a-zero';
 import {
   dechiffrerLesComptes,
@@ -3648,6 +3650,118 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       B: 3,
       C: 1,
       D: 0,
+    });
+  });
+
+  it('se télécharge en classeur : synthèse, management et formations (ADR-0386)', async () => {
+    const { filename, xlsx } = await campagne.classeurDeLaSynthese(ibouDCH());
+    expect(filename).toBe(`Synthèse des évaluations ${ANNEE}.xlsx`);
+    const synthese = lirePremiereFeuille(xlsx);
+    expect(synthese.nom).toBe('Synthèse');
+    expect(synthese.lignes[0]).toEqual([
+      'Direction',
+      'Évalué',
+      'Matricule de l’évalué',
+      'Email de l’évalué',
+      'Fonction de l’évalué',
+      'Statut de l’évalué',
+      'Évaluateur',
+      'Matricule de l’évaluateur',
+      'Email de l’évaluateur',
+      'Fonction de l’évaluateur',
+      // L'espace insécable garde « (sur 4) » d'un tenant.
+      'Objectifs (sur\u00a04)',
+      'Compétences tech. et soft skills (sur\u00a04)',
+      'Capacités managériales (sur\u00a04)',
+      'Moyenne générale (sur\u00a04)',
+      'Compréhension du poste',
+      'Tenue du poste',
+    ]);
+    // Par direction, puis par nom.
+    const [awa, fatou, moussa] = synthese.lignes.slice(1);
+    expect([awa?.[1], fatou?.[1], moussa?.[1]]).toEqual(['Awa DIOP', 'Fatou SALL', 'Moussa SARR']);
+    // L'identité figée ; l'évaluateur figé n'est pas qui a transmis la fiche :
+    // ni son matricule ni son adresse plutôt que ceux d'une autre personne.
+    // La synthèse générale en toutes lettres : A, puis B, de la partie réservée.
+    expect(moussa).toEqual([
+      'DCH',
+      'Moussa SARR',
+      'CAMP-MOUSSA',
+      null,
+      'Gestionnaire de paie',
+      'Cadre',
+      'Ibou NDIAYE',
+      null,
+      null,
+      null,
+      3,
+      3,
+      'Sans objet',
+      3,
+      'Connaît parfaitement le poste de travail.',
+      'Tient correctement le poste.',
+    ]);
+    // Sans identité figée : la personne qui a transmis, ses repères du jour.
+    const { rows } = await raw(
+      `SELECT employee_number AS matricule, work_email AS email FROM employees WHERE id = $1`,
+      [agents.ibou],
+    );
+    expect(fatou?.slice(6, 9)).toEqual(['Ibou NDIAYE', rows[0].matricule, rows[0].email]);
+    expect(fatou?.slice(10, 14)).toEqual(['Aucun objectif', 3, 'Sans objet', 3]);
+    // Avec une équipe : les capacités managériales, et la moyenne au centième.
+    expect(awa?.slice(10, 14)).toEqual(['Aucun objectif', 3, 2, 2.7]);
+
+    const s = await campagne.syntheseDesEvaluations(ibouDCH());
+    const feuilles = await db.withTenant({ tenantId, userId: comptes.ibou }, (tx) =>
+      feuillesDeLaSynthese(tx, s),
+    );
+    expect(feuilles.map((f) => f.nom)).toEqual([
+      'Synthèse',
+      'Management',
+      'Formations',
+      'Formations par agent',
+    ]);
+    const [, management, formations, parAgent] = feuilles;
+    // En pour cent de la note sur 4 : 3,33 donne 83,3 %, 3 donne 75 %.
+    expect(management!.colonnes.map((c) => c.titre)).toEqual([
+      'Manager',
+      'Matricule',
+      'Email',
+      'Fonction',
+      'Direction',
+      'Réponses',
+      ...COMPETENCES_DU_DIRECTEUR.map((c) => c.intitule),
+      'Moyenne',
+    ]);
+    expect(management!.lignes).toHaveLength(1);
+    expect(management!.lignes[0]!.slice(4)).toEqual([
+      'DCH',
+      3,
+      0.833,
+      0.75,
+      0.75,
+      0.75,
+      0.75,
+      0.767,
+    ]);
+    // Chaque besoin, son thème (celui du catalogue, sinon « Hors catalogue »),
+    // combien de fois, et pour qui ; puis une ligne par agent.
+    expect(formations!.lignes).toEqual([
+      ['Excel avancé', 'Hors catalogue', 1, 'Moussa SARR (DCH)'],
+      ['Paie et déclarations sociales', 'Ressources humaines', 1, 'Moussa SARR (DCH)'],
+    ]);
+    expect(parAgent!.lignes[0]).toEqual([
+      'Excel avancé',
+      'Hors catalogue',
+      'Moussa SARR',
+      'CAMP-MOUSSA',
+      'DCH',
+      'Gestionnaire de paie',
+      'Ibou NDIAYE',
+    ]);
+    // Les mêmes droits que la synthèse.
+    await expect(campagne.classeurDeLaSynthese(awaDCH())).rejects.toMatchObject({
+      problem: { status: 403 },
     });
   });
 

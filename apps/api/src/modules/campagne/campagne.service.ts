@@ -117,6 +117,7 @@ import {
 } from './reponses-anonymes';
 import { avancementDeLaFiche, ficheCommencee, REMISE_A_ZERO } from './remise-a-zero';
 import { EVALUATEUR } from './evaluateur';
+import { classeurDeLaSynthese } from './classeur-de-la-synthese';
 import { identiteFigeeSchema, type IdentiteFigee } from './identite-figee';
 import {
   lireLePlan,
@@ -413,6 +414,16 @@ export class CampagneService {
   async syntheseDesEvaluations(user: SessionUser): Promise<SyntheseDesEvaluations> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
       syntheseDans(tx, this.chiffrement, user),
+    );
+  }
+
+  /**
+   * La synthèse en classeur Excel (ADR-0386), pour la personne qui dirige
+   * la DCH : les mêmes fiches et les mêmes comptes, en tableaux.
+   */
+  async classeurDeLaSynthese(user: SessionUser): Promise<{ filename: string; xlsx: Buffer }> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) =>
+      classeurDeLaSynthese(tx, await syntheseDans(tx, this.chiffrement, user)),
     );
   }
 
@@ -2646,7 +2657,7 @@ async function evaluateursDuSuivi(tx: Tx, ids: readonly string[]): Promise<Evalu
  * puis les comptes de l'évaluation des personnes qui dirigent une
  * direction, dès la première réponse (ADR-0344, ADR-0349).
  */
-async function syntheseDans(
+export async function syntheseDans(
   tx: Tx,
   enc: EncryptionService,
   user: SessionUser,

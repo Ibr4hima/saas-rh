@@ -30,6 +30,9 @@ export async function enregistrer(chemin: string, nom: string): Promise<boolean>
   }
 }
 
+/** Le type d'un classeur Excel (.xlsx). */
+export const TYPE_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
 /** Enregistre sur le poste un fichier déjà en main, depuis une adresse `blob:` locale. */
 export function enregistrerFichier(contenu: Blob, nom: string): void {
   const url = URL.createObjectURL(contenu);

@@ -29,8 +29,9 @@ import {
   Tr,
 } from '@teranga/ui';
 import { BandeauDePage, OuiNonEnTexte } from '../../../../../components/campagne/charte';
-import { RetourALAccueil } from '../../../../../components/campagne/fiche';
+import { BOUTON_DU_BANDEAU, RetourALAccueil } from '../../../../../components/campagne/fiche';
 import { ResumeDeLEvaluation } from '../../../../../components/campagne/resume-de-l-evaluation';
+import { messageDe } from '../../../../../components/campagne/saisie';
 import {
   BarreDeNote,
   BarreDeRepartition,
@@ -55,6 +56,7 @@ import {
 } from '../../../../../components/tableau';
 import { api, ApiError } from '../../../../../lib/api';
 import { CLE_CAMPAGNE, ficheDeLaDCH, SUIVI_DE_LA_DCH } from '../../../../../lib/campagne';
+import { enregistrerFichier, lireFichier, TYPE_XLSX } from '../../../../../lib/fichiers';
 import { useMe } from '../../../../../lib/hooks';
 import {
   aAccompagner,
@@ -163,6 +165,7 @@ export default function SyntheseDesEvaluationsPage() {
             icone="trending_up"
             titre="Synthèse des évaluations"
             sousTitre={v ? `${TITRE_DE_LA_FICHE} ${v.annee}` : TITRE_DE_LA_FICHE}
+            action={v ? <TelechargerLeClasseur annee={v.annee} /> : undefined}
             reperes={
               v
                 ? [
@@ -179,6 +182,60 @@ export default function SyntheseDesEvaluationsPage() {
           {v ? <Synthese synthese={v} /> : <Chargement />}
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * « Télécharger », dans le bandeau bleu, le bouton blanc de ses gestes
+ * (ADR-0386) : le classeur Excel de la synthèse, lu avec la session puis
+ * enregistré sur le poste. Pas d'aperçu : un classeur ne se lit pas dans la
+ * page. Le classeur se prépare à chaque clic : il suit les fiches telles
+ * qu'elles sont. Un échec se dit sous le bouton, sur le bleu.
+ */
+function TelechargerLeClasseur({ annee }: { annee: number }) {
+  const [enCours, setEnCours] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const telecharger = async () => {
+    setEnCours(true);
+    setErreur(null);
+    try {
+      const contenu = await lireFichier('/campagne/dch/synthese/classeur');
+      enregistrerFichier(
+        new Blob([contenu], { type: TYPE_XLSX }),
+        `Synthèse des évaluations ${annee}.xlsx`,
+      );
+    } catch (e) {
+      setErreur(messageDe(e, 'Impossible de télécharger le classeur, réessayez.'));
+    } finally {
+      setEnCours(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2 sm:items-end">
+      <button
+        type="button"
+        className={cn(BOUTON_DU_BANDEAU, 'disabled:cursor-progress')}
+        title="Le classeur Excel de la synthèse"
+        disabled={enCours}
+        aria-busy={enCours}
+        onClick={() => void telecharger()}
+      >
+        {enCours ? (
+          <span
+            aria-hidden
+            className="size-[17px] animate-spin rounded-full border-2 border-current border-t-transparent"
+          />
+        ) : (
+          <Icon name="download" size={17} />
+        )}
+        Télécharger
+      </button>
+      {erreur ? (
+        <p role="alert" className="max-w-72 text-[12.5px] leading-snug text-white sm:text-right">
+          {erreur}
+        </p>
+      ) : null}
     </div>
   );
 }
