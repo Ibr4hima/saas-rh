@@ -257,7 +257,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0249](0249-titre-des-fenetres-a-la-ligne.md)         | Le titre d'une fenêtre passe à la ligne, il n'est plus coupé                            | acceptée                                    |
 | [0250](0250-cartes-sans-point-ni-fiche.md)            | Les cartes des agents sans point de couleur, et sans la fiche dans Mon équipe           | acceptée, révisée par 0253                  |
 | [0251](0251-synthese-du-n1-en-puces.md)               | Les points forts et les axes de développement du N+1, en puces                          | acceptée, révisée par 0292                  |
-| [0252](0252-etapes-sans-n2-etat-en-bleu.md)           | La bande des étapes : sans les commentaires du N+2 chez le N+1, l'état en bleu          | acceptée, révisée par 0258                  |
+| [0252](0252-etapes-sans-n2-etat-en-bleu.md)           | La bande des étapes : sans les commentaires du N+2 chez le N+1, l'état en bleu          | acceptée, révisée par 0258 et 0371          |
 | [0253](0253-point-des-groupes-de-l-equipe.md)         | Le point de couleur revient devant les titres de groupe de Mon équipe                   | acceptée                                    |
 | [0254](0254-barre-sans-ce-qui-manque.md)              | La barre au bas de la fiche ne dresse plus la liste de ce qui manque                    | acceptée                                    |
 | [0255](0255-fiches-a-commenter.md)                    | Fiches d'évaluation à commenter : sur l'accueil du N+2, les fiches validées par l'agent | acceptée, révisée par 0278, 0286 et 0289    |
@@ -352,7 +352,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0344](0344-evaluation-du-directeur.md)               | L'évaluation des capacités managériales du Directeur, dans l'auto-évaluation            | acceptée, révisée par 0346 et 0349          |
 | [0345](0345-sans-autres-commentaires.md)              | « Préoccupations et souhaits » sans « Autres commentaires »                             | acceptée                                    |
 | [0346](0346-capacites-manageriales-du-directeur.md)   | L'évaluation du Directeur sur les cinq capacités managériales de la grille              | acceptée                                    |
-| [0347](0347-fiche-de-suivi-de-la-dch.md)              | La fiche de suivi de la DCH : où en est l'évaluation de chaque agent, et son parcours   | acceptée, révisée par 0352 et 0353          |
+| [0347](0347-fiche-de-suivi-de-la-dch.md)              | La fiche de suivi de la DCH : où en est l'évaluation de chaque agent, et son parcours   | acceptée, révisée par 0352, 0353 et 0372    |
 | [0348](0348-entretien-sans-planification.md)          | L'entretien ne se fixe plus sur la plateforme : ni date, ni Teams, ni Outlook           | acceptée                                    |
 | [0349](0349-directeurs-sans-attendre.md)              | Les résultats de l'évaluation des Directeurs se lisent dès la première réponse          | acceptée                                    |
 | [0350](0350-telecharger-sur-le-bandeau.md)            | « Télécharger » sur le bandeau de l'auto-évaluation, à côté de « Modifier »             | acceptée, étendue par 0370                  |
@@ -376,3 +376,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0368](0368-synthese-onglet-classement.md)            | Synthèse : l'onglet « Classement », filtré par direction, statut et manager             | acceptée, révisée par 0369                  |
 | [0369](0369-rang-dans-le-filtre.md)                   | Synthèse : rang dans le filtre, « Notes données par les N+1 », « x managers »           | acceptée                                    |
 | [0370](0370-apercu-avant-telechargement.md)           | « Télécharger » ouvre l'aperçu de la fiche ; la fiche de la DCH sans l'étape du N+2     | acceptée                                    |
+| [0371](0371-etapes-periode-tant-qu-a-faire.md)        | La bande des étapes : la période tant que l'étape reste à faire                         | acceptée                                    |
+| [0372](0372-fiche-de-suivi-sans-initiales.md)         | La fiche de suivi : le nom sans initiales, des coches vertes pleines                    | acceptée                                    |

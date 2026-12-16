@@ -290,7 +290,7 @@ export function periodeDeLEvaluation(periode: PeriodeDeLaCampagne | null): strin
  * Une étape de la fiche, dans la carte des étapes : son numéro en orange,
  * « 01 », « 02 »…, comme les temps de la période (ADR-0233) ; son titre ;
  * dessous, où elle en est, en bleu, sans pastille (ADR-0252) ; puis sa
- * période, ou qui la tient.
+ * période tant qu'elle reste à faire (ADR-0371), ou qui la tient.
  */
 export function CarteDEtape({
   titre,
@@ -300,7 +300,8 @@ export function CarteDEtape({
   titre: string;
   /** « Faite le 22 nov. », « En cours »… ; rien tant que l'étape n'a pas commencé. */
   etat?: string | null;
-  periode: string;
+  /** Sa période, ou qui la tient ; rien une fois l'étape faite, que son jour dit (ADR-0371). */
+  periode?: string | null;
 }) {
   return (
     <li className="flex items-start gap-4 bg-surface p-5 [counter-increment:etape]">
@@ -313,7 +314,9 @@ export function CarteDEtape({
         {etat ? (
           <p className="mt-1.5 text-[13px] leading-tight font-semibold text-primary">{etat}</p>
         ) : null}
-        <p className="mt-1.5 text-[12.5px] leading-tight text-ink-muted">{periode}</p>
+        {periode ? (
+          <p className="mt-1.5 text-[12.5px] leading-tight text-ink-muted">{periode}</p>
+        ) : null}
       </div>
     </li>
   );

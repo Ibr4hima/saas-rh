@@ -128,8 +128,16 @@ function Agent({ vue: v }: { vue: EvaluationDeLAgent }) {
   const auto = v.agent.auto ? statutDeLAgent(v.agent.auto) : null;
   const evaluation = statutDeMonEvaluation(v);
   const dch = statutDeLaTransmission(v);
+  // Une étape à faire dit sa période ; faite, son jour suffit (ADR-0371).
+  // L'évaluation est faite dès sa transmission à l'agent ; la transmission
+  // à la DCH se ferme, comme elle, à la fin de la période (ADR-0273).
+  const evaluee = v.etatDeLEvaluation === 'transmise' || v.etatDeLEvaluation === 'validee';
   const carteDeLAuto = auto ? (
-    <CarteDEtape titre="Auto-évaluation" etat={auto.libelle} periode={periodeDeLAuto(v.periode)} />
+    <CarteDEtape
+      titre="Auto-évaluation"
+      etat={auto.libelle}
+      periode={v.agent.auto?.etat === 'transmise' ? null : periodeDeLAuto(v.periode)}
+    />
   ) : null;
   return (
     <>
@@ -154,12 +162,12 @@ function Agent({ vue: v }: { vue: EvaluationDeLAgent }) {
         <CarteDEtape
           titre="Évaluation par le N+1"
           etat={evaluation?.libelle}
-          periode={periodeDeLEvaluation(v.periode)}
+          periode={evaluee ? null : periodeDeLEvaluation(v.periode)}
         />
         <CarteDEtape
           titre="Transmission à la DCH"
           etat={dch?.libelle}
-          periode="Direction du Capital Humain"
+          periode={v.dch === 'transmise' ? null : periodeDeLEvaluation(v.periode)}
         />
       </Etapes>
       {/* Sans auto-évaluation transmise, la page s'arrête aux étapes (ADR-0257). */}

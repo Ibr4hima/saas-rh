@@ -131,10 +131,11 @@ function Fiche({ vue: v }: { vue: FichePourLeN2 }) {
         }
       />
       <Etapes nombre={3}>
+        {/* Faite, l'auto-évaluation ne dit que son jour (ADR-0371). */}
         <CarteDEtape
           titre="Auto-évaluation"
           etat={auto?.libelle}
-          periode={periodeDeLAuto(v.periode)}
+          periode={v.agent.auto?.etat === 'transmise' ? null : periodeDeLAuto(v.periode)}
         />
         <CarteDEtape
           titre="Évaluation par le N+1"

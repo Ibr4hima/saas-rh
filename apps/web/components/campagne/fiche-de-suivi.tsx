@@ -33,15 +33,7 @@ export function FicheDeSuivi({ fiche: f, onClose }: { fiche: FicheSuivie; onClos
       open
       onClose={onClose}
       maxWidth="max-w-2xl"
-      avatar={
-        <span
-          aria-hidden
-          className="flex size-11 items-center justify-center rounded-full bg-primary-soft text-[14px] font-bold text-primary uppercase"
-        >
-          {f.prenom[0]}
-          {f.nom[0]}
-        </span>
-      }
+      // Le nom de l'agent seul en tête, sans ses initiales (ADR-0372).
       title={nom}
       subtitle={[f.matricule, f.poste, f.direction ?? f.directionNom].filter(Boolean).join(' · ')}
       footer={
@@ -160,8 +152,8 @@ const ETATS: Record<EtapeDuParcours['etat'], string> = {
 /**
  * Une étape du workflow, sur le fil : faite, une coche pleine ; en cours,
  * un cercle de la marque ; à venir, un cercle gris. Sous l'étape en cours,
- * le statut de la fiche et depuis quand ; puis ses faits, datés, et ce
- * qu'elle attend encore.
+ * le statut de la fiche et depuis quand ; puis ses faits, datés, une coche
+ * verte pleine devant (ADR-0372), et ce qu'elle attend encore.
  */
 function Etape({
   etape: e,
@@ -227,11 +219,20 @@ function Etape({
                 key={fait.texte}
                 className="flex flex-wrap items-center gap-x-1.5 text-[12.5px] leading-snug"
               >
-                <Icon
-                  name={fait.le ? 'check_circle' : 'schedule'}
-                  size={14}
-                  className={cn('shrink-0', fait.le ? 'text-success' : 'text-ink-muted')}
-                />
+                {fait.le ? (
+                  // Fait : une coche blanche sur un rond vert plein, comme
+                  // la coche des étapes faites sur le bleu (ADR-0372).
+                  <span
+                    aria-hidden
+                    className="flex size-4 shrink-0 items-center justify-center rounded-full bg-success text-success-ink"
+                  >
+                    <Icon name="check" size={12} weight={600} />
+                  </span>
+                ) : (
+                  <span aria-hidden className="flex size-4 shrink-0 items-center justify-center">
+                    <Icon name="schedule" size={14} className="text-ink-muted" />
+                  </span>
+                )}
                 <span className="text-ink">{fait.texte}</span>
                 <span aria-hidden className="text-ink-muted">
                   ·

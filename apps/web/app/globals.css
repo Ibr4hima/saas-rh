@@ -42,6 +42,7 @@
   --color-accent-soft: var(--tg-accent-soft);
   --color-accent-text: var(--tg-accent-text);
   --color-success: var(--tg-success);
+  --color-success-ink: var(--tg-success-ink);
   --color-success-soft: var(--tg-success-soft);
   --color-warning: var(--tg-warning);
   --color-warning-soft: var(--tg-warning-soft);

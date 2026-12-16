@@ -63,6 +63,9 @@
   --tg-accent-text: #b14600;
 
   --tg-success: #177245;
+  /* Ce qui se pose sur l'aplat vert (une coche pleine), comme primary-ink
+     sur le bleu : blanc en clair, encre foncée sur le vert clair du sombre. */
+  --tg-success-ink: #ffffff;
   --tg-success-soft: #e7f3ec;
   --tg-warning: #8e6000;
   --tg-warning-soft: #faf1dc;
@@ -345,6 +348,7 @@
     --tg-accent-text: #f69f70;
 
     --tg-success: #5fbf8f;
+    --tg-success-ink: #14172a;
     --tg-success-soft: #1d3229;
     --tg-warning: #d9a94e;
     --tg-warning-soft: #362c17;
@@ -456,6 +460,7 @@
   --tg-accent-text: #f69f70;
 
   --tg-success: #5fbf8f;
+  --tg-success-ink: #14172a;
   --tg-success-soft: #1d3229;
   --tg-warning: #d9a94e;
   --tg-warning-soft: #362c17;
