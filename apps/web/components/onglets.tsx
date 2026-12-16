@@ -37,6 +37,7 @@ export function Onglets({
   onChange,
   className,
   label = 'Filtrer le personnel',
+  pastilles = false,
 }: {
   onglets: Onglet[];
   courant: string;
@@ -44,6 +45,11 @@ export function Onglets({
   className?: string;
   /** Ce que filtrent les onglets, pour les lecteurs d'écran. */
   label?: string;
+  /**
+   * Le nombre dans une pastille, celle du nombre d'un titre de la campagne :
+   * bleue sous l'onglet choisi, grise sous les autres (ADR-0388).
+   */
+  pastilles?: boolean;
 }) {
   return (
     <div
@@ -70,7 +76,16 @@ export function Onglets({
             )}
           >
             {o.label}
-            {o.compte !== undefined ? (
+            {o.compte !== undefined && pastilles ? (
+              <span
+                className={cn(
+                  'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums',
+                  actif ? 'bg-primary-soft text-primary' : 'bg-line-soft text-ink-muted',
+                )}
+              >
+                {o.compte}
+              </span>
+            ) : o.compte !== undefined ? (
               <span
                 className={cn(
                   'text-[11px] font-semibold',

@@ -92,7 +92,10 @@ export default function AgentDeLEquipePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <RetourALAccueil libelle="Mon équipe" horsCampagne={{ href: EQUIPE_DE_LA_CAMPAGNE }} />
+      <RetourALAccueil
+        libelle="À évaluer"
+        horsCampagne={{ libelle: 'Mon équipe', href: EQUIPE_DE_LA_CAMPAGNE }}
+      />
       {vue.error ? (
         <Card>
           <EmptyState

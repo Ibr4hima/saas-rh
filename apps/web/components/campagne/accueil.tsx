@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import {
   dateEnLettres,
@@ -19,6 +20,7 @@ import { TableauDesObjectifs } from './objectifs';
 import { MesEvaluationsPassees } from './fiches-passees';
 import { CarteDeLaPeriode } from './periode';
 import { Icon } from '../icons';
+import { Onglets } from '../onglets';
 import { ApiError } from '../../lib/api';
 import {
   ACCUEIL_DE_LA_CAMPAGNE,
@@ -46,13 +48,14 @@ import {
    Puis des sections titrées en Anton : la période d'évaluation annuelle et
    ses deux temps, numérotés, chacun avec sa période, ce qu'il demande, et
    la coche bleue une fois fait (ADR-0220) ; si la personne évalue des
-   agents, son équipe, en deux groupes, une carte par agent, comme celles
-   des événements de la plateforme de l'APIX (ADR-0234). Chaque carte
-   ouvre la page de l'agent : son évaluation par le N+1 une fois
+   agents, « À évaluer », une carte par agent, comme celles des événements
+   de la plateforme de l'APIX (ADR-0234), et à côté du titre des onglets
+   qui disent où en est chaque agent, avec leur nombre (ADR-0388). Chaque
+   carte ouvre la page de l'agent : son évaluation par le N+1 une fois
    l'auto-évaluation faite (ADR-0216), son en-tête et ses étapes seulement
-   avant (ADR-0257). Ni point ni fiche sur ces cartes : le groupe dit si
-   l'auto-évaluation est faite (ADR-0250), et la carte, sa date, à la place
-   du statut (ADR-0257). Enfin, pour le
+   avant (ADR-0257). Ni point ni fiche sur ces cartes : l'onglet, ou le
+   groupe sous « Tout », dit où en est l'agent (ADR-0250), et la carte, la
+   date de l'auto-évaluation, à la place du statut (ADR-0257). Enfin, pour le
    N+2 d'agents, « Fiches transmises pour commentaire » (ADR-0286, ADR-0287) :
    les fiches que le N+1 a envoyées au N+2 avec l'évaluation, qui s'ouvrent
    pour les commentaires du N+2 (ADR-0218, ADR-0278). Tant qu'aucune n'est
@@ -233,17 +236,91 @@ function Administration({ periode }: { periode: PeriodeDeLaCampagne | null }) {
   );
 }
 
+/** Où en est un agent de « À évaluer » (ADR-0388). */
+type EtapeDeLAgent = 'auto' | 'evaluation' | 'evalue';
+
 /**
- * Les agents qu'évalue la personne, en deux groupes l'un sous l'autre :
- * d'abord les agents dont l'auto-évaluation est faite, à évaluer, puis les
- * autres. Chaque groupe prend toute la largeur, trois cartes par ligne sur
- * un grand écran. Un seul groupe quand tous les agents sont dans le même cas.
+ * Les étapes, dans l'ordre de la campagne : chacune son onglet, son groupe
+ * sous « Tout », son point de couleur (rouge, orange, vert) et ce que dit
+ * l'onglet resté vide.
+ */
+const ETAPES: readonly {
+  cle: EtapeDeLAgent;
+  libelle: string;
+  point: PointDUnGroupe;
+  vide: string;
+}[] = [
+  {
+    cle: 'auto',
+    libelle: 'Auto-évaluation en cours',
+    point: 'non_faite',
+    vide: 'Aucune auto-évaluation en cours.',
+  },
+  {
+    cle: 'evaluation',
+    libelle: 'Évaluation en cours',
+    point: 'en_cours',
+    vide: 'Aucune évaluation en cours.',
+  },
+  {
+    cle: 'evalue',
+    libelle: 'Évalué',
+    point: 'faite',
+    vide: 'Aucune fiche transmise à la DCH pour l’instant.',
+  },
+];
+
+type OngletDeLEquipe = 'tout' | EtapeDeLAgent;
+
+/**
+ * L'étape d'un agent : son auto-évaluation pas encore transmise au N+1 ;
+ * transmise, sa fiche pas encore transmise à la DCH ; transmise à la DCH,
+ * évalué.
+ */
+function etapeDe(a: AgentDeLEquipe): EtapeDeLAgent {
+  if (a.dch === 'transmise') return 'evalue';
+  return a.auto.etat === 'transmise' ? 'evaluation' : 'auto';
+}
+
+/**
+ * L'onglet choisi se garde le temps de la session du navigateur : la page
+ * d'un agent ouverte puis quittée, on retrouve l'onglet d'où l'on venait.
+ */
+const CLE_DE_L_ONGLET = 'campagne.a-evaluer.onglet';
+
+function ongletGarde(): OngletDeLEquipe {
+  try {
+    const o = typeof window === 'undefined' ? null : sessionStorage.getItem(CLE_DE_L_ONGLET);
+    return o === 'auto' || o === 'evaluation' || o === 'evalue' ? o : 'tout';
+  } catch {
+    return 'tout';
+  }
+}
+
+/**
+ * Les agents qu'évalue la personne, sous « À évaluer » (ADR-0388). À côté
+ * du titre, un onglet par étape, avec son nombre : « Tout », puis
+ * « Auto-évaluation en cours », « Évaluation en cours » et « Évalué ».
+ * « Tout » range les agents en trois groupes, dans l'ordre des onglets ; un
+ * autre onglet ne montre que les cartes de son étape. Trois cartes par ligne
+ * sur un grand écran.
  */
 function Equipe({ equipe }: { equipe: AgentDeLEquipe[] }) {
+  const [onglet, setOnglet] = useState<OngletDeLEquipe>(ongletGarde);
+  const choisir = (cle: string) => {
+    const o: OngletDeLEquipe =
+      cle === 'auto' || cle === 'evaluation' || cle === 'evalue' ? cle : 'tout';
+    setOnglet(o);
+    try {
+      sessionStorage.setItem(CLE_DE_L_ONGLET, o);
+    } catch {
+      // Sans stockage, l'onglet ne se garde pas : la page reste juste.
+    }
+  };
   // Chaque carte ouvre la page de l'agent, l'auto-évaluation faite ou non
-  // (ADR-0257). Ni point ni fiche sur la carte (ADR-0250) : le titre du
-  // groupe dit où en est l'auto-évaluation, son point de couleur devant
-  // (ADR-0253). Faite, la carte en dit la date, à la place du statut.
+  // (ADR-0257). Ni point ni fiche sur la carte (ADR-0250) : l'onglet, ou le
+  // titre du groupe et son point (ADR-0253), dit où en est l'agent. Faite,
+  // l'auto-évaluation donne sa date sur la carte, à la place du statut.
   const carte = (a: AgentDeLEquipe): CarteDUnAgent => ({
     agent: a,
     reperes: [
@@ -256,22 +333,39 @@ function Equipe({ equipe }: { equipe: AgentDeLEquipe[] }) {
     ],
     href: `${ACCUEIL_DE_LA_CAMPAGNE}/equipe/${a.employeeId}`,
   });
+  const parEtape = (cle: EtapeDeLAgent) => equipe.filter((a) => etapeDe(a) === cle);
+  const etape = ETAPES.find((e) => e.cle === onglet);
   return (
     <SectionDAgents
-      id="mon-equipe"
-      titre="Mon équipe"
-      groupes={[
-        {
-          titre: 'Auto-évaluation faite',
-          point: 'faite',
-          cartes: equipe.filter((a) => a.auto.etat === 'transmise').map(carte),
-        },
-        {
-          titre: 'Auto-évaluation non faite',
-          point: 'non_faite',
-          cartes: equipe.filter((a) => a.auto.etat !== 'transmise').map(carte),
-        },
-      ]}
+      id="a-evaluer"
+      titre="À évaluer"
+      aCote={
+        <Onglets
+          pastilles
+          label="Où en sont les agents à évaluer"
+          className="flex-wrap max-sm:w-full"
+          courant={onglet}
+          onChange={choisir}
+          onglets={[
+            { cle: 'tout', label: 'Tout', compte: equipe.length },
+            ...ETAPES.map((e) => ({
+              cle: e.cle,
+              label: e.libelle,
+              compte: parEtape(e.cle).length,
+            })),
+          ]}
+        />
+      }
+      groupes={
+        etape
+          ? [{ cartes: parEtape(etape.cle).map(carte) }]
+          : ETAPES.map((e) => ({
+              titre: e.libelle,
+              point: e.point,
+              cartes: parEtape(e.cle).map(carte),
+            }))
+      }
+      vide={etape?.vide}
     />
   );
 }
@@ -361,7 +455,7 @@ function objectifsEnBref(a: AgentAObjectifs): string {
 /**
  * Son équipe dans l'organigramme, pour la fixation des objectifs (ADR-0274) :
  * d'abord les agents dont les objectifs restent à transmettre, puis les
- * agents qui les ont reçus, comme les deux groupes de « Mon équipe ». Chaque
+ * agents qui les ont reçus, comme les groupes de « À évaluer ». Chaque
  * carte ouvre la page où le N+1 fixe les objectifs de l'agent.
  */
 function ObjectifsDeLEquipe({ objectifs: o }: { objectifs: ObjectifsDeLAccueil }) {
@@ -401,7 +495,7 @@ function periodeEnBref(periode: PeriodeDeLaCampagne | null): string {
 interface CarteDUnAgent {
   agent: Pick<AgentDeLEquipe, 'employeeId' | 'prenom' | 'nom' | 'poste' | 'email'>;
   /**
-   * Les repères qui suivent l'adresse, deux par ligne. Dans « Mon équipe »,
+   * Les repères qui suivent l'adresse, deux par ligne. Dans « À évaluer »,
    * l'auto-évaluation faite et sa date, sinon le statut, cadre ou non cadre,
    * même inconnu (ADR-0235, ADR-0257). Pour le N+2, le N+1 de l'agent, puis
    * où en est la fiche (ADR-0255). Pour les objectifs, où ils en sont
@@ -411,35 +505,56 @@ interface CarteDUnAgent {
   href?: string;
 }
 
+/** Le point devant le titre d'un groupe : rouge, orange, vert. */
+type PointDUnGroupe = 'non_faite' | 'en_cours' | 'faite';
+
+const COULEUR_DU_POINT: Record<PointDUnGroupe, string> = {
+  non_faite: 'bg-danger',
+  en_cours: 'bg-warning',
+  faite: 'bg-success',
+};
+
 /**
  * Une section d'agents, sous son titre en Anton et leur nombre, en groupes
  * l'un sous l'autre, séparés d'un filet. Un groupe vide ne s'affiche pas ;
  * un groupe sans titre, ses cartes seules.
- * Dans « Mon équipe », le titre d'un groupe porte un point devant lui : vert,
- * auto-évaluation faite ; rouge, non faite (ADR-0253). De même pour les
- * objectifs : vert, transmis ; rouge, pas encore (ADR-0274). Les cartes,
- * elles, n'en ont pas (ADR-0250).
+ * Dans « À évaluer », sous « Tout », le titre d'un groupe porte un point
+ * devant lui : rouge, auto-évaluation en cours ; orange, évaluation en
+ * cours ; vert, évalué (ADR-0253, ADR-0388). De même pour les objectifs :
+ * vert, transmis ; rouge, pas encore (ADR-0274). Les cartes, elles, n'en
+ * ont pas (ADR-0250).
+ * Avec `aCote` (les onglets de « À évaluer »), le titre perd son nombre :
+ * chaque onglet porte le sien. Sans aucune carte, `vide` le dit.
  */
 function SectionDAgents({
   id,
   titre,
+  aCote,
   groupes,
+  vide,
 }: {
   id: string;
   titre: string;
+  aCote?: React.ReactNode;
   groupes: readonly {
     titre?: string;
-    point?: 'faite' | 'non_faite';
+    point?: PointDUnGroupe;
     cartes: CarteDUnAgent[];
   }[];
+  vide?: string;
 }) {
   const pleins = groupes.filter((g) => g.cartes.length > 0);
   const total = pleins.reduce((n, g) => n + g.cartes.length, 0);
   return (
     <section aria-labelledby={id} className="flex flex-col gap-5">
-      <TitreDeSection id={id} nombre={total}>
+      <TitreDeSection id={id} nombre={aCote ? undefined : total} aCote={aCote}>
         {titre}
       </TitreDeSection>
+      {pleins.length === 0 && vide ? (
+        <p className="rounded-bloc border border-dashed border-card-line px-5 py-6 text-center text-[13px] text-ink-muted">
+          {vide}
+        </p>
+      ) : null}
       {pleins.map((g, i) => (
         <div
           key={g.titre ?? i}
@@ -450,10 +565,7 @@ function SectionDAgents({
               {g.point ? (
                 <span
                   aria-hidden
-                  className={cn(
-                    'size-2 shrink-0 rounded-full',
-                    g.point === 'faite' ? 'bg-success' : 'bg-danger',
-                  )}
+                  className={cn('size-2 shrink-0 rounded-full', COULEUR_DU_POINT[g.point])}
                 />
               ) : null}
               {g.titre}
@@ -517,7 +629,7 @@ function RepereDeLaCarte({
  * Un agent, en une carte, comme celles des événements de la plateforme de
  * l'APIX (ADR-0234) : son nom en gras, son poste dessous, la précision s'il y
  * en a une. Sous un filet, ses repères : son email professionnel, son statut
- * à droite dans « Mon équipe » (ADR-0235) et, pour le N+2, où en est sa
+ * à droite dans « À évaluer » (ADR-0235) et, pour le N+2, où en est sa
  * fiche. Sans point de couleur (ADR-0250). Avec `href`, toute la carte
  * s'ouvre et se soulève au survol.
  */
@@ -534,7 +646,7 @@ function CarteAgent({ carte: { agent: a, reperes, href } }: { carte: CarteDUnAge
         ) : null}
       </div>
       {/* L'adresse, puis les autres repères, deux par ligne, comme la date et
-          le lieu d'un événement (ADR-0235) : dans « Mon équipe »,
+          le lieu d'un événement (ADR-0235) : dans « À évaluer »,
           l'auto-évaluation faite ou le statut (ADR-0257) ; pour le N+2, le
           N+1, puis la fiche (ADR-0255). */}
       <dl
