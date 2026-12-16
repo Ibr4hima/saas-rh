@@ -803,7 +803,11 @@ describe('une ligne du fichier', () => {
       projet: 'Guichet unique',
       categorie: '5B',
     });
-    expect(l.poste).toEqual({ intitule: "Chargé d'études", nature: { nature: 'agent' } });
+    expect(l.poste).toEqual({
+      intitule: "Chargé d'études",
+      nature: { nature: 'agent' },
+      chefDeProjet: null,
+    });
     expect(l).toMatchObject({
       direction: 'DCH',
       contrat: { type: 'cdi', fin: null },

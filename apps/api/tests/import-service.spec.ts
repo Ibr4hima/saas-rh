@@ -1304,3 +1304,106 @@ describe('le chef de projet (ADR-0361)', () => {
     expect(await compte('org_units')).toBe(5);
   });
 });
+
+describe('l’acronyme du projet dans la colonne Direction (ADR-0363)', () => {
+  /** Le projet PDT/SL, sous la DCH. */
+  async function projetPDT(): Promise<string> {
+    const id = randomUUID();
+    await raw(
+      `INSERT INTO org_units (id, tenant_id, unit_type, name, short_name, parent_id)
+       VALUES ($1,$2,'project','Projet de Développement Touristique de Saly','PDT/SL',$3)`,
+      [id, tenantId, unites.dch],
+    );
+    return id;
+  }
+
+  it('place les agents dans le projet ; son chef de projet en prend la tête', async () => {
+    const projet = await projetPDT();
+    const r = await importer([
+      DG,
+      AGENT(1, { Direction: 'PDT/SL', 'Poste occupé ': 'CHEFFE DE PROJET' }),
+      // Ni la casse ni les signes ne comptent ; le nom du projet vaut aussi.
+      AGENT(2, { Direction: 'pdt sl' }),
+      AGENT(3, { Direction: 'Développement Touristique de Saly' }),
+      AGENT(4),
+    ]);
+    expect(r.erreurs).toBe(0);
+    expect(r.designations).toContainEqual({ poste: 'Cheffe de projet PDT/SL', nom: 'Agent1 DIOP' });
+    expect(await chefDe(projet)).toBe('Agent1 DIOP');
+    expect(await fiche('101')).toMatchObject({
+      org_unit_id: projet,
+      position_title: 'Cheffe de projet PDT/SL',
+    });
+    // Les agents du projet relèvent d'office de la tête du projet.
+    for (const m of ['102', '103']) {
+      expect(await fiche(m)).toMatchObject({ org_unit_id: projet, n1: 'Agent1 DIOP' });
+    }
+    expect(ligne(r, 4).unite).toBe('PDT/SL');
+    expect(ligne(r, 4).avertissements).toEqual([]);
+    // Une direction écrite par son sigle reste une direction.
+    expect(await fiche('104')).toMatchObject({ org_unit_id: unites.dch });
+    // Le projet a sa tête : il n'est pas à pourvoir.
+    expect(r.unitesSansResponsable.map((u) => u.unite)).not.toContain(
+      'Projet de Développement Touristique de Saly',
+    );
+  });
+
+  it('sans chef de projet dans le fichier, la tête se désigne à la main', async () => {
+    const projet = await projetPDT();
+    const lignes = [DG, AGENT(1, { Direction: 'PDT/SL' }), AGENT(2, { Direction: 'PDT/SL' })];
+    const apercu = await importer(lignes, false);
+    const question = apercu.unitesSansResponsable.find(
+      (u) => u.unite === 'Projet de Développement Touristique de Saly',
+    )!;
+    expect(question).toMatchObject({ direction: 'DCH', effectif: 2, retenu: null, interim: null });
+    expect(question.candidats.map((c) => c.cle).slice(0, 2)).toEqual(['l:3', 'l:4']);
+
+    const r = await importer(lignes, true, {}, {}, {}, { responsables: { [question.cle]: 'l:4' } });
+    expect(r.erreurs).toBe(0);
+    expect(r.designations).toContainEqual({ poste: 'Cheffe de projet PDT/SL', nom: 'Agent2 DIOP' });
+    expect(await chefDe(projet)).toBe('Agent2 DIOP');
+    expect((await fiche('101'))?.n1).toBe('Agent2 DIOP');
+  });
+
+  it('deux chefs pour un projet : le second reste agent ; les autres postes ne désignent rien', async () => {
+    const projet = await projetPDT();
+    const r = await importer([
+      DG,
+      AGENT(1, { Direction: 'PDT/SL', 'Poste occupé ': 'CHEFFE DE PROJET PDT/SL' }),
+      AGENT(2, { Direction: 'PDT/SL', 'Poste occupé ': 'Responsable du projet' }),
+      AGENT(3, { Direction: 'PDT/SL', 'Poste occupé ': 'CHEF DE PROJET ZES DIASS' }),
+      AGENT(4, { Direction: 'PDT/SL', 'Poste occupé ': 'DIRECTEUR' }),
+      AGENT(5, { Direction: 'PDT/XX' }),
+    ]);
+    expect(r.erreurs).toBe(0);
+    expect(await chefDe(projet)).toBe('Agent1 DIOP');
+    expect(ligne(r, 4).avertissements.map((a) => a.texte)).toContain(
+      'Agent1 DIOP dirige déjà PDT/SL : désignation non faite',
+    );
+    expect(ligne(r, 5).avertissements.map((a) => a.texte)).toContain(
+      'Le poste nomme un autre projet que PDT/SL : pas de désignation',
+    );
+    expect(ligne(r, 6).avertissements.map((a) => a.texte)).toContain(
+      'PDT/SL est un projet, que dirige son chef ou sa cheffe de projet : pas de désignation',
+    );
+    for (const m of ['102', '103', '104']) {
+      expect((await fiche(m))?.org_unit_id).toBe(projet);
+    }
+    // La DCH reste sans tête : le poste visait le projet.
+    expect(await chefDe(unites.dch)).toBeNull();
+    expect(ligne(r, 7).avertissements.map((a) => a.texte)).toContain(
+      '« PDT/XX » n’est ni une direction ni un projet de l’organigramme : agent importé sans unité',
+    );
+  });
+
+  it('« Chef de projet PDT/SL » dans la direction du projet en prend aussi la tête', async () => {
+    const projet = await projetPDT();
+    const r = await importer([
+      DG,
+      AGENT(1, { 'Poste occupé ': 'CHEF DE PROJET PDT/SL', Sexe: 'M' }),
+    ]);
+    expect(r.erreurs).toBe(0);
+    expect(await chefDe(projet)).toBe('Agent1 DIOP');
+    expect((await fiche('101'))?.position_title).toBe('Chef de projet PDT/SL');
+  });
+});

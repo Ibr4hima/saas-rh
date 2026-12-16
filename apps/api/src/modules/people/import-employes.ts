@@ -435,20 +435,39 @@ export function natureDuPoste(brut: string): NaturePoste {
       nom: reste.length > 0 ? nomDansLePoste(brut, s, reste) : null,
     };
   }
-  // Sans le nom du projet, « Chef de projet » est un métier, pas une tête.
-  const projet = /^(?:chef|cheffe|responsable)(?: (?:de la|de|du|des|d))? projet (.+)$/.exec(s);
-  if (projet) {
-    const reste = projet[1]!.split(' ').filter(Boolean);
-    while (reste.length > 0 && MOTS_VIDES.has(reste[0]!)) reste.shift();
-    const nom = reste.length > 0 ? nomDansLePoste(brut, s, reste) : null;
-    if (nom) return { nature: 'chef', type: 'project', nom };
-  }
+  // Sans le nom du projet, « Chef de projet » est un métier, pas une tête :
+  // seule la colonne Direction peut alors nommer le projet (ADR-0363).
+  const projet = projetDuChef(brut, s);
+  if (projet?.nom) return { nature: 'chef', type: 'project', nom: projet.nom };
   const dir = /^(?:directeur|directrice)(?: (.*))?$/.exec(s);
   if (dir) {
     const reste = (dir[1] ?? '').split(' ').filter((m) => m && !MOTS_VIDES.has(m));
     return { nature: 'directeur', precision: reste.length > 0 ? reste.join(' ') : null };
   }
   return { nature: 'agent' };
+}
+
+/**
+ * Le poste de qui dirige un projet : « Chef de projet », « Cheffe du projet
+ * ZES Diass », « Responsable de projet ». `nom` : le projet que la suite du
+ * poste nomme, null sans suite. Un adjoint ne dirige pas le projet.
+ */
+function projetDuChef(brut: string, s: string): { nom: string | null } | null {
+  const mots = s.split(' ');
+  if (mots.includes('adjoint') || mots.includes('adjointe')) return null;
+  const m = /^(?:chef|cheffe|responsable)(?: (?:de la|de|du|des|d))? projet(?: (.+))?$/.exec(s);
+  if (!m) return null;
+  const reste = (m[1] ?? '').split(' ').filter(Boolean);
+  while (reste.length > 0 && MOTS_VIDES.has(reste[0]!)) reste.shift();
+  return { nom: reste.length > 0 ? nomDansLePoste(brut, s, reste) : null };
+}
+
+/**
+ * « Chef de projet », que le nom du projet suive ou non (ADR-0363) : l'agent
+ * que la colonne Direction place dans un projet en prend la tête.
+ */
+export function chefDeProjet(brut: string): { nom: string | null } | null {
+  return projetDuChef(brut, squelette(brut).split(' ').map(motDuPoste).join(' '));
 }
 
 /** Les racines des mots d'un nom : « financier » et « Financière » ont la même. */
@@ -554,8 +573,16 @@ export interface LigneLue {
   remuneration: RemunerationLue;
   /** La date d'entrée, au jour près ou au mois. */
   entree: { iso: string; auMois: boolean };
-  poste: { intitule: string; nature: NaturePoste } | null;
-  /** Le sigle ou le nom de la direction, tel que le fichier l'écrit. */
+  poste: {
+    intitule: string;
+    nature: NaturePoste;
+    /** « Chef de projet », nommé ou non (ADR-0363) ; null pour un autre poste. */
+    chefDeProjet: { nom: string | null } | null;
+  } | null;
+  /**
+   * Le sigle ou le nom de la direction, tel que le fichier l'écrit ; ou
+   * l'acronyme d'un projet (ADR-0363).
+   */
   direction: string | null;
   departement: string | null;
   contrat: { type: 'cdi' | 'cdd'; fin: string | null } | null;
@@ -579,7 +606,7 @@ export interface LigneRefusee {
 export interface ContexteDeLecture {
   /** Le jour de l'import, pour l'ancienneté. */
   aujourdhui: string;
-  /** Les sigles des directions : ils restent en capitales dans les intitulés. */
+  /** Les acronymes des directions et des projets : ils restent en capitales dans les intitulés. */
   sigles: ReadonlySet<string>;
 }
 
@@ -873,6 +900,7 @@ export function lireLigne(
     ? {
         intitule: accorderAuGenre(intitule(posteBrut, ctx.sigles), personne.gender),
         nature: natureDuPoste(posteBrut),
+        chefDeProjet: chefDeProjet(posteBrut),
       }
     : null;
 

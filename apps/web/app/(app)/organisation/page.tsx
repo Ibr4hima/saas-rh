@@ -345,7 +345,7 @@ function UnitPanel({
     name,
     unitType,
     parentId: parentId || null,
-    shortName: unitType === 'direction' ? shortName.trim() || null : null,
+    shortName: aUnAcronyme(unitType) ? shortName.trim() || null : null,
     ...(personnel !== unit.directionDuPersonnel
       ? { directionDuPersonnel: unitType === 'direction' && personnel }
       : {}),
@@ -616,13 +616,18 @@ function UnitPanel({
                 ))}
               </Select>
             </Field>
-            {unitType === 'direction' ? (
-              <Field label="Acronyme" htmlFor={`edit-short-${unit.id}`} required>
+            {aUnAcronyme(unitType) ? (
+              <Field
+                label="Acronyme"
+                htmlFor={`edit-short-${unit.id}`}
+                required={unitType === 'direction'}
+                hint={unitType === 'project' ? AIDE_ACRONYME_DU_PROJET : undefined}
+              >
                 <Input
                   id={`edit-short-${unit.id}`}
                   value={shortName}
                   maxLength={12}
-                  placeholder="DCH"
+                  placeholder={unitType === 'project' ? 'PDT/SL' : 'DCH'}
                   onChange={(e) => setShortName(e.target.value.toUpperCase())}
                 />
               </Field>
@@ -1032,6 +1037,17 @@ function UnitPanel({
 }
 
 /**
+ * Les unités qui ont un acronyme : la direction, qui en a toujours un, et le
+ * projet, qui peut avoir le sien (ADR-0363).
+ */
+function aUnAcronyme(type: OrgUnitType): boolean {
+  return type === 'direction' || type === 'project';
+}
+
+const AIDE_ACRONYME_DU_PROJET =
+  'Facultatif. Le fichier du personnel le donne dans sa colonne « Direction » : ses agents rejoignent le projet.';
+
+/**
  * Créer une unité, depuis le « + » d'un bloc ou depuis l'en-tête.
  *
  * Ouverte depuis un bloc, la fenêtre arrive DÉJÀ REMPLIE : le parent est
@@ -1170,16 +1186,17 @@ function FenetreNouvelleUnite({
                 ))}
               </Select>
             </Field>
-            {selectedType === 'direction' ? (
+            {aUnAcronyme(selectedType) ? (
               <Field
                 label="Acronyme"
                 htmlFor="new-unit-short"
                 error={form.formState.errors.shortName?.message}
-                required
+                hint={selectedType === 'project' ? AIDE_ACRONYME_DU_PROJET : undefined}
+                required={selectedType === 'direction'}
               >
                 <Input
                   id="new-unit-short"
-                  placeholder="DCH"
+                  placeholder={selectedType === 'project' ? 'PDT/SL' : 'DCH'}
                   maxLength={12}
                   {...form.register('shortName')}
                   onChange={(e) => form.setValue('shortName', e.target.value.toUpperCase())}

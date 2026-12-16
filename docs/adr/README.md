@@ -18,7 +18,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0010](0010-conventions-schema.md)                    | Conventions de schéma : UUIDv7 applicatif, timestamptz UTC, snake_case                  | acceptée                                    |
 | [0011](0011-signature-electronique-deux-etages.md)    | Signature électronique à deux étages (avancée maison V1, qualifiée V2)                  | acceptée                                    |
 | [0012](0012-arbitrages-direction-capital-humain.md)   | Arbitrages de la Direction du Capital Humain (APIX)                                     | acceptée, précisée par 0040, 0042, 0085     |
-| [0013](0013-coherence-organigramme.md)                | Règles de cohérence de l'organigramme                                                   | précisée par 0034, 0036 et 0361             |
+| [0013](0013-coherence-organigramme.md)                | Règles de cohérence de l'organigramme                                                   | précisée par 0034, 0036, 0361 et 0363       |
 | [0014](0014-corrections-informations-personnelles.md) | Corrections des informations personnelles par l'employé                                 | acceptée, précisée par 0080                 |
 | [0015](0015-courriels-sortants.md)                    | Courriels sortants : file dédiée, Mailpit en développement, Microsoft 365 en production | acceptée, complétée par 0299                |
 | [0016](0016-compte-d-un-agent-parti.md)               | Compte d’un agent parti : mot de passe effacé après trente jours, retour par invitation | acceptée                                    |
@@ -165,7 +165,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0157](0157-cadre-ou-non-cadre-sur-soi.md)            | Cadre ou non cadre, la seule chose qu'on règle sur son propre dossier                   | acceptée                                    |
 | [0158](0158-la-fiche-recoit-le-fichier-de-la-dch.md)  | La fiche reçoit tout ce que la DCH tient sur chaque agent, la rémunération à part       | acceptée, précisée par 0163, 0201 et 0202   |
 | [0159](0159-l-import-lit-le-fichier-de-la-dch.md)     | L'import lit le fichier de la DCH : corrections, réimport, postes et N+1 par leur nom   | précisée par 0162 à 0164, 0178, 0179, 0181  |
-| [0160](0160-l-import-ecrit-les-unites-sans-faute.md)  | L'import écrit les unités sans faute, lit « 01-mars-04 » et prend « NA » pour vide      | acceptée, précisée par 0161                 |
+| [0160](0160-l-import-ecrit-les-unites-sans-faute.md)  | L'import écrit les unités sans faute, lit « 01-mars-04 » et prend « NA » pour vide      | acceptée, précisée par 0161 et 0363         |
 | [0161](0161-les-intitules-de-poste-sans-faute.md)     | Les intitulés de poste sortent de l'import sans faute, accordés au sexe de la personne  | acceptée                                    |
 | [0162](0162-import-de-la-prime-de-transport.md)       | L'import reprend la prime de transport du fichier de la DCH sur la fiche                | acceptée, précisée par 0163                 |
 | [0163](0163-l-import-reprend-la-remuneration.md)      | L'import reprend la rémunération, la banque, l'IPRES et la filiation du fichier         | acceptée, précisée par 0202                 |
@@ -366,5 +366,6 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0358](0358-synthese-en-deux-onglets.md)              | La synthèse des évaluations en deux onglets, des filtres à la mesure des onglets        | acceptée                                    |
 | [0359](0359-type-de-contrat-vide.md)                  | Un type de contrat vide reste vide : ni CDI ni CDD déduit                               | acceptée                                    |
 | [0360](0360-noms-de-famille-en-capitales.md)          | Les noms de famille en capitales, partout : base, contrats, import et écrans            | acceptée                                    |
-| [0361](0361-unite-projet.md)                          | Le projet, quatrième type d'unité, que dirige un chef ou une cheffe de projet           | acceptée                                    |
+| [0361](0361-unite-projet.md)                          | Le projet, quatrième type d'unité, que dirige un chef ou une cheffe de projet           | acceptée, précisée par 0363                 |
 | [0362](0362-interim.md)                               | L'intérim d'une unité sans responsable, confié à un agent déjà en poste ailleurs        | acceptée                                    |
+| [0363](0363-acronyme-du-projet.md)                    | L'acronyme du projet, et les agents que la colonne « Direction » de l'import y place    | acceptée                                    |

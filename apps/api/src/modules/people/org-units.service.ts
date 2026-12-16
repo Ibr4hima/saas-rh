@@ -111,7 +111,7 @@ function mapUniqueViolation(err: unknown): never {
     );
   }
   if (detail.includes('short_name_unique')) {
-    problem(422, 'org.short_name_taken', 'Cet acronyme est déjà utilisé par une autre direction');
+    problem(422, 'org.short_name_taken', 'Cet acronyme est déjà utilisé par une autre unité');
   }
   if (detail.includes('org_units_un_seul_sommet')) {
     problem(
@@ -754,8 +754,9 @@ export class OrgUnitsService {
     } else if (input.unitType === 'direction' && !before!.shortName) {
       // Une unité qui devient direction prend son acronyme du même geste.
       this.assertShortNameAllowed(nextType, null);
-    } else if (input.unitType !== undefined && nextType !== 'direction') {
-      // Un département n'a pas d'acronyme : le déclassement l'efface.
+    } else if (input.unitType !== undefined && nextType !== 'direction' && nextType !== 'project') {
+      // Un département ou un service n'a pas d'acronyme : le changement de
+      // type l'efface. Un projet garde le sien (ADR-0363).
       input = { ...input, shortName: null };
     }
 
@@ -1197,10 +1198,10 @@ export class OrgUnitsService {
   }
 
   /**
-   * Une direction a son acronyme (« DCH ») ; un département ou un service
-   * n'en a pas (contrainte CHECK en 0012). Les directions d'avant la règle
-   * gardent le leur vide tant qu'on ne touche ni à leur type ni à leur
-   * acronyme.
+   * Une direction a son acronyme (« DCH ») ; un projet peut avoir le sien
+   * (« PDT/SL », ADR-0363) ; un département ou un service n'en a pas
+   * (contrainte CHECK en 0167). Les directions d'avant la règle gardent le
+   * leur vide tant qu'on ne touche ni à leur type ni à leur acronyme.
    */
   private assertShortNameAllowed(unitType: OrgUnitType, shortName: string | null): void {
     if (!shortName && unitType === 'direction') {
@@ -1211,11 +1212,11 @@ export class OrgUnitsService {
         'Par exemple « DCH » pour Direction du Capital Humain.',
       );
     }
-    if (shortName && unitType !== 'direction') {
+    if (shortName && unitType !== 'direction' && unitType !== 'project') {
       problem(
         422,
         'org.short_name_direction_only',
-        'Seules les directions ont un acronyme',
+        'Seuls les directions et les projets ont un acronyme',
         'Un département ou un service est désigné par son nom complet.',
       );
     }

@@ -28,7 +28,7 @@ import { runMigrations } from '../src/db/migrate';
 import { TenantDb } from '../src/db/tenant-db';
 import { unitesDe } from '../src/modules/campagne/unites';
 import { aLUnite } from '../src/modules/documents/redaction';
-import { natureDuPoste } from '../src/modules/people/import-employes';
+import { chefDeProjet, natureDuPoste } from '../src/modules/people/import-employes';
 import { OrgUnitsService } from '../src/modules/people/org-units.service';
 import { PeopleService } from '../src/modules/people/people.service';
 
@@ -184,6 +184,35 @@ describe('les mots du projet', () => {
     expect(natureDeLUnite('project')).toBe('projet');
     expect(ORG_UNIT_TYPE_LABELS.project).toBe('Projet');
     expect(ORG_UNIT_PARENT_TYPES.project).toEqual(['direction', 'department']);
+  });
+
+  it('un projet qui a son acronyme se dit par lui, comme une direction (ADR-0363)', () => {
+    const projet = {
+      name: 'Projet de Développement Touristique de Saly',
+      unitType: 'project' as const,
+      shortName: 'PDT/SL',
+      sommet: false,
+    };
+    expect(posteDeResponsable(projet, 'male')).toBe('Chef de projet PDT/SL');
+    expect(posteDeResponsable(projet, 'female')).toBe('Cheffe de projet PDT/SL');
+    expect(posteDeResponsable(projet, null)).toBe('Responsable du projet PDT/SL');
+    expect(uniteAvecArticle('de', projet)).toBe('du projet PDT/SL');
+    expect(uniteAvecArticle('dans', projet)).toBe('dans le projet PDT/SL');
+    // Le libellé que la phrase donne l'emporte, comme pour une direction.
+    expect(uniteAvecArticle('à', projet, projet.name)).toBe(
+      'au Projet de Développement Touristique de Saly',
+    );
+  });
+
+  it('« Chef de projet » se reconnaît avec ou sans le nom du projet (ADR-0363)', () => {
+    expect(chefDeProjet('CHEF DE PROJET')).toEqual({ nom: null });
+    expect(chefDeProjet('Cheffe de projet PDT/SL')).toEqual({ nom: 'PDT/SL' });
+    expect(chefDeProjet('Responsable du projet')).toEqual({ nom: null });
+    expect(chefDeProjet('Chef du projet ZES Diass')).toEqual({ nom: 'ZES Diass' });
+    // Ni un adjoint, ni un autre métier du projet, ni un chef d'unité.
+    expect(chefDeProjet('Chef de projet adjoint')).toBeNull();
+    expect(chefDeProjet('Chargé de projet')).toBeNull();
+    expect(chefDeProjet('Chef du département Études')).toBeNull();
   });
 
   it('le poste « Chef de projet » nomme un projet ; sans nom, c’est un métier', () => {

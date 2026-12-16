@@ -1129,9 +1129,12 @@ function OrganigrammeFinal({
   );
 }
 
-/** Une unité dans une liste : la direction par son sigle, les autres par leur nom. */
+/**
+ * Une unité dans une liste : la direction, ou le projet (ADR-0363), par son
+ * acronyme ; les autres par leur nom.
+ */
 const nomCourt = (n: NoeudImport | undefined) =>
-  n ? (n.type === 'direction' && n.sigle ? n.sigle : n.nom) : '';
+  n ? ((n.type === 'direction' || n.type === 'project') && n.sigle ? n.sigle : n.nom) : '';
 
 /** La fiche d'une unité de l'organigramme final : son responsable, et ses agents à placer. */
 function FicheDUnite({

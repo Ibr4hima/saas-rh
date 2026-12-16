@@ -528,6 +528,64 @@ describe('l’acronyme', () => {
     const { rows } = await raw(`SELECT name, short_name FROM org_units WHERE id = $1`, [dept]);
     expect(rows[0]).toEqual({ name: 'Direction X', short_name: 'DX' });
   });
+
+  it('un projet peut avoir le sien (ADR-0363) ; un département ou un service, jamais', async () => {
+    // « PDT/SL » : la barre oblique est admise, la casse se redresse.
+    expect(
+      createOrgUnitSchema.safeParse({ name: 'Projet X', unitType: 'project', shortName: 'pdt/sl' })
+        .data?.shortName,
+    ).toBe('PDT/SL');
+    expect(createOrgUnitSchema.safeParse({ name: 'Projet X', unitType: 'project' }).success).toBe(
+      true,
+    );
+    const { id: projet } = await service.create(user, {
+      name: 'Projet de Développement Touristique de Saly',
+      unitType: 'project',
+      parentId: direction,
+      shortName: 'PDT/SL',
+    });
+    // Sans acronyme aussi : il reste facultatif pour un projet.
+    const { id: sansSigle } = await service.create(user, {
+      name: 'Projet Port Sec',
+      unitType: 'project',
+      parentId: direction,
+    });
+    const sigleDe = async (id: string) =>
+      (
+        (await raw(`SELECT short_name FROM org_units WHERE id = $1`, [id])).rows[0] as {
+          short_name: string | null;
+        }
+      ).short_name;
+    expect(await sigleDe(projet)).toBe('PDT/SL');
+    expect(await sigleDe(sansSigle)).toBeNull();
+    await service.update(user, sansSigle, { shortName: 'PSE' });
+    expect(await sigleDe(sansSigle)).toBe('PSE');
+    // Un acronyme ne désigne qu'une unité : direction ou projet.
+    await service.update(user, direction, { shortName: 'DME' });
+    expect(await codeOf(() => service.update(user, sansSigle, { shortName: 'dme' }))).toBe(
+      'org.short_name_taken',
+    );
+    expect(
+      await codeOf(() =>
+        service.create(user, {
+          name: 'Service Y',
+          unitType: 'service',
+          parentId: direction,
+          shortName: 'SY',
+        }),
+      ),
+    ).toBe('org.short_name_direction_only');
+    expect(await codeOf(() => service.update(user, departement, { shortName: 'DF' }))).toBe(
+      'org.short_name_direction_only',
+    );
+    // Devenu service, le projet perd son acronyme.
+    await service.update(user, sansSigle, { unitType: 'service' });
+    expect(await sigleDe(sansSigle)).toBeNull();
+    // La base refuse d'elle-même un acronyme à un service.
+    await expect(
+      raw(`UPDATE org_units SET short_name = 'SPF' WHERE id = $1`, [serviceUnit]),
+    ).rejects.toThrow(/org_units_short_name_direction_ou_projet/);
+  });
 });
 
 describe('re-rattachement', () => {

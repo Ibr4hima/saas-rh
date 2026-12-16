@@ -1008,13 +1008,19 @@ class Passe {
 
   private placer(): void {
     const directions = this.unites.filter((u) => u.type === 'direction');
+    const projets = this.unites.filter((u) => u.type === 'project');
     const sommet = this.unites.find((u) => u.sommet) ?? null;
     const peutCreer = peut(this.user, 'organigramme');
-    const sigles = new Set(directions.map((d) => d.sigle).filter((s): s is string => !!s));
+    const sigles = new Set(this.unites.map((u) => u.sigle).filter((s): s is string => !!s));
 
+    /**
+     * L'unité que nomme la colonne Direction : une direction, par son
+     * acronyme ou son nom ; un projet, par son acronyme ou son nom (ADR-0363).
+     * « pdt sl » est PDT/SL : ni la casse ni les signes ne comptent.
+     */
     const trouverDirection = (texte: string): { unite: Unite; corrige: boolean } | null => {
       const compact = squelette(texte).replace(/ /g, '');
-      const parSigle = directions.filter(
+      const parSigle = [...directions, ...projets].filter(
         (d) => d.sigle && squelette(d.sigle).replace(/ /g, '') === compact,
       );
       if (parSigle.length === 1) return { unite: parSigle[0]!, corrige: false };
@@ -1023,7 +1029,19 @@ class Passe {
         directions.map((d) => ({ valeur: d, cles: [d.nom] })),
         { debut: false },
       );
-      return r ? { unite: r.valeur, corrige: r.corrige } : null;
+      if (r) return { unite: r.valeur, corrige: r.corrige };
+      // Le nom d'un projet, sans « Projet de » : « Développement Touristique de Saly ».
+      const parNom = rapprocher(
+        cleDUnite(texte),
+        projets.map((u) => ({ valeur: u, cles: [cleDUnite(u.nom)] })),
+        { debut: false },
+      );
+      if (!parNom) return null;
+      const projet = parNom.valeur;
+      return {
+        unite: projet,
+        corrige: parNom.corrige || squelette(texte) !== squelette(projet.nom),
+      };
     };
 
     /** L'unité de ce type et de ce nom sous ce parent ; sinon celle que l'import crée. */
@@ -1086,10 +1104,16 @@ class Passe {
       const l = p.lue;
       const nature: NaturePoste = l.poste?.nature ?? { nature: 'agent' };
       let direction: Unite | null = null;
+      let projet: Unite | null = null;
       if (l.direction) {
         const t = trouverDirection(l.direction);
         if (t) {
-          direction = t.unite;
+          if (t.unite.type === 'project') {
+            projet = t.unite;
+            direction = this.unites.find((u) => u.id === t.unite.directionId) ?? null;
+          } else {
+            direction = t.unite;
+          }
           if (t.corrige) {
             p.rapport.corrections.push({
               colonne: l.colonne('direction'),
@@ -1100,7 +1124,7 @@ class Passe {
         } else {
           p.rapport.avertissements.push({
             colonne: l.colonne('direction'),
-            texte: `« ${l.direction} » n’est pas une direction de l’organigramme : agent importé sans unité`,
+            texte: `« ${l.direction} » n’est ni une direction ni un projet de l’organigramme : agent importé sans unité`,
           });
         }
       } else if (nature.nature === 'directeur' && nature.precision) {
@@ -1116,6 +1140,14 @@ class Passe {
             retenu: `${direction.sigle ?? direction.nom}, d’après le poste`,
           });
         }
+      }
+
+      // La colonne Direction nomme un projet (ADR-0363) : l'agent y entre, et
+      // son chef ou sa cheffe de projet en prend la tête. Le DG et le DGA
+      // gardent le sommet.
+      if (projet && nature.nature !== 'dg' && nature.nature !== 'dga') {
+        this.placerDansLeProjet(p, projet);
+        continue;
       }
 
       const departement =
@@ -1202,6 +1234,56 @@ class Passe {
     // trouve le sien.
     this.rangerLesServices();
     this.placerALaMain();
+  }
+
+  /**
+   * L'agent d'un projet, que la colonne Direction nomme par son acronyme
+   * (ADR-0363). Qui y a le poste de chef ou de cheffe de projet en prend la
+   * tête, que le poste nomme le projet ou non. Deux chefs pour un projet :
+   * la personne de la seconde ligne y reste agent, comme pour toute unité.
+   * Sans chef dans le fichier, le projet attend sa tête parmi les unités
+   * sans responsable de l'aperçu (ADR-0179).
+   */
+  private placerDansLeProjet(p: Plan, projet: Unite): void {
+    const l = p.lue;
+    const nature: NaturePoste = l.poste?.nature ?? { nature: 'agent' };
+    const chef = l.poste?.chefDeProjet ?? null;
+    p.place = { unite: projet };
+    if (chef && (!chef.nom || this.nommeLeProjet(chef.nom, projet))) {
+      p.designation = { place: 'tete', unite: { unite: projet } };
+    } else if (chef) {
+      p.rapport.avertissements.push({
+        colonne: l.colonne('poste'),
+        texte: `Le poste nomme un autre projet que ${nomDeLaPlace(p.place)} : pas de désignation`,
+      });
+    } else if (nature.nature !== 'agent') {
+      // « Directeur… », « Chef de service… » : un projet ne se dirige que
+      // par son chef de projet, et rien ne se range sous un projet.
+      p.rapport.avertissements.push({
+        colonne: l.colonne('poste'),
+        texte: `${nomDeLaPlace(p.place)} est un projet, que dirige son chef ou sa cheffe de projet : pas de désignation`,
+      });
+    }
+    p.rapport.unite = nomDeLaPlace(p.place);
+  }
+
+  /** « PDT/SL », « pdt sl » : le texte est-il l'acronyme de ce projet, casse et signes mis à part ? */
+  private nommeLeProjetParSonSigle(texte: string, projet: Unite): boolean {
+    return (
+      !!projet.sigle &&
+      squelette(projet.sigle).replace(/ /g, '') === squelette(texte).replace(/ /g, '')
+    );
+  }
+
+  /** La suite d'un « Chef de projet… » nomme-t-elle ce projet : son acronyme, ou son nom à une faute près ? */
+  private nommeLeProjet(nom: string, projet: Unite): boolean {
+    if (this.nommeLeProjetParSonSigle(nom, projet)) return true;
+    const cle = cleDUnite(nom);
+    return (
+      !!cle &&
+      rapprocher(cle, [{ valeur: projet, cles: [cleDUnite(projet.nom)] }], { debut: false }) !==
+        null
+    );
   }
 
   /**
@@ -2543,15 +2625,21 @@ class Passe {
     }
   }
 
-  /** Le projet de l'organigramme que nomme un poste, dans la direction de l'agent (ADR-0361). */
+  /**
+   * Le projet de l'organigramme que nomme un poste, dans la direction de
+   * l'agent (ADR-0361) : par son nom, ou par son acronyme (ADR-0363).
+   */
   private projetDeLaDirection(nom: string, direction: Unite): Unite | null {
+    const projets = this.unites.filter(
+      (u) => u.type === 'project' && u.directionId === direction.id,
+    );
+    const parSigle = projets.filter((u) => this.nommeLeProjetParSonSigle(nom, u));
+    if (parSigle.length === 1) return parSigle[0]!;
     const cle = cleDUnite(nom);
     if (!cle) return null;
     const r = rapprocher(
       cle,
-      this.unites
-        .filter((u) => u.type === 'project' && u.directionId === direction.id)
-        .map((u) => ({ valeur: u, cles: [cleDUnite(u.nom)] })),
+      projets.map((u) => ({ valeur: u, cles: [cleDUnite(u.nom)] })),
       { debut: false },
     );
     return r?.valeur ?? null;

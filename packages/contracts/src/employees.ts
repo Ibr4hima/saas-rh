@@ -83,15 +83,16 @@ const optionalUuid = z
 
 /**
  * Acronyme d'une direction : « DCH » pour « Direction du Capital Humain ».
- * Obligatoire pour une direction, refusé aux départements et services.
- * Normalisé en majuscules — un sigle ne se saisit pas en minuscules, et
- * l'unicité en base est insensible à la casse.
+ * Obligatoire pour une direction, facultatif pour un projet (« PDT/SL »,
+ * ADR-0363), refusé aux départements et services. Normalisé en majuscules :
+ * un sigle ne se saisit pas en minuscules, et l'unicité en base est
+ * insensible à la casse.
  */
 const shortNameField = z
   .string()
   .trim()
   .max(12)
-  .regex(/^[A-Za-zÀ-ÿ0-9&.\-\s]*$/, 'Lettres, chiffres et tirets uniquement')
+  .regex(/^[A-Za-zÀ-ÿ0-9&./\-\s]*$/, 'Lettres, chiffres, tirets et barres obliques uniquement')
   .transform((v) => (v === '' ? undefined : v.toUpperCase()))
   .optional();
 
@@ -100,7 +101,7 @@ export const createOrgUnitSchema = z
     name: trimmed(120),
     unitType: orgUnitTypeSchema,
     parentId: optionalUuid,
-    /** Réservé aux directions, et obligatoire pour elles. */
+    /** Obligatoire pour une direction, facultatif pour un projet (ADR-0363). */
     shortName: shortNameField,
   })
   .refine((u) => u.unitType !== 'direction' || Boolean(u.shortName), {
@@ -237,7 +238,8 @@ export function natureDeLUnite(
  * Le poste de qui dirige une unité, tel que ses affectations l'écrivent :
  * « Directeur de la DGT », « Directrice générale », « Secrétaire générale »,
  * « Chef du service Comptabilité », « Cheffe de projet ZES Diass »
- * (ADR-0361). Sans genre connu, l'intitulé ne le devine pas : « Responsable
+ * (ADR-0361), « Chef de projet PDT/SL » pour un projet qui a son acronyme
+ * (ADR-0363). Sans genre connu, l'intitulé ne le devine pas : « Responsable
  * de la DGT », « Responsable du SG », « Responsable du projet ZES Diass ».
  */
 export function posteDeResponsable(
@@ -259,8 +261,9 @@ export function posteDeResponsable(
     const titre = f ? 'Directrice' : m ? 'Directeur' : 'Responsable';
     poste = `${titre} de la ${unite.shortName || unite.name}`;
   } else if (unite.unitType === 'project') {
-    // Le titre du métier, puis le projet : « Chef de projet ZES Diass ».
-    const nom = unite.name.replace(/^projet\s+/iu, '');
+    // Le titre du métier, puis le projet : « Chef de projet ZES Diass » ;
+    // son acronyme d'abord, comme pour une direction : « Chef de projet PDT/SL ».
+    const nom = unite.shortName || unite.name.replace(/^projet\s+/iu, '');
     poste = f
       ? `Cheffe de projet ${nom}`
       : m
@@ -284,8 +287,8 @@ export function posteDeResponsable(
  * une direction se dit au féminin, le Secrétariat général au masculin ; un
  * département ou un service se nomme par sa nature quand son nom ne la dit
  * pas. `libelle` : ce que la phrase écrit de l'unité (son nom complet, son
- * libellé d'organigramme) ; par défaut, l'acronyme d'une direction, sinon son
- * nom.
+ * libellé d'organigramme) ; par défaut, l'acronyme d'une direction ou d'un
+ * projet (« du projet PDT/SL », ADR-0363), sinon son nom.
  */
 export function uniteAvecArticle(
   preposition: 'de' | 'à' | 'dans',
@@ -297,6 +300,9 @@ export function uniteAvecArticle(
   if (unite.unitType === 'direction') {
     texte = libelle ?? (unite.shortName || unite.name);
     feminin = !estSecretariatGeneral(unite.name);
+  } else if (unite.unitType === 'project' && unite.shortName && libelle === undefined) {
+    texte = `projet ${unite.shortName}`;
+    feminin = false;
   } else {
     const nature = natureDeLUnite(unite.unitType);
     const prefixe = new RegExp(`^${nature}\\s+`, 'iu');
