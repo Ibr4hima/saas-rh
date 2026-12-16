@@ -478,8 +478,8 @@ describe('la fiche en PDF', () => {
         autresRealisations: texte,
         avenir: texte,
         missions: texte,
+        competencesADevelopper: texte,
         contraintes: texte,
-        competencesInexploitees: texte,
         objectifs: Object.fromEntries(
           objectifs.map((o) => [o.id, { note: 3 as const, resultats: texte }]),
         ),

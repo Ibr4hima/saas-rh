@@ -243,7 +243,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0235](0235-statut-sur-les-cartes-de-l-equipe.md)     | Le statut à droite de l'email, sur les cartes de Mon équipe                             | acceptée, révisée par 0250 et 0257          |
 | [0236](0236-puces-de-la-periode-reformulees.md)       | Deux puces de la période reformulées par l'APIX                                         | acceptée, révisée par 0237                  |
 | [0237](0237-puce-des-objectifs-raccourcie.md)         | La puce des objectifs de l'année à venir, raccourcie                                    | acceptée, révisée par 0272                  |
-| [0238](0238-reponses-oui-non-et-puces.md)             | Les réponses par oui ou non et en puces de l'auto-évaluation, souhaits obligatoires     | compl. 0251/0259/0261/0320, rév. 0345       |
+| [0238](0238-reponses-oui-non-et-puces.md)             | Les réponses par oui ou non et en puces de l'auto-évaluation, souhaits obligatoires     | compl. 0251/0259/0261/0320, rév. 0345/0382  |
 | [0239](0239-trois-a-cinq-objectifs-a-venir.md)        | De trois à cinq objectifs pour l'année à venir, fixés par le N+1                        | compl. 0262, rempl. 0272, reprise 0274      |
 | [0240](0240-titres-de-section-plus-petits.md)         | Les titres de section de la campagne, un peu plus petits                                | acceptée                                    |
 | [0241](0241-valider-l-auto-evaluation.md)             | Valider son auto-évaluation, la fiche en PDF, et la barre au bas de la page             | rév. 0242/0254/0289/0297, compl. 0260/0303  |
@@ -387,3 +387,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0379](0379-bilan-des-evaluateurs.md)                 | Le bilan des évaluateurs, depuis le suivi des évaluations                               | acceptée, révisée par 0380                  |
 | [0380](0380-resume-et-bilan-plus-larges.md)           | Le résumé et le détail du bilan : plus larges, les chiffres en liste                    | acceptée                                    |
 | [0381](0381-indicateurs-du-suivi-en-taux.md)          | Suivi des évaluations : les indicateurs du bandeau en taux                              | acceptée                                    |
+| [0382](0382-missions-et-competences-a-developper.md)  | Préoccupations et souhaits : missions et compétences à développer en deux questions     | acceptée                                    |

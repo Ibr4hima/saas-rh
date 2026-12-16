@@ -80,11 +80,9 @@ export function ficheExemple(o: Partial<DonneesDeLaFiche> = {}): DonneesDeLaFich
         resolution: 'B',
       },
       avenir: 'Évoluer vers la gestion de projets d’études, à moyen terme.',
-      missions:
-        'Les études de terrain et la modélisation.\nJe souhaite développer l’animation de formations.',
+      missions: 'Les études de terrain et la modélisation.',
+      competencesADevelopper: 'L’animation de formations.\nLa maîtrise de l’anglais.',
       contraintes: 'L’accès aux données des partenaires reste lent.',
-      aDesCompetencesInexploitees: true,
-      competencesInexploitees: 'La maîtrise de l’anglais, peu utilisée aujourd’hui.',
     },
     evaluation: {
       objectifs: {

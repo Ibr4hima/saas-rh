@@ -549,7 +549,11 @@ export const QUESTIONS_DU_BILAN = [
   },
 ] as const;
 
-/** Les préoccupations et les souhaits de l'agent. */
+/**
+ * Les préoccupations et les souhaits de l'agent. La question des missions se
+ * scinde en deux, les missions du poste et les compétences à développer, et
+ * celle des compétences peu exploitées n'est plus posée (ADR-0382).
+ */
 export const QUESTIONS_DES_SOUHAITS = [
   {
     cle: 'avenir',
@@ -559,8 +563,13 @@ export const QUESTIONS_DES_SOUHAITS = [
   },
   {
     cle: 'missions',
+    question: 'Quelles missions en lien avec votre poste actuel vous conviennent le mieux ?',
+    puces: true,
+  },
+  {
+    cle: 'competencesADevelopper',
     question:
-      'Quelles missions vous conviennent le mieux, et lesquelles souhaiteriez-vous développer ?',
+      'Quelles compétences souhaiteriez-vous développer conformément à votre projet professionnel ?',
     puces: true,
   },
   {
@@ -568,12 +577,6 @@ export const QUESTIONS_DES_SOUHAITS = [
     question:
       'Quelles sont les principales difficultés ou contraintes que vous rencontrez dans votre travail ?',
     puces: true,
-  },
-  {
-    cle: 'competencesInexploitees',
-    question:
-      'Y a-t-il des compétences ou des qualités qui ne sont pas assez exploitées dans votre poste ?',
-    ouiNon: 'aDesCompetencesInexploitees',
   },
 ] as const;
 
@@ -685,20 +688,27 @@ export const autoEvaluationSchema = z.object({
    */
   competences: z.partialRecord(z.enum(CLES_DE_COMPETENCE), niveauSchema.nullable()).default({}),
   avenir: texte,
-  /** En puces. */
+  /**
+   * En puces : les missions du poste actuel qui conviennent le mieux. La
+   * réponse à l'ancienne question, missions et souhaits ensemble, se relit
+   * ici (ADR-0382).
+   */
   missions: texte,
+  /**
+   * En puces : les compétences à développer, selon le projet professionnel
+   * (ADR-0382). Absente d'une auto-évaluation écrite avant : vide.
+   */
+  competencesADevelopper: texte.default(''),
   /** En puces. */
   contraintes: texte,
-  aDesCompetencesInexploitees: z.boolean().nullable(),
-  /** En puces, si oui. */
-  competencesInexploitees: texte,
-  // « Autres commentaires » n'est plus demandé (ADR-0345) : celui d'une
-  // auto-évaluation écrite avant ne se relit plus.
+  // Les compétences peu exploitées ne sont plus demandées (ADR-0382), ni
+  // « Autres commentaires » (ADR-0345) : la réponse d'une auto-évaluation
+  // écrite avant ne se relit plus.
 });
 export type AutoEvaluation = z.infer<typeof autoEvaluationSchema>;
 
-/** Les choix oui ou non de l'auto-évaluation. */
-export type ChoixDeLAuto = 'aDesDifficultes' | 'aDesCompetencesInexploitees';
+/** Le choix oui ou non de l'auto-évaluation : les difficultés (ADR-0382). */
+export type ChoixDeLAuto = 'aDesDifficultes';
 
 /**
  * Les puces d'une réponse : ses lignes écrites, sans le tiret ou la puce
@@ -871,12 +881,10 @@ export function ceQuiManqueALAutoEvaluation(
   }
   if (!faitUnePhrase(auto.avenir)) manque.push('l’avenir professionnel');
   if (pucesDe(auto.missions).length === 0) manque.push('les missions');
+  if (pucesDe(auto.competencesADevelopper).length === 0) {
+    manque.push('les compétences à développer');
+  }
   if (pucesDe(auto.contraintes).length === 0) manque.push('les contraintes du travail');
-  choix(
-    auto.aDesCompetencesInexploitees,
-    auto.competencesInexploitees,
-    'les compétences peu exploitées',
-  );
   return manque;
 }
 
@@ -915,8 +923,6 @@ export function autoEvaluationRelue(lue: Partial<AutoEvaluation>): AutoEvaluatio
   return {
     ...auto,
     aDesDifficultes: auto.aDesDifficultes ?? choixDUneReponseEcrite(auto.difficultes),
-    aDesCompetencesInexploitees:
-      auto.aDesCompetencesInexploitees ?? choixDUneReponseEcrite(auto.competencesInexploitees),
   };
 }
 
@@ -931,10 +937,8 @@ export function autoEvaluationTransmise(auto: AutoEvaluation): AutoEvaluation {
     ...auto,
     difficultes: auto.aDesDifficultes ? enPuces(auto.difficultes) : '',
     missions: enPuces(auto.missions),
+    competencesADevelopper: enPuces(auto.competencesADevelopper),
     contraintes: enPuces(auto.contraintes),
-    competencesInexploitees: auto.aDesCompetencesInexploitees
-      ? enPuces(auto.competencesInexploitees)
-      : '',
   };
 }
 
@@ -1023,9 +1027,8 @@ export const autoEvaluationVide = (): AutoEvaluation => ({
   competences: {},
   avenir: '',
   missions: '',
+  competencesADevelopper: '',
   contraintes: '',
-  aDesCompetencesInexploitees: null,
-  competencesInexploitees: '',
 });
 
 export const evaluationDuN1Vide = (): EvaluationDuN1 => ({

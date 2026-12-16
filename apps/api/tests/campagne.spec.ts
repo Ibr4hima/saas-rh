@@ -418,9 +418,8 @@ describe('l’auto-évaluation (ADR-0215)', () => {
     avenir: 'Rester au service du personnel.',
     // Une puce vide et un tiret collé : la liste part sans eux.
     missions: 'L’accueil des agents\n\n- La tenue des dossiers',
+    competencesADevelopper: 'La rédaction',
     contraintes: 'Des archives à reprendre.',
-    aDesCompetencesInexploitees: true,
-    competencesInexploitees: 'La rédaction',
     // Ibou Ndiaye n'encadre personne : dix compétences (ADR-0297).
     competences: Object.fromEntries(
       competencesDe(false).map((c) => [c.cle, 'B']),
@@ -473,8 +472,8 @@ describe('l’auto-évaluation (ADR-0215)', () => {
           competencesDe(false)
             .map((c) => `la compétence « ${c.intitule} », `)
             .join('') +
-          'l’avenir professionnel, les missions, les contraintes du travail, ' +
-          'les compétences peu exploitées.',
+          'l’avenir professionnel, les missions, les compétences à développer, ' +
+          'les contraintes du travail.',
       },
     });
     // Un oui demande une puce au moins (ADR-0238).
@@ -510,8 +509,11 @@ describe('l’auto-évaluation (ADR-0215)', () => {
 
   it('écrite avant les choix oui ou non, une réponse se relit en oui ou en non (ADR-0238)', () => {
     const lue = autoEvaluationRelue({ vecu: 'Une année.', difficultes: 'Des retards.' });
-    expect([lue.aDesDifficultes, lue.aDesCompetencesInexploitees]).toEqual([true, null]);
+    expect(lue.aDesDifficultes).toBe(true);
     expect(lue.missions).toBe('');
+    // Écrite avant la question, la réponse sur les compétences à développer
+    // se relit vide (ADR-0382).
+    expect(lue.competencesADevelopper).toBe('');
     for (const non of ['Non.', 'Aucune difficulté.', 'Néant', 'Rien à signaler']) {
       expect(autoEvaluationRelue({ difficultes: non }).aDesDifficultes).toBe(false);
     }
@@ -537,8 +539,7 @@ describe('l’auto-évaluation (ADR-0215)', () => {
       aDesDifficultes: false,
       difficultes: '',
       missions: 'L’accueil des agents\nLa tenue des dossiers',
-      aDesCompetencesInexploitees: true,
-      competencesInexploitees: 'La rédaction',
+      competencesADevelopper: 'La rédaction',
     });
     expect(vu.autoEvaluation?.objectifs[OBJ2]?.note).toBe(2);
     // Le N+1 lit le niveau que l'agent s'est donné pour chaque compétence (ADR-0297).
@@ -2943,8 +2944,8 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
     aDesDifficultes: false,
     avenir: 'Rester au service du personnel, avec plus de responsabilités.',
     missions: 'L’accueil des agents',
+    competencesADevelopper: 'La conduite de projet',
     contraintes: 'Des archives à reprendre.',
-    aDesCompetencesInexploitees: false,
     competences: Object.fromEntries(
       competencesDe(true).map((c) => [c.cle, 'B']),
     ) as AutoEvaluation['competences'],

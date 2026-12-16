@@ -134,8 +134,8 @@ const AUTO: AutoEvaluation = {
   aDesDifficultes: false,
   avenir: 'Rester au service du personnel.',
   missions: 'L’accueil des agents',
+  competencesADevelopper: 'La conduite de projet',
   contraintes: 'Des archives à reprendre.',
-  aDesCompetencesInexploitees: false,
   competences: competencesB(),
 };
 

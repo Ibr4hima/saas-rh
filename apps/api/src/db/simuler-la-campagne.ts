@@ -384,8 +384,8 @@ async function simulerDans(
         competences: competencesDeLAgent,
         avenir: 'Prendre davantage de responsabilités sur les projets de la direction.',
         missions: 'Le suivi des dossiers transversaux.',
+        competencesADevelopper: 'La conduite de projet.\nLa prise de parole en réunion.',
         contraintes: 'Des délais de validation parfois longs.',
-        aDesCompetencesInexploitees: false,
       }),
       // La marque de la simulation, que l'annulation retrouve. La lecture
       // de la fiche l'ignore.
