@@ -349,7 +349,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0341](0341-poids-sans-objectifs-avec-equipe.md)      | Sans objectifs, avec une équipe : compétences 70 % et capacités managériales 30 %       | acceptée                                    |
 | [0342](0342-minimum-de-caracteres-en-haut.md)         | « Min 30 caractères » d'emblée, puis « Encore x caractères », en haut à droite du champ | acceptée                                    |
 | [0343](0343-remise-a-zero-de-l-evaluation-des-n1.md)  | La remise à zéro de la campagne efface aussi l'évaluation des N+1 de l'année            | acceptée, révisée par 0344                  |
-| [0344](0344-evaluation-du-directeur.md)               | L'évaluation des capacités managériales du Directeur, dans l'auto-évaluation            | acceptée, révisée par 0346 et 0349          |
+| [0344](0344-evaluation-du-directeur.md)               | L'évaluation des capacités managériales du Directeur, dans l'auto-évaluation            | acceptée, révisée par 0346, 0349 et 0376    |
 | [0345](0345-sans-autres-commentaires.md)              | « Préoccupations et souhaits » sans « Autres commentaires »                             | acceptée                                    |
 | [0346](0346-capacites-manageriales-du-directeur.md)   | L'évaluation du Directeur sur les cinq capacités managériales de la grille              | acceptée                                    |
 | [0347](0347-fiche-de-suivi-de-la-dch.md)              | La fiche de suivi de la DCH : où en est l'évaluation de chaque agent, et son parcours   | acceptée, révisée par 0352, 0353 et 0372    |
@@ -381,3 +381,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0373](0373-cloche-de-la-campagne.md)                 | La cloche de la campagne : les courriels d'étape, et chaque fiche transmise à la DCH    | acceptée                                    |
 | [0374](0374-notes-dans-le-bandeau.md)                 | « Mon évaluation » : les notes sur 4 dans le bandeau                                    | acceptée                                    |
 | [0375](0375-fond-de-la-plateforme-de-vote.md)         | Le fond de la plateforme de vote, #F5F7F9 ; la barre de la campagne en blanc            | acceptée                                    |
+| [0376](0376-directeurs-en-pour-cent.md)               | Évaluation des Directeurs : les moyennes en pour cent                                   | acceptée                                    |

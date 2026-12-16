@@ -7,6 +7,7 @@ import {
   LIBELLES_DU_PERSONNEL,
   moyenneDesComptes,
   NIVEAUX,
+  NOTE_SUR,
   PERSONNELS_DE_LA_FICHE,
   type ComptesDesNiveaux,
   type FicheDeLaSynthese,
@@ -321,3 +322,10 @@ export function ecartEnChiffres(n: number): string {
 /** Une part, en pour cent entier : « 45 % ». */
 export const pourCent = (part: number, total: number): string =>
   `${total > 0 ? Math.round((part / total) * 100) : 0}\u202f%`;
+
+/**
+ * Une note sur 4 en pour cent, au dixième près et sans zéro inutile : 3,024
+ * donne « 75,6 % », 1 donne « 25 % », 4 donne « 100 % » (ADR-0376).
+ */
+export const noteEnPourCent = (note: number): string =>
+  `${chiffre((note / NOTE_SUR) * 100, 1)}\u202f%`;

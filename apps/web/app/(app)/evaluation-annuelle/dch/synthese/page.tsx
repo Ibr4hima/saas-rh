@@ -72,6 +72,7 @@ import {
   lignesDesCompetences,
   lignesDuDirecteur,
   NOTE_DES_OBJECTIFS_ATTEINTS,
+  noteEnPourCent,
   partiesComparees,
   SEUIL_A_ACCOMPAGNER,
   SEUIL_A_VALORISER,
@@ -583,14 +584,16 @@ function Competences({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
 
 /**
  * Une compétence : la répartition de ses niveaux, ou leur moyenne en barre
- * de note ; le détail des niveaux dans l'infobulle.
+ * de note ; le détail des niveaux dans l'infobulle. La moyenne s'écrit sur
+ * 4, ou en pour cent pour l'évaluation des Directeurs (ADR-0376).
  */
 function ligneDeNiveaux(
   l: LigneDeNiveaux,
   unite: string,
   forme: 'repartition' | 'note',
+  enLettres: (moyenne: number) => string = (m) => chiffre(m),
 ): LigneDuGraphe {
-  const moyenne = l.moyenne !== null ? chiffre(l.moyenne) : null;
+  const moyenne = l.moyenne !== null ? enLettres(l.moyenne) : null;
   return {
     cle: l.cle,
     libelle: l.intitule,
@@ -636,7 +639,8 @@ function EcartDeNotation({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
 /**
  * L'évaluation des capacités managériales des personnes qui dirigent une
  * direction (ADR-0344) : une carte par personne, avec la moyenne de chacune
- * des cinq capacités managériales (ADR-0346), et leur moyenne à toutes. Les
+ * des cinq capacités managériales (ADR-0346), et leur moyenne à toutes, en
+ * pour cent de la note sur 4 : 3,02 / 4 se lit « 75,6 % » (ADR-0376). Les
  * résultats se lisent dès la première réponse (ADR-0349).
  */
 function OngletDesDirecteurs({
@@ -678,7 +682,7 @@ function OngletDesDirecteurs({
                   <span className="text-[12.5px] text-ink-muted">
                     Moyenne{' '}
                     <span className="text-[13.5px] font-bold text-ink-strong tabular-nums">
-                      {chiffre(moyenne)}
+                      {noteEnPourCent(moyenne)}
                     </span>
                   </span>
                 ) : null
@@ -686,7 +690,9 @@ function OngletDesDirecteurs({
             >
               <GrapheEnBarres
                 colonnes={{ libelle: 'Compétence', valeur: 'Moyenne' }}
-                lignes={lignesDuDirecteur(d).map((l) => ligneDeNiveaux(l, 'réponse', 'note'))}
+                lignes={lignesDuDirecteur(d).map((l) =>
+                  ligneDeNiveaux(l, 'réponse', 'note', noteEnPourCent),
+                )}
               />
             </CarteDuGraphe>
           );
