@@ -3037,6 +3037,30 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
     ]);
   });
 
+  it('une direction sans responsable en titre : qui en assure l’intérim (ADR-0384)', async () => {
+    // Ibou Ndiaye couvre la DCH par intérim : les agents de la DCH l'évaluent.
+    await raw(
+      `UPDATE org_units SET manager_employee_id = NULL, interim_employee_id = $1 WHERE id = $2`,
+      [agents.ibou, unites.dch],
+    );
+    try {
+      expect((await campagne.monAuto(session('fatou'))).directeur).toMatchObject({
+        prenom: 'Ibou',
+        nom: 'NDIAYE',
+      });
+      // L'intérim de sa propre direction évalue le DG, comme un responsable en titre.
+      expect((await campagne.monAuto(session('ibou'))).directeur).toMatchObject({
+        prenom: 'Cheikh',
+        nom: 'MBAYE',
+      });
+    } finally {
+      await raw(
+        `UPDATE org_units SET interim_employee_id = NULL, manager_employee_id = $1 WHERE id = $2`,
+        [agents.ibou, unites.dch],
+      );
+    }
+  });
+
   it('le titre suit le sexe inscrit au dossier', () => {
     const d = { prenom: 'Awa', nom: 'Diop' };
     expect(titreDeLEvaluationDuDirecteur({ ...d, genre: 'female' })).toBe(
@@ -3551,6 +3575,7 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       genre: null,
       direction: 'DCH',
       directionNom: 'Direction du Capital Humain',
+      interim: false,
     });
     expect(ibou!.niveaux.management).toEqual({ A: 1, B: 2, C: 0, D: 0 });
     expect(ibou!.niveaux.cohesion).toEqual({ A: 1, B: 1, C: 1, D: 0 });
@@ -3560,6 +3585,7 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       'directionNom',
       'employeeId',
       'genre',
+      'interim',
       'niveaux',
       'nom',
       'prenom',
@@ -3574,5 +3600,27 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       C: 1,
       D: 0,
     });
+  });
+
+  it('qui assure l’intérim d’une direction : la direction couverte, et l’intérim dit (ADR-0384)', async () => {
+    // Une direction sans responsable en titre, couverte par Awa Diop, qui
+    // a son poste à la DCH ; un agent l'évalue.
+    const dsi = randomUUID();
+    await raw(
+      `INSERT INTO org_units (id, tenant_id, unit_type, name, parent_id, short_name, interim_employee_id)
+       VALUES ($1, $2, 'direction', 'Direction des Systèmes d''Information', $3, 'DSI', $4)`,
+      [dsi, tenantId, unites.generale, agents.awa],
+    );
+    try {
+      expect(await evalue('lamine', 'awa', reponses('B'))).toBe(true);
+      const s = await campagne.syntheseDesEvaluations(ibouDCH());
+      expect(s.directeurs.map((d) => [d.nom, d.direction, d.interim, d.reponses])).toEqual([
+        ['DIOP', 'DSI', true, 1],
+        ['NDIAYE', 'DCH', false, 3],
+      ]);
+      expect(s.directeurs[0]!.directionNom).toBe("Direction des Systèmes d'Information");
+    } finally {
+      await raw(`DELETE FROM org_units WHERE id = $1`, [dsi]);
+    }
   });
 });

@@ -705,7 +705,13 @@ function OngletDesDirecteurs({
             <CarteDuGraphe
               key={d.employeeId}
               titre={`${d.prenom} ${d.nom}`}
-              precision={[d.direction, pluriel(d.reponses, 'réponse')].filter(Boolean).join(' · ')}
+              precision={[
+                // Une direction couverte par intérim le dit (ADR-0384).
+                d.direction && d.interim ? `${d.direction} par intérim` : d.direction,
+                pluriel(d.reponses, 'réponse'),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
               aCote={
                 moyenne !== null ? (
                   <span className="text-[12.5px] text-ink-muted">

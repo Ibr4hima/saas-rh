@@ -349,7 +349,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0341](0341-poids-sans-objectifs-avec-equipe.md)      | Sans objectifs, avec une équipe : compétences 70 % et capacités managériales 30 %       | acceptée                                    |
 | [0342](0342-minimum-de-caracteres-en-haut.md)         | « Min 30 caractères » d'emblée, puis « Encore x caractères », en haut à droite du champ | acceptée                                    |
 | [0343](0343-remise-a-zero-de-l-evaluation-des-n1.md)  | La remise à zéro de la campagne efface aussi l'évaluation des N+1 de l'année            | acceptée, révisée par 0344                  |
-| [0344](0344-evaluation-du-directeur.md)               | L'évaluation des capacités managériales du Directeur, dans l'auto-évaluation            | acceptée, révisée par 0346, 0349 et 0376    |
+| [0344](0344-evaluation-du-directeur.md)               | L'évaluation des capacités managériales du Directeur, dans l'auto-évaluation            | acceptée, rév. 0346, 0349, 0376, 0384       |
 | [0345](0345-sans-autres-commentaires.md)              | « Préoccupations et souhaits » sans « Autres commentaires »                             | acceptée                                    |
 | [0346](0346-capacites-manageriales-du-directeur.md)   | L'évaluation du Directeur sur les cinq capacités managériales de la grille              | acceptée                                    |
 | [0347](0347-fiche-de-suivi-de-la-dch.md)              | La fiche de suivi de la DCH : où en est l'évaluation de chaque agent, et son parcours   | rév. 0352, 0353, 0372 ; compl. 0379         |
@@ -367,7 +367,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0359](0359-type-de-contrat-vide.md)                  | Un type de contrat vide reste vide : ni CDI ni CDD déduit                               | acceptée                                    |
 | [0360](0360-noms-de-famille-en-capitales.md)          | Les noms de famille en capitales, partout : base, contrats, import et écrans            | acceptée                                    |
 | [0361](0361-unite-projet.md)                          | Le projet, quatrième type d'unité, que dirige un chef ou une cheffe de projet           | acceptée, précisée par 0363, rév. 0366      |
-| [0362](0362-interim.md)                               | L'intérim d'une unité sans responsable, confié à un agent déjà en poste ailleurs        | acceptée                                    |
+| [0362](0362-interim.md)                               | L'intérim d'une unité sans responsable, confié à un agent déjà en poste ailleurs        | acceptée, complétée par 0384                |
 | [0363](0363-acronyme-du-projet.md)                    | L'acronyme du projet, et les agents que la colonne « Direction » de l'import y place    | acceptée                                    |
 | [0364](0364-l-agent-rejoint-l-unite-de-son-n1.md)     | Qui évalue qui : l'agent rejoint l'unité de son N+1, et l'écran le montre               | acceptée                                    |
 | [0365](0365-agents-non-evalues.md)                    | Qui évalue qui, liste cochable : décochée, la personne n'est pas évaluée cette année    | acceptée                                    |
@@ -389,3 +389,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0381](0381-indicateurs-du-suivi-en-taux.md)          | Suivi des évaluations : les indicateurs du bandeau en taux                              | acceptée                                    |
 | [0382](0382-missions-et-competences-a-developper.md)  | Préoccupations et souhaits : missions et compétences à développer en deux questions     | acceptée                                    |
 | [0383](0383-image-postgres-de-la-ci.md)               | CI : l'image Postgres prise sur le miroir public d'Amazon                               | acceptée                                    |
+| [0384](0384-interim-evalue-par-sa-direction.md)       | L'intérim d'une direction, évalué par les agents de cette direction                     | acceptée                                    |

@@ -2746,7 +2746,8 @@ function ficheDeLaSynthese(r: {
  * Les personnes évaluées dans l'année, par ordre alphabétique, et les
  * comptes de leurs réponses (ADR-0344). La direction : celle que chaque
  * personne dirige aujourd'hui (une seule par responsable), la Direction
- * générale pour le DG ; sinon celle de son affectation.
+ * générale pour le DG ; sinon celle dont elle assure l'intérim (ADR-0384) ;
+ * sinon celle de son affectation.
  */
 async function directeursPercus(
   tx: Tx,
@@ -2763,18 +2764,24 @@ async function directeursPercus(
     genre: Gender | null;
     direction: string | null;
     direction_nom: string | null;
+    interim: boolean;
   }>(sql`
     SELECT e.id, p.given_name AS prenom, p.family_name AS nom, p.gender AS genre,
            COALESCE(dirigee.short_name,
                     ${directionDeLUnite(sql`a.org_unit_id`, 'short_name')}) AS direction,
-           COALESCE(dirigee.name, ${directionDeLUnite(sql`a.org_unit_id`, 'name')}) AS direction_nom
+           COALESCE(dirigee.name, ${directionDeLUnite(sql`a.org_unit_id`, 'name')}) AS direction_nom,
+           COALESCE(dirigee.interim, false) AS interim
       FROM employees e
       JOIN persons p ON p.id = e.person_id
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
+      -- La direction dirigée en titre d'abord, sinon celle de l'intérim :
+      -- l'intérim ne vaut que sans responsable (ADR-0362).
       LEFT JOIN LATERAL (
-        SELECT u.short_name, u.name FROM org_units u
-         WHERE u.manager_employee_id = e.id AND u.unit_type = 'direction'
-           AND u.deleted_at IS NULL
+        SELECT u.short_name, u.name, u.manager_employee_id IS NULL AS interim
+          FROM org_units u
+         WHERE (u.manager_employee_id = e.id OR u.interim_employee_id = e.id)
+           AND u.unit_type = 'direction' AND u.deleted_at IS NULL
+         ORDER BY u.manager_employee_id IS NULL
          LIMIT 1
       ) dirigee ON true
      WHERE e.id = ANY(${`{${[...comptes.keys()].join(',')}}`}::uuid[])
@@ -2793,6 +2800,7 @@ async function directeursPercus(
             genre: r.genre,
             direction: r.direction,
             directionNom: r.direction_nom,
+            interim: r.interim,
             reponses: c.reponses,
             niveaux: c.niveaux,
           },

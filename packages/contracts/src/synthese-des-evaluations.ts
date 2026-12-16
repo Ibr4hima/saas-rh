@@ -69,6 +69,11 @@ export interface DirecteurPercu {
   direction: string | null;
   /** La direction en toutes lettres. */
   directionNom: string | null;
+  /**
+   * La personne assure l'intérim de cette direction, sans en être
+   * responsable en titre (ADR-0362, ADR-0384).
+   */
+  interim: boolean;
   /** Le nombre d'agents qui l'ont évaluée. */
   reponses: number;
   /** Les niveaux donnés, compétence par compétence. */

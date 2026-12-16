@@ -9,6 +9,9 @@ import { nonEvalue } from './evaluable';
  * Qui un agent évalue dans son auto-évaluation (ADR-0344) : la personne
  * qui dirige sa direction, la plus proche direction au-dessus de
  * l'unité de son affectation, même quand cette personne n'est pas son N+1.
+ * Une direction sans responsable en titre se fait évaluer par qui en
+ * assure l'intérim (ADR-0362, ADR-0384), qui évalue alors le DG, comme
+ * un responsable en titre.
  * Qui dirige une direction évalue le DG, comme le DGA ; à la Direction
  * générale, au sommet, l'agent évalue aussi le DG, qui la dirige. Le DG
  * n'évalue personne. Personne non plus dans une direction sans personne à
@@ -30,7 +33,7 @@ export async function directeurDeLaDirection(
     genre: Gender | null;
   }>(sql`
     WITH direction AS (
-      SELECT u.manager_employee_id AS chef
+      SELECT COALESCE(u.manager_employee_id, u.interim_employee_id) AS chef
         FROM org_units u
        WHERE u.id = ${directionDeLUnite(uniteEnVigueur(sql`${moi}::uuid`), 'id')}
          AND u.deleted_at IS NULL
