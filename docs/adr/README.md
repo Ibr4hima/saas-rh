@@ -363,7 +363,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0355](0355-adresse-des-fiches-employes.md)           | Les fiches employés saisissent l'adresse professionnelle comme la connexion             | acceptée                                    |
 | [0356](0356-partie-reservee-apres-la-transmission.md) | L'entretien s'arrête aux souhaits, la partie réservée suit la transmission              | acceptée, révisée par 0357                  |
 | [0357](0357-formations-sans-justification.md)         | Les besoins en formation sans justification, deux textes raccourcis                     | acceptée                                    |
-| [0358](0358-synthese-en-deux-onglets.md)              | La synthèse des évaluations en deux onglets, des filtres à la mesure des onglets        | acceptée, révisée par 0367                  |
+| [0358](0358-synthese-en-deux-onglets.md)              | La synthèse des évaluations en deux onglets, des filtres à la mesure des onglets        | acceptée, révisée par 0367 et 0368          |
 | [0359](0359-type-de-contrat-vide.md)                  | Un type de contrat vide reste vide : ni CDI ni CDD déduit                               | acceptée                                    |
 | [0360](0360-noms-de-famille-en-capitales.md)          | Les noms de famille en capitales, partout : base, contrats, import et écrans            | acceptée                                    |
 | [0361](0361-unite-projet.md)                          | Le projet, quatrième type d'unité, que dirige un chef ou une cheffe de projet           | acceptée, précisée par 0363, rév. 0366      |
@@ -373,3 +373,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0365](0365-agents-non-evalues.md)                    | Qui évalue qui, liste cochable : décochée, la personne n'est pas évaluée cette année    | acceptée                                    |
 | [0366](0366-direction-et-projet-sur-la-fiche.md)      | La fiche d'un agent d'un projet : direction et projet, sans département ni service      | acceptée                                    |
 | [0367](0367-synthese-note-moyenne-et-formations.md)   | Synthèse : note moyenne, objectifs atteints à 3 et besoins en formation exprimés        | acceptée                                    |
+| [0368](0368-synthese-onglet-classement.md)            | Synthèse : l'onglet « Classement », filtré par direction, statut et manager             | acceptée                                    |

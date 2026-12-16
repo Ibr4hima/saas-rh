@@ -23,6 +23,7 @@ import {
   reponsesAuDirecteurSchema,
   noteDeLAgent,
   noteObtenue,
+  nomDeFamille,
   nomDeLAutoEvaluation,
   nomDeLaFiche,
   objectifAVenirSchema,
@@ -2588,16 +2589,22 @@ async function syntheseDans(
     evaluation: unknown;
     encadre_une_equipe: boolean | null;
     identite_figee: unknown;
+    evaluateur_prenom: string | null;
+    evaluateur_nom: string | null;
   }>(sql`
     SELECT e.id, p.given_name AS prenom, p.family_name AS nom, e.personnel,
            a.position_title AS poste,
            ${directionDeLUnite(sql`a.org_unit_id`, 'short_name')} AS direction,
            ${directionDeLUnite(sql`a.org_unit_id`, 'name')} AS direction_nom,
-           f.objectifs, f.auto, f.evaluation, f.encadre_une_equipe, f.identite_figee
+           f.objectifs, f.auto, f.evaluation, f.encadre_une_equipe, f.identite_figee,
+           pv.given_name AS evaluateur_prenom, pv.family_name AS evaluateur_nom
       FROM employees e
       JOIN persons p ON p.id = e.person_id
       JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
+      -- Transmise à la DCH, la fiche reste à qui l'a transmise (ADR-0289).
+      LEFT JOIN employees v ON v.id = ${EVALUATEUR}
+      LEFT JOIN persons pv ON pv.id = v.person_id
      WHERE ${evaluable(sql`e`, annee)} AND f.transmise_dch_le IS NOT NULL
      ORDER BY p.family_name, p.given_name`);
   return {
@@ -2623,6 +2630,8 @@ function ficheDeLaSynthese(r: {
   evaluation: unknown;
   encadre_une_equipe: boolean | null;
   identite_figee: unknown;
+  evaluateur_prenom: string | null;
+  evaluateur_nom: string | null;
 }): FicheDeLaSynthese {
   const lue = r.identite_figee ? identiteFigeeSchema.safeParse(r.identite_figee) : null;
   const figee = lue?.success ? lue.data.agent : null;
@@ -2669,6 +2678,13 @@ function ficheDeLaSynthese(r: {
     formations: evaluation.formations
       .map((f) => f.intitule.replace(/\s+/g, ' ').trim())
       .filter((intitule) => intitule !== ''),
+    // L'évaluateur du jour de la transmission, comme au suivi ; sans
+    // identité figée, la personne qui a transmis la fiche (ADR-0368).
+    evaluateur: figee
+      ? figee.evaluateur && { prenom: figee.evaluateur.prenom, nom: figee.evaluateur.nom }
+      : r.evaluateur_nom
+        ? { prenom: r.evaluateur_prenom ?? '', nom: nomDeFamille(r.evaluateur_nom) }
+        : null,
   };
 }
 

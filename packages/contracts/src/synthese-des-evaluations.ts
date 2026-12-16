@@ -45,6 +45,11 @@ export interface FicheDeLaSynthese {
    * dans l'ordre de la fiche, sans les lignes vides (ADR-0367).
    */
   formations: string[];
+  /**
+   * L'évaluateur de la fiche, figé à sa transmission à la DCH ; sans identité
+   * figée, la personne qui l'a transmise (ADR-0368). `null` : inconnu.
+   */
+  evaluateur: { prenom: string; nom: string } | null;
 }
 
 /** Combien de fois chaque niveau a été donné. */

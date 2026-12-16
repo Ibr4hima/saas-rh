@@ -12,7 +12,11 @@ import { Card, EmptyState, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
 import { ActionDeLaBarre, BoutonDeLaBarre } from '../../../../components/campagne/coque';
 import { RetourALAccueil } from '../../../../components/campagne/fiche';
 import { Repere } from '../../../../components/fiche';
-import { BandeauDePage, TitreDeSection } from '../../../../components/campagne/charte';
+import {
+  BandeauDePage,
+  OuiNonEnTexte,
+  TitreDeSection,
+} from '../../../../components/campagne/charte';
 import { FicheDeSuivi } from '../../../../components/campagne/fiche-de-suivi';
 import { CartePleine, CorpsDefilant } from '../../../../components/gabarit';
 import { Icon } from '../../../../components/icons';
@@ -229,15 +233,6 @@ export default function SuiviDeLaDCHPage() {
   );
 }
 
-/** OUI ou NON, en texte simple, au style des noms de colonnes (ADR-0309). */
-function OuiNon({ fait }: { fait: boolean }) {
-  return (
-    <span className="text-[9.5px] font-extrabold tracking-[0.12em] text-ink-muted uppercase">
-      {fait ? 'Oui' : 'Non'}
-    </span>
-  );
-}
-
 /**
  * Un agent du suivi : son matricule et son nom, sa direction, son
  * évaluateur, son auto-évaluation et son évaluation, faites ou non. Toute
@@ -267,10 +262,10 @@ function Ligne({ fiche: f, onOuvrir }: { fiche: FicheSuivie; onOuvrir: () => voi
       </Td>
       <Td className="max-lg:hidden">{f.n1 ? `${f.n1.prenom} ${f.n1.nom}` : null}</Td>
       <Td>
-        <OuiNon fait={autoFaite(f)} />
+        <OuiNonEnTexte oui={autoFaite(f)} />
       </Td>
       <Td>
-        <OuiNon fait={evaluationFaite(f)} />
+        <OuiNonEnTexte oui={evaluationFaite(f)} />
       </Td>
       {/* Le chevron dit que la ligne s'ouvre ; le nom porte le geste au clavier. */}
       <Td className="w-12 text-right">

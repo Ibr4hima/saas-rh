@@ -465,3 +465,12 @@ export function TuileDePilotage({
     </Link>
   );
 }
+
+/** OUI ou NON, en texte simple, au style des noms de colonnes (ADR-0309, ADR-0368). */
+export function OuiNonEnTexte({ oui }: { oui: boolean }) {
+  return (
+    <span className="text-[9.5px] font-extrabold tracking-[0.12em] text-ink-muted uppercase">
+      {oui ? 'Oui' : 'Non'}
+    </span>
+  );
+}

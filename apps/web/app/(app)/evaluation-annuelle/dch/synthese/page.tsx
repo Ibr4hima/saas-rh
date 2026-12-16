@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  LIBELLES_DU_PERSONNEL,
   moyenneDesComptes,
   NOTE_SUR,
   PERSONNELS_DE_LA_FICHE,
@@ -14,8 +15,20 @@ import {
   type PersonnelDeLaFiche,
   type SyntheseDesEvaluations,
 } from '@teranga/contracts';
-import { Card, cn, EmptyState, Select, Skeleton } from '@teranga/ui';
-import { BandeauDePage } from '../../../../../components/campagne/charte';
+import {
+  Card,
+  cn,
+  EmptyState,
+  Select,
+  Skeleton,
+  Table,
+  TBody,
+  Td,
+  Th,
+  THead,
+  Tr,
+} from '@teranga/ui';
+import { BandeauDePage, OuiNonEnTexte } from '../../../../../components/campagne/charte';
 import { RetourALAccueil } from '../../../../../components/campagne/fiche';
 import {
   BarreDeNote,
@@ -33,14 +46,22 @@ import {
 import { Repere } from '../../../../../components/fiche';
 import { Icon, type IconName } from '../../../../../components/icons';
 import { Onglets, type Onglet } from '../../../../../components/onglets';
+import {
+  ThFiltre,
+  ThTri,
+  useTriLocal,
+  type ChoixDuFiltre,
+} from '../../../../../components/tableau';
 import { api, ApiError } from '../../../../../lib/api';
 import { CLE_CAMPAGNE, ficheDeLaDCH, SUIVI_DE_LA_DCH } from '../../../../../lib/campagne';
 import { useMe } from '../../../../../lib/hooks';
 import {
   aAccompagner,
+  arrondi,
   aValoriser,
   besoinsEnFormation,
   chiffre,
+  classement,
   chiffresDe,
   comptesDuDirecteur,
   directionDe,
@@ -64,19 +85,23 @@ import {
    la personne qui dirige la DCH, ouverte depuis « Synthèse des
    évaluations » sur le suivi.
 
-   Deux onglets (ADR-0358). La vue d'ensemble réunit tout ce qui se lit
-   des fiches : les grands nombres, la note obtenue par direction et par
-   catégorie de personnel, les compétences, l'auto-évaluation face au N+1,
-   puis les agents à valoriser et à accompagner. L'évaluation des personnes
-   qui dirigent une direction (ADR-0344) garde son onglet. Les filtres, la
-   direction et le personnel, valent pour les deux ; ils ont la mesure des
-   onglets. L'onglet et les filtres restent dans l'adresse : le retour
+   Trois onglets (ADR-0358, ADR-0368). La vue d'ensemble réunit tout ce
+   qui se lit des fiches : les grands nombres, la note obtenue par direction
+   et par catégorie de personnel, les compétences, l'auto-évaluation face
+   au N+1, puis les agents à valoriser et à accompagner. Le classement range
+   les agents évalués de la meilleure note à la plus basse. L'évaluation des
+   personnes qui dirigent une direction (ADR-0344) garde son onglet. Les
+   filtres de la page, la direction et le personnel, valent pour la vue
+   d'ensemble ; la direction, aussi pour l'évaluation des Directeurs. Ils
+   ont la mesure des onglets. Le classement filtre dans l'en-tête de ses
+   colonnes. L'onglet et les filtres restent dans l'adresse : le retour
    depuis une fiche les retrouve, et l'adresse d'un ancien onglet ouvre la
    vue d'ensemble.
    ──────────────────────────────────────────────────────────────── */
 
 const ONGLETS = [
   { cle: 'ensemble', label: 'Vue d’ensemble' },
+  { cle: 'classement', label: 'Classement' },
   { cle: 'directeurs', label: 'Évaluation des Directeurs' },
 ] as const satisfies readonly Onglet[];
 
@@ -207,7 +232,13 @@ function Synthese({ synthese: s }: { synthese: SyntheseDesEvaluations }) {
           label="Parties de la synthèse"
           className="flex-wrap max-sm:w-full sm:w-max"
         />
-        <div className="flex flex-wrap items-center gap-2.5 max-sm:w-full">
+        {/* Le classement filtre dans l'en-tête de ses colonnes (ADR-0368). */}
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-2.5 max-sm:w-full',
+            onglet === 'classement' && 'hidden',
+          )}
+        >
           <div className="min-w-0 max-sm:basis-full sm:w-56">
             {/* La mesure des onglets : 36 px de haut, le texte en 12,5 px (ADR-0358). */}
             <Select
@@ -242,7 +273,9 @@ function Synthese({ synthese: s }: { synthese: SyntheseDesEvaluations }) {
       >
         {onglet === 'directeurs' ? (
           <OngletDesDirecteurs directeurs={directeurs} personnel={personnel} />
-        ) : fiches.length === 0 ? (
+        ) : onglet === 'classement' && s.fiches.length > 0 ? (
+          <Classement fiches={s.fiches} />
+        ) : (onglet === 'classement' ? s.fiches : fiches).length === 0 ? (
           <Card>
             <EmptyState
               className="py-12"
@@ -381,6 +414,133 @@ function ligneDuGroupe(g: Groupe, attenuee: boolean, avecLesEvalues: boolean): L
     ) : undefined,
     attenuee,
   };
+}
+
+// ──────────────────────────────────────────────── classement
+
+/** OUI, NON ou tout, dans l'en-tête « Est manager ». */
+type Reponse = 'tout' | 'oui' | 'non';
+const REPONSES: readonly ChoixDuFiltre<Reponse>[] = [
+  { valeur: 'tout', libelle: 'Tout' },
+  { valeur: 'oui', libelle: 'Oui' },
+  { valeur: 'non', libelle: 'Non' },
+];
+const STATUTS: readonly ChoixDuFiltre<PersonnelDeLaFiche | 'tout'>[] = [
+  { valeur: 'tout', libelle: 'Tout' },
+  ...PERSONNELS_DE_LA_FICHE.map((p) => ({ valeur: p, libelle: LIBELLES_DU_PERSONNEL[p] })),
+];
+
+/**
+ * Le classement des agents évalués (ADR-0368), de la meilleure note obtenue
+ * à la plus basse. Comme au suivi (ADR-0309), le tableau filtre dans
+ * l'en-tête de ses colonnes : la direction, le manager, le statut ; la note
+ * se trie dans un sens ou dans l'autre. Le rang reste celui du classement de
+ * toutes les fiches : un filtre ou un tri le laisse à sa ligne. Le nom ouvre
+ * la fiche ; la direction dit son nom entier en infobulle, comme au suivi.
+ */
+function Classement({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
+  const [direction, setDirection] = useState('tout');
+  const [manager, setManager] = useState<Reponse>('tout');
+  const [statut, setStatut] = useState<PersonnelDeLaFiche | 'tout'>('tout');
+  const tout = useMemo(() => classement(fiches), [fiches]);
+  const retenues = useMemo(
+    () =>
+      tout.filter(
+        ({ fiche: f }) =>
+          (direction === 'tout' || directionDe(f) === direction) &&
+          (manager === 'tout' || f.encadre === (manager === 'oui')) &&
+          (statut === 'tout' || f.personnel === statut),
+      ),
+    [tout, direction, manager, statut],
+  );
+  const tri = useTriLocal(
+    retenues,
+    { note: (l) => (l.fiche.note.n1 === null ? null : arrondi(l.fiche.note.n1)) },
+    { colonne: 'note', sens: 'desc' },
+  );
+  const directions: ChoixDuFiltre<string>[] = [
+    { valeur: 'tout', libelle: 'Tout' },
+    ...directionsDes(fiches).map((d) => ({ valeur: d.abrege, libelle: d.abrege })),
+  ];
+  return (
+    <Card className="flex min-w-0 flex-col">
+      <div className="border-b border-line-soft px-5 py-4">
+        <h3 className="flex items-baseline gap-2 text-[14.5px] font-bold text-ink-strong">
+          Classement
+          {tri.lignes.length > 0 ? (
+            <span className="text-[13px] font-semibold text-ink-muted tabular-nums">
+              {pluriel(tri.lignes.length, 'évalué')}
+            </span>
+          ) : null}
+        </h3>
+      </div>
+      <Table>
+        <THead>
+          <tr>
+            <Th className="w-16">Rang</Th>
+            <Th>Évalué</Th>
+            <ThFiltre
+              label="Direction"
+              valeur={direction}
+              choix={directions}
+              onChoisir={setDirection}
+            />
+            <ThFiltre
+              label="Est manager"
+              valeur={manager}
+              choix={REPONSES}
+              onChoisir={setManager}
+            />
+            <ThFiltre label="Statut" valeur={statut} choix={STATUTS} onChoisir={setStatut} />
+            <Th>Évaluateur</Th>
+            <ThTri
+              label="Note"
+              colonne="note"
+              courant={tri.colonne}
+              sens={tri.sens}
+              onTrier={tri.trier}
+              droite
+            />
+          </tr>
+        </THead>
+        <TBody>
+          {/* Rien ne correspond : les en-têtes restent, c'est là qu'on retire le filtre. */}
+          {tri.lignes.length === 0 ? (
+            <tr>
+              <td colSpan={7}>
+                <EmptyState className="py-10" title="Aucun résultat" />
+              </td>
+            </tr>
+          ) : (
+            tri.lignes.map(({ fiche: f, rang }) => (
+              <Tr key={f.employeeId}>
+                <Td className="font-bold text-ink-strong tabular-nums">{rang}</Td>
+                <Td className="whitespace-nowrap">
+                  <Link
+                    href={ficheDeLaDCH(f.employeeId)}
+                    className="font-semibold text-ink-strong hover:text-primary"
+                  >
+                    {f.prenom} {f.nom}
+                  </Link>
+                </Td>
+                <Td title={f.directionNom ?? undefined}>{directionDe(f)}</Td>
+                <Td>
+                  <OuiNonEnTexte oui={f.encadre} />
+                </Td>
+                <Td className="whitespace-nowrap">{LIBELLES_DU_PERSONNEL[f.personnel]}</Td>
+                <Td className="whitespace-nowrap">
+                  {f.evaluateur ? `${f.evaluateur.prenom} ${f.evaluateur.nom}` : null}
+                </Td>
+                <Td className="text-right font-bold text-ink-strong tabular-nums">
+                  {f.note.n1 !== null ? chiffre(f.note.n1) : null}
+                </Td>
+              </Tr>
+            ))
+          )}
+        </TBody>
+      </Table>
+    </Card>
+  );
 }
 
 // ──────────────────────────────────────────────── compétences

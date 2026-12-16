@@ -3313,19 +3313,22 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       evaluation: Partial<EvaluationDuN1>;
       encadre: boolean;
       figee?: unknown;
+      /** Le N+1 qui transmet la fiche à la DCH. */
+      par?: Nom;
     },
   ) {
     await raw(
       `INSERT INTO fiches_entretien (id, tenant_id, employee_id, annee, objectifs, auto,
                                      auto_transmise_le, evaluation, evaluation_transmise_le,
                                      encadre_une_equipe, validee_le, transmise_dch_le,
-                                     identite_figee)
-       VALUES ($1, $2, $3, $4, $5, $6, now(), $7, now(), $8, now(), now(), $9)
+                                     identite_figee, transmise_dch_par)
+       VALUES ($1, $2, $3, $4, $5, $6, now(), $7, now(), $8, now(), now(), $9, $10)
        ON CONFLICT (tenant_id, employee_id, annee) DO UPDATE
           SET objectifs = EXCLUDED.objectifs, auto = EXCLUDED.auto, auto_transmise_le = now(),
               evaluation = EXCLUDED.evaluation, evaluation_transmise_le = now(),
               encadre_une_equipe = EXCLUDED.encadre_une_equipe, validee_le = now(),
-              transmise_dch_le = now(), identite_figee = EXCLUDED.identite_figee`,
+              transmise_dch_le = now(), identite_figee = EXCLUDED.identite_figee,
+              transmise_dch_par = EXCLUDED.transmise_dch_par`,
       [
         randomUUID(),
         tenantId,
@@ -3336,6 +3339,7 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
         JSON.stringify({ ...evaluationDuN1Vide(), ...f.evaluation }),
         f.encadre,
         f.figee ? JSON.stringify(f.figee) : null,
+        f.par ? agents[f.par] : null,
       ],
     );
   }
@@ -3390,16 +3394,18 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
           departement: null,
           service: null,
           email: null,
-          evaluateur: null,
+          evaluateur: { prenom: 'Ibou', nom: 'Ndiaye', poste: null },
         },
         posteDepuis: null,
         aujourdhui: AUJOURD_HUI,
       },
+      par: 'awa',
     });
     await transmise('fatou', {
       auto: { competences: partout(GENERALES, 'C') },
       evaluation: { competences: partout(GENERALES, 'B') },
       encadre: false,
+      par: 'ibou',
     });
     await transmise('awa', {
       auto: { competences: { ...partout(GENERALES, 'A'), ...partout(MANAGERIALES, 'A') } },
@@ -3451,6 +3457,8 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
     expect(moussa!.niveaux.n1).toEqual(partout(GENERALES, 'B'));
     // Les besoins en formation du N+1, dans l'ordre de la fiche (ADR-0367).
     expect(moussa!.formations).toEqual(['Paie et déclarations sociales', 'Excel avancé']);
+    // L'évaluateur figé, même si la fiche est partie par une autre personne (ADR-0368).
+    expect(moussa!.evaluateur).toEqual({ prenom: 'Ibou', nom: 'NDIAYE' });
 
     // Sans objectif, les compétences seules ; l'identité du jour, sans figée.
     expect(fatou).toMatchObject({
@@ -3462,6 +3470,8 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
     });
     expect(Object.keys(fatou!.parts)).toEqual(['competences']);
     expect(fatou!.formations).toEqual([]);
+    // Sans identité figée, la personne qui a transmis la fiche à la DCH.
+    expect(fatou!.evaluateur).toEqual({ prenom: 'Ibou', nom: 'NDIAYE' });
 
     // Avec une équipe et sans objectif : les compétences pour 70 %, les
     // capacités managériales à part pour 30 % (ADR-0341).
@@ -3472,6 +3482,7 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
     });
     expect(awa!.note.n1).toBeCloseTo(0.7 * 3 + 0.3 * 2);
     expect(Object.keys(awa!.niveaux.n1)).toHaveLength(GENERALES.length + MANAGERIALES.length);
+    expect(awa!.evaluateur).toBeNull();
   });
 
   it('les personnes qui dirigent une direction, vues par leurs agents : dès la première réponse (ADR-0349)', async () => {

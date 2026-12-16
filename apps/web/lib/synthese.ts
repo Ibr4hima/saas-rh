@@ -269,6 +269,42 @@ export function besoinsEnFormation(fiches: readonly FicheDeLaSynthese[]): Besoin
   );
 }
 
+/** Une ligne du classement : la fiche et son rang ; `null` sans note du N+1. */
+export interface RangDuClassement {
+  fiche: FicheDeLaSynthese;
+  rang: number | null;
+}
+
+/**
+ * Le classement des agents évalués (ADR-0368) : de la meilleure note
+ * obtenue à la plus basse, puis par nom. Deux notes égales au centième, comme
+ * elles s'affichent, partagent leur rang, et le rang suivant compte les ex
+ * aequo (1, 2, 2, 4). Une fiche sans note du N+1 ferme la liste, sans rang.
+ */
+export function classement(fiches: readonly FicheDeLaSynthese[]): RangDuClassement[] {
+  const notees = fiches
+    .filter((f) => f.note.n1 !== null)
+    .map((f) => ({ fiche: f, note: arrondi(f.note.n1!) }))
+    .sort(
+      (a, b) =>
+        b.note - a.note ||
+        a.fiche.nom.localeCompare(b.fiche.nom, 'fr') ||
+        a.fiche.prenom.localeCompare(b.fiche.prenom, 'fr'),
+    );
+  const lignes: RangDuClassement[] = [];
+  notees.forEach((l, i) => {
+    const avant = notees[i - 1];
+    lignes.push({
+      fiche: l.fiche,
+      rang: avant && avant.note === l.note ? lignes[i - 1]!.rang : i + 1,
+    });
+  });
+  return [
+    ...lignes,
+    ...fiches.filter((f) => f.note.n1 === null).map((f) => ({ fiche: f, rang: null })),
+  ];
+}
+
 // ──────────────────────────────────────────────── les nombres en lettres
 
 /** Un nombre à la française, au centième près, sans zéro inutile : « 3,25 », « 2,5 », « 3 ». */
