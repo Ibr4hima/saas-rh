@@ -92,6 +92,7 @@ import {
   type PersonnelDeLaFiche,
   type PhaseDeLaCampagne,
   type PhaseDesObjectifs,
+  type ImportDesObjectifs,
   type SessionUser,
   type SuiviDeLaDCH,
   type SyntheseDesEvaluations,
@@ -118,6 +119,7 @@ import {
 import { avancementDeLaFiche, ficheCommencee, REMISE_A_ZERO } from './remise-a-zero';
 import { EVALUATEUR } from './evaluateur';
 import { classeurDeLaSynthese } from './classeur-de-la-synthese';
+import { importerLesObjectifsDans } from './import-des-objectifs';
 import { identiteFigeeSchema, type IdentiteFigee } from './identite-figee';
 import {
   lireLePlan,
@@ -546,6 +548,24 @@ export class CampagneService {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
       administrationDans(tx, user),
     );
+  }
+
+  /**
+   * Les objectifs de l'année importés d'un classeur de la DCH (ADR-0389) :
+   * l'aperçu de chaque ligne, ou l'import. Une fois la campagne terminée,
+   * les fiches sont verrouillées (ADR-0273) : il n'y a plus rien à importer.
+   */
+  async importerLesObjectifs(
+    user: SessionUser,
+    fichier: Buffer,
+    appliquer: boolean,
+  ): Promise<ImportDesObjectifs> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      reserveALAdministration(user);
+      const annee = await anneeDeLaCampagne(tx);
+      await ficheNonVerrouillee(tx, annee);
+      return importerLesObjectifsDans(tx, { tenantId: user.tenantId, annee }, fichier, appliquer);
+    });
   }
 
   /** Les dates de l'évaluation de l'année. */

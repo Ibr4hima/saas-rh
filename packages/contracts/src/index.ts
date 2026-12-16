@@ -32,6 +32,7 @@ export * from './academy';
 export * from './evaluations';
 export * from './entretien-annuel';
 export * from './catalogue-des-formations';
+export * from './import-des-objectifs';
 export * from './campagne';
 export * from './parcours-de-la-fiche';
 export * from './bilan-des-evaluateurs';

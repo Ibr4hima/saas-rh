@@ -43,6 +43,7 @@ import { CartePleine, CorpsDefilant } from '../../../../components/gabarit';
 import { messageDe } from '../../../../components/campagne/saisie';
 import { Icon } from '../../../../components/icons';
 import { FenetreImportEmployes } from '../../../../components/import-employes';
+import { FenetreImportDesObjectifs } from '../../../../components/campagne/import-des-objectifs';
 import { Modal, ModalSection } from '../../../../components/modal';
 import { RechercheDuTableau, SqueletteTableau } from '../../../../components/tableau';
 import { api, ApiError } from '../../../../lib/api';
@@ -51,7 +52,8 @@ import { CLE_CAMPAGNE } from '../../../../lib/campagne';
 /* ────────────────────────────────────────────────────────────────
    L'administration de la campagne (ADR-0222), réservée aux comptes
    d'administration. En tête, l'année et ses grands nombres, avec l'import
-   du fichier du personnel, le même que sur la plateforme. Puis les dates
+   du fichier du personnel, le même que sur la plateforme, et celui des
+   objectifs de l'année, une ligne par agent (ADR-0389). Puis les dates
    de l'évaluation : le début, la fin de l'auto-évaluation, la fin ; et
    celles de la fixation des objectifs de l'année suivante (ADR-0274). Enfin,
    qui évalue qui : chaque agent à évaluer cette année, son N+1 dans
@@ -136,6 +138,7 @@ export default function AdministrationDeLaCampagnePage() {
     retry: false,
   });
   const [importOuvert, setImportOuvert] = useState(false);
+  const [objectifsOuverts, setObjectifsOuverts] = useState(false);
   const v = vue.data;
 
   if (vue.error) {
@@ -166,15 +169,29 @@ export default function AdministrationDeLaCampagnePage() {
         titre="Administration de la campagne"
         sousTitre={v ? `Évaluation annuelle ${v.annee}` : 'Évaluation annuelle'}
         action={
-          <button
-            type="button"
-            className={BOUTON_DU_BANDEAU}
-            title="Importer l’effectif depuis un classeur .xlsx"
-            onClick={() => setImportOuvert(true)}
-          >
-            <Icon name="upload_file" size={17} />
-            Importer le personnel
-          </button>
+          // Deux imports, deux boutons blancs côte à côte ; l'un sous l'autre
+          // sur un téléphone (ADR-0389).
+          <div className="flex flex-col gap-2.5 sm:flex-row">
+            <button
+              type="button"
+              className={BOUTON_DU_BANDEAU}
+              title="Importer l’effectif depuis un classeur .xlsx"
+              onClick={() => setImportOuvert(true)}
+            >
+              <Icon name="upload_file" size={17} />
+              Importer le personnel
+            </button>
+            <button
+              type="button"
+              className={BOUTON_DU_BANDEAU}
+              title="Importer les objectifs de l’année depuis un classeur .xlsx"
+              disabled={!v}
+              onClick={() => setObjectifsOuverts(true)}
+            >
+              <Icon name="flag" size={17} />
+              Importer les objectifs
+            </button>
+          </div>
         }
         reperes={
           v
@@ -207,6 +224,9 @@ export default function AdministrationDeLaCampagnePage() {
       {v ? <Dates key={JSON.stringify(v.periode)} vue={v} /> : null}
       {v ? <DatesDesObjectifs key={JSON.stringify(v.objectifs.periode)} vue={v} /> : null}
       <QuiEvalueQui vue={v} />
+      {objectifsOuverts && v ? (
+        <FenetreImportDesObjectifs annee={v.annee} onClose={() => setObjectifsOuverts(false)} />
+      ) : null}
       {importOuvert ? (
         <FenetreImportEmployes
           onClose={() => {

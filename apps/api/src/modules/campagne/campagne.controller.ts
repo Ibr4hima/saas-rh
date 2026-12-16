@@ -45,6 +45,7 @@ import {
   type TransmissionDeLEvaluation,
 } from '@teranga/contracts';
 import { TYPE_XLSX } from '../../common/classeur-xlsx';
+import { problem } from '../../common/problem';
 import { contentDisposition } from '../../common/telechargement';
 import { ZodValidationPipe } from '../../common/zod.pipe';
 import { AccesGuard, FermeAuxInactifs } from '../auth/acces.guard';
@@ -273,6 +274,25 @@ export class CampagneController {
     @Body(new ZodValidationPipe(participationALEvaluationSchema)) body: ParticipationALEvaluation,
   ) {
     return this.campagne.fixerLaParticipation(req.sessionUser, employeeId, body.evalue);
+  }
+
+  /**
+   * Les objectifs de l'année, importés d'un classeur de la DCH (ADR-0389).
+   * Le classeur arrive en BINAIRE, et le même envoi sert deux fois :
+   * `?apercu=1` lit et dit ce que deviendra chaque ligne, sans rien écrire ;
+   * sans le paramètre, l'import s'applique.
+   */
+  @Post('administration/objectifs/import')
+  @HttpCode(200)
+  importerLesObjectifs(
+    @Req() req: AuthenticatedRequest,
+    @Query('apercu') apercu: string | undefined,
+  ) {
+    const fichier = (req as unknown as { body?: unknown }).body;
+    if (!Buffer.isBuffer(fichier) || fichier.length === 0) {
+      problem(415, 'import.corps_absent', 'Envoyez le classeur .xlsx en corps de requête');
+    }
+    return this.campagne.importerLesObjectifs(req.sessionUser, fichier, apercu !== '1');
   }
 
   /** La fiche de l'année d'un agent, remise à zéro par l'administration (ADR-0271). */

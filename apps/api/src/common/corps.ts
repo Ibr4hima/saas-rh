@@ -161,6 +161,15 @@ export const ROUTES_A_FICHIER: Route[] = [
     limite: 12 * MO,
     acces: { session: true, capacite: 'personnel.gerer' },
   },
+  // Les objectifs de l'année, importés par l'administration de la campagne
+  // (ADR-0389) : le service vérifie le compte d'administration.
+  {
+    methode: 'POST',
+    chemin: /^\/v1\/campagne\/administration\/objectifs\/import$/,
+    analyseur: 'binaire',
+    limite: 12 * MO,
+    acces: { session: true },
+  },
   {
     methode: 'PUT',
     chemin: /^\/v1\/reference-texts\/[^/]+$/,
