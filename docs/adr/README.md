@@ -273,7 +273,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0265](0265-entretien-confirme-et-date.md)            | Le N+1 confirme l'entretien avec l'agent et en donne la date                            | acceptée, rév. 0283/0356, compl. 0301       |
 | [0266](0266-confirmation-du-n1.md)                    | Votre évaluation sera transmise à … : la confirmation du N+1                            | acceptée, révisée par 0267 et 0284          |
 | [0267](0267-validation-sans-renvoi.md)                | L'agent valide son évaluation, sans pouvoir la renvoyer au N+1                          | acceptée, révisée par 0285 et 0357          |
-| [0268](0268-telechargement-par-l-agent.md)            | Télécharger : l'agent enregistre son évaluation en PDF, sans la partie réservée         | acceptée, rév. 0269, compl. 0279 et 0317    |
+| [0268](0268-telechargement-par-l-agent.md)            | Télécharger : l'agent enregistre son évaluation en PDF, sans la partie réservée         | acceptée, rév. 0269/0370, compl. 0279/0317  |
 | [0269](0269-telechargement-apres-validation.md)       | Télécharger n'apparaît qu'une fois l'évaluation validée                                 | acceptée                                    |
 | [0270](0270-remise-a-zero-de-la-campagne.md)          | Remettre à zéro les fiches de la campagne après des essais                              | acceptée, compl. 0271/0333/0343/0344        |
 | [0271](0271-remise-a-zero-dans-l-administration.md)   | Remettre à zéro : l'administration remet la fiche d'un agent à zéro                     | acceptée                                    |
@@ -284,7 +284,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0276](0276-notes-de-1-a-4-et-arrondi-a-2.md)         | Les objectifs se notent de 1 à 4 ; le N+1 peut arrondir la moyenne à 2 en le justifiant | acceptée, révisée par 0277, 0323 et 0324    |
 | [0277](0277-moyennes-sans-zeros-inutiles.md)          | Les moyennes des objectifs s'écrivent sans zéros inutiles : 3 / 4, 2,5 / 4, 1,67 / 4    | acceptée, révisée par 0323                  |
 | [0278](0278-envoi-simultane-a-l-agent-et-au-n2.md)    | La fiche part à l'agent et, au choix du N+1, au N+2 en même temps                       | acceptée, compl. 0279, rév. 0284 et 0289    |
-| [0279](0279-telechargement-par-le-n1-et-le-n2.md)     | Le N+1 et le N+2 téléchargent aussi la fiche complète en PDF                            | acceptée, révisée par 0281 et 0289          |
+| [0279](0279-telechargement-par-le-n1-et-le-n2.md)     | Le N+1 et le N+2 téléchargent aussi la fiche complète en PDF                            | acceptée, révisée par 0281, 0289 et 0370    |
 | [0280](0280-saisie-sans-perte.md)                     | La saisie ne se perd plus : relances, copie locale ; Continuer mon auto-évaluation      | acceptée, révisée par 0291                  |
 | [0281](0281-bouton-telecharger.md)                    | Le bouton de téléchargement dit Télécharger, partout                                    | acceptée                                    |
 | [0282](0282-polices-et-theme-sans-saut.md)            | Les polices et le thème justes dès le premier affichage, déconnexion comprise           | acceptée                                    |
@@ -355,7 +355,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0347](0347-fiche-de-suivi-de-la-dch.md)              | La fiche de suivi de la DCH : où en est l'évaluation de chaque agent, et son parcours   | acceptée, révisée par 0352 et 0353          |
 | [0348](0348-entretien-sans-planification.md)          | L'entretien ne se fixe plus sur la plateforme : ni date, ni Teams, ni Outlook           | acceptée                                    |
 | [0349](0349-directeurs-sans-attendre.md)              | Les résultats de l'évaluation des Directeurs se lisent dès la première réponse          | acceptée                                    |
-| [0350](0350-telecharger-sur-le-bandeau.md)            | « Télécharger » sur le bandeau de l'auto-évaluation, à côté de « Modifier »             | acceptée                                    |
+| [0350](0350-telecharger-sur-le-bandeau.md)            | « Télécharger » sur le bandeau de l'auto-évaluation, à côté de « Modifier »             | acceptée, étendue par 0370                  |
 | [0351](0351-seuils-3-5-et-1-5.md)                     | À valoriser au-dessus de 3,5, à accompagner sous 1,5                                    | acceptée                                    |
 | [0352](0352-fiche-de-suivi-en-workflow.md)            | La fiche de suivi sans « Où en est la fiche », le parcours en « Workflow »              | acceptée                                    |
 | [0353](0353-aucun-n2-sans-phrase.md)                  | « Aucun N+2 » sans phrase sur la fiche de suivi                                         | acceptée                                    |
@@ -363,7 +363,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0355](0355-adresse-des-fiches-employes.md)           | Les fiches employés saisissent l'adresse professionnelle comme la connexion             | acceptée                                    |
 | [0356](0356-partie-reservee-apres-la-transmission.md) | L'entretien s'arrête aux souhaits, la partie réservée suit la transmission              | acceptée, révisée par 0357                  |
 | [0357](0357-formations-sans-justification.md)         | Les besoins en formation sans justification, deux textes raccourcis                     | acceptée                                    |
-| [0358](0358-synthese-en-deux-onglets.md)              | La synthèse des évaluations en deux onglets, des filtres à la mesure des onglets        | acceptée, révisée par 0367 et 0368          |
+| [0358](0358-synthese-en-deux-onglets.md)              | La synthèse des évaluations en deux onglets, des filtres à la mesure des onglets        | acceptée, révisée par 0367, 0368 et 0369    |
 | [0359](0359-type-de-contrat-vide.md)                  | Un type de contrat vide reste vide : ni CDI ni CDD déduit                               | acceptée                                    |
 | [0360](0360-noms-de-famille-en-capitales.md)          | Les noms de famille en capitales, partout : base, contrats, import et écrans            | acceptée                                    |
 | [0361](0361-unite-projet.md)                          | Le projet, quatrième type d'unité, que dirige un chef ou une cheffe de projet           | acceptée, précisée par 0363, rév. 0366      |
@@ -373,4 +373,6 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0365](0365-agents-non-evalues.md)                    | Qui évalue qui, liste cochable : décochée, la personne n'est pas évaluée cette année    | acceptée                                    |
 | [0366](0366-direction-et-projet-sur-la-fiche.md)      | La fiche d'un agent d'un projet : direction et projet, sans département ni service      | acceptée                                    |
 | [0367](0367-synthese-note-moyenne-et-formations.md)   | Synthèse : note moyenne, objectifs atteints à 3 et besoins en formation exprimés        | acceptée                                    |
-| [0368](0368-synthese-onglet-classement.md)            | Synthèse : l'onglet « Classement », filtré par direction, statut et manager             | acceptée                                    |
+| [0368](0368-synthese-onglet-classement.md)            | Synthèse : l'onglet « Classement », filtré par direction, statut et manager             | acceptée, révisée par 0369                  |
+| [0369](0369-rang-dans-le-filtre.md)                   | Synthèse : rang dans le filtre, « Notes données par les N+1 », « x managers »           | acceptée                                    |
+| [0370](0370-apercu-avant-telechargement.md)           | « Télécharger » ouvre l'aperçu de la fiche ; la fiche de la DCH sans l'étape du N+2     | acceptée                                    |

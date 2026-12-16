@@ -434,24 +434,27 @@ const STATUTS: readonly ChoixDuFiltre<PersonnelDeLaFiche | 'tout'>[] = [
  * Le classement des agents évalués (ADR-0368), de la meilleure note obtenue
  * à la plus basse. Comme au suivi (ADR-0309), le tableau filtre dans
  * l'en-tête de ses colonnes : la direction, le manager, le statut ; la note
- * se trie dans un sens ou dans l'autre. Le rang reste celui du classement de
- * toutes les fiches : un filtre ou un tri le laisse à sa ligne. Le nom ouvre
- * la fiche ; la direction dit son nom entier en infobulle, comme au suivi.
+ * se trie dans un sens ou dans l'autre. Le rang se compte parmi les lignes
+ * que les filtres retiennent : la meilleure note du filtre a le rang 1
+ * (ADR-0369). Le tri, lui, laisse à chaque ligne son rang. Le nom ouvre la
+ * fiche ; la direction dit son nom entier en infobulle, comme au suivi.
  */
 function Classement({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
   const [direction, setDirection] = useState('tout');
   const [manager, setManager] = useState<Reponse>('tout');
   const [statut, setStatut] = useState<PersonnelDeLaFiche | 'tout'>('tout');
-  const tout = useMemo(() => classement(fiches), [fiches]);
+  // Le classement des seules fiches retenues : un filtre renumérote (ADR-0369).
   const retenues = useMemo(
     () =>
-      tout.filter(
-        ({ fiche: f }) =>
-          (direction === 'tout' || directionDe(f) === direction) &&
-          (manager === 'tout' || f.encadre === (manager === 'oui')) &&
-          (statut === 'tout' || f.personnel === statut),
+      classement(
+        fiches.filter(
+          (f) =>
+            (direction === 'tout' || directionDe(f) === direction) &&
+            (manager === 'tout' || f.encadre === (manager === 'oui')) &&
+            (statut === 'tout' || f.personnel === statut),
+        ),
       ),
-    [tout, direction, manager, statut],
+    [fiches, direction, manager, statut],
   );
   const tri = useTriLocal(
     retenues,
@@ -554,7 +557,7 @@ function Competences({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
     <>
       <CarteDuGraphe
         titre="Compétences techniques et soft skills"
-        precision={`Niveaux donnés par les N+1, ${pluriel(fiches.length, 'fiche')}`}
+        precision="Notes données par les N+1"
         aCote={<LegendeDesNiveaux />}
       >
         <GrapheEnBarres
@@ -565,7 +568,7 @@ function Competences({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
       {manageriales.length > 0 ? (
         <CarteDuGraphe
           titre="Capacités managériales"
-          precision={pluriel(encadrent, 'agent qui encadre', 'agents qui encadrent')}
+          precision={pluriel(encadrent, 'manager')}
           aCote={<LegendeDesNiveaux />}
         >
           <GrapheEnBarres

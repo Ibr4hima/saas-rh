@@ -37,10 +37,9 @@ import {
   statutDeMonEvaluation,
   type Statut,
 } from '../../../../../components/campagne/fiche';
-import { ApercuEnPdf } from '../../../../../components/campagne/apercu';
+import { ApercuEnPdf, TelechargerApresApercu } from '../../../../../components/campagne/apercu';
 import { CommentairesLus } from '../../../../../components/campagne/commentaires-de-l-agent';
 import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
-import { TelechargerLaFiche } from '../../../../../components/campagne/telecharger';
 import { Confirmation, messageDe } from '../../../../../components/campagne/saisie';
 import { Icon } from '../../../../../components/icons';
 import { api, ApiError } from '../../../../../lib/api';
@@ -73,9 +72,10 @@ import { aujourdhui } from '../../../../../lib/temps';
    suit l'agent et le N+2, porte « Reprendre au N+2 » tant que le N+2 garde
    la fiche, puis « Transmettre à la DCH » une fois la fiche validée et
    revenue du N+2, ou dès la validation sans envoi au N+2 (ADR-0221). Dès
-   la transmission à l'agent, le bandeau porte « Télécharger » : la
-   fiche complète, partie réservée comprise (ADR-0279). Cette page ne
-   s'ouvre qu'à l'évaluateur de l'agent.
+   la transmission à l'agent, le bandeau porte « Télécharger » : l'aperçu
+   de la fiche complète, partie réservée comprise, puis son enregistrement
+   au besoin (ADR-0279, ADR-0370). Cette page ne s'ouvre qu'à l'évaluateur
+   de l'agent.
    ──────────────────────────────────────────────────────────────── */
 
 export default function AgentDeLEquipePage() {
@@ -139,10 +139,10 @@ function Agent({ vue: v }: { vue: EvaluationDeLAgent }) {
           // La fiche complète, partie réservée comprise, dès la transmission
           // à l'agent (ADR-0279).
           v.evaluationTransmiseLe ? (
-            <TelechargerLaFiche
+            <TelechargerApresApercu
               chemin={`/campagne/equipe/${v.agent.employeeId}/pdf`}
               nom={nomDeLaFiche(v.annee, v.agent.matricule, true)}
-              libelle="Télécharger"
+              titre={`Fiche d’évaluation ${v.annee} · ${v.agent.prenom} ${v.agent.nom}`}
             />
           ) : undefined
         }

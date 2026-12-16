@@ -16,7 +16,7 @@ import {
   RetourALAccueil,
 } from '../../../../../components/campagne/fiche';
 import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
-import { TelechargerLaFiche } from '../../../../../components/campagne/telecharger';
+import { TelechargerApresApercu } from '../../../../../components/campagne/apercu';
 import { Icon } from '../../../../../components/icons';
 import { Onglets, OngletsDeLEntete } from '../../../../../components/onglets';
 import { api, ApiError } from '../../../../../lib/api';
@@ -152,26 +152,19 @@ function Fiche({ vue: v }: { vue: FichePourLaDCH }) {
         agent={v.agent}
         action={
           // La fiche complète, partie réservée comprise, pour le dossier de l'agent.
-          <TelechargerLaFiche
+          <TelechargerApresApercu
             chemin={`/campagne/dch/${v.agent.employeeId}/pdf?annee=${v.annee}`}
             nom={nomDeLaFiche(v.annee, v.agent.matricule, true)}
-            libelle="Télécharger"
+            titre={`Fiche d’évaluation ${v.annee} · ${v.agent.prenom} ${v.agent.nom}`}
           />
         }
       />
-      {/* Les étapes, chacune avec son jour : qui l'a franchie, et quand. */}
-      <Etapes nombre={v.n2 ? 4 : 3}>
+      {/* Les étapes, chacune avec son jour : qui l'a franchie, et quand. Les
+          commentaires du N+2 n'y ont pas d'étape : reçus, ils se lisent dans
+          la fiche (ADR-0370). */}
+      <Etapes nombre={3}>
         {etape('Auto-évaluation', `Faite${le(v.autoTransmiseLe)}`, nom(v.agent))}
         {etape('Évaluation par le N+1', `Validée${le(v.valideeLe)}`, nom(n1))}
-        {/* Transmise à la DCH, une fiche envoyée au N+2 en revient commentée,
-            ou reprise ; sinon, elle n'a pas été envoyée au N+2 (ADR-0278). */}
-        {v.n2
-          ? recus
-            ? etape('Commentaires du N+2', `Reçus${le(recus.le)}`, nom(recus.par ?? v.n2))
-            : v.repriseAuN2Le
-              ? etape('Commentaires du N+2', `Fiche reprise${le(v.repriseAuN2Le)}`, nom(v.n2))
-              : etape('Commentaires du N+2', 'Fiche non envoyée', nom(v.n2))
-          : null}
         {etape(
           'Transmission à la DCH',
           `Transmise${le(v.transmiseLe)}`,

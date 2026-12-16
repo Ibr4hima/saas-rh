@@ -31,7 +31,7 @@ import {
   statutDesCommentaires,
 } from '../../../../../components/campagne/fiche';
 import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
-import { TelechargerLaFiche } from '../../../../../components/campagne/telecharger';
+import { TelechargerApresApercu } from '../../../../../components/campagne/apercu';
 import { Confirmation, messageDe, ZoneDeTexte } from '../../../../../components/campagne/saisie';
 import { Icon } from '../../../../../components/icons';
 import { api, ApiError } from '../../../../../lib/api';
@@ -122,10 +122,10 @@ function Fiche({ vue: v }: { vue: FichePourLeN2 }) {
         action={
           // La copie du N+2 : la fiche complète, dès l'envoi, même reprise (ADR-0279).
           v.fiche ? (
-            <TelechargerLaFiche
+            <TelechargerApresApercu
               chemin={`/campagne/n2/${v.agent.employeeId}/pdf`}
               nom={nomDeLaFiche(v.annee, v.agent.matricule, true)}
-              libelle="Télécharger"
+              titre={`Fiche d’évaluation ${v.annee} · ${v.agent.prenom} ${v.agent.nom}`}
             />
           ) : undefined
         }

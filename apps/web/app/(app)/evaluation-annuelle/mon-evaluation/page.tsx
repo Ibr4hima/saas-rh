@@ -29,7 +29,7 @@ import {
 } from '../../../../components/campagne/fiche';
 import { Repere } from '../../../../components/fiche';
 import { BandeauDePage } from '../../../../components/campagne/charte';
-import { TelechargerLaFiche } from '../../../../components/campagne/telecharger';
+import { TelechargerApresApercu } from '../../../../components/campagne/apercu';
 import { Confirmation, messageDe } from '../../../../components/campagne/saisie';
 import { Icon } from '../../../../components/icons';
 import { api, ApiError } from '../../../../lib/api';
@@ -47,9 +47,9 @@ import { ACCUEIL_DE_LA_CAMPAGNE, CLE_CAMPAGNE } from '../../../../lib/campagne';
    bloc de saisie, qui s'enregistre seul ; enfin « Valider mon évaluation »,
    actif une fois la question répondue (ADR-0294). Le renvoi au N+1 n'existe
    plus (ADR-0267). Validée, la fiche se lit et ne change plus, avec la
-   réponse de l'agent au bas. « Télécharger », dans le bandeau, enregistre
-   alors la fiche en PDF, sans la partie réservée à la hiérarchie
-   (ADR-0268, ADR-0269).
+   réponse de l'agent au bas. « Télécharger », dans le bandeau, ouvre alors
+   l'aperçu de la fiche en PDF, sans la partie réservée à la hiérarchie,
+   puis l'enregistre au besoin (ADR-0268, ADR-0269, ADR-0370).
    ──────────────────────────────────────────────────────────────── */
 
 const CHEMIN = '/campagne/mon-evaluation';
@@ -109,10 +109,10 @@ function Evaluation({ vue: v }: { vue: MonEvaluation }) {
         sousTitre={`${TITRE_DE_LA_FICHE} ${v.annee}`}
         action={
           v.etat === 'validee' ? (
-            <TelechargerLaFiche
+            <TelechargerApresApercu
               chemin={`${CHEMIN}/pdf`}
               nom={nomDeLaFiche(v.annee, v.matricule)}
-              libelle="Télécharger"
+              titre={`Mon évaluation ${v.annee}`}
             />
           ) : undefined
         }
