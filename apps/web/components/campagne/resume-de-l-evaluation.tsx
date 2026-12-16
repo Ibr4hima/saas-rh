@@ -15,11 +15,12 @@ import {
   type FichePourLaDCH,
   type PartDeLaNote,
 } from '@teranga/contracts';
-import { Button, classesDeBouton, cn, Skeleton } from '@teranga/ui';
+import { Button, classesDeBouton, Skeleton } from '@teranga/ui';
 import { api, ApiError } from '../../lib/api';
 import { CLE_CAMPAGNE, ficheDeLaDCH } from '../../lib/campagne';
 import { Icon } from '../icons';
 import { Modal, ModalSection } from '../modal';
+import { ChiffresEnTete, type ChiffreEnTete } from './chiffres-en-tete';
 import { NoteDonnee } from './notes';
 import { NiveauDonne } from './saisie';
 
@@ -28,7 +29,8 @@ import { NiveauDonne } from './saisie';
    classement de la synthèse (ADR-0377). D'abord ses notes sur 4, celles
    de la note obtenue : les objectifs quand l'année en a, les compétences
    tech. et soft skills, les capacités managériales quand l'agent encadre
-   une équipe, puis la note obtenue. Ensuite la note de chaque objectif, la
+   une équipe, en liste avec leur jauge, puis la note obtenue, à part, en
+   bleu (ADR-0380). Ensuite la note de chaque objectif, la
    synthèse générale du N+1 (compréhension et tenue du poste), son bilan
    général, et les commentaires du N+2. La fiche entière s'ouvre de là.
    La fiche est celle que lit la DCH, transmise : la même lecture, le même
@@ -51,7 +53,9 @@ export function ResumeDeLEvaluation({
     <Modal
       open
       onClose={onClose}
-      maxWidth="max-w-2xl"
+      // Un peu plus large que la fiche de suivi : les notes s'y lisent d'une
+      // traite, les libellés entiers (ADR-0380).
+      maxWidth="max-w-3xl"
       title={`${f.prenom} ${f.nom}`}
       subtitle={[f.poste, f.directionNom ?? f.direction, LIBELLES_DU_PERSONNEL[f.personnel]]
         .filter(Boolean)
@@ -84,7 +88,7 @@ export function ResumeDeLEvaluation({
         </p>
       ) : (
         <div className="flex flex-col gap-4" aria-busy="true">
-          <Skeleton className="h-[94px] w-full rounded-bloc" />
+          <Skeleton className="h-40 w-full rounded-bloc" />
           <Skeleton className="h-40 w-full rounded-bloc" />
           <Skeleton className="h-28 w-full rounded-bloc" />
         </div>
@@ -93,19 +97,12 @@ export function ResumeDeLEvaluation({
   );
 }
 
-/** Les colonnes des tuiles, sur un écran assez large : autant que de notes. */
-const COLONNES: Record<number, string> = {
-  2: 'sm:grid-cols-2',
-  3: 'sm:grid-cols-3',
-  4: 'sm:grid-cols-4',
-};
-
 function Resume({ v }: { v: FichePourLaDCH }) {
   const { evaluation, reservee, encadreUneEquipe } = v.fiche;
   const notes = noteObtenue(v.objectifs, evaluation, encadreUneEquipe);
   const noteDe = (part: PartDeLaNote) => notes.parts.find((p) => p.part === part)?.note ?? null;
   const avecObjectifs = v.objectifs.length > 0;
-  const tuiles: { cle: string; libelle: string; note: number | null }[] = [
+  const parts: { cle: string; libelle: string; note: number | null }[] = [
     ...(avecObjectifs
       ? [{ cle: 'objectifs', libelle: LIBELLES_DES_PARTS.objectifs, note: noteDe('objectifs') }]
       : []),
@@ -127,13 +124,12 @@ function Resume({ v }: { v: FichePourLaDCH }) {
 
   return (
     <>
+      {/* Les notes en liste, la note obtenue à part, en bleu (ADR-0380). */}
       <ModalSection title="Notes sur 4">
-        <div className={cn('grid grid-cols-2 gap-2.5', COLONNES[tuiles.length + 1])}>
-          {tuiles.map((t) => (
-            <Tuile key={t.cle} libelle={t.libelle} note={t.note} />
-          ))}
-          <Tuile libelle="Note obtenue" note={notes.note} forte />
-        </div>
+        <ChiffresEnTete
+          lignes={parts.map((p) => surQuatre(p.cle, p.libelle, p.note))}
+          fort={surQuatre('note', 'Note obtenue', notes.note)}
+        />
         {avecObjectifs ? null : (
           <p className="mt-3 text-[12px] leading-snug text-ink-muted">
             Aucun objectif fixé pour l’année : la note obtenue repose sur les compétences.
@@ -192,48 +188,17 @@ function Resume({ v }: { v: FichePourLaDCH }) {
   );
 }
 
-/** Une note sur 4 en tuile ; la note obtenue, en bleu, ferme la rangée. */
-function Tuile({
-  libelle,
-  note,
-  forte = false,
-}: {
-  libelle: string;
-  note: number | null;
-  forte?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        'flex min-w-0 flex-col justify-between gap-2.5 rounded-bloc border px-3.5 py-3',
-        forte ? 'border-primary/20 bg-primary-soft' : 'border-line-soft bg-surface-raised',
-      )}
-    >
-      <p
-        className={cn(
-          'text-[10px] leading-snug font-bold tracking-[0.1em] uppercase',
-          forte ? 'text-primary' : 'text-ink-muted',
-        )}
-      >
-        {libelle}
-      </p>
-      {note === null ? (
-        <p className="text-[13px] text-ink-muted/70">Non renseignée</p>
-      ) : (
-        <p className="whitespace-nowrap tabular-nums">
-          <span
-            className={cn(
-              'text-[22px] leading-none font-extrabold',
-              forte ? 'text-primary' : 'text-ink-strong',
-            )}
-          >
-            {moyenneEnChiffres(note)}
-          </span>{' '}
-          <span className="text-[12.5px] font-semibold text-ink-muted">/ {NOTE_SUR}</span>
-        </p>
-      )}
-    </div>
-  );
+/** Une note sur 4, pour les chiffres en tête : sa valeur, « / 4 » et sa jauge. */
+function surQuatre(cle: string, libelle: string, note: number | null): ChiffreEnTete {
+  return note === null
+    ? { cle, libelle, valeur: null }
+    : {
+        cle,
+        libelle,
+        valeur: moyenneEnChiffres(note),
+        sur: `/ ${NOTE_SUR}`,
+        part: note / NOTE_SUR,
+      };
 }
 
 /** Un texte écrit dans la fiche, ses retours à la ligne gardés ; sinon, rien de renseigné. */

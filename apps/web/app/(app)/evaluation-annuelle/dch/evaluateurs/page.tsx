@@ -12,10 +12,8 @@ import {
   type SuiviDeLaDCH,
 } from '@teranga/contracts';
 import { Card, cn, EmptyState, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
-import {
-  BilanDeLEvaluateur,
-  Jauge,
-} from '../../../../../components/campagne/bilan-de-l-evaluateur';
+import { BilanDeLEvaluateur } from '../../../../../components/campagne/bilan-de-l-evaluateur';
+import { Jauge } from '../../../../../components/campagne/chiffres-en-tete';
 import { BandeauDePage, TitreDeSection } from '../../../../../components/campagne/charte';
 import { RetourALAccueil } from '../../../../../components/campagne/fiche';
 import { Repere } from '../../../../../components/fiche';

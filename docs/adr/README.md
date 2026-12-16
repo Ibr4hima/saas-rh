@@ -382,6 +382,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0374](0374-notes-dans-le-bandeau.md)                 | « Mon évaluation » : les notes sur 4 dans le bandeau                                    | acceptée                                    |
 | [0375](0375-fond-de-la-plateforme-de-vote.md)         | Le fond de la plateforme de vote, #F5F7F9 ; la barre de la campagne en blanc            | acceptée                                    |
 | [0376](0376-directeurs-en-pour-cent.md)               | Évaluation des Directeurs : les moyennes en pour cent                                   | acceptée                                    |
-| [0377](0377-resume-depuis-le-classement.md)           | Classement : le résumé de l'évaluation, d'un clic sur la ligne                          | acceptée                                    |
+| [0377](0377-resume-depuis-le-classement.md)           | Classement : le résumé de l'évaluation, d'un clic sur la ligne                          | acceptée, révisée par 0380                  |
 | [0378](0378-bandeau-plus-clair.md)                    | Le bandeau bleu, un cran plus clair, et ses ondes redessinées                           | acceptée                                    |
-| [0379](0379-bilan-des-evaluateurs.md)                 | Le bilan des évaluateurs, depuis le suivi des évaluations                               | acceptée                                    |
+| [0379](0379-bilan-des-evaluateurs.md)                 | Le bilan des évaluateurs, depuis le suivi des évaluations                               | acceptée, révisée par 0380                  |
+| [0380](0380-resume-et-bilan-plus-larges.md)           | Le résumé et le détail du bilan : plus larges, les chiffres en liste                    | acceptée                                    |

@@ -13,12 +13,14 @@ import { Button, cn } from '@teranga/ui';
 import { ficheDeLaDCH } from '../../lib/campagne';
 import { Icon } from '../icons';
 import { Modal, ModalSection } from '../modal';
+import { ChiffresEnTete } from './chiffres-en-tete';
 import { WorkflowDeLaFiche } from './fiche-de-suivi';
 
 /* ────────────────────────────────────────────────────────────────
    Le détail d'un évaluateur, ouvert d'un clic sur sa ligne du bilan des
-   évaluateurs (ADR-0379) : ses chiffres, puis ses fiches transmises à la
-   DCH, datées, et celles qui ne le sont pas encore. Une fiche en cours dit
+   évaluateurs (ADR-0379) : ses chiffres, en liste, le taux de complétude à
+   part (ADR-0380), puis ses fiches transmises à la DCH, datées, et celles
+   qui ne le sont pas encore. Une fiche en cours dit
    où elle en est ; son chevron déplie le workflow, daté, de la fiche de
    suivi (ADR-0352).
    ──────────────────────────────────────────────────────────────── */
@@ -36,7 +38,9 @@ export function BilanDeLEvaluateur({
     <Modal
       open
       onClose={onClose}
-      maxWidth="max-w-2xl"
+      // Un peu plus large que la fiche de suivi, comme le résumé de
+      // l'évaluation (ADR-0380).
+      maxWidth="max-w-3xl"
       title={`${e.prenom} ${e.nom}`}
       subtitle={[e.poste, e.direction ?? e.directionNom].filter(Boolean).join(' · ')}
       footer={
@@ -45,17 +49,21 @@ export function BilanDeLEvaluateur({
         </Button>
       }
     >
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <Chiffre libelle="À évaluer" valeur={String(fiches)} />
-        <Chiffre libelle="Évalué" valeur={String(b.transmises.length)} />
-        <Chiffre libelle="Non évalué" valeur={String(b.nonTransmises.length)} />
-        <Chiffre
-          libelle="Taux de complétude"
-          valeur={tauxEnPourCent(b.transmises.length, fiches)}
-          part={b.taux}
-          forte
+      <ModalSection title="Fiches de l’année">
+        <ChiffresEnTete
+          lignes={[
+            { cle: 'a-evaluer', libelle: 'À évaluer', valeur: String(fiches) },
+            { cle: 'evalue', libelle: 'Évalué', valeur: String(b.transmises.length) },
+            { cle: 'non-evalue', libelle: 'Non évalué', valeur: String(b.nonTransmises.length) },
+          ]}
+          fort={{
+            cle: 'taux',
+            libelle: 'Taux de complétude',
+            valeur: tauxEnPourCent(b.transmises.length, fiches),
+            part: b.taux,
+          }}
         />
-      </div>
+      </ModalSection>
       <ModalSection title="Transmis à la DCH" extra={<Compte n={b.transmises.length} />}>
         {b.transmises.length === 0 ? (
           <p className="text-[13px] text-ink-muted">Aucune fiche transmise pour l’instant.</p>
@@ -79,65 +87,6 @@ export function BilanDeLEvaluateur({
         )}
       </ModalSection>
     </Modal>
-  );
-}
-
-/**
- * La jauge d'un taux de complétude : un rail bleu pâle, la part transmise
- * en bleu. Le taux s'écrit à côté, en chiffres : la jauge ne le dit qu'aux
- * yeux.
- */
-export function Jauge({ part, className }: { part: number; className?: string }) {
-  const largeur = Math.min(100, Math.max(0, part * 100));
-  return (
-    <span
-      aria-hidden
-      className={cn('block h-1.5 overflow-hidden rounded-full bg-primary/15', className)}
-    >
-      <span className="block h-full rounded-full bg-primary" style={{ width: `${largeur}%` }} />
-    </span>
-  );
-}
-
-/** Un chiffre de l'évaluateur, en tuile ; le taux, en bleu, ferme la rangée. */
-function Chiffre({
-  libelle,
-  valeur,
-  part,
-  forte = false,
-}: {
-  libelle: string;
-  valeur: string;
-  part?: number;
-  forte?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        'flex min-w-0 flex-col justify-between gap-2.5 rounded-bloc border px-3.5 py-3',
-        forte ? 'border-primary/20 bg-primary-soft' : 'border-line-soft bg-surface-raised',
-      )}
-    >
-      <p
-        className={cn(
-          'text-[10px] leading-snug font-bold tracking-[0.1em] uppercase',
-          forte ? 'text-primary' : 'text-ink-muted',
-        )}
-      >
-        {libelle}
-      </p>
-      <div>
-        <p
-          className={cn(
-            'text-[22px] leading-none font-extrabold whitespace-nowrap tabular-nums',
-            forte ? 'text-primary' : 'text-ink-strong',
-          )}
-        >
-          {valeur}
-        </p>
-        {part !== undefined ? <Jauge part={part} className="mt-2.5" /> : null}
-      </div>
-    </div>
   );
 }
 
