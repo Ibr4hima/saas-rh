@@ -146,10 +146,12 @@
      Il portait le bandeau de tête, retiré (ADR-0115). */
   --tg-hero: #004f91;
   --tg-hero-ink: #ffffff;
-  /* Le bandeau de l'accueil de la campagne (ADR-0227) : le bleu de la
-     charte, qui fonce vers le bas à droite, comme sur la page de garde. */
-  --tg-bandeau: #004f91;
-  --tg-bandeau-fin: #003a6c;
+  /* Le bandeau de l'accueil de la campagne (ADR-0227) : un bleu un cran
+     plus clair en haut à gauche, qui finit sur le bleu de la charte en bas
+     à droite, sans plus foncer au-delà (ADR-0378). Le blanc des titres y
+     garde 6,5:1 au moins. */
+  --tg-bandeau: #0a5aa2;
+  --tg-bandeau-fin: #004f91;
   /* Le bouton « Suivi des évaluations » de la barre de la campagne
      (ADR-0256) : le bleu de la charte, l'encre blanche ; blanc la nuit. */
   --tg-bouton-de-barre: #004f91;
@@ -322,9 +324,9 @@
     --tg-hover: #1e2839;
     --tg-hero: #16213a;
     /* La nuit, le bandeau reste bleu, un cran plus sombre : il se détache
-       encore du fond sans éblouir. */
-    --tg-bandeau: #0e3c6b;
-    --tg-bandeau-fin: #0a2a4c;
+       encore du fond sans éblouir, un peu plus clair qu'avant (ADR-0378). */
+    --tg-bandeau: #124677;
+    --tg-bandeau-fin: #0c3562;
     /* La nuit, le bouton de la barre passe au blanc, l'encre au bleu de la
        charte : il se détache du fond sombre comme le bleu sur le clair. */
     --tg-bouton-de-barre: #ffffff;
@@ -441,8 +443,8 @@
   --tg-card-line-hover: rgb(133 185 236 / 0.35);
   --tg-hover: #1e2839;
   --tg-hero: #16213a;
-  --tg-bandeau: #0e3c6b;
-  --tg-bandeau-fin: #0a2a4c;
+  --tg-bandeau: #124677;
+  --tg-bandeau-fin: #0c3562;
   --tg-bouton-de-barre: #ffffff;
   --tg-bouton-de-barre-ink: #004f91;
   --tg-bouton-de-barre-hover: #eaf3fd;

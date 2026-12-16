@@ -232,7 +232,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0224](0224-en-tete-de-l-agent.md)                    | L'en-tête de l'agent : direction en entier, email pro, supérieur hiérarchique accordé   | acceptée, complétée par 0248, 0264 et 0366  |
 | [0225](0225-en-tete-sans-matricule.md)                | L'en-tête et les cartes des agents sans le matricule, le poste seul sous le nom         | acceptée                                    |
 | [0226](0226-auto-evaluation-faite-ou-non.md)          | L'auto-évaluation faite ou non faite, un point vert ou rouge sur les cartes             | acceptée, révisée par 0234, 0250 et 0252    |
-| [0227](0227-accueil-a-la-charte.md)                   | L'accueil de la campagne à la charte de l'APIX : bandeau, titres en Anton, tuiles       | révisée 0228, 0233, 0234, 0240, 0250, 0256  |
+| [0227](0227-accueil-a-la-charte.md)                   | L'accueil de la campagne à la charte de l'APIX : bandeau, titres en Anton, tuiles       | révisée 7 fois, de 0228 à 0378              |
 | [0228](0228-bandeau-droit.md)                         | Le bandeau de l'accueil, droit, souligné d'un filet orange                              | acceptée, révisée par 0229                  |
 | [0229](0229-pied-droit-et-nom-en-capitales.md)        | Le pied droit des écrans de la charte, et le nom de famille en capitales sans accents   | acceptée, révisée par 0230                  |
 | [0230](0230-email-sans-propositions.md)               | L'adresse professionnelle de la connexion, sans les propositions du navigateur          | acceptée                                    |
@@ -383,3 +383,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0375](0375-fond-de-la-plateforme-de-vote.md)         | Le fond de la plateforme de vote, #F5F7F9 ; la barre de la campagne en blanc            | acceptée                                    |
 | [0376](0376-directeurs-en-pour-cent.md)               | Évaluation des Directeurs : les moyennes en pour cent                                   | acceptée                                    |
 | [0377](0377-resume-depuis-le-classement.md)           | Classement : le résumé de l'évaluation, d'un clic sur la ligne                          | acceptée                                    |
+| [0378](0378-bandeau-plus-clair.md)                    | Le bandeau bleu, un cran plus clair, et ses ondes redessinées                           | acceptée                                    |

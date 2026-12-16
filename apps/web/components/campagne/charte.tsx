@@ -24,23 +24,49 @@ import { periodeDeLAuto, periodeDeLEvaluationDuN1, reperesDeLAgent } from './fic
 const n = (v: number) => Number(v.toFixed(1));
 
 /**
- * Les ondulations du bandeau : des lignes qui montent vers la droite, comme
- * sur la page de garde de la charte. Assez nombreuses pour couvrir le cadre
- * d'un bord à l'autre ; le masque les efface vers la gauche.
+ * Une ligne lisse qui passe par ses points : la spline de Catmull-Rom, en
+ * courbes de Bézier. Peu de points suffisent, et aucun angle ne se voit.
  */
-const ONDES = Array.from({ length: 34 }, (_, k) => {
-  const points: string[] = [];
-  for (let x = 0; x <= 1200; x += 15) {
-    const y = 24 + k * 12 - 0.17 * x + 8 * Math.sin((2 * Math.PI * x) / 440 + k * 0.32);
-    points.push(`${n(x)},${n(y)}`);
+function courbe(points: readonly (readonly [number, number])[]): string {
+  const [debut] = points;
+  if (!debut) return '';
+  let trace = `M${n(debut[0])} ${n(debut[1])}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p1 = points[i]!;
+    const p2 = points[i + 1]!;
+    const p0 = points[i - 1] ?? p1;
+    const p3 = points[i + 2] ?? p2;
+    trace +=
+      `C${n(p1[0] + (p2[0] - p0[0]) / 6)} ${n(p1[1] + (p2[1] - p0[1]) / 6)} ` +
+      `${n(p2[0] - (p3[0] - p1[0]) / 6)} ${n(p2[1] - (p3[1] - p1[1]) / 6)} ` +
+      `${n(p2[0])} ${n(p2[1])}`;
   }
-  return points.join(' ');
+  return trace;
+}
+
+/**
+ * Les ondulations du bandeau : des lignes qui montent vers la droite, comme
+ * sur la page de garde de la charte. Lisses, leur amplitude respire d'une
+ * ligne à l'autre, et leur éclat aussi, comme les plis d'une soie
+ * (ADR-0378). Assez nombreuses pour couvrir le cadre d'un bord à l'autre ;
+ * le masque les efface vers la gauche.
+ */
+const ONDES = Array.from({ length: 36 }, (_, k) => {
+  const amplitude = 9 * (0.75 + 0.25 * Math.sin(k * 0.55));
+  const points: [number, number][] = [];
+  for (let x = -40; x <= 1240; x += 40) {
+    const y = 10 + k * 12 - 0.16 * x + amplitude * Math.sin((2 * Math.PI * x) / 560 + k * 0.22);
+    points.push([x, y]);
+  }
+  const eclat = 0.05 + 0.09 * (0.5 + 0.5 * Math.sin(k * 0.45));
+  return { trace: courbe(points), eclat: Number(eclat.toFixed(3)) };
 });
 
 /**
- * Le bleu du bandeau : le dégradé de la charte, une lueur en haut à gauche,
- * et les ondulations à droite, d'un pixel, qui gardent leur trait quelle que
- * soit la taille.
+ * Le bleu du bandeau : le dégradé de la charte, deux lueurs (blanche en haut
+ * à gauche, bleu ciel en haut à droite, sous les ondes), puis les
+ * ondulations à droite, d'un pixel, qui gardent leur trait quelle que soit
+ * la taille (ADR-0378).
  */
 export function Bleu({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
@@ -52,7 +78,7 @@ export function Bleu({ className, children }: { className?: string; children: Re
     >
       <div
         aria-hidden
-        className="absolute inset-0 -z-10 bg-[radial-gradient(120%_150%_at_0%_0%,rgb(255_255_255/0.11),transparent_55%)]"
+        className="absolute inset-0 -z-10 bg-[radial-gradient(110%_140%_at_0%_0%,rgb(255_255_255/0.07),transparent_55%),radial-gradient(55%_120%_at_100%_0%,rgb(150_205_255/0.14),transparent_70%)]"
       />
       <svg
         aria-hidden
@@ -60,9 +86,14 @@ export function Bleu({ className, children }: { className?: string; children: Re
         preserveAspectRatio="xMaxYMid slice"
         className="absolute inset-0 -z-10 h-full w-full [mask-image:linear-gradient(to_left,#000_15%,transparent_80%)]"
       >
-        <g fill="none" stroke="#ffffff" strokeOpacity="0.11" strokeWidth="1">
-          {ONDES.map((points, i) => (
-            <polyline key={i} points={points} vectorEffect="non-scaling-stroke" />
+        <g fill="none" stroke="#ffffff" strokeWidth="1">
+          {ONDES.map((onde, i) => (
+            <path
+              key={i}
+              d={onde.trace}
+              strokeOpacity={onde.eclat}
+              vectorEffect="non-scaling-stroke"
+            />
           ))}
         </g>
       </svg>
@@ -302,7 +333,7 @@ function TempsDuBandeau({
         {String(numero).padStart(2, '0')}
       </span>
       <span className="min-w-0">
-        <span className="block text-[11px] font-bold tracking-[0.14em] text-white/75 uppercase">
+        <span className="block text-[11px] font-bold tracking-[0.14em] text-white/85 uppercase">
           {titre}
         </span>
         <span className="mt-1 block text-[17px] leading-snug font-bold sm:text-[20px]">

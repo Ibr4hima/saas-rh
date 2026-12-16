@@ -210,7 +210,7 @@ function FicheDesObjectifs() {
       {/* Le bandeau de la charte : le bleu, ses ondulations, le filet orange. */}
       <header className="overflow-hidden rounded-bloc shadow-xs">
         <Bleu className="px-5 py-6 sm:px-7 sm:py-7">
-          <p className="text-[11px] font-bold tracking-[0.14em] text-white/75 uppercase">
+          <p className="text-[11px] font-bold tracking-[0.14em] text-white/85 uppercase">
             Évaluation annuelle · Fixation des objectifs
           </p>
           <p className="mt-2 font-titre text-[24px] leading-[1.1] tracking-[0.015em] uppercase sm:text-[28px]">
