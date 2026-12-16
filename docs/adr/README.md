@@ -362,7 +362,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0354](0354-adresse-sans-arobase.md)                  | L'adresse professionnelle se tape sans « @ » : la partie locale seule                   | acceptée, révisée par 0355                  |
 | [0355](0355-adresse-des-fiches-employes.md)           | Les fiches employés saisissent l'adresse professionnelle comme la connexion             | acceptée                                    |
 | [0356](0356-partie-reservee-apres-la-transmission.md) | L'entretien s'arrête aux souhaits, la partie réservée suit la transmission              | acceptée, révisée par 0357                  |
-| [0357](0357-formations-sans-justification.md)         | Les besoins en formation sans justification, deux textes raccourcis                     | acceptée                                    |
+| [0357](0357-formations-sans-justification.md)         | Les besoins en formation sans justification, deux textes raccourcis                     | acceptée, révisée par 0385                  |
 | [0358](0358-synthese-en-deux-onglets.md)              | La synthèse des évaluations en deux onglets, des filtres à la mesure des onglets        | acceptée, révisée par 0367, 0368 et 0369    |
 | [0359](0359-type-de-contrat-vide.md)                  | Un type de contrat vide reste vide : ni CDI ni CDD déduit                               | acceptée                                    |
 | [0360](0360-noms-de-famille-en-capitales.md)          | Les noms de famille en capitales, partout : base, contrats, import et écrans            | acceptée                                    |
@@ -390,3 +390,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0382](0382-missions-et-competences-a-developper.md)  | Préoccupations et souhaits : missions et compétences à développer en deux questions     | acceptée                                    |
 | [0383](0383-image-postgres-de-la-ci.md)               | CI : l'image Postgres prise sur le miroir public d'Amazon                               | acceptée                                    |
 | [0384](0384-interim-evalue-par-sa-direction.md)       | L'intérim d'une direction, évalué par les agents de cette direction                     | acceptée                                    |
+| [0385](0385-catalogue-des-formations.md)              | Les besoins en formation, choisis dans un catalogue                                     | acceptée                                    |

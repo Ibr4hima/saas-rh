@@ -168,12 +168,20 @@ const OBJECTIFS = [
   'Documenter les procédures du service',
 ];
 
-/** Les formations souhaitées, sans justification (ADR-0357). */
+/**
+ * Les formations souhaitées, sans justification (ADR-0357), prises dans le
+ * catalogue (ADR-0385) : des formations transversales et des métiers de
+ * l'investissement et des grands travaux.
+ */
 const FORMATIONS = [
-  { intitule: 'Gestion de projet' },
-  { intitule: 'Rédaction administrative' },
-  { intitule: 'Outils bureautiques avancés' },
+  { intitule: 'Gestion de projet : les fondamentaux' },
+  { intitule: 'Communication écrite et rédaction administrative' },
+  { intitule: 'Excel : niveau avancé (tableaux croisés dynamiques, fonctions avancées)' },
   { intitule: 'Prise de parole en public' },
+  { intitule: 'Anglais professionnel' },
+  { intitule: 'Ciblage et prospection des investisseurs' },
+  { intitule: 'Contrats de travaux FIDIC' },
+  { intitule: 'Gestion et exploitation d’une zone économique spéciale' },
 ];
 
 const RESULTATS: Record<NoteDObjectif, string> = {

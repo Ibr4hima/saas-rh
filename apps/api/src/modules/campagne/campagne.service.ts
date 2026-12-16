@@ -19,6 +19,8 @@ import {
   dateEnLettres,
   evaluationDuN1Schema,
   evaluationDuN1Vide,
+  formationDuCatalogue,
+  intituleComparable,
   intituleDeLEvaluationDuDirecteur,
   reponsesAuDirecteurSchema,
   noteDeLAgent,
@@ -54,6 +56,7 @@ import {
   type EtapeDeLaFiche,
   type FaitsDuParcours,
   type FicheDeLaSynthese,
+  type FormationSouhaitee,
   type EvaluateurDeLAgent,
   type PlacementSousLeN1,
   type EtatDeLaTransmission,
@@ -956,6 +959,32 @@ async function evaluationEcrivable(tx: Tx, user: SessionUser, employeeId: string
 }
 
 /**
+ * Les besoins en formation se choisissent dans le catalogue (ADR-0385) :
+ * une formation hors du catalogue est refusée. Celle qu'un N+1 a écrite à
+ * la main avant le catalogue, déjà sur la fiche, se garde telle quelle.
+ */
+function formationsDuCatalogue(
+  formations: readonly FormationSouhaitee[],
+  dejaSurLaFiche: readonly FormationSouhaitee[],
+): void {
+  const avant = new Set(dejaSurLaFiche.map((f) => intituleComparable(f.intitule)));
+  const inconnue = formations.find(
+    (f) =>
+      f.intitule.trim() !== '' &&
+      !formationDuCatalogue(f.intitule) &&
+      !avant.has(intituleComparable(f.intitule)),
+  );
+  if (inconnue) {
+    problem(
+      422,
+      'campagne.formation_hors_catalogue',
+      'Formation inconnue',
+      `« ${inconnue.intitule.trim()} » n’est pas dans le catalogue des formations.`,
+    );
+  }
+}
+
+/**
  * Écrit l'évaluation d'un agent de son équipe : le brouillon, ou la version
  * transmise, une fois complète. Transmise, elle part à l'agent, et au N+2
  * avec `envoyerAuN2` : c'est le seul moment de cet envoi (ADR-0278), et le
@@ -974,6 +1003,7 @@ async function ecrireEvaluation(
     user,
     employeeId,
   );
+  formationsDuCatalogue(evaluation.formations, annuelle.evaluation?.formations ?? []);
   // La grille suit l'équipe d'aujourd'hui ; la transmission la fige (ADR-0295).
   const encadre = await aUneEquipe(tx, employeeId, annee);
   const surLaFiche = evaluationSurLaFiche(evaluation, annuelle.objectifs, encadre);

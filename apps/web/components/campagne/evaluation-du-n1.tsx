@@ -18,7 +18,6 @@ import {
   type AutoEvaluation,
   type EcritureDeLEvaluation,
   type EvaluationDuN1,
-  type FormationSouhaitee,
   type Niveau,
   type ObjectifEvalue,
   type PartieReservee,
@@ -26,6 +25,7 @@ import {
 } from '@teranga/contracts';
 import { Card, Checkbox, cn, DateInput, Field } from '@teranga/ui';
 import { BoutonAjouter } from '../bouton-ajouter';
+import { ChoixDesFormations } from './choix-des-formations';
 import { ChoixDeNiveau, MinimumDeCaracteres, NiveauDonne, ZoneDeTexte } from './saisie';
 import { Icon } from '../icons';
 import {
@@ -488,8 +488,9 @@ function Synthese({
 
 /**
  * Les besoins en formation, que remplit le N+1 (ADR-0272, ADR-0292) : la
- * liste des formations souhaitées, sans justification (ADR-0357). Les
- * objectifs de l'année suivante ne se fixent plus pendant l'évaluation.
+ * liste des formations souhaitées, sans justification (ADR-0357), choisies
+ * dans le catalogue (ADR-0385). Les objectifs de l'année suivante ne se
+ * fixent plus pendant l'évaluation.
  */
 function Formations({
   evaluation: e,
@@ -501,29 +502,17 @@ function Formations({
   return (
     <CarteDeLaFiche
       titre="Besoins en formation"
-      chapeau="Les formations que le N+1 juge nécessaires."
+      chapeau={
+        onChange
+          ? 'Les formations que le N+1 juge nécessaires, à choisir dans le catalogue.'
+          : 'Les formations que le N+1 juge nécessaires.'
+      }
       qui={PAR_LE_N1}
     >
       <div className="pt-2">
-        <Tableau<FormationSouhaitee>
-          nom="Formation"
-          leNom="la formation"
-          colonnes={['Formation souhaitée']}
-          gabarit="@[46rem]:grid-cols-[1.75rem_minmax(0,1fr)_1.75rem]"
-          lignes={e.formations}
+        <ChoixDesFormations
+          formations={e.formations}
           max={MAXIMUMS_DE_LA_FICHE.formations}
-          ajouter="Ajouter une formation"
-          vide={() => ({ intitule: '' })}
-          lecture={(f) => [f.intitule]}
-          saisie={(f, changer, attrs) => [
-            <CelluleDeTexte
-              key="intitule"
-              {...attrs(0)}
-              max={LONGUEURS_DE_LA_FICHE.ligne}
-              valeur={f.intitule}
-              onChange={(intitule) => changer({ intitule })}
-            />,
-          ]}
           onChange={onChange ? (formations) => onChange((x) => ({ ...x, formations })) : undefined}
         />
       </div>

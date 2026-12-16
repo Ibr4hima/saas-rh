@@ -990,6 +990,47 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     expect(erreur?.detail).toContain('la justification de l’arrondi');
   });
 
+  it('les besoins en formation se choisissent dans le catalogue (ADR-0385)', async () => {
+    const v = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
+    const avec = (intitules: string[]): EcritureDeLEvaluation => ({
+      evaluation: { ...v.evaluation, formations: intitules.map((intitule) => ({ intitule })) },
+      reservee: v.reservee,
+    });
+    // Du catalogue : l'intitulé se garde tel qu'il est choisi.
+    const lue = await campagne.enregistrerEvaluation(
+      session('awa'),
+      agents.ibou,
+      avec(['Anglais professionnel', 'Contrats de travaux FIDIC']),
+    );
+    expect(lue.evaluation.formations.map((f) => f.intitule)).toEqual([
+      'Anglais professionnel',
+      'Contrats de travaux FIDIC',
+    ]);
+    // Hors du catalogue : refusée.
+    await expect(
+      campagne.enregistrerEvaluation(session('awa'), agents.ibou, avec(['Formation maison'])),
+    ).rejects.toMatchObject({
+      problem: { status: 422, code: 'campagne.formation_hors_catalogue' },
+    });
+    // Écrite à la main avant le catalogue, déjà sur la fiche : elle se garde.
+    await raw(
+      `UPDATE fiches_entretien
+          SET evaluation = jsonb_set(evaluation, '{formations}', '[{"intitule": "Formation maison"}]')
+        WHERE tenant_id = $1 AND annee = $2 AND employee_id = $3`,
+      [tenantId, ANNEE, agents.ibou],
+    );
+    const gardee = await campagne.enregistrerEvaluation(
+      session('awa'),
+      agents.ibou,
+      avec(['Formation maison', 'Prise de parole en public']),
+    );
+    expect(gardee.evaluation.formations.map((f) => f.intitule)).toEqual([
+      'Formation maison',
+      'Prise de parole en public',
+    ]);
+    await campagne.enregistrerEvaluation(session('awa'), agents.ibou, avec([]));
+  });
+
   it('complète, part à l’agent ; elle ne change plus', async () => {
     const v = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
     const complete: EcritureDeLEvaluation = {
@@ -1001,7 +1042,7 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
         ),
         competences: competencesB(false),
         // Une ligne ajoutée puis laissée vide ne part pas.
-        formations: [{ intitule: 'Conduite de projet' }, { intitule: ' ' }],
+        formations: [{ intitule: 'Gestion de projet : les fondamentaux' }, { intitule: ' ' }],
         // L'entretien, confirmé le jour même de l'auto-évaluation (ADR-0265).
         entretienConfirme: true,
         dateDeLEntretien: AUJOURD_HUI,
@@ -1052,7 +1093,7 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
       false,
       AUJOURD_HUI,
     ]);
-    expect(t.evaluation.formations).toEqual([{ intitule: 'Conduite de projet' }]);
+    expect(t.evaluation.formations).toEqual([{ intitule: 'Gestion de projet : les fondamentaux' }]);
     // Une justification écrite avant la règle reste en base ; la lecture la
     // laisse de côté (ADR-0357).
     await raw(
@@ -1062,7 +1103,9 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
       [agents.ibou, ANNEE],
     );
     const relue = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
-    expect(relue.evaluation.formations).toEqual([{ intitule: 'Conduite de projet' }]);
+    expect(relue.evaluation.formations).toEqual([
+      { intitule: 'Gestion de projet : les fondamentaux' },
+    ]);
     const { equipe } = await campagne.accueil(session('awa'));
     expect(equipe.find((a) => a.employeeId === agents.ibou)?.evaluation).toBe('transmise');
     await expect(
@@ -1233,7 +1276,9 @@ describe('la validation par l’agent (ADR-0217)', () => {
     const v = await campagne.monEvaluation(session('ibou'));
     expect([v.etat, v.transmiseLe, v.validable]).toEqual(['a_valider', AUJOURD_HUI, true]);
     expect(v.encadreUneEquipe).toBe(false);
-    expect(v.evaluation?.formations).toEqual([{ intitule: 'Conduite de projet' }]);
+    expect(v.evaluation?.formations).toEqual([
+      { intitule: 'Gestion de projet : les fondamentaux' },
+    ]);
     expect(v.evaluateur).toMatchObject({ prenom: 'Awa', nom: 'DIOP' });
     expect(JSON.stringify(v)).not.toContain('comprehension');
     expect((await campagne.accueil(session('ibou'))).monEvaluation).toEqual({
@@ -1318,7 +1363,9 @@ describe('la validation par l’agent (ADR-0217)', () => {
       avecCommentaires('  Le troisième objectif dépendait d’un tiers.  '),
     );
     expect([v.etat, v.valideeLe, v.validable]).toEqual(['validee', AUJOURD_HUI, false]);
-    expect(v.evaluation?.formations).toEqual([{ intitule: 'Conduite de projet' }]);
+    expect(v.evaluation?.formations).toEqual([
+      { intitule: 'Gestion de projet : les fondamentaux' },
+    ]);
     // La réponse part avec la validation ; le N+1 et le N+2 la lisent (ADR-0294).
     const reponse = avecCommentaires('Le troisième objectif dépendait d’un tiers.');
     expect(v.commentaires).toEqual(reponse);
@@ -1437,7 +1484,9 @@ describe('les commentaires du N+2 (ADR-0218)', () => {
     const v = await campagne.ficheDuN2(session('dg'), agents.ibou);
     expect([v.etat, v.modifiable, v.valideeLe]).toEqual(['a_commenter', true, AUJOURD_HUI]);
     expect(v.fiche?.reservee.comprehension).toBe('B');
-    expect(v.fiche?.evaluation.formations).toEqual([{ intitule: 'Conduite de projet' }]);
+    expect(v.fiche?.evaluation.formations).toEqual([
+      { intitule: 'Gestion de projet : les fondamentaux' },
+    ]);
     expect(v.agent.evaluateur).toMatchObject({ prenom: 'Awa', nom: 'DIOP' });
 
     const attente = await campagne.ficheDuN2(session('dg'), agents.fatou);
