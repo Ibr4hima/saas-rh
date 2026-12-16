@@ -192,7 +192,8 @@ export function ThTri<C extends string>({
   className,
   droite,
 }: {
-  label: string;
+  /** L'intitulé ; un intitulé court sur un téléphone, s'il le faut (ADR-0379). */
+  label: React.ReactNode;
   colonne: C;
   courant: C;
   sens: Sens;

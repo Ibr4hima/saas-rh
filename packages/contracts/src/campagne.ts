@@ -478,6 +478,11 @@ export interface FicheSuivie {
   /** Son N+1, l'évaluateur de la campagne. */
   n1: PersonneDeLaCampagne | null;
   /**
+   * L'identifiant de ce N+1, parmi les `evaluateurs` du suivi, d'où le
+   * bilan des évaluateurs (ADR-0379) ; `null` sans N+1.
+   */
+  evaluateurId: string | null;
+  /**
    * Son N+2 : la personne qui a reçu la fiche ; sans envoi, le N+2
    * d'aujourd'hui, qui la recevrait. `null` : sans N+2, comme les personnes
    * qui dirigent une direction (ADR-0347).
@@ -497,6 +502,18 @@ export interface FicheSuivie {
   ouvrable: boolean;
 }
 
+/**
+ * Un évaluateur de la campagne, au suivi de la DCH (ADR-0379) : son nom, son
+ * poste et sa direction d'aujourd'hui.
+ */
+export interface EvaluateurDuSuivi extends PersonneDeLaCampagne {
+  employeeId: string;
+  /** L'abrégé de sa direction (« DCH »). */
+  direction: string | null;
+  /** Sa direction en toutes lettres. */
+  directionNom: string | null;
+}
+
 /** Le suivi de la DCH : chaque agent à évaluer cette année, et où en est sa fiche. */
 export interface SuiviDeLaDCH {
   annee: number;
@@ -504,6 +521,8 @@ export interface SuiviDeLaDCH {
   phase: PhaseDeLaCampagne;
   /** Par ordre alphabétique. */
   fiches: FicheSuivie[];
+  /** Les évaluateurs de ces fiches, par ordre alphabétique (ADR-0379). */
+  evaluateurs: EvaluateurDuSuivi[];
 }
 
 /**

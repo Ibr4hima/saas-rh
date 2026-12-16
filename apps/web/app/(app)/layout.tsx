@@ -43,6 +43,7 @@ import { api, isUnauthorized } from '../../lib/api';
 import {
   ACCUEIL_DE_LA_CAMPAGNE,
   ADMINISTRATION_DE_LA_CAMPAGNE,
+  BILAN_DES_EVALUATEURS,
   enCampagne as estEnCampagne,
   EQUIPE_DE_LA_CAMPAGNE,
   SUIVI_DE_LA_DCH,
@@ -231,6 +232,7 @@ const PAGE_TITLES: Record<string, string> = {
   [EQUIPE_DE_LA_CAMPAGNE]: 'Évaluations',
   [SUIVI_DE_LA_DCH]: 'Suivi des évaluations',
   [SYNTHESE_DES_EVALUATIONS]: 'Synthèse des évaluations',
+  [BILAN_DES_EVALUATEURS]: 'Bilan des évaluateurs',
   [ADMINISTRATION_DE_LA_CAMPAGNE]: 'Administration de la campagne',
   '/moi/dch': 'Absences & Congés',
   '/moi/documents': 'Demander un document',

@@ -28,6 +28,9 @@ export const ficheDeLaDCH = (employeeId: string) => `${SUIVI_DE_LA_DCH}/${employ
 /** La synthèse des évaluations, pour la personne qui dirige la DCH (ADR-0326). */
 export const SYNTHESE_DES_EVALUATIONS = `${SUIVI_DE_LA_DCH}/synthese`;
 
+/** Le bilan des évaluateurs, depuis le suivi des évaluations (ADR-0379). */
+export const BILAN_DES_EVALUATEURS = `${SUIVI_DE_LA_DCH}/evaluateurs`;
+
 /** Les objectifs d'un agent de son équipe, que fixe son N+1 (ADR-0274). */
 export const objectifsDeLAgent = (employeeId: string) =>
   `${ACCUEIL_DE_LA_CAMPAGNE}/objectifs/${employeeId}`;

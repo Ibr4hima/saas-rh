@@ -6,6 +6,7 @@ import {
   parcoursDeLaFiche,
   type EtapeDuParcours,
   type FicheSuivie,
+  type ParcoursDeLaFiche,
   type PersonneDeLaCampagne,
 } from '@teranga/contracts';
 import { Button, classesDeBouton, cn } from '@teranga/ui';
@@ -71,19 +72,30 @@ export function FicheDeSuivi({ fiche: f, onClose }: { fiche: FicheSuivie; onClos
         </div>
       </ModalSection>
       <ModalSection title="Workflow">
-        <ol>
-          {p.etapes.map((e, i) => (
-            <Etape
-              key={e.cle}
-              etape={e}
-              derniere={i === p.etapes.length - 1}
-              // L'étape en cours dit où en est la fiche (ADR-0352).
-              statut={e.etat === 'en_cours' ? { libelle: p.libelle, depuis: p.depuis } : null}
-            />
-          ))}
-        </ol>
+        <WorkflowDeLaFiche parcours={p} />
       </ModalSection>
     </Modal>
+  );
+}
+
+/**
+ * Le workflow d'une fiche, daté (ADR-0352) : ses quatre étapes sur le fil ;
+ * sous l'étape en cours, où en est la fiche et depuis quand. La fiche de
+ * suivi le montre ; le bilan des évaluateurs le déplie (ADR-0379).
+ */
+export function WorkflowDeLaFiche({ parcours: p }: { parcours: ParcoursDeLaFiche }) {
+  return (
+    <ol>
+      {p.etapes.map((e, i) => (
+        <Etape
+          key={e.cle}
+          etape={e}
+          derniere={i === p.etapes.length - 1}
+          // L'étape en cours dit où en est la fiche (ADR-0352).
+          statut={e.etat === 'en_cours' ? { libelle: p.libelle, depuis: p.depuis } : null}
+        />
+      ))}
+    </ol>
   );
 }
 

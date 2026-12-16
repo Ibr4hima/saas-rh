@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -8,7 +9,18 @@ import {
   type FicheSuivie,
   type SuiviDeLaDCH,
 } from '@teranga/contracts';
-import { Card, EmptyState, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
+import {
+  Card,
+  classesDeBouton,
+  cn,
+  EmptyState,
+  Table,
+  TBody,
+  Td,
+  Th,
+  THead,
+  Tr,
+} from '@teranga/ui';
 import { ActionDeLaBarre, BoutonDeLaBarre } from '../../../../components/campagne/coque';
 import { RetourALAccueil } from '../../../../components/campagne/fiche';
 import { Repere } from '../../../../components/fiche';
@@ -27,7 +39,11 @@ import {
   type ChoixDuFiltre,
 } from '../../../../components/tableau';
 import { api, ApiError } from '../../../../lib/api';
-import { CLE_CAMPAGNE, SYNTHESE_DES_EVALUATIONS } from '../../../../lib/campagne';
+import {
+  BILAN_DES_EVALUATEURS,
+  CLE_CAMPAGNE,
+  SYNTHESE_DES_EVALUATIONS,
+} from '../../../../lib/campagne';
 import { useMe } from '../../../../lib/hooks';
 
 /* ────────────────────────────────────────────────────────────────
@@ -44,6 +60,9 @@ import { useMe } from '../../../../lib/hooks';
    bouton « Suivi des évaluations » de la barre du haut.
    Pour la personne qui dirige la DCH, ce bouton laisse ici la place à
    « Synthèse des évaluations » (ADR-0326, ADR-0327).
+   À gauche de la recherche, « Bilan des évaluateurs » mène au bilan de
+   chaque évaluateur : ses fiches à évaluer, évaluées, et son taux de
+   complétude (ADR-0379).
    ──────────────────────────────────────────────────────────────── */
 
 /** L'auto-évaluation est faite : transmise au N+1 (ADR-0226). */
@@ -154,12 +173,22 @@ export default function SuiviDeLaDCHPage() {
         <TitreDeSection
           id="fiches-de-l-annee"
           droite={
-            <RechercheDuTableau
-              valeur={recherche}
-              onChange={setRecherche}
-              placeholder="Nom ou matricule…"
-              libelle="Rechercher un agent"
-            />
+            <>
+              {/* Le bilan des évaluateurs, à gauche de la recherche (ADR-0379). */}
+              <Link
+                href={BILAN_DES_EVALUATEURS}
+                className={cn(classesDeBouton('secondary', 'sm'), 'h-8')}
+              >
+                <Icon name="groups" size={16} />
+                Bilan des évaluateurs
+              </Link>
+              <RechercheDuTableau
+                valeur={recherche}
+                onChange={setRecherche}
+                placeholder="Nom ou matricule…"
+                libelle="Rechercher un agent"
+              />
+            </>
           }
         >
           Fiches de l’année

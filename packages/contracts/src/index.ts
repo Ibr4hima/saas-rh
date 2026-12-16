@@ -33,6 +33,7 @@ export * from './evaluations';
 export * from './entretien-annuel';
 export * from './campagne';
 export * from './parcours-de-la-fiche';
+export * from './bilan-des-evaluateurs';
 export * from './evaluation-du-directeur';
 export * from './synthese-des-evaluations';
 export * from './notifications-reglages';

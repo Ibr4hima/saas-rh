@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   autoEvaluationRelue,
   autoEvaluationVide,
+  bilanDesEvaluateurs,
   ceQuiManqueALEvaluationDuN1,
   additionDesComptes,
   brouillonDuDirecteurSchema,
@@ -1780,6 +1781,48 @@ describe('la transmission à la DCH (ADR-0221)', () => {
     expect(parcoursDeLaFiche(ligne('SALL').parcours, { avecN2: true }).libelle).toBe(
       'Auto-évaluation en cours',
     );
+    // Le bilan des évaluateurs (ADR-0379) : chaque fiche nomme son
+    // évaluateur de la campagne ou, transmise, la personne qui l'a
+    // transmise ; le suivi présente les évaluateurs sans doublon, avec leur
+    // direction d'aujourd'hui.
+    expect(suivi.fiches.map((f) => [f.nom, f.evaluateurId])).toEqual([
+      ['DIOP', agents.dg],
+      ['FALL', agents.dg],
+      ['NDIAYE', agents.awa],
+      ['SALL', agents.awa],
+      ['SARR', agents.awa],
+    ]);
+    expect(suivi.evaluateurs).toEqual([
+      {
+        employeeId: agents.awa,
+        prenom: 'Awa',
+        nom: 'DIOP',
+        poste: 'Responsable du département',
+        direction: 'DCH',
+        directionNom: 'Direction du Capital Humain',
+      },
+      {
+        employeeId: agents.dg,
+        prenom: 'Cheikh',
+        nom: 'MBAYE',
+        poste: 'Direction générale',
+        direction: 'DG',
+        directionNom: 'Direction Générale',
+      },
+    ]);
+    const bilan = bilanDesEvaluateurs(suivi);
+    expect(
+      bilan.evaluateurs.map((b) => [
+        b.evaluateur.nom,
+        b.transmises.map((f) => f.nom),
+        b.nonTransmises.map((f) => f.nom),
+        b.taux,
+      ]),
+    ).toEqual([
+      ['DIOP', ['NDIAYE', 'SARR'], ['SALL'], 2 / 3],
+      ['MBAYE', ['FALL'], ['DIOP'], 1 / 2],
+    ]);
+    expect(bilan.sansEvaluateur).toEqual([]);
     expect((await campagne.accueil(session('admin'))).dch).toEqual({ fiches: 5, transmises: 3 });
     expect((await campagne.accueil(session('awa'))).dch).toBeNull();
 

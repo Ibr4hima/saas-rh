@@ -61,6 +61,7 @@ import {
   type EtatDeMonEvaluation,
   type EtatDesCommentaires,
   type EtatDesObjectifs,
+  type EvaluateurDuSuivi,
   type EvaluationDeLAgent,
   type EvaluationDuN1,
   type EvaluationRecue,
@@ -2467,6 +2468,7 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
     commentaires_n2_le: string | null;
     reprise_n2_le: string | null;
     transmise_le: string | null;
+    n1_id: string | null;
     n1_prenom: string | null;
     n1_nom: string | null;
     n1_poste: string | null;
@@ -2489,6 +2491,7 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
            f.commentaires_n2_transmis_le::date::text AS commentaires_n2_le,
            f.reprise_n2_le::date::text AS reprise_n2_le,
            f.transmise_dch_le::date::text AS transmise_le,
+           n1.id AS n1_id,
            p1.given_name AS n1_prenom, p1.family_name AS n1_nom, a1.position_title AS n1_poste,
            p2.given_name AS n2_prenom, p2.family_name AS n2_nom, a2.position_title AS n2_poste,
            f.identite_figee,
@@ -2519,6 +2522,12 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
     annee,
     periode,
     phase,
+    // Le bilan des évaluateurs (ADR-0379) : les N+1 des fiches, sans
+    // doublon, avec leur direction d'aujourd'hui.
+    evaluateurs: await evaluateursDuSuivi(
+      tx,
+      rows.flatMap((r) => (r.n1_id && r.n1_nom ? [r.n1_id] : [])),
+    ),
     fiches: rows.map((r) => {
       // Transmise, la fiche garde le poste, la direction et l'évaluateur du
       // jour de sa transmission, même si l'unité change de nom ou disparaît
@@ -2551,6 +2560,7 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
         direction: figee ? figee.directionAbregee : r.direction,
         directionNom: figee ? figee.direction : r.direction_nom,
         n1: n1 ? { prenom: n1.prenom, nom: n1.nom, poste: n1.poste } : null,
+        evaluateurId: r.n1_id && r.n1_nom ? r.n1_id : null,
         n2: r.n2_nom ? { prenom: r.n2_prenom!, nom: r.n2_nom, poste: r.n2_poste } : null,
         etape: etapeDe(parcours),
         parcours,
@@ -2563,6 +2573,40 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
       };
     }),
   };
+}
+
+/**
+ * Les évaluateurs du suivi (ADR-0379), sans doublon, par ordre
+ * alphabétique : leur nom, leur poste et leur direction d'aujourd'hui. Une
+ * requête à part : la direction se cherche par évaluateur, non par fiche.
+ */
+async function evaluateursDuSuivi(tx: Tx, ids: readonly string[]): Promise<EvaluateurDuSuivi[]> {
+  const uniques = [...new Set(ids)];
+  if (uniques.length === 0) return [];
+  const { rows } = await tx.execute<{
+    id: string;
+    prenom: string;
+    nom: string;
+    poste: string | null;
+    direction: string | null;
+    direction_nom: string | null;
+  }>(sql`
+    SELECT v.id, p.given_name AS prenom, p.family_name AS nom, a.position_title AS poste,
+           ${directionDeLUnite(sql`a.org_unit_id`, 'short_name')} AS direction,
+           ${directionDeLUnite(sql`a.org_unit_id`, 'name')} AS direction_nom
+      FROM employees v
+      JOIN persons p ON p.id = v.person_id
+      LEFT JOIN assignments a ON a.employee_id = v.id AND a.validity @> CURRENT_DATE
+     WHERE v.id = ANY(${`{${uniques.join(',')}}`}::uuid[])
+     ORDER BY p.family_name, p.given_name`);
+  return rows.map((r) => ({
+    employeeId: r.id,
+    prenom: r.prenom,
+    nom: r.nom,
+    poste: r.poste,
+    direction: r.direction,
+    directionNom: r.direction_nom,
+  }));
 }
 
 /**

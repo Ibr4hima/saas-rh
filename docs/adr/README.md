@@ -352,7 +352,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0344](0344-evaluation-du-directeur.md)               | L'évaluation des capacités managériales du Directeur, dans l'auto-évaluation            | acceptée, révisée par 0346, 0349 et 0376    |
 | [0345](0345-sans-autres-commentaires.md)              | « Préoccupations et souhaits » sans « Autres commentaires »                             | acceptée                                    |
 | [0346](0346-capacites-manageriales-du-directeur.md)   | L'évaluation du Directeur sur les cinq capacités managériales de la grille              | acceptée                                    |
-| [0347](0347-fiche-de-suivi-de-la-dch.md)              | La fiche de suivi de la DCH : où en est l'évaluation de chaque agent, et son parcours   | acceptée, révisée par 0352, 0353 et 0372    |
+| [0347](0347-fiche-de-suivi-de-la-dch.md)              | La fiche de suivi de la DCH : où en est l'évaluation de chaque agent, et son parcours   | rév. 0352, 0353, 0372 ; compl. 0379         |
 | [0348](0348-entretien-sans-planification.md)          | L'entretien ne se fixe plus sur la plateforme : ni date, ni Teams, ni Outlook           | acceptée                                    |
 | [0349](0349-directeurs-sans-attendre.md)              | Les résultats de l'évaluation des Directeurs se lisent dès la première réponse          | acceptée                                    |
 | [0350](0350-telecharger-sur-le-bandeau.md)            | « Télécharger » sur le bandeau de l'auto-évaluation, à côté de « Modifier »             | acceptée, étendue par 0370                  |
@@ -384,3 +384,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0376](0376-directeurs-en-pour-cent.md)               | Évaluation des Directeurs : les moyennes en pour cent                                   | acceptée                                    |
 | [0377](0377-resume-depuis-le-classement.md)           | Classement : le résumé de l'évaluation, d'un clic sur la ligne                          | acceptée                                    |
 | [0378](0378-bandeau-plus-clair.md)                    | Le bandeau bleu, un cran plus clair, et ses ondes redessinées                           | acceptée                                    |
+| [0379](0379-bilan-des-evaluateurs.md)                 | Le bilan des évaluateurs, depuis le suivi des évaluations                               | acceptée                                    |
