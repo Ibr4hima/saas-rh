@@ -373,7 +373,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0365](0365-agents-non-evalues.md)                    | Qui évalue qui, liste cochable : décochée, la personne n'est pas évaluée cette année    | acceptée                                    |
 | [0366](0366-direction-et-projet-sur-la-fiche.md)      | La fiche d'un agent d'un projet : direction et projet, sans département ni service      | acceptée                                    |
 | [0367](0367-synthese-note-moyenne-et-formations.md)   | Synthèse : note moyenne, objectifs atteints à 3 et besoins en formation exprimés        | acceptée                                    |
-| [0368](0368-synthese-onglet-classement.md)            | Synthèse : l'onglet « Classement », filtré par direction, statut et manager             | acceptée, révisée par 0369                  |
+| [0368](0368-synthese-onglet-classement.md)            | Synthèse : l'onglet « Classement », filtré par direction, statut et manager             | acceptée, révisée par 0369 et 0377          |
 | [0369](0369-rang-dans-le-filtre.md)                   | Synthèse : rang dans le filtre, « Notes données par les N+1 », « x managers »           | acceptée                                    |
 | [0370](0370-apercu-avant-telechargement.md)           | « Télécharger » ouvre l'aperçu de la fiche ; la fiche de la DCH sans l'étape du N+2     | acceptée                                    |
 | [0371](0371-etapes-periode-tant-qu-a-faire.md)        | La bande des étapes : la période tant que l'étape reste à faire                         | acceptée                                    |
@@ -382,3 +382,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0374](0374-notes-dans-le-bandeau.md)                 | « Mon évaluation » : les notes sur 4 dans le bandeau                                    | acceptée                                    |
 | [0375](0375-fond-de-la-plateforme-de-vote.md)         | Le fond de la plateforme de vote, #F5F7F9 ; la barre de la campagne en blanc            | acceptée                                    |
 | [0376](0376-directeurs-en-pour-cent.md)               | Évaluation des Directeurs : les moyennes en pour cent                                   | acceptée                                    |
+| [0377](0377-resume-depuis-le-classement.md)           | Classement : le résumé de l'évaluation, d'un clic sur la ligne                          | acceptée                                    |

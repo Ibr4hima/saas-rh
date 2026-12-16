@@ -30,6 +30,7 @@ import {
 } from '@teranga/ui';
 import { BandeauDePage, OuiNonEnTexte } from '../../../../../components/campagne/charte';
 import { RetourALAccueil } from '../../../../../components/campagne/fiche';
+import { ResumeDeLEvaluation } from '../../../../../components/campagne/resume-de-l-evaluation';
 import {
   BarreDeNote,
   BarreDeRepartition,
@@ -437,10 +438,12 @@ const STATUTS: readonly ChoixDuFiltre<PersonnelDeLaFiche | 'tout'>[] = [
  * l'en-tête de ses colonnes : la direction, le manager, le statut ; la note
  * se trie dans un sens ou dans l'autre. Le rang se compte parmi les lignes
  * que les filtres retiennent : la meilleure note du filtre a le rang 1
- * (ADR-0369). Le tri, lui, laisse à chaque ligne son rang. Le nom ouvre la
- * fiche ; la direction dit son nom entier en infobulle, comme au suivi.
+ * (ADR-0369). Le tri, lui, laisse à chaque ligne son rang. Toute la ligne
+ * ouvre le résumé de l'évaluation de l'agent, comme au suivi ; au clavier,
+ * son nom (ADR-0377). La direction dit son nom entier en infobulle.
  */
 function Classement({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
+  const [ouverte, setOuverte] = useState<string | null>(null);
   const [direction, setDirection] = useState('tout');
   const [manager, setManager] = useState<Reponse>('tout');
   const [statut, setStatut] = useState<PersonnelDeLaFiche | 'tout'>('tout');
@@ -505,27 +508,39 @@ function Classement({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
               onTrier={tri.trier}
               droite
             />
+            <Th className="w-12">
+              <span className="sr-only">Résumé</span>
+            </Th>
           </tr>
         </THead>
         <TBody>
           {/* Rien ne correspond : les en-têtes restent, c'est là qu'on retire le filtre. */}
           {tri.lignes.length === 0 ? (
             <tr>
-              <td colSpan={7}>
+              <td colSpan={8}>
                 <EmptyState className="py-10" title="Aucun résultat" />
               </td>
             </tr>
           ) : (
             tri.lignes.map(({ fiche: f, rang }) => (
-              <Tr key={f.employeeId}>
+              <Tr
+                key={f.employeeId}
+                className="cursor-pointer"
+                onClick={() => setOuverte(f.employeeId)}
+              >
                 <Td className="font-bold text-ink-strong tabular-nums">{rang}</Td>
                 <Td className="whitespace-nowrap">
-                  <Link
-                    href={ficheDeLaDCH(f.employeeId)}
-                    className="font-semibold text-ink-strong hover:text-primary"
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOuverte(f.employeeId);
+                    }}
+                    aria-haspopup="dialog"
+                    className="rounded-controle-sm text-left font-semibold text-ink-strong hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
                   >
                     {f.prenom} {f.nom}
-                  </Link>
+                  </button>
                 </Td>
                 <Td title={f.directionNom ?? undefined}>{directionDe(f)}</Td>
                 <Td>
@@ -538,11 +553,25 @@ function Classement({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
                 <Td className="text-right font-bold text-ink-strong tabular-nums">
                   {f.note.n1 !== null ? chiffre(f.note.n1) : null}
                 </Td>
+                {/* Le chevron dit que la ligne s'ouvre ; le nom porte le geste au clavier. */}
+                <Td className="w-12 text-right">
+                  <span
+                    aria-hidden
+                    className="inline-flex size-8 items-center justify-center rounded-full text-ink-muted"
+                  >
+                    <Icon name="chevron_right" size={18} />
+                  </span>
+                </Td>
               </Tr>
             ))
           )}
         </TBody>
       </Table>
+      {fiches.map((f) =>
+        f.employeeId === ouverte ? (
+          <ResumeDeLEvaluation key={f.employeeId} fiche={f} onClose={() => setOuverte(null)} />
+        ) : null,
+      )}
     </Card>
   );
 }
