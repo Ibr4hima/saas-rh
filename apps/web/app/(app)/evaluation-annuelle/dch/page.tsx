@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  parcoursDeLaFiche,
+  tauxEnPourCent,
   TITRE_DE_LA_FICHE,
-  type EtapeDeLaFiche,
   type FicheSuivie,
   type SuiviDeLaDCH,
 } from '@teranga/contracts';
@@ -48,8 +49,10 @@ import { useMe } from '../../../../lib/hooks';
 
 /* ────────────────────────────────────────────────────────────────
    Le suivi des évaluations (ADR-0221, ADR-0256) : chaque agent à évaluer
-   cette année, et où en est sa fiche. En tête, les grands nombres ;
-   dessous, la liste, qu'on cherche par nom ou matricule. Pour chaque agent,
+   cette année, et où en est sa fiche. En tête, les agents à évaluer, puis
+   trois parts : le taux de complétude, le taux d'auto-évalués, et les
+   fiches en attente d'évaluation (ADR-0381) ; dessous, la liste, qu'on
+   cherche par nom ou matricule. Pour chaque agent,
    son matricule, sa direction, son évaluateur, et deux réponses, OUI ou
    NON : l'auto-évaluation est-elle faite, l'évaluation transmise à la DCH
    (ADR-0307) ? Le chevron de ces deux colonnes les filtre (ADR-0309).
@@ -117,8 +120,18 @@ export default function SuiviDeLaDCHPage() {
   }
 
   const fiches = v?.fiches ?? [];
-  const compte = (...etapes: EtapeDeLaFiche[]) =>
-    fiches.filter((f) => etapes.includes(f.etape)).length;
+  // Les parts du bandeau (ADR-0381), sur les agents à évaluer, leurs
+  // nombres en seconde ligne.
+  const total = fiches.length;
+  const transmises = fiches.filter(evaluationFaite).length;
+  const autoEvalues = fiches.filter(autoFaite).length;
+  // L'auto-évaluation transmise, et rien d'écrit encore par le N+1, ni
+  // évaluation ni partie réservée : « Chez le N+1 pour évaluation », comme le
+  // dit la fiche de suivi (ADR-0347).
+  const enAttente = fiches.filter(
+    (f) => parcoursDeLaFiche(f.parcours, { avecN2: f.n2 !== null }).statut === 'chez_le_n1',
+  ).length;
+  const sur = (n: number) => `${n.toLocaleString('fr-FR')} sur ${total.toLocaleString('fr-FR')}`;
   const cherche = plat(recherche.trim());
   const visibles = fiches.filter(
     (f) =>
@@ -146,22 +159,28 @@ export default function SuiviDeLaDCHPage() {
         reperes={
           v
             ? [
-                <Repere key="agents" label="Agents à évaluer" valeur={String(fiches.length)} />,
+                <Repere key="agents" label="Agents à évaluer" valeur={String(total)} />,
+                <Repere
+                  key="completude"
+                  label="Taux de complétude"
+                  valeur={tauxEnPourCent(transmises, total)}
+                >
+                  {sur(transmises)}
+                </Repere>,
                 <Repere
                   key="autos"
-                  label="Auto-évaluations faites"
-                  valeur={String(fiches.length - compte('auto_non_faite'))}
-                />,
+                  label="Taux d’auto-évalués"
+                  valeur={tauxEnPourCent(autoEvalues, total)}
+                >
+                  {sur(autoEvalues)}
+                </Repere>,
                 <Repere
-                  key="validees"
-                  label="Validées par l’agent"
-                  valeur={String(compte('chez_le_n2', 'a_transmettre', 'transmise'))}
-                />,
-                <Repere
-                  key="transmises"
-                  label="Transmises à la DCH"
-                  valeur={String(compte('transmise'))}
-                />,
+                  key="attente"
+                  label="En attente d’évaluation"
+                  valeur={tauxEnPourCent(enAttente, total)}
+                >
+                  {sur(enAttente)}
+                </Repere>,
               ]
             : undefined
         }
