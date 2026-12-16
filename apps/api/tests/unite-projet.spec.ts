@@ -26,6 +26,7 @@ import { ProblemException } from '../src/common/problem';
 import { loadEnv } from '../src/config/env';
 import { runMigrations } from '../src/db/migrate';
 import { TenantDb } from '../src/db/tenant-db';
+import { identiteFigeeSchema } from '../src/modules/campagne/identite-figee';
 import { unitesDe } from '../src/modules/campagne/unites';
 import { aLUnite } from '../src/modules/documents/redaction';
 import { chefDeProjet, natureDuPoste } from '../src/modules/people/import-employes';
@@ -277,15 +278,38 @@ describe('le rattachement', () => {
     ).toBe('org.parent_type_invalid');
   });
 
-  it('la fiche d’évaluation l’écrit à la ligne du service', async () => {
+  it('la fiche d’évaluation le nomme par son acronyme, sinon par son nom (ADR-0366)', async () => {
     const sousLeDepartement = await unite('Projet Port Sec', 'project', uEtudes);
-    expect(
-      await db.withTenant({ tenantId, userId }, (tx) => unitesDe(tx, sousLeDepartement)),
-    ).toEqual({
+    const lire = () => db.withTenant({ tenantId, userId }, (tx) => unitesDe(tx, sousLeDepartement));
+    expect(await lire()).toEqual({
       direction: 'Direction des Grands Travaux',
       departement: 'Département Études',
-      service: 'Projet Port Sec',
+      service: null,
+      projet: { nom: 'Projet Port Sec', sigle: null },
     });
+    await raw(`UPDATE org_units SET short_name = 'PPS' WHERE id = $1`, [sousLeDepartement]);
+    expect((await lire()).projet).toEqual({ nom: 'Projet Port Sec', sigle: 'PPS' });
+  });
+
+  it('une fiche figée avant garde l’identité de sa transmission, sans projet (ADR-0366)', () => {
+    const figee = identiteFigeeSchema.parse({
+      agent: {
+        prenom: 'Awa',
+        nom: 'Diop',
+        matricule: 'P-001',
+        poste: 'Chargée d’études',
+        personnel: 'cadre',
+        direction: 'Direction des Grands Travaux',
+        directionAbregee: 'DGT',
+        departement: 'Département Études',
+        service: null,
+        email: null,
+        evaluateur: null,
+      },
+      posteDepuis: null,
+      aujourdhui: '2026-12-01',
+    });
+    expect(figee.agent.projet).toBeNull();
   });
 });
 

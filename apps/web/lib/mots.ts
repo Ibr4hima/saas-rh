@@ -45,7 +45,7 @@ export const insecables = (texte: string) =>
  * se lit « Développement du personnel », et « Département des Études »,
  * « Études » (ADR-0264). Un nom réduit à son type reste entier.
  */
-export function sansLeType(nom: string, type: 'Département' | 'Service'): string {
+export function sansLeType(nom: string, type: 'Département' | 'Service' | 'Projet'): string {
   const enTete = new RegExp(
     `^\\s*${type}\\s+(?:de la\\s+|de l['’]|des\\s+|du\\s+|de\\s+|d['’])?`,
     'iu',

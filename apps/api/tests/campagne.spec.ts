@@ -279,6 +279,7 @@ describe('la fiche de qui se connecte', () => {
       directionAbregee: 'DCH',
       departement: 'Département Développement du personnel',
       service: 'Service Administration du personnel',
+      projet: null,
       email: 'moussa.sarr@camp.test',
       evaluateur: {
         prenom: 'Awa',

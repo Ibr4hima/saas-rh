@@ -2901,6 +2901,7 @@ async function figerLIdentite(tx: Tx, employeeId: string, annee: number): Promis
       directionAbregee: a.directionAbregee,
       departement: a.departement,
       service: a.service,
+      projet: a.projet,
       email: a.email,
       evaluateur: a.evaluateur,
     },
@@ -2941,6 +2942,8 @@ function agentDuPdf(
     direction: a.direction,
     departement: a.departement,
     service: a.service,
+    // L'acronyme du projet, sinon son nom (ADR-0366).
+    projet: a.projet ? (a.projet.sigle ?? a.projet.nom) : null,
     anciennete: posteDepuis ? ancienneteEnLettres(posteDepuis, aujourdhui) : null,
     posteDepuis,
   };

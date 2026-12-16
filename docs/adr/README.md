@@ -229,7 +229,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0221](0221-transmission-a-la-dch.md)                 | La transmission de la fiche à la DCH par le N+1, et le suivi de la DCH                  | rév. 11 fois (0226-0356), compl. 0279/0300  |
 | [0222](0222-administration-de-la-campagne.md)         | L'administration de la campagne : les dates, qui évalue qui, l'import du personnel      | compl. 0271/0274, rév. 0227/0233/0289/0310  |
 | [0223](0223-statut-et-puces-de-la-periode.md)         | Le statut en toutes lettres, et les puces de la période aux textes de l'APIX            | acceptée, rév. par 0236, 0237, 0245, 0298   |
-| [0224](0224-en-tete-de-l-agent.md)                    | L'en-tête de l'agent : direction en entier, email pro, supérieur hiérarchique accordé   | acceptée, complétée par 0248 et 0264        |
+| [0224](0224-en-tete-de-l-agent.md)                    | L'en-tête de l'agent : direction en entier, email pro, supérieur hiérarchique accordé   | acceptée, complétée par 0248, 0264 et 0366  |
 | [0225](0225-en-tete-sans-matricule.md)                | L'en-tête et les cartes des agents sans le matricule, le poste seul sous le nom         | acceptée                                    |
 | [0226](0226-auto-evaluation-faite-ou-non.md)          | L'auto-évaluation faite ou non faite, un point vert ou rouge sur les cartes             | acceptée, révisée par 0234, 0250 et 0252    |
 | [0227](0227-accueil-a-la-charte.md)                   | L'accueil de la campagne à la charte de l'APIX : bandeau, titres en Anton, tuiles       | révisée 0228, 0233, 0234, 0240, 0250, 0256  |
@@ -366,8 +366,9 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0358](0358-synthese-en-deux-onglets.md)              | La synthèse des évaluations en deux onglets, des filtres à la mesure des onglets        | acceptée                                    |
 | [0359](0359-type-de-contrat-vide.md)                  | Un type de contrat vide reste vide : ni CDI ni CDD déduit                               | acceptée                                    |
 | [0360](0360-noms-de-famille-en-capitales.md)          | Les noms de famille en capitales, partout : base, contrats, import et écrans            | acceptée                                    |
-| [0361](0361-unite-projet.md)                          | Le projet, quatrième type d'unité, que dirige un chef ou une cheffe de projet           | acceptée, précisée par 0363                 |
+| [0361](0361-unite-projet.md)                          | Le projet, quatrième type d'unité, que dirige un chef ou une cheffe de projet           | acceptée, précisée par 0363, rév. 0366      |
 | [0362](0362-interim.md)                               | L'intérim d'une unité sans responsable, confié à un agent déjà en poste ailleurs        | acceptée                                    |
 | [0363](0363-acronyme-du-projet.md)                    | L'acronyme du projet, et les agents que la colonne « Direction » de l'import y place    | acceptée                                    |
 | [0364](0364-l-agent-rejoint-l-unite-de-son-n1.md)     | Qui évalue qui : l'agent rejoint l'unité de son N+1, et l'écran le montre               | acceptée                                    |
 | [0365](0365-agents-non-evalues.md)                    | Qui évalue qui, liste cochable : décochée, la personne n'est pas évaluée cette année    | acceptée                                    |
+| [0366](0366-direction-et-projet-sur-la-fiche.md)      | La fiche d'un agent d'un projet : direction et projet, sans département ni service      | acceptée                                    |

@@ -21,6 +21,7 @@ export function ficheExemple(o: Partial<DonneesDeLaFiche> = {}): DonneesDeLaFich
       direction: 'Direction des Études et de la Prospective',
       departement: 'Département des Études économiques',
       service: null,
+      projet: null,
       anciennete: '3 ans et 2 mois',
       posteDepuis: '2023-09-01',
     },

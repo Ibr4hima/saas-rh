@@ -4,7 +4,7 @@ import { z } from 'zod';
 /* ────────────────────────────────────────────────────────────────
    L'identité de l'agent sur sa fiche, figée le jour où la fiche part à la
    DCH (ADR-0314) : son nom, son matricule, son poste, sa catégorie, sa
-   direction, son département, son service, son N+1, et le jour où son
+   direction, son département, son service, son projet, son N+1, et le jour où son
    poste a commencé, d'où l'ancienneté. La fiche d'une année reste celle de
    cette année, même après une mutation.
    ──────────────────────────────────────────────────────────────── */
@@ -35,6 +35,11 @@ export const identiteFigeeSchema = z.object({
     directionAbregee: texte,
     departement: texte,
     service: texte,
+    /**
+     * Le projet de l'agent (ADR-0366). Une fiche figée avant ne le porte
+     * pas : elle garde l'identité de sa transmission, sans projet.
+     */
+    projet: z.object({ nom: z.string(), sigle: texte }).nullable().default(null),
     email: texte,
     evaluateur: personne.nullable(),
   }),

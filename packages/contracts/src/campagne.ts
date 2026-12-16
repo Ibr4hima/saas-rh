@@ -129,6 +129,12 @@ export interface PersonneDeLaCampagne {
   genre?: Gender | null;
 }
 
+/** Le projet d'un agent (ADR-0366) : son nom, et son acronyme s'il en a un. */
+export interface ProjetDeLAgent {
+  nom: string;
+  sigle: string | null;
+}
+
 /** La personne connectée, telle que la fiche de son dossier la présente. */
 export interface AgentDeLaCampagne {
   employeeId: string;
@@ -143,6 +149,11 @@ export interface AgentDeLaCampagne {
   directionAbregee: string | null;
   departement: string | null;
   service: string | null;
+  /**
+   * Son projet ; `null` hors d'un projet. Un agent d'un projet se présente
+   * par sa direction et son projet, sans département ni service (ADR-0366).
+   */
+  projet: ProjetDeLAgent | null;
   /** L'adresse professionnelle (ADR-0224). */
   email: string | null;
   /** L'évaluateur de la campagne : le N+1. */

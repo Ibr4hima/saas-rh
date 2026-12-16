@@ -112,6 +112,12 @@ export interface AgentDeLaFiche extends PersonneDeLaFiche {
   direction: string | null;
   departement: string | null;
   service: string | null;
+  /**
+   * Le projet, par son acronyme ou son nom ; un agent d'un projet se
+   * présente par sa direction et son projet, sans département ni service
+   * (ADR-0366).
+   */
+  projet: string | null;
   /** « 3 ans et 2 mois » ; null : pas d'affectation connue. */
   anciennete: string | null;
   /** AAAA-MM-JJ : la prise du poste actuel. */
@@ -993,6 +999,7 @@ export async function ficheViergePdf(annee: number): Promise<Buffer> {
         direction: null,
         departement: null,
         service: null,
+        projet: null,
         anciennete: null,
         posteDepuis: null,
       },
@@ -1226,13 +1233,23 @@ function identification(f: Composition, d: DonneesDeLaFiche): void {
           ? `Oui, depuis le ${dateEnLettres(a.posteDepuis)}`
           : 'Non',
       );
+  // Un agent d'un projet se présente par sa direction et son projet,
+  // sans département ni service (ADR-0366).
+  const unites: (readonly [string, string | null])[] = a.projet
+    ? [
+        ['Direction', a.direction],
+        ['Projet', a.projet],
+      ]
+    : [
+        ['Direction', a.direction],
+        ['Département', a.departement],
+        ['Service', a.service],
+      ];
   const deLAgent: (readonly [string, string | null])[] = [
     ['Prénom et nom', nomImprime(a)],
     ['Matricule', a.matricule],
     ['Fonction', a.fonction],
-    ['Direction', a.direction],
-    ['Département', a.departement],
-    ['Service', a.service],
+    ...unites,
     ['Ancienneté au poste', a.anciennete],
   ];
   f.etiquette('L’agent', ORANGE_TEXTE, 120, 22);

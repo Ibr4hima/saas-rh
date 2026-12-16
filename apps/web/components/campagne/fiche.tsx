@@ -33,15 +33,20 @@ import { Sceau } from '../sceau';
  * Les repères d'un agent : sa direction, son département et son service
  * s'il y en a, sinon son adresse professionnelle, son supérieur
  * hiérarchique et son statut, sous le bandeau de l'agent, à l'accueil comme
- * sur les pages de ses fiches (ADR-0227, ADR-0233).
+ * sur les pages de ses fiches (ADR-0227, ADR-0233). Un agent d'un projet se
+ * présente par sa direction et son projet, sans département ni service
+ * (ADR-0366).
  */
 export function reperesDeLAgent(a: AgentDeLaCampagne): React.ReactElement[] {
   const n1 = a.evaluateur;
-  // Avec un département ou un service, la direction s'abrège, comme sur la
-  // fiche du dossier : « DSID » tient sur une ligne où le nom complet en
-  // prenait trois, et reste en infobulle. Sans eux, elle s'écrit en entier,
-  // sur autant de lignes qu'il faut (ADR-0224).
-  const abregee = Boolean(a.departement || a.service);
+  const projet = a.projet;
+  const departement = projet ? null : a.departement;
+  const service = projet ? null : a.service;
+  // Avec un département, un service ou un projet, la direction s'abrège,
+  // comme sur la fiche du dossier : « DSID » tient sur une ligne où le nom
+  // complet en prenait trois, et reste en infobulle. Sans eux, elle s'écrit
+  // en entier, sur autant de lignes qu'il faut (ADR-0224).
+  const abregee = Boolean(projet || departement || service);
   const reperes = [
     <Repere
       key="direction"
@@ -52,15 +57,26 @@ export function reperesDeLAgent(a: AgentDeLaCampagne): React.ReactElement[] {
     />,
     // L'intitulé dit déjà « Département » ou « Service » : le nom ne le
     // répète pas (ADR-0264).
-    a.departement ? (
+    departement ? (
       <Repere
         key="departement"
         label="Département"
-        valeur={sansLeType(a.departement, 'Département')}
+        valeur={sansLeType(departement, 'Département')}
       />
     ) : null,
-    a.service ? (
-      <Repere key="service" label="Service" valeur={sansLeType(a.service, 'Service')} />
+    service ? (
+      <Repere key="service" label="Service" valeur={sansLeType(service, 'Service')} />
+    ) : null,
+    // Le projet par son acronyme, le nom en infobulle ; sans acronyme, le
+    // nom entier, sur autant de lignes qu'il faut (ADR-0366).
+    projet ? (
+      <Repere
+        key="projet"
+        label="Projet"
+        valeur={projet.sigle ?? sansLeType(projet.nom, 'Projet')}
+        titre={projet.sigle ? projet.nom : undefined}
+        entier={!projet.sigle}
+      />
     ) : null,
     // Sans département ni service, l'adresse professionnelle prend leur place.
     abregee ? null : (

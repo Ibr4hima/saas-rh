@@ -109,6 +109,23 @@ describe('la fiche en PDF', () => {
     }
   });
 
+  it('un agent d’un projet : sa direction et son projet, sans département ni service (ADR-0366)', async () => {
+    // L'exemple : une direction et un département, sans service ; la fiche
+    // n'imprime que les lignes que le dossier renseigne.
+    const d = ficheExemple();
+    expect((await imprimer(d)).textes).toEqual(
+      expect.arrayContaining(['Direction', 'Département']),
+    );
+    const projet = await imprimer({
+      ...d,
+      agent: { ...d.agent, departement: 'Département Études', service: null, projet: 'PPS' },
+    });
+    expect(projet.textes).toEqual(expect.arrayContaining(['Direction', 'Projet', 'PPS']));
+    expect(projet.textes).not.toContain('Département');
+    expect(projet.textes).not.toContain('Service');
+    expect(projet.textes).not.toContain('Département Études');
+  });
+
   it('la version de l’agent s’arrête à la validation ; la complète porte la partie réservée', async () => {
     const agent = await imprimer(ficheExemple({ reservee: null }));
     expect(agent.tout).toContain('VALIDATION ET SUIVI');
