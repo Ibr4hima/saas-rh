@@ -32,6 +32,8 @@ let ownerPool: Pool;
 let db: TenantDb;
 let auth: AuthService;
 let service: ClesDAccesService;
+/** Les comptes qui se connectent encore, et en campagne l'année (ADR-0365). */
+let comptes: ConnexionParCodeService;
 const enc = new EncryptionService();
 /** Les jetons des défis donnés pendant le test : ils s'effacent à la fin. */
 const jetons = new Set<string>();
@@ -140,7 +142,8 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await vider();
-  service = new ClesDAccesService(db, enc, auth, new ConnexionParCodeService(db, enc, auth));
+  comptes = new ConnexionParCodeService(db, enc, auth);
+  service = new ClesDAccesService(db, enc, auth, comptes);
   service.site = () => ({ rpId: RP_ID, origines: [ORIGINE] });
 });
 
@@ -322,6 +325,32 @@ describe('la connexion par clé', () => {
       [userId, tenantId],
     );
     expect(await refus(seConnecter(appareil))).toEqual({ status: 403, code: 'auth.acces_ferme' });
+  });
+
+  it('en campagne, la personne décochée dans « Qui évalue qui » ne s’ouvre pas (ADR-0365)', async () => {
+    const { userId, user } = await creerCompte('Awa');
+    const appareil = await creerUneCle(user);
+    const personId = randomUUID();
+    const employeeId = randomUUID();
+    await raw(
+      `INSERT INTO persons (id, tenant_id, given_name, family_name, user_id)
+       VALUES ($1,$2,'Awa','Ndiaye',$3)`,
+      [personId, tenantId, userId],
+    );
+    await raw(
+      `INSERT INTO employees (id, tenant_id, person_id, employee_number, hired_on, status)
+       VALUES ($1,$2,$3,$4, CURRENT_DATE - 900, 'active')`,
+      [employeeId, tenantId, personId, `K-CAMPAGNE-${marque}`],
+    );
+    await raw(
+      `INSERT INTO agents_non_evalues (id, tenant_id, annee, employee_id) VALUES ($1,$2,2026,$3)`,
+      [randomUUID(), tenantId, employeeId],
+    );
+    comptes.campagne = () => 2026;
+    expect(await refus(seConnecter(appareil))).toEqual({ status: 403, code: 'auth.acces_ferme' });
+    // Hors campagne, la plateforme complète s'ouvre comme avant.
+    comptes.campagne = () => null;
+    expect((await seConnecter(appareil)).user.userId).toBe(userId);
   });
 });
 

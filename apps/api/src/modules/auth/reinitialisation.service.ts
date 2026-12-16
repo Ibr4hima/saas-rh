@@ -12,6 +12,7 @@ import { problem } from '../../common/problem';
 import { loadEnv } from '../../config/env';
 import * as t from '../../db/schema';
 import { TenantDb } from '../../db/tenant-db';
+import { compteHorsDeLaCampagne } from '../campagne/evaluable';
 import { ExpediteurCourriels } from '../courriels/expediteur';
 import { accesDuCompte } from '../people/en-activite';
 import { hashToken } from '../portal/invitation';
@@ -61,7 +62,8 @@ export class ReinitialisationService {
 
   /**
    * L'organisation où ce compte se connecte encore : la première dont
-   * l'accès n'est ni coupé ni fermé. Aucune : le compte ne repart pas d'ici.
+   * l'accès n'est ni coupé ni fermé, et en campagne où l'agent est coché
+   * dans « Qui évalue qui » (ADR-0365). Aucune : le compte ne repart pas d'ici.
    */
   private async organisationOuverte(
     userId: string,
@@ -78,12 +80,14 @@ export class ReinitialisationService {
         .where(eq(t.userTenantMemberships.userId, userId))
         .orderBy(asc(t.userTenantMemberships.createdAt)),
     );
+    const campagne = loadEnv().CAMPAGNE_D_EVALUATION;
     for (const o of organisations) {
       if (o.accesCoupeLe) continue;
-      const { ferme } = await this.db.withTenant({ tenantId: o.tenantId, userId }, (tx) =>
-        accesDuCompte(tx, userId),
-      );
-      if (!ferme) return { tenantId: o.tenantId, nom: o.nom };
+      const ouverte = await this.db.withTenant({ tenantId: o.tenantId, userId }, async (tx) => {
+        if ((await accesDuCompte(tx, userId)).ferme) return false;
+        return campagne === null || !(await compteHorsDeLaCampagne(tx, userId, campagne));
+      });
+      if (ouverte) return { tenantId: o.tenantId, nom: o.nom };
     }
     return null;
   }

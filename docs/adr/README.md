@@ -251,7 +251,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0243](0243-date-de-la-campagne-dans-un-cadre.md)     | La date de la barre de la campagne, dans un cadre                                       | acceptée                                    |
 | [0244](0244-fiche-sans-objectif-sans-echelle.md)      | La fiche sans objectif, la mention seule, sans l'échelle                                | acceptée, compl. 0275, révisée par 0324     |
 | [0245](0245-puce-de-l-entretien-avec-le-n1.md)        | La puce de l'entretien : votre N+1, au lieu de votre supérieur hiérarchique             | acceptée                                    |
-| [0246](0246-code-au-dossier-en-campagne.md)           | En campagne, le code part à l'adresse du dossier, et le compte s'ouvre au premier code  | acceptée, révisée par 0288                  |
+| [0246](0246-code-au-dossier-en-campagne.md)           | En campagne, le code part à l'adresse du dossier, et le compte s'ouvre au premier code  | acceptée, révisée par 0288 et 0365          |
 | [0247](0247-cles-d-acces.md)                          | Les clés d'accès : le code à la première connexion, puis Face ID ou l'empreinte         | acceptée, révisée par 0288 et 0321          |
 | [0248](0248-civilite-du-n1-a-la-transmission.md)      | La confirmation de l'auto-évaluation nomme le N+1 avec sa civilité                      | acceptée, révisée par 0296                  |
 | [0249](0249-titre-des-fenetres-a-la-ligne.md)         | Le titre d'une fenêtre passe à la ligne, il n'est plus coupé                            | acceptée                                    |
@@ -370,3 +370,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0362](0362-interim.md)                               | L'intérim d'une unité sans responsable, confié à un agent déjà en poste ailleurs        | acceptée                                    |
 | [0363](0363-acronyme-du-projet.md)                    | L'acronyme du projet, et les agents que la colonne « Direction » de l'import y place    | acceptée                                    |
 | [0364](0364-l-agent-rejoint-l-unite-de-son-n1.md)     | Qui évalue qui : l'agent rejoint l'unité de son N+1, et l'écran le montre               | acceptée                                    |
+| [0365](0365-agents-non-evalues.md)                    | Qui évalue qui, liste cochable : décochée, la personne n'est pas évaluée cette année    | acceptée                                    |

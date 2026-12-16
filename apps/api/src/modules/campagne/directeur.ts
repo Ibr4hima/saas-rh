@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { Tx } from '../../db/tenant-db';
 import { directionDeLUnite, SOMMET, uniteEnVigueur } from '../people/chaine';
 import { enActivite } from '../people/en-activite';
+import { nonEvalue } from './evaluable';
 
 /**
  * Qui un agent évalue dans son auto-évaluation (ADR-0344) : la personne
@@ -11,7 +12,8 @@ import { enActivite } from '../people/en-activite';
  * Qui dirige une direction évalue le DG, comme le DGA ; à la Direction
  * générale, au sommet, l'agent évalue aussi le DG, qui la dirige. Le DG
  * n'évalue personne. Personne non plus dans une direction sans personne à
- * sa tête. La personne évaluée est en activité.
+ * sa tête. La personne évaluée est en activité, et participe à
+ * l'évaluation de l'année (ADR-0365).
  *
  * Une seule définition, pour l'auto-évaluation et pour la simulation de la
  * campagne.
@@ -19,6 +21,7 @@ import { enActivite } from '../people/en-activite';
 export async function directeurDeLaDirection(
   tx: Tx,
   moi: string,
+  annee: number,
 ): Promise<{ id: string; prenom: string; nom: string; genre: Gender | null } | null> {
   const { rows } = await tx.execute<{
     id: string;
@@ -48,7 +51,8 @@ export async function directeurDeLaDirection(
       JOIN employees d ON d.id = v.id AND d.status = 'active'
       JOIN persons p ON p.id = d.person_id
      WHERE d.id <> ${moi}
-       AND ${enActivite(sql`d.id`)}`);
+       AND ${enActivite(sql`d.id`)}
+       AND NOT ${nonEvalue(sql`d`, annee)}`);
   return rows[0] ?? null;
 }
 

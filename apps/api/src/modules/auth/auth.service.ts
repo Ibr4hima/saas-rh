@@ -9,6 +9,7 @@ import { TenantDb } from '../../db/tenant-db';
 import * as t from '../../db/schema';
 import { problem } from '../../common/problem';
 import { capacitesDe } from '../acces/dch';
+import { compteHorsDeLaCampagne } from '../campagne/evaluable';
 import { accesDuCompte, dateLisible } from '../people/en-activite';
 
 export interface IssuedSession {
@@ -174,8 +175,14 @@ export class AuthService {
     // employé ailleurs, et la fin d'un contrat ici ne referme pas cette
     // porte-là. C'est aussi pourquoi on ne touche pas à `users.status`, qui,
     // lui, vaut pour toutes les organisations à la fois.
-    const acces = await this.db.withTenant({ tenantId: selected.tenantId, userId: user.id }, (tx) =>
-      accesDuCompte(tx, user.id),
+    const campagne = loadEnv().CAMPAGNE_D_EVALUATION;
+    const { acces, horsDeLaCampagne } = await this.db.withTenant(
+      { tenantId: selected.tenantId, userId: user.id },
+      async (tx) => ({
+        acces: await accesDuCompte(tx, user.id),
+        horsDeLaCampagne:
+          campagne !== null && (await compteHorsDeLaCampagne(tx, user.id, campagne)),
+      }),
     );
     if (acces.ferme && acces.finDAcces) {
       problem(
@@ -185,6 +192,17 @@ export class AuthService {
         // Le client affiche le DÉTAIL quand il existe : il doit donc se lire
         // seul, sans le titre au-dessus.
         `Votre accès au portail a pris fin le ${dateLisible(acces.finDAcces)}. Il sera rouvert à la signature d’un nouveau contrat.`,
+      );
+    }
+    // Décochée dans « Qui évalue qui », la personne ne participe pas à
+    // l'évaluation de l'année : son compte reste fermé pendant la campagne
+    // (ADR-0365).
+    if (horsDeLaCampagne) {
+      problem(
+        403,
+        'auth.hors_de_l_evaluation',
+        'Vous ne participez pas à l’évaluation de cette année',
+        'Vous ne participez pas à l’évaluation de cette année : votre compte reste fermé pendant la campagne. Pour toute question, adressez-vous à la Direction du Capital Humain.',
       );
     }
 
@@ -282,6 +300,12 @@ export class AuthService {
         // n'ouvre plus rien. C'est ici que la porte se referme.
         const { finDAcces, ferme } = await accesDuCompte(tx, session.userId);
         if (ferme) return null;
+        // En campagne, décocher un agent dans « Qui évalue qui » ferme aussi
+        // ses sessions ouvertes (ADR-0365).
+        const campagne = loadEnv().CAMPAGNE_D_EVALUATION;
+        if (campagne !== null && (await compteHorsDeLaCampagne(tx, session.userId, campagne))) {
+          return null;
+        }
         const [personne] = await tx
           .select({ gender: t.persons.gender })
           .from(t.persons)
@@ -310,7 +334,7 @@ export class AuthService {
           finDAcces,
           gender:
             personne?.gender === 'female' || personne?.gender === 'male' ? personne.gender : null,
-          campagne: loadEnv().CAMPAGNE_D_EVALUATION,
+          campagne,
         };
       },
     );

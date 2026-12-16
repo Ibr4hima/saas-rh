@@ -103,7 +103,7 @@ import {
   type DonneesDeLaFiche,
 } from '../entretiens/fiche-pdf';
 import { directeurDeLaDirection, personneEvaluee } from './directeur';
-import { evaluable } from './evaluable';
+import { dansLaCampagne, evaluable, nonEvalue } from './evaluable';
 import {
   enregistrerMonBrouillon,
   envoyerLaReponse,
@@ -595,6 +595,21 @@ export class CampagneService {
   async remettreAZero(user: SessionUser, employeeId: string): Promise<AdministrationDeLaCampagne> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await remettreAZeroDans(tx, user, employeeId);
+      return administrationDans(tx, user);
+    });
+  }
+
+  /**
+   * Un agent coché ou décoché dans « Qui évalue qui » (ADR-0365) : décochée,
+   * la personne ne participe pas à l'évaluation de l'année.
+   */
+  async fixerLaParticipation(
+    user: SessionUser,
+    employeeId: string,
+    evalue: boolean,
+  ): Promise<AdministrationDeLaCampagne> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      await fixerLaParticipationDans(tx, user, employeeId, evalue);
       return administrationDans(tx, user);
     });
   }
@@ -1550,7 +1565,7 @@ async function aUneEquipe(tx: Tx, employeeId: string, annee: number): Promise<bo
         FROM employees e
         JOIN persons p ON p.id = e.person_id
         LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
-       WHERE ${evaluable(sql`e`)} AND ${EVALUATEUR} = ${employeeId}
+       WHERE ${evaluable(sql`e`, annee)} AND ${EVALUATEUR} = ${employeeId}
     ) AS oui`);
   return rows[0]?.oui === true;
 }
@@ -1834,7 +1849,7 @@ async function ficheDe(tx: Tx, id: string, annee: number): Promise<AgentDeLaCamp
            e.personnel, e.work_email AS email, a.position_title AS poste,
            a.org_unit_id AS unite_id,
            ${directionDeLUnite(sql`a.org_unit_id`, 'short_name')} AS direction_abregee,
-           ${evaluable(sql`e`)} AS evalue,
+           ${evaluable(sql`e`, annee)} AS evalue,
            f.auto IS NOT NULL AS commencee, f.auto_transmise_le::date::text AS transmise_le,
            pv.given_name AS ev_prenom, pv.family_name AS ev_nom, av.position_title AS ev_poste,
            pv.gender AS ev_genre
@@ -1843,6 +1858,7 @@ async function ficheDe(tx: Tx, id: string, annee: number): Promise<AgentDeLaCamp
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
       LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
       LEFT JOIN employees v ON v.id = ${EVALUATEUR} AND v.status = 'active'
+                           AND NOT ${nonEvalue(sql`v`, annee)}
       LEFT JOIN persons pv ON pv.id = v.person_id
       LEFT JOIN assignments av ON av.employee_id = v.id AND av.validity @> CURRENT_DATE
      WHERE e.id = ${id}
@@ -1880,7 +1896,7 @@ async function dansLEquipe(
   const { rows } = await tx.execute(sql`
     SELECT 1 FROM employees e
       LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
-     WHERE e.id = ${employeeId} AND ${evaluable(sql`e`)} AND ${EVALUATEUR} = ${evaluateur}`);
+     WHERE e.id = ${employeeId} AND ${evaluable(sql`e`, annee)} AND ${EVALUATEUR} = ${evaluateur}`);
   return rows.length > 0;
 }
 
@@ -1920,7 +1936,7 @@ async function equipeDe(tx: Tx, id: string, annee: number): Promise<AgentDeLEqui
       JOIN persons p ON p.id = e.person_id
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
       LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
-     WHERE ${evaluable(sql`e`)} AND ${EVALUATEUR} = ${id}
+     WHERE ${evaluable(sql`e`, annee)} AND ${EVALUATEUR} = ${id}
      ORDER BY p.family_name, p.given_name`);
   return rows.map((r) => ({
     employeeId: r.id,
@@ -1997,9 +2013,10 @@ async function n2De(
       JOIN employees n1 ON n1.id = ${EVALUATEUR}
       LEFT JOIN fiches_entretien f1 ON f1.employee_id = n1.id AND f1.annee = ${annee}
       JOIN employees n2 ON n2.id = ${N2} AND n2.status = 'active'
+                       AND NOT ${nonEvalue(sql`n2`, annee)}
       JOIN persons p2 ON p2.id = n2.person_id
       LEFT JOIN assignments a2 ON a2.employee_id = n2.id AND a2.validity @> CURRENT_DATE
-     WHERE e.id = ${employeeId} AND ${evaluable(sql`e`)} AND n2.id <> e.id
+     WHERE e.id = ${employeeId} AND ${evaluable(sql`e`, annee)} AND n2.id <> e.id
      LIMIT 1`);
   const r = rows[0];
   return r ? { id: r.id, personne: { prenom: r.prenom, nom: r.nom, poste: r.poste } } : null;
@@ -2049,7 +2066,7 @@ async function aCommenterDe(tx: Tx, id: string, annee: number): Promise<AgentACo
       JOIN employees n1 ON n1.id = ${EVALUATEUR}
       JOIN persons p1 ON p1.id = n1.person_id
       LEFT JOIN assignments a1 ON a1.employee_id = n1.id AND a1.validity @> CURRENT_DATE
-     WHERE ${evaluable(sql`e`)} AND e.id <> ${id}
+     WHERE ${evaluable(sql`e`, annee)} AND e.id <> ${id}
        AND f.envoyee_n2_le IS NOT NULL AND f.envoyee_n2_a = ${id}
      ORDER BY p1.family_name, p1.given_name, p.family_name, p.given_name`);
   return rows.map((r) => ({
@@ -2092,7 +2109,7 @@ async function monN2(
       SELECT f.envoyee_n2_le IS NOT NULL AS envoyee, f.envoyee_n2_a AS a
         FROM employees e
         LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
-       WHERE e.id = ${employeeId} AND ${evaluable(sql`e`)} AND e.id <> ${moi}`);
+       WHERE e.id = ${employeeId} AND ${evaluable(sql`e`, annee)} AND e.id <> ${moi}`);
     const r = rows[0];
     if (r && (r.envoyee ? r.a === moi : (await n2De(tx, employeeId, annee))?.id === moi)) {
       return { moi, annee };
@@ -2412,7 +2429,7 @@ async function suiviEnBref(tx: Tx, annee: number): Promise<{ fiches: number; tra
     SELECT count(*)::int AS fiches, count(f.transmise_dch_le)::int AS transmises
       FROM employees e
       LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
-     WHERE ${evaluable(sql`e`)}`);
+     WHERE ${evaluable(sql`e`, annee)}`);
   return rows[0] ?? { fiches: 0, transmises: 0 };
 }
 
@@ -2480,11 +2497,12 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
       LEFT JOIN employees n2
              ON n2.id = CASE WHEN f.envoyee_n2_le IS NOT NULL THEN f.envoyee_n2_a ELSE ${N2} END
             AND n2.id <> e.id
-            AND (f.envoyee_n2_le IS NOT NULL OR n2.status = 'active')
+            AND (f.envoyee_n2_le IS NOT NULL
+                 OR (n2.status = 'active' AND NOT ${nonEvalue(sql`n2`, annee)}))
       LEFT JOIN persons p2 ON p2.id = n2.person_id
       LEFT JOIN assignments a2 ON a2.employee_id = n2.id
                               AND a2.validity @> COALESCE(f.envoyee_n2_le::date, CURRENT_DATE)
-     WHERE ${evaluable(sql`e`)}
+     WHERE ${evaluable(sql`e`, annee)}
      ORDER BY p.family_name, p.given_name`);
   return {
     annee,
@@ -2580,7 +2598,7 @@ async function syntheseDans(
       JOIN persons p ON p.id = e.person_id
       JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
-     WHERE ${evaluable(sql`e`)} AND f.transmise_dch_le IS NOT NULL
+     WHERE ${evaluable(sql`e`, annee)} AND f.transmise_dch_le IS NOT NULL
      ORDER BY p.family_name, p.given_name`);
   return {
     annee,
@@ -2686,6 +2704,9 @@ async function directeursPercus(
          LIMIT 1
       ) dirigee ON true
      WHERE e.id = ANY(${`{${[...comptes.keys()].join(',')}}`}::uuid[])
+       -- Décochée dans « Qui évalue qui », la personne n'est pas évaluée
+       -- cette année : ses réponses ne s'affichent pas (ADR-0365).
+       AND NOT ${nonEvalue(sql`e`, annee)}
      ORDER BY p.family_name, p.given_name`);
   return rows.flatMap((r) => {
     const c = comptes.get(r.id);
@@ -3049,6 +3070,8 @@ async function administrationDans(tx: Tx, user: SessionUser): Promise<Administra
     c_poste: string | null;
     transmise: boolean;
     avancement: AvancementDeLaFiche | null;
+    non_evalue: boolean;
+    evaluateur_decoche: boolean;
   }>(sql`
     SELECT e.id, p.given_name AS prenom, p.family_name AS nom, e.employee_number AS matricule,
            a.position_title AS poste,
@@ -3060,7 +3083,12 @@ async function administrationDans(tx: Tx, user: SessionUser): Promise<Administra
            c.id AS c_id, pc.given_name AS c_prenom, pc.family_name AS c_nom,
            c.employee_number AS c_matricule, ac.position_title AS c_poste,
            f.transmise_dch_le IS NOT NULL AS transmise,
-           ${sql.raw(avancementDeLaFiche('f'))} AS avancement
+           ${sql.raw(avancementDeLaFiche('f'))} AS avancement,
+           ${nonEvalue(sql`e`, annee)} AS non_evalue,
+           -- Son évaluateur décoché cette année : à remplacer (ADR-0365).
+           (f.transmise_dch_le IS NULL AND EXISTS (
+              SELECT 1 FROM agents_non_evalues x
+               WHERE x.employee_id = ${EVALUATEUR} AND x.annee = ${annee})) AS evaluateur_decoche
       FROM employees e
       JOIN persons p ON p.id = e.person_id
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
@@ -3071,7 +3099,7 @@ async function administrationDans(tx: Tx, user: SessionUser): Promise<Administra
       LEFT JOIN employees c ON c.id = f.evaluateur_employee_id
       LEFT JOIN persons pc ON pc.id = c.person_id
       LEFT JOIN assignments ac ON ac.employee_id = c.id AND ac.validity @> CURRENT_DATE
-     WHERE ${evaluable(sql`e`)}
+     WHERE ${dansLaCampagne(sql`e`)}
      ORDER BY p.family_name, p.given_name`);
   const suivante = annee + 1;
   const plan = await lireLePlan(tx);
@@ -3100,6 +3128,8 @@ async function administrationDans(tx: Tx, user: SessionUser): Promise<Administra
       choisi: designee(r.c_id, r.c_prenom, r.c_nom, r.c_matricule, r.c_poste),
       transmise: r.transmise,
       avancement: r.avancement,
+      evalue: !r.non_evalue,
+      evaluateurDecoche: r.evaluateur_decoche,
     })),
   };
 }
@@ -3145,7 +3175,7 @@ async function remettreAZeroDans(tx: Tx, user: SessionUser, employeeId: string):
   reserveALAdministration(user);
   const annee = await anneeDeLaCampagne(tx);
   const { rows } = await tx.execute(
-    sql`SELECT 1 FROM employees e WHERE e.id = ${employeeId} AND ${evaluable(sql`e`)}`,
+    sql`SELECT 1 FROM employees e WHERE e.id = ${employeeId} AND ${evaluable(sql`e`, annee)}`,
   );
   if (rows.length === 0) {
     problem(404, 'campagne.agent_introuvable', 'Agent introuvable parmi les agents de la campagne');
@@ -3155,6 +3185,42 @@ async function remettreAZeroDans(tx: Tx, user: SessionUser, employeeId: string):
        SET ${sql.raw(REMISE_A_ZERO)}, updated_at = now()
      WHERE f.employee_id = ${employeeId} AND f.annee = ${annee}
        AND ${sql.raw(ficheCommencee('f'))}`);
+}
+
+/**
+ * Un agent coché ou décoché dans « Qui évalue qui » (ADR-0365). Décochée,
+ * la personne sort de l'évaluation de l'année : pas d'auto-évaluation,
+ * personne pour l'évaluer, et un compte fermé pendant la campagne. Ce que
+ * sa fiche contient déjà reste, et revient quand la case est recochée. Une
+ * fiche transmise à la DCH ne sort plus de l'évaluation.
+ */
+async function fixerLaParticipationDans(
+  tx: Tx,
+  user: SessionUser,
+  employeeId: string,
+  evalue: boolean,
+): Promise<void> {
+  reserveALAdministration(user);
+  const annee = await anneeDeLaCampagne(tx);
+  const { rows } = await tx.execute<{ transmise: boolean }>(sql`
+    SELECT f.transmise_dch_le IS NOT NULL AS transmise
+      FROM employees e
+      LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
+     WHERE e.id = ${employeeId} AND ${dansLaCampagne(sql`e`)}`);
+  const agent = rows[0];
+  if (!agent) {
+    problem(404, 'campagne.agent_introuvable', 'Agent introuvable parmi les agents de la campagne');
+  }
+  if (evalue) {
+    await tx.execute(sql`
+      DELETE FROM agents_non_evalues WHERE employee_id = ${employeeId} AND annee = ${annee}`);
+    return;
+  }
+  if (agent.transmise) ficheTransmise();
+  await tx.execute(sql`
+    INSERT INTO agents_non_evalues (id, tenant_id, annee, employee_id)
+    VALUES (${uuidv7()}, ${user.tenantId}, ${annee}, ${employeeId})
+    ON CONFLICT (tenant_id, annee, employee_id) DO NOTHING`);
 }
 
 /**
@@ -3186,7 +3252,7 @@ async function choisirLEvaluateurDans(
              ${EVALUATEUR} AS evaluateur
         FROM employees e
         LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
-       WHERE e.id = ${employeeId} AND ${evaluable(sql`e`)}`);
+       WHERE e.id = ${employeeId} AND ${evaluable(sql`e`, annee)}`);
     return rows[0];
   };
   const agent = await lire();
@@ -3210,6 +3276,17 @@ async function choisirLEvaluateurDans(
         422,
         'campagne.evaluateur_introuvable',
         'Évaluateur introuvable parmi les agents en activité',
+      );
+    }
+    const { rows: retires } = await tx.execute(
+      sql`SELECT 1 FROM employees e WHERE e.id = ${evaluateurId} AND ${nonEvalue(sql`e`, annee)}`,
+    );
+    if (retires.length > 0) {
+      problem(
+        422,
+        'campagne.evaluateur_non_evalue',
+        'Cette personne ne participe pas à l’évaluation de cette année',
+        'Recochez-la dans « Qui évalue qui », ou choisissez une autre personne.',
       );
     }
   }
@@ -3333,7 +3410,7 @@ async function objectifsSurLaFiche(
 async function dansSonEquipe(tx: Tx, employeeId: string, n1: string): Promise<boolean> {
   const { rows } = await tx.execute(sql`
     SELECT 1 FROM employees e
-     WHERE e.id = ${employeeId} AND ${evaluable(sql`e`)} AND e.manager_employee_id = ${n1}`);
+     WHERE e.id = ${employeeId} AND ${dansLaCampagne(sql`e`)} AND e.manager_employee_id = ${n1}`);
   return rows.length > 0;
 }
 
@@ -3467,7 +3544,7 @@ async function mesObjectifs(
   const { rows } = await tx.execute(sql`
     SELECT 1 FROM employees e
       JOIN employees n1 ON n1.id = e.manager_employee_id AND n1.status = 'active'
-     WHERE e.id = ${moi} AND ${evaluable(sql`e`)}`);
+     WHERE e.id = ${moi} AND ${dansLaCampagne(sql`e`)}`);
   return rows.length > 0 ? { transmis: null } : null;
 }
 
@@ -3491,7 +3568,7 @@ async function equipeAObjectifs(tx: Tx, moi: string, annee: number): Promise<Age
       JOIN persons p ON p.id = e.person_id
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
       LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
-     WHERE ${evaluable(sql`e`)} AND e.manager_employee_id = ${moi}
+     WHERE ${dansLaCampagne(sql`e`)} AND e.manager_employee_id = ${moi}
      ORDER BY p.family_name, p.given_name`);
   return rows.map((r) => ({
     employeeId: r.id,
@@ -3562,7 +3639,7 @@ async function directeurAEvaluer(
     const evaluee = await personneEvaluee(tx, reponse.directeur);
     return evaluee ? { ...evaluee, envoyee: true, niveaux: reponse.niveaux } : null;
   }
-  const d = await directeurDeLaDirection(tx, moi);
+  const d = await directeurDeLaDirection(tx, moi, annee);
   if (!d) return null;
   return {
     prenom: d.prenom,
@@ -3590,7 +3667,7 @@ async function dernierePartieAEnvoyer(
   envoi: { directeur: string; reponses: ReponsesAuDirecteur } | null;
 }> {
   const rien = { manque: null, envoi: null };
-  const d = await directeurDeLaDirection(tx, moi);
+  const d = await directeurDeLaDirection(tx, moi, annee);
   if (!d) return rien;
   const reponse = await maReponse(tx, enc, tenantId, annee, moi);
   if (reponse?.envoyee) return rien;
@@ -3617,7 +3694,7 @@ async function enregistrerMonDirecteurDans(
   niveaux: NiveauxDuDirecteur,
 ): Promise<DirecteurAEvaluer> {
   const { annee, id } = await autoEcrivable(tx, user);
-  const d = await directeurDeLaDirection(tx, id);
+  const d = await directeurDeLaDirection(tx, id, annee);
   if (!d) {
     problem(403, 'campagne.pas_de_directeur_a_evaluer', 'Votre direction n’a personne à évaluer');
   }

@@ -22,6 +22,7 @@ import { loadEnv } from '../../config/env';
 import * as t from '../../db/schema';
 import { TenantDb } from '../../db/tenant-db';
 import { directionDuPersonnel } from '../acces/dch';
+import { compteHorsDeLaCampagne, horsDeLaCampagne } from '../campagne/evaluable';
 import { ExpediteurCourriels } from '../courriels/expediteur';
 import { directeurGeneral } from '../people/chaine';
 import { accesDuCompte, enActivite } from '../people/en-activite';
@@ -116,6 +117,8 @@ interface Dossier {
   organisation: string;
   /** Les noms de famille qui le désignent : celui du dossier, celui du compte relié. */
   noms: string[];
+  /** Décoché dans « Qui évalue qui » : aucun code ne part (ADR-0365). */
+  horsDeLaCampagne: boolean;
 }
 
 /** À qui part le code : l'adresse, et de quoi composer le courriel. */
@@ -409,6 +412,10 @@ export class ConnexionParCodeService {
       return null;
     }
     const dossier = retenus[0]!;
+    if (dossier.horsDeLaCampagne) {
+      this.pasEnvoye('la personne ne participe pas à l’évaluation de l’année (décochée).');
+      return null;
+    }
     if (dossier.userId) {
       const compte = await this.compteOuvert(dossier.userId, dossier.tenantId);
       if (!compte) {
@@ -472,6 +479,7 @@ export class ConnexionParCodeService {
 
   /** Un dossier de l'organisation, s'il est en activité : son adresse, ses noms, son compte. */
   private async dossier(tenantId: string, employeeId: string): Promise<Dossier | null> {
+    const annee = this.campagne();
     const { rows } = await this.db.withTenant({ tenantId }, (tx) =>
       tx.execute<{
         user_id: string | null;
@@ -481,10 +489,12 @@ export class ConnexionParCodeService {
         email: string | null;
         organisation: string;
         en_activite: boolean | null;
+        hors: boolean;
       }>(sql`
         SELECT p.user_id, p.given_name AS prenom, p.family_name AS nom,
                u.family_name AS nom_du_compte, e.work_email AS email, o.name AS organisation,
-               ${enActivite(sql`e.id`)} AS en_activite
+               ${enActivite(sql`e.id`)} AS en_activite,
+               ${annee === null ? sql`false` : horsDeLaCampagne(sql`e`, sql`p.user_id`, annee)} AS hors
           FROM employees e
           JOIN persons p ON p.id = e.person_id AND p.deleted_at IS NULL
           JOIN tenants o ON o.id = e.tenant_id
@@ -501,6 +511,7 @@ export class ConnexionParCodeService {
       prenom: d.prenom,
       organisation: d.organisation,
       noms: [d.nom, ...(d.nom_du_compte ? [d.nom_du_compte] : [])],
+      horsDeLaCampagne: Boolean(d.hors),
     };
   }
 
@@ -508,11 +519,13 @@ export class ConnexionParCodeService {
    * Le compte d'un dossier, ouvert au premier code juste : sans mot de
    * passe, aux noms du dossier, à son adresse professionnelle, relié au
    * dossier, comme une invitation acceptée. Un compte relié entre-temps
-   * sert tel quel. `null` : le dossier n'est plus en activité, ou son
-   * adresse sert déjà à un autre compte.
+   * sert tel quel. `null` : le dossier n'est plus en activité, son adresse
+   * sert déjà à un autre compte, ou l'agent est décoché dans « Qui évalue
+   * qui » (ADR-0365).
    */
   private async ouvrirLeCompte(tenantId: string, employeeId: string): Promise<string | null> {
     const userId = uuidv7();
+    const annee = this.campagne();
     try {
       return await this.db.withTenant({ tenantId, userId }, async (tx) => {
         const { rows } = await tx.execute<{
@@ -522,15 +535,19 @@ export class ConnexionParCodeService {
           nom: string;
           email: string | null;
           en_activite: boolean | null;
+          hors: boolean;
         }>(sql`
           SELECT p.id AS person_id, p.user_id, p.given_name AS prenom, p.family_name AS nom,
-                 e.work_email AS email, ${enActivite(sql`e.id`)} AS en_activite
+                 e.work_email AS email, ${enActivite(sql`e.id`)} AS en_activite,
+                 ${annee === null ? sql`false` : horsDeLaCampagne(sql`e`, sql`p.user_id`, annee)} AS hors
             FROM employees e
             JOIN persons p ON p.id = e.person_id AND p.deleted_at IS NULL
            WHERE e.id = ${employeeId}
              FOR UPDATE OF p`);
         const d = rows[0];
-        if (!d?.en_activite || !d.email) return null;
+        // Décochée depuis l'envoi du code, la personne n'a pas de compte qui
+        // s'ouvre (ADR-0365).
+        if (!d?.en_activite || !d.email || d.hors) return null;
         if (d.user_id) return d.user_id;
         if (await compteALAdresse(tx, d.email)) return null;
         await tx.insert(t.users).values({
@@ -572,7 +589,7 @@ export class ConnexionParCodeService {
     if (!tenantId) return null;
     if (employeeId) {
       const dossier = await this.dossier(tenantId, employeeId);
-      if (!dossier) return null;
+      if (!dossier || dossier.horsDeLaCampagne) return null;
       if (!dossier.userId) return dossier;
       return (await this.compteOuvert(dossier.userId, tenantId)) ? dossier : null;
     }
@@ -599,7 +616,8 @@ export class ConnexionParCodeService {
 
   /**
    * Le compte, s'il se connecte encore à cette organisation : actif, accès
-   * ni coupé ni fermé (un départ de plus de trente jours le ferme).
+   * ni coupé ni fermé (un départ de plus de trente jours le ferme), et en
+   * campagne coché dans « Qui évalue qui » (ADR-0365).
    */
   private async compteOuvert(userId: string, tenantId: string): Promise<Compte | null> {
     return this.db.withTenant({ tenantId, userId }, async (tx) => {
@@ -624,6 +642,10 @@ export class ConnexionParCodeService {
         .limit(1);
       if (!ligne || ligne.status !== 'active' || ligne.accesCoupeLe) return null;
       if ((await accesDuCompte(tx, userId)).ferme) return null;
+      // En campagne, un agent décoché dans « Qui évalue qui » ne se connecte
+      // pas : ni code, ni mot de passe, ni clé d'accès (ADR-0365).
+      const annee = this.campagne();
+      if (annee !== null && (await compteHorsDeLaCampagne(tx, userId, annee))) return null;
       const dossiers = await tx
         .select({ nom: t.persons.familyName })
         .from(t.persons)

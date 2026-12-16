@@ -268,6 +268,28 @@ describe('la demande', () => {
     for (const c of [ferme, coupe, licencie]) expect(await liens(c.userId)).toHaveLength(0);
   });
 
+  it('en campagne, la personne décochée dans « Qui évalue qui » ne reçoit rien (ADR-0365)', async () => {
+    const reglages = loadEnv() as { CAMPAGNE_D_EVALUATION: number | null };
+    const avant = reglages.CAMPAGNE_D_EVALUATION;
+    const decochee = await creerCompte('Decochee', { dossier: 'actif' });
+    await raw(
+      `INSERT INTO agents_non_evalues (id, tenant_id, annee, employee_id) VALUES ($1,$2,2026,$3)`,
+      [randomUUID(), tenantId, decochee.employeeId],
+    );
+    try {
+      reglages.CAMPAGNE_D_EVALUATION = 2026;
+      await service.demander(decochee.email);
+      expect(await courriels()).toHaveLength(0);
+      expect(await liens(decochee.userId)).toHaveLength(0);
+      // Hors campagne, le lien part comme avant.
+      reglages.CAMPAGNE_D_EVALUATION = null;
+      await service.demander(decochee.email);
+      expect(await liens(decochee.userId)).toHaveLength(1);
+    } finally {
+      reglages.CAMPAGNE_D_EVALUATION = avant;
+    }
+  });
+
   it('sans serveur de courrier, rien n’est créé', async () => {
     const awa = await creerCompte('Awa');
     await new ReinitialisationService(

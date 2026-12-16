@@ -304,7 +304,7 @@ async function simulerDans(
       LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
       LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
       LEFT JOIN employees v ON v.id = ${EVALUATEUR} AND v.status = 'active'
-     WHERE e.tenant_id = ${tenantId} AND ${evaluable(sql`e`)}
+     WHERE e.tenant_id = ${tenantId} AND ${evaluable(sql`e`, annee)}
      ORDER BY p.family_name, p.given_name`);
 
   // Encadre une équipe : au moins un agent à évaluer l'a pour évaluateur.
@@ -477,7 +477,7 @@ async function simulerDans(
   let evaluationsDesDirecteurs = 0;
   const directeursEvalues = new Set<string>();
   for (const id of autoTransmises) {
-    const directeur = await directeurDeLaDirection(tx, id);
+    const directeur = await directeurDeLaDirection(tx, id, annee);
     if (!directeur) continue;
     const qualite = borne(normale(0.66, 0.14, directeur.id, annee, 'qualite'), 0.3, 0.95);
     const niveaux = Object.fromEntries(

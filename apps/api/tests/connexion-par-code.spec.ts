@@ -972,3 +972,105 @@ describe('en campagne, le dossier reçoit son code (ADR-0246)', () => {
     expect((await entrer(d.jeton, code)).session.user.userId).toBe(compte.userId);
   });
 });
+
+describe('en campagne, la personne décochée ne se connecte pas (ADR-0365)', () => {
+  const ANNEE = 2026;
+  beforeEach(() => {
+    service.campagne = () => ANNEE;
+  });
+
+  /** Décoche le dossier dans « Qui évalue qui », pour l'année de la campagne. */
+  const decocher = (employeeId: string) =>
+    raw(`INSERT INTO agents_non_evalues (id, tenant_id, annee, employee_id) VALUES ($1,$2,$3,$4)`, [
+      randomUUID(),
+      tenantId,
+      ANNEE,
+      employeeId,
+    ]);
+  const recocher = (employeeId: string) =>
+    raw(`DELETE FROM agents_non_evalues WHERE employee_id = $1`, [employeeId]);
+  /** Le dossier relié au compte. */
+  const dossierDuCompte = async (userId: string) =>
+    (
+      (
+        await raw(
+          `SELECT e.id FROM employees e JOIN persons p ON p.id = e.person_id WHERE p.user_id = $1`,
+          [userId],
+        )
+      ).rows[0] as { id: string }
+    ).id;
+
+  it('aucun code ne part, avec ou sans compte ; recochée, le code repart', async () => {
+    const ibou = await creerDossier('Ibou', 'NDIAYE');
+    await decocher(ibou.employeeId);
+    const sansCompte = await demander('NDIAYE', ibou.locale);
+    expect(await attente(sansCompte.jeton)).toMatchObject({ user_id: null, employee_id: null });
+    const awa = await creerCompte('Awa', 'Diop', { dossier: 'actif' });
+    await decocher(await dossierDuCompte(awa.userId));
+    const avecCompte = await demander('Diop', awa.locale);
+    expect(await attente(avecCompte.jeton)).toMatchObject({ user_id: null, employee_id: null });
+    expect(await enFile()).toHaveLength(0);
+
+    // Recochée, et le délai entre deux codes passé, le code part.
+    await recocher(await dossierDuCompte(awa.userId));
+    await reculer(avecCompte.jeton, 60);
+    await demander('Diop', awa.locale);
+    expect((await enFile()).map((c) => c.recipient)).toEqual([awa.email]);
+  });
+
+  it('une autre année, la case ne compte pas', async () => {
+    const ibou = await creerDossier('Ibou', 'NDIAYE');
+    await decocher(ibou.employeeId);
+    service.campagne = () => ANNEE + 1;
+    await demander('NDIAYE', ibou.locale);
+    expect((await enFile()).map((c) => c.recipient)).toEqual([ibou.email]);
+  });
+
+  it('décochée après l’envoi du code, la connexion s’arrête et aucun compte ne s’ouvre', async () => {
+    const ibou = await creerDossier('Ibou', 'NDIAYE');
+    const d = await demander('NDIAYE', ibou.locale);
+    const code = await recevoir();
+    await decocher(ibou.employeeId);
+    expect(await refus(service.verifier(d.jeton, code))).toEqual({
+      status: 403,
+      code: 'auth.acces_ferme',
+    });
+    const { rows } = await raw(`SELECT user_id FROM persons WHERE id = $1`, [ibou.personId]);
+    expect(rows).toEqual([{ user_id: null }]);
+  });
+
+  it('ni mot de passe ni session ouverte, sauf pour un compte d’administration', async () => {
+    const reglages = loadEnv() as { CAMPAGNE_D_EVALUATION: number | null };
+    const avant = reglages.CAMPAGNE_D_EVALUATION;
+    const auth = new AuthService(db);
+    try {
+      const awa = await creerCompte('Awa', 'Diop', { dossier: 'actif' });
+      const d = await demander('Diop', awa.locale);
+      const { session } = await entrer(d.jeton, await recevoir());
+      reglages.CAMPAGNE_D_EVALUATION = ANNEE;
+      expect(await auth.resolveSession(session.token)).not.toBeNull();
+
+      // Décochée, la session déjà ouverte se ferme, et le mot de passe n'ouvre plus rien.
+      await decocher(await dossierDuCompte(awa.userId));
+      expect(await auth.resolveSession(session.token)).toBeNull();
+      expect(await refus(auth.login({ email: awa.email, password: MOT_DE_PASSE }, meta))).toEqual({
+        status: 403,
+        code: 'auth.hors_de_l_evaluation',
+      });
+
+      // Hors campagne, la plateforme complète reste ouverte.
+      reglages.CAMPAGNE_D_EVALUATION = null;
+      expect(await auth.resolveSession(session.token)).not.toBeNull();
+
+      // Un compte d'administration s'ouvre toujours : la campagne s'administre avec ce compte.
+      reglages.CAMPAGNE_D_EVALUATION = ANNEE;
+      await raw(`UPDATE user_tenant_memberships SET role = 'admin' WHERE user_id = $1`, [
+        awa.userId,
+      ]);
+      const admin = await auth.login({ email: awa.email, password: MOT_DE_PASSE }, meta);
+      expect(admin.user.userId).toBe(awa.userId);
+    } finally {
+      reglages.CAMPAGNE_D_EVALUATION = avant;
+    }
+  });
+});

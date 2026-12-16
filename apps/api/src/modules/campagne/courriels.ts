@@ -4,6 +4,7 @@ import type { ExpediteurCourriels } from '../courriels/expediteur';
 import type { EtapeDeLaCampagne } from '../courriels/gabarits';
 import { enActivite } from '../people/en-activite';
 import { EVALUATEUR } from './evaluateur';
+import { nonEvalue } from './evaluable';
 
 /* ────────────────────────────────────────────────────────────────
    Les courriels d'étape de la campagne (ADR-0299). À chaque étape, la
@@ -71,11 +72,15 @@ export async function annoncerLEtape(
   const { rows } = await tx.execute<Fiche>(sql`
     SELECT f.annee, o.name AS organisation,
            e.id AS agent_id, pa.given_name AS agent_prenom, pa.family_name AS agent_nom,
-           e.work_email AS agent_email, COALESCE(${enActivite(sql`e.id`)}, false) AS agent_actif,
+           e.work_email AS agent_email,
+           (COALESCE(${enActivite(sql`e.id`)}, false)
+            AND NOT ${nonEvalue(sql`e`, sql`f.annee`)}) AS agent_actif,
            p1.given_name AS n1_prenom, p1.family_name AS n1_nom, n1.work_email AS n1_email,
-           (n1.id IS NOT NULL AND COALESCE(${enActivite(sql`n1.id`)}, false)) AS n1_actif,
+           (n1.id IS NOT NULL AND COALESCE(${enActivite(sql`n1.id`)}, false)
+            AND NOT ${nonEvalue(sql`n1`, sql`f.annee`)}) AS n1_actif,
            p2.given_name AS n2_prenom, p2.family_name AS n2_nom, n2.work_email AS n2_email,
-           (n2.id IS NOT NULL AND COALESCE(${enActivite(sql`n2.id`)}, false)) AS n2_actif,
+           (n2.id IS NOT NULL AND COALESCE(${enActivite(sql`n2.id`)}, false)
+            AND NOT ${nonEvalue(sql`n2`, sql`f.annee`)}) AS n2_actif,
            COALESCE(f.auto_premiere_transmission_le < f.auto_transmise_le, false) AS a_nouveau,
            f.validee_le IS NOT NULL AS validee,
            (f.envoyee_n2_le IS NULL OR f.commentaires_n2_transmis_le IS NOT NULL

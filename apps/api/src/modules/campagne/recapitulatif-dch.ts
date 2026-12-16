@@ -142,7 +142,7 @@ async function envoyerALaDCH(
            count(*)::int AS a_evaluer, count(f.transmise_dch_le)::int AS transmises
       FROM employees e
       LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
-     WHERE ${evaluable(sql`e`)}`);
+     WHERE ${evaluable(sql`e`, annee)}`);
   const s = suivi[0];
   if (!s) return;
   for (const d of destinataires) {

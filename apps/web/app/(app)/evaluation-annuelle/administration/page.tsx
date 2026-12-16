@@ -60,12 +60,15 @@ import { CLE_CAMPAGNE } from '../../../../lib/campagne';
    l'organigramme, et l'agent passe dans son unité (ADR-0310) ; la fenêtre
    dit laquelle avant d'enregistrer, et « Rejoindre l'unité de son N+1 »
    range l'agent dont le N+1 est déjà le bon (ADR-0364). Une fiche
-   commencée se remet à zéro depuis sa ligne (ADR-0271).
+   commencée se remet à zéro depuis sa ligne (ADR-0271). Chaque agent se
+   coche ou se décoche : décochée, la personne ne participe pas à
+   l'évaluation de l'année, et son compte reste fermé pendant la campagne
+   (ADR-0365).
    ──────────────────────────────────────────────────────────────── */
 
 const CLE = [...CLE_CAMPAGNE, 'administration'] as const;
 
-type Filtre = 'tous' | 'sans' | 'hors' | 'ailleurs';
+type Filtre = 'tous' | 'sans' | 'hors' | 'ailleurs' | 'hors_evaluation';
 
 /** Le nom d'une personne désignée. */
 const nomDe = (p: PersonneDesignee) => `${p.prenom} ${p.nom}`;
@@ -91,6 +94,19 @@ function phraseDuPlacement(qui: string, p: PlacementSousLeN1, aussi: boolean): s
 
 /** L'évaluateur de la campagne : le choix de l'administration, sinon le N+1 de l'organigramme. */
 const evaluateurDe = (a: EvaluateurDeLAgent) => a.choisi ?? a.organigramme;
+
+/**
+ * Un agent coché dont la fiche attend un évaluateur : sans personne pour
+ * l'évaluer, ou avec une personne décochée cette année (ADR-0365).
+ */
+const aDesigner = (a: EvaluateurDeLAgent) => a.evalue && (!evaluateurDe(a) || a.evaluateurDecoche);
+
+/** Coche ou décoche un agent dans « Qui évalue qui » (ADR-0365). */
+const participer = (employeeId: string, evalue: boolean) =>
+  api<AdministrationDeLaCampagne>(`/campagne/administration/agents/${employeeId}/participation`, {
+    method: 'PUT',
+    body: { evalue },
+  });
 
 /** Le mot à taper pour remettre une fiche à zéro. */
 const MOT_DE_LA_REMISE_A_ZERO = 'EFFACER';
@@ -163,17 +179,26 @@ export default function AdministrationDeLaCampagnePage() {
         reperes={
           v
             ? [
-                <Repere key="agents" label="Agents à évaluer" valeur={String(agents.length)} />,
+                <Repere
+                  key="agents"
+                  label="Agents à évaluer"
+                  valeur={String(agents.filter((a) => a.evalue).length)}
+                />,
                 <Repere
                   key="sans"
                   label="Sans évaluateur"
-                  valeur={String(agents.filter((a) => !evaluateurDe(a)).length)}
-                  ton={agents.some((a) => !evaluateurDe(a)) ? 'attente' : undefined}
+                  valeur={String(agents.filter(aDesigner).length)}
+                  ton={agents.some(aDesigner) ? 'attente' : undefined}
                 />,
                 <Repere
                   key="hors"
                   label="Évaluations hors organigramme"
-                  valeur={String(agents.filter((a) => a.choisi).length)}
+                  valeur={String(agents.filter((a) => a.evalue && a.choisi).length)}
+                />,
+                <Repere
+                  key="hors-evaluation"
+                  label="Hors évaluation"
+                  valeur={String(agents.filter((a) => !a.evalue).length)}
                 />,
               ]
             : undefined
@@ -396,18 +421,26 @@ function DatesDesObjectifs({ vue: v }: { vue: AdministrationDeLaCampagne }) {
  * les évaluations hors organigramme.
  */
 function QuiEvalueQui({ vue: v }: { vue: AdministrationDeLaCampagne | undefined }) {
+  const qc = useQueryClient();
   const [recherche, setRecherche] = useState('');
   const [filtre, setFiltre] = useState<Filtre>('tous');
   const [ouvert, setOuvert] = useState<EvaluateurDeLAgent | null>(null);
   const [aRemettre, setARemettre] = useState<EvaluateurDeLAgent | null>(null);
+  const [aRetirer, setARetirer] = useState<EvaluateurDeLAgent | null>(null);
+  // Recocher rend l'agent à l'évaluation tout de suite, sans fenêtre (ADR-0365).
+  const recocher = useMutation({
+    mutationFn: (a: EvaluateurDeLAgent) => participer(a.employeeId, true),
+    onSuccess: (nouvelle) => apresLaParticipation(qc, nouvelle),
+  });
   const agents = v?.agents ?? [];
   const cherche = plat(recherche.trim());
   const visibles = agents.filter(
     (a) =>
       (filtre === 'tous' ||
-        (filtre === 'sans' && !evaluateurDe(a)) ||
-        (filtre === 'hors' && a.choisi) ||
-        (filtre === 'ailleurs' && a.uniteDuN1)) &&
+        (filtre === 'sans' && aDesigner(a)) ||
+        (filtre === 'hors' && a.evalue && a.choisi) ||
+        (filtre === 'ailleurs' && a.evalue && a.uniteDuN1) ||
+        (filtre === 'hors_evaluation' && !a.evalue)) &&
       (!cherche ||
         plat(`${a.prenom} ${a.nom}`).includes(cherche) ||
         plat(a.matricule).includes(cherche)),
@@ -435,12 +468,21 @@ function QuiEvalueQui({ vue: v }: { vue: AdministrationDeLaCampagne | undefined 
               <option value="sans">Sans évaluateur</option>
               <option value="hors">Hors organigramme</option>
               <option value="ailleurs">Hors de l’unité du N+1</option>
+              <option value="hors_evaluation">Hors évaluation</option>
             </Select>
           </>
         }
       >
         Qui évalue qui
       </TitreDeSection>
+      {recocher.error ? (
+        <p
+          role="alert"
+          className="rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger"
+        >
+          {messageDe(recocher.error)}
+        </p>
+      ) : null}
       <CartePleine>
         {!v ? (
           <CorpsDefilant>
@@ -457,6 +499,10 @@ function QuiEvalueQui({ vue: v }: { vue: AdministrationDeLaCampagne | undefined 
           <Table>
             <THead>
               <tr>
+                {/* Sur un téléphone, la case suffit : l'en-tête reste pour les lecteurs d'écran. */}
+                <Th className="w-0 pr-0 text-center">
+                  <span className="max-sm:sr-only">À évaluer</span>
+                </Th>
                 <Th>Agent</Th>
                 <Th className="max-md:hidden">Direction</Th>
                 <Th className="max-lg:hidden">N+1 dans l’organigramme</Th>
@@ -471,6 +517,8 @@ function QuiEvalueQui({ vue: v }: { vue: AdministrationDeLaCampagne | undefined 
                 <Ligne
                   key={a.employeeId}
                   agent={a}
+                  enCours={recocher.isPending && recocher.variables?.employeeId === a.employeeId}
+                  onCocher={() => (a.evalue ? setARetirer(a) : recocher.mutate(a))}
                   onModifier={() => setOuvert(a)}
                   onRemettreAZero={() => setARemettre(a)}
                 />
@@ -483,23 +531,118 @@ function QuiEvalueQui({ vue: v }: { vue: AdministrationDeLaCampagne | undefined 
       {aRemettre ? (
         <FenetreRemiseAZero agent={aRemettre} onClose={() => setARemettre(null)} />
       ) : null}
+      {aRetirer && v ? (
+        <FenetreRetrait
+          agent={aRetirer}
+          annee={v.annee}
+          equipe={agents.filter(
+            (x) => x.evalue && !x.transmise && evaluateurDe(x)?.employeeId === aRetirer.employeeId,
+          )}
+          onClose={() => setARetirer(null)}
+        />
+      ) : null}
     </section>
   );
 }
 
+/** Après un agent coché ou décoché : la liste, l'accueil et le suivi se relisent. */
+function apresLaParticipation(
+  qc: ReturnType<typeof useQueryClient>,
+  nouvelle: AdministrationDeLaCampagne,
+) {
+  qc.setQueryData(CLE, nouvelle);
+  void qc.invalidateQueries({ queryKey: CLE_CAMPAGNE, exact: true });
+  void qc.invalidateQueries({ queryKey: [...CLE_CAMPAGNE, 'dch'] });
+}
+
 /** L'évaluateur d'un agent, dans sa cellule : son nom, et « Hors organigramme » s'il y a lieu. */
 function Evaluateur({ agent: a }: { agent: EvaluateurDeLAgent }) {
+  // Décochée, la personne n'a pas d'évaluateur cette année (ADR-0365).
+  if (!a.evalue) return <Badge tone="gris">Hors évaluation</Badge>;
   const e = evaluateurDe(a);
   if (!e) return <Badge tone="orange">À désigner</Badge>;
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span className="font-semibold text-ink-strong">{nomDe(e)}</span>
       {a.choisi ? <Badge tone="teal">Hors organigramme</Badge> : null}
+      {a.evaluateurDecoche ? (
+        <Badge tone="orange" title="Cette personne ne participe pas à l’évaluation de l’année">
+          À remplacer
+        </Badge>
+      ) : null}
     </span>
   );
 }
 
 function Ligne({
+  agent: a,
+  enCours,
+  onCocher,
+  onModifier,
+  onRemettreAZero,
+}: {
+  agent: EvaluateurDeLAgent;
+  enCours: boolean;
+  onCocher: () => void;
+  onModifier: () => void;
+  onRemettreAZero: () => void;
+}) {
+  // Transmise à la DCH, la fiche reste dans l'évaluation de l'année (ADR-0365).
+  const fige = a.evalue && a.transmise;
+  return (
+    <Tr className={a.evalue ? undefined : 'text-ink-muted'}>
+      <Td className="w-0 pr-0 text-center">
+        <Checkbox
+          checked={a.evalue}
+          disabled={enCours || fige}
+          onChange={onCocher}
+          aria-label={`Évaluer ${a.prenom} ${a.nom} cette année`}
+          title={
+            fige
+              ? 'Fiche transmise à la DCH'
+              : a.evalue
+                ? 'Décocher : hors de l’évaluation de l’année'
+                : 'Cocher : à évaluer cette année'
+          }
+        />
+      </Td>
+      <Td>
+        <span className={`block font-semibold ${a.evalue ? 'text-ink-strong' : 'text-ink-muted'}`}>
+          {a.prenom} {a.nom}
+        </span>
+        <span className="font-mono text-[11px] tracking-tight text-ink-muted">{a.matricule}</span>
+        {/* Sur un téléphone, l'évaluateur passe sous le nom. */}
+        <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:hidden">
+          {a.evalue ? <span className="text-[12px] text-ink-muted">Évaluateur :</span> : null}
+          <Evaluateur agent={a} />
+        </div>
+      </Td>
+      <Td className={a.evalue ? 'max-md:hidden' : 'text-ink-muted max-md:hidden'}>
+        {a.direction}
+        {/* Son département, son service ou son projet, sous la direction (ADR-0364). */}
+        {a.unite && a.unite.type !== 'direction' ? (
+          <span className="block text-[11.5px] text-ink-muted">{a.unite.nom}</span>
+        ) : null}
+      </Td>
+      <Td className={a.evalue ? 'max-lg:hidden' : 'text-ink-muted max-lg:hidden'}>
+        {a.organigramme ? nomDe(a.organigramme) : null}
+      </Td>
+      <Td className="max-sm:hidden">
+        <Evaluateur agent={a} />
+      </Td>
+      <Td className="w-12 text-right whitespace-nowrap">
+        {/* Décochée, la ligne n'a plus d'évaluateur à choisir ni de fiche à
+            remettre à zéro ; recocher la case les rend (ADR-0365). */}
+        {a.evalue ? (
+          <BoutonsDeLaLigne agent={a} onModifier={onModifier} onRemettreAZero={onRemettreAZero} />
+        ) : null}
+      </Td>
+    </Tr>
+  );
+}
+
+/** Remettre à zéro une fiche commencée, modifier l'évaluateur. */
+function BoutonsDeLaLigne({
   agent: a,
   onModifier,
   onRemettreAZero,
@@ -509,54 +652,30 @@ function Ligne({
   onRemettreAZero: () => void;
 }) {
   return (
-    <Tr>
-      <Td>
-        <span className="block font-semibold text-ink-strong">
-          {a.prenom} {a.nom}
-        </span>
-        <span className="font-mono text-[11px] tracking-tight text-ink-muted">{a.matricule}</span>
-        {/* Sur un téléphone, l'évaluateur passe sous le nom. */}
-        <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:hidden">
-          <span className="text-[12px] text-ink-muted">Évaluateur :</span>
-          <Evaluateur agent={a} />
-        </div>
-      </Td>
-      <Td className="max-md:hidden">
-        {a.direction}
-        {/* Son département, son service ou son projet, sous la direction (ADR-0364). */}
-        {a.unite && a.unite.type !== 'direction' ? (
-          <span className="block text-[11.5px] text-ink-muted">{a.unite.nom}</span>
-        ) : null}
-      </Td>
-      <Td className="max-lg:hidden">{a.organigramme ? nomDe(a.organigramme) : null}</Td>
-      <Td className="max-sm:hidden">
-        <Evaluateur agent={a} />
-      </Td>
-      <Td className="w-12 text-right whitespace-nowrap">
-        {/* Seule une fiche commencée se remet à zéro (ADR-0271). */}
-        {a.avancement ? (
-          <button
-            type="button"
-            onClick={onRemettreAZero}
-            aria-label={`Remettre à zéro la fiche de ${a.prenom} ${a.nom}`}
-            title="Remettre à zéro"
-            className={BOUTON_DE_LIGNE}
-          >
-            <Icon name="replay" size={17} />
-          </button>
-        ) : null}
+    <>
+      {/* Seule une fiche commencée se remet à zéro (ADR-0271). */}
+      {a.avancement ? (
         <button
           type="button"
-          onClick={onModifier}
-          disabled={a.transmise}
-          aria-label={`Évaluateur de ${a.prenom} ${a.nom}`}
-          title={a.transmise ? 'Fiche transmise à la DCH' : 'Modifier l’évaluateur'}
+          onClick={onRemettreAZero}
+          aria-label={`Remettre à zéro la fiche de ${a.prenom} ${a.nom}`}
+          title="Remettre à zéro"
           className={BOUTON_DE_LIGNE}
         >
-          <Icon name="edit" size={17} />
+          <Icon name="replay" size={17} />
         </button>
-      </Td>
-    </Tr>
+      ) : null}
+      <button
+        type="button"
+        onClick={onModifier}
+        disabled={a.transmise}
+        aria-label={`Évaluateur de ${a.prenom} ${a.nom}`}
+        title={a.transmise ? 'Fiche transmise à la DCH' : 'Modifier l’évaluateur'}
+        className={BOUTON_DE_LIGNE}
+      >
+        <Icon name="edit" size={17} />
+      </button>
+    </>
   );
 }
 
@@ -703,6 +822,109 @@ function ErreurDuChoix({ erreur }: { erreur: Error }) {
       <p className="font-semibold">{title}</p>
       {detail && detail !== title ? <p>{detail}</p> : null}
     </div>
+  );
+}
+
+/** Les agents de l'équipe nommés dans la fenêtre, au plus. */
+const EQUIPE_NOMMEE = 6;
+
+/**
+ * Retirer un agent de l'évaluation de l'année (ADR-0365) : la fenêtre dit
+ * ce que cela change, et les agents que la personne évalue, dont les fiches
+ * attendent une autre personne. Recocher la case rend l'agent à
+ * l'évaluation, sa fiche telle qu'elle était.
+ */
+function FenetreRetrait({
+  agent: a,
+  annee,
+  equipe,
+  onClose,
+}: {
+  agent: EvaluateurDeLAgent;
+  annee: number;
+  equipe: EvaluateurDeLAgent[];
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const retirer = useMutation({
+    mutationFn: () => participer(a.employeeId, false),
+    onSuccess: (nouvelle) => {
+      apresLaParticipation(qc, nouvelle);
+      onClose();
+    },
+  });
+  const effets = [
+    'Cette personne ne s’auto-évalue pas, et personne ne l’évalue cette année.',
+    'Son compte reste fermé pendant la campagne : aucun code de connexion ne part à son adresse, et ses sessions ouvertes se ferment.',
+    a.avancement
+      ? `Sa fiche, au stade « ${LIBELLES_DE_L_AVANCEMENT[a.avancement]} », est gardée telle quelle.`
+      : null,
+  ].filter((l): l is string => l !== null);
+  const nommes = equipe.slice(0, EQUIPE_NOMMEE);
+  const autres = equipe.length - nommes.length;
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Retirer ${a.prenom} ${a.nom} de l’évaluation ${annee} ?`}
+      subtitle="Recocher la case annule le retrait."
+      maxWidth="max-w-lg"
+      footer={
+        <>
+          {retirer.error ? (
+            <p
+              role="alert"
+              className="min-w-0 flex-1 rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger"
+            >
+              {messageDe(retirer.error)}
+            </p>
+          ) : null}
+          <Button variant="secondary" onClick={onClose}>
+            Annuler
+          </Button>
+          <Button variant="danger" loading={retirer.isPending} onClick={() => retirer.mutate()}>
+            Retirer de l’évaluation
+          </Button>
+        </>
+      }
+    >
+      <ModalSection title="Ce qui change">
+        <ul className="flex flex-col gap-1.5 text-[12.5px] text-ink">
+          {effets.map((l) => (
+            <li key={l} className="flex items-start gap-2">
+              <Icon name="close" size={14} className="mt-0.5 shrink-0 text-ink-muted" />
+              <span>{l}</span>
+            </li>
+          ))}
+        </ul>
+      </ModalSection>
+      {equipe.length > 0 ? (
+        <ModalSection title={`Les agents que cette personne évalue (${equipe.length})`}>
+          <p className="mb-2 text-[12.5px] leading-snug text-ink">
+            Leurs fiches attendent une autre personne pour les évaluer, à désigner depuis leur
+            ligne, où « À remplacer » s’affiche.
+          </p>
+          <ul className="flex flex-col gap-1 text-[12.5px] text-ink-strong">
+            {nommes.map((x) => (
+              <li key={x.employeeId} className="flex items-baseline gap-2">
+                <span className="font-semibold">
+                  {x.prenom} {x.nom}
+                </span>
+                <span className="font-mono text-[11px] tracking-tight text-ink-muted">
+                  {x.matricule}
+                </span>
+              </li>
+            ))}
+            {autres > 0 ? (
+              <li className="text-ink-muted">
+                et {autres} autre{autres > 1 ? 's' : ''}
+              </li>
+            ) : null}
+          </ul>
+        </ModalSection>
+      ) : null}
+    </Modal>
   );
 }
 

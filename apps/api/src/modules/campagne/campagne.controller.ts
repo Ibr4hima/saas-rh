@@ -23,6 +23,7 @@ import {
   datesDesObjectifsSchema,
   ecritureDeLAutoSchema,
   ecritureDeLEvaluationSchema,
+  participationALEvaluationSchema,
   partieReserveeSchema,
   ecritureDesCommentairesSchema,
   ecritureDesObjectifsSchema,
@@ -36,6 +37,7 @@ import {
   type DatesDesObjectifs,
   type EcritureDeLAuto,
   type EcritureDeLEvaluation,
+  type ParticipationALEvaluation,
   type PartieReservee,
   type EcritureDesCommentaires,
   type EcritureDesObjectifs,
@@ -257,6 +259,19 @@ export class CampagneController {
     @Query('n1', ParseUUIDPipe) n1: string,
   ) {
     return this.campagne.placementSousLeN1(req.sessionUser, employeeId, n1);
+  }
+
+  /**
+   * Un agent coché ou décoché dans « Qui évalue qui » (ADR-0365) : décochée,
+   * la personne ne participe pas à l'évaluation de l'année.
+   */
+  @Put('administration/agents/:employeeId/participation')
+  fixerLaParticipation(
+    @Req() req: AuthenticatedRequest,
+    @Param('employeeId', ParseUUIDPipe) employeeId: string,
+    @Body(new ZodValidationPipe(participationALEvaluationSchema)) body: ParticipationALEvaluation,
+  ) {
+    return this.campagne.fixerLaParticipation(req.sessionUser, employeeId, body.evalue);
   }
 
   /** La fiche de l'année d'un agent, remise à zéro par l'administration (ADR-0271). */

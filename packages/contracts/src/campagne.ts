@@ -602,6 +602,17 @@ export interface EvaluateurDeLAgent {
   transmise: boolean;
   /** Jusqu'où la fiche est allée ; `null` : la campagne n'y a encore rien écrit (ADR-0271). */
   avancement: AvancementDeLaFiche | null;
+  /**
+   * Coché dans « Qui évalue qui » (ADR-0365) : l'agent participe à
+   * l'évaluation de l'année. Décochée, la personne ne s'auto-évalue pas,
+   * personne ne l'évalue, et son compte reste fermé pendant la campagne.
+   */
+  evalue: boolean;
+  /**
+   * La personne qui évalue l'agent (le choix de l'administration, à défaut le
+   * N+1 de l'organigramme) est décochée cette année : à remplacer (ADR-0365).
+   */
+  evaluateurDecoche: boolean;
 }
 
 /** Une unité de l'organigramme, telle que « Qui évalue qui » la nomme (ADR-0364). */
@@ -636,7 +647,10 @@ export interface AdministrationDeLaCampagne {
   annee: number;
   periode: PeriodeDeLaCampagne | null;
   phase: PhaseDeLaCampagne;
-  /** Les agents à évaluer cette année, par ordre alphabétique. */
+  /**
+   * Les agents de la campagne, par ordre alphabétique : cochés, à évaluer
+   * cette année ; décochés, hors de l'évaluation de l'année (ADR-0365).
+   */
   agents: EvaluateurDeLAgent[];
   /** La fixation des objectifs de l'année suivante, ses dates (ADR-0274). */
   objectifs: { annee: number; periode: PeriodeDesObjectifs | null; phase: PhaseDesObjectifs };
@@ -668,6 +682,13 @@ export const choixDeLEvaluateurSchema = z
     path: ['definirCommeN1'],
   });
 export type ChoixDeLEvaluateur = z.infer<typeof choixDeLEvaluateurSchema>;
+
+/**
+ * Un agent coché ou décoché dans « Qui évalue qui » (ADR-0365) : décochée,
+ * la personne ne participe pas à l'évaluation de l'année.
+ */
+export const participationALEvaluationSchema = z.object({ evalue: z.boolean() });
+export type ParticipationALEvaluation = z.infer<typeof participationALEvaluationSchema>;
 
 // ──────────────────────────────────────────────── la fixation des objectifs (ADR-0274)
 
