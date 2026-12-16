@@ -317,7 +317,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0309](0309-suivi-filtre-dans-l-en-tete.md)           | Le suivi : le matricule en colonne, OUI ou NON en texte, le filtre dans l'en-tête       | acceptée, complétée par 0318                |
 | [0310](0310-definir-comme-n1.md)                      | Qui évalue qui : « Définir comme N+1 » construit l'organigramme                         | acceptée, révisée par 0348 et 0364          |
 | [0311](0311-la-direction-de-la-dch-lit-sa-fiche.md)   | La personne qui dirige la DCH lit sa propre fiche, partie réservée comprise             | acceptée                                    |
-| [0312](0312-plateforme-complete-en-local.md)          | La plateforme complète à côté de la campagne, en local : pnpm dev:complet               | acceptée                                    |
+| [0312](0312-plateforme-complete-en-local.md)          | La plateforme complète à côté de la campagne, en local : pnpm dev:complet               | acceptée, révisée par 0387                  |
 | [0313](0313-fiches-d-evaluation-au-dossier.md)        | Le dossier de l'agent montre ses fiches d'évaluation annuelle, plus les grilles         | acceptée, complétée par 0314, 0317 et 0319  |
 | [0314](0314-identite-figee-a-la-transmission.md)      | La fiche fige l'identité de l'agent le jour de sa transmission à la DCH                 | acceptée, complétée par 0318                |
 | [0315](0315-evaluation-dans-la-plateforme.md)         | L'évaluation annuelle dans la plateforme : les écrans de la campagne, avec le menu      | acceptée                                    |
@@ -392,3 +392,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0384](0384-interim-evalue-par-sa-direction.md)       | L'intérim d'une direction, évalué par les agents de cette direction                     | acceptée                                    |
 | [0385](0385-catalogue-des-formations.md)              | Les besoins en formation, choisis dans un catalogue                                     | acceptée                                    |
 | [0386](0386-classeur-de-la-synthese.md)               | La synthèse des évaluations, téléchargée en classeur Excel                              | acceptée                                    |
+| [0387](0387-contrats-compiles-au-demarrage.md)        | pnpm dev:complet recompile les contrats à chaque démarrage                              | acceptée                                    |

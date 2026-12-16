@@ -21,7 +21,6 @@
  *   pnpm dev:complet
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,15 +46,17 @@ for (const port of [PORT_API, PORT_SITE]) {
   }
 }
 
-// L'API lit les contrats compilés. `pnpm build` les prépare : on ne les
-// compile ici que s'ils manquent.
-if (!existsSync(join(racine, 'packages/contracts/dist/index.js'))) {
-  const compilation = spawnSync('pnpm', ['--filter', '@teranga/contracts', 'build'], {
-    cwd: racine,
-    stdio: 'inherit',
-  });
-  if (compilation.status !== 0) process.exit(compilation.status ?? 1);
-}
+// L'API et le site lisent les contrats compilés (packages/contracts/dist).
+// On les compile à chaque démarrage, et pas seulement quand ils manquent :
+// après un `git pull`, une copie compilée plus ancienne que les sources
+// prive le site des fonctions ajoutées depuis, et la page casse
+// (« … is not a function ») (ADR-0387). La compilation prend quelques
+// secondes.
+const compilation = spawnSync('pnpm', ['--filter', '@teranga/contracts', 'build'], {
+  cwd: racine,
+  stdio: 'inherit',
+});
+if (compilation.status !== 0) process.exit(compilation.status ?? 1);
 
 const serveurs = [];
 let codeDeSortie = null;
