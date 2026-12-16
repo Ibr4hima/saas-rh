@@ -40,6 +40,11 @@ export interface FicheDeLaSynthese {
     agent: Partial<Record<CleDeCompetence, Niveau>>;
     n1: Partial<Record<CleDeCompetence, Niveau>>;
   };
+  /**
+   * Les besoins en formation que le N+1 a notés sur la fiche (ADR-0357),
+   * dans l'ordre de la fiche, sans les lignes vides (ADR-0367).
+   */
+  formations: string[];
 }
 
 /** Combien de fois chaque niveau a été donné. */

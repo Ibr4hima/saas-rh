@@ -1,17 +1,16 @@
 import {
   additionDesComptes,
+  comparable,
   COMPETENCES,
   COMPETENCES_DU_DIRECTEUR,
   LIBELLES_DES_PARTS,
   LIBELLES_DU_PERSONNEL,
-  MOYENNE_D_ATTEINTE,
   moyenneDesComptes,
   NIVEAUX,
   PERSONNELS_DE_LA_FICHE,
   type ComptesDesNiveaux,
   type FicheDeLaSynthese,
   type DirecteurPercu,
-  type NotesComparees,
   type PartDeLaNote,
   type PersonnelDeLaFiche,
 } from '@teranga/contracts';
@@ -39,8 +38,12 @@ export const totalDes = (comptes: ComptesDesNiveaux) =>
 export const SEUIL_A_VALORISER = 3.5;
 /** À accompagner : une note obtenue inférieure à 1,5 sur 4 (ADR-0351). */
 export const SEUIL_A_ACCOMPAGNER = 1.5;
-/** À 0,2 point près, l'agent et le N+1 s'accordent (ADR-0338). */
-export const ECART_PROCHE = 0.2;
+
+/**
+ * Les objectifs sont atteints à partir de la note « Atteint » : 3 sur 4, et
+ * « Dépassé » au-dessus (ADR-0339, ADR-0367).
+ */
+export const NOTE_DES_OBJECTIFS_ATTEINTS = 3;
 
 /** Une note au centième, comme elle s'affiche. */
 export const arrondi = (n: number) => Math.round(n * 100) / 100;
@@ -52,10 +55,6 @@ export const arrondi = (n: number) => Math.round(n * 100) / 100;
  */
 export const ecartEntre = (agent: number | null | undefined, n1: number | null | undefined) =>
   agent != null && n1 != null ? arrondi(arrondi(agent) - arrondi(n1)) : null;
-
-/** L'écart d'une note vue des deux côtés. */
-export const ecartDe = (n: NotesComparees | undefined): number | null =>
-  n ? ecartEntre(n.agent, n.n1) : null;
 
 /** Le filtre de la page : une direction (son abrégé), une catégorie de personnel. */
 export interface FiltreDeLaSynthese {
@@ -101,7 +100,7 @@ export interface Chiffres {
   auto: number | null;
   /** L'écart entre les deux moyennes. */
   ecart: number | null;
-  /** Les fiches dont la moyenne des objectifs atteint 2, sur celles qui ont des objectifs. */
+  /** Les fiches dont la moyenne des objectifs atteint 3, sur celles qui ont des objectifs. */
   objectifs: { atteints: number; sur: number };
 }
 
@@ -115,7 +114,8 @@ export function chiffresDe(fiches: readonly FicheDeLaSynthese[]): Chiffres {
     auto,
     ecart: ecartEntre(auto, note),
     objectifs: {
-      atteints: avecObjectifs.filter((f) => f.parts.objectifs!.n1! >= MOYENNE_D_ATTEINTE).length,
+      atteints: avecObjectifs.filter((f) => f.parts.objectifs!.n1! >= NOTE_DES_OBJECTIFS_ATTEINTS)
+        .length,
       sur: avecObjectifs.length,
     },
   };
@@ -214,21 +214,6 @@ export function partiesComparees(
   ].filter((l) => l.agent !== null || l.n1 !== null);
 }
 
-/** Le sens d'un écart : l'agent se note plus haut, plus bas, ou comme le N+1. */
-export type SensDeLEcart = 'plus_haut' | 'proche' | 'plus_bas';
-
-export const sensDe = (ecart: number): SensDeLEcart =>
-  ecart > ECART_PROCHE ? 'plus_haut' : ecart < -ECART_PROCHE ? 'plus_bas' : 'proche';
-
-export function sensDesEcarts(fiches: readonly FicheDeLaSynthese[]): Record<SensDeLEcart, number> {
-  const sens: Record<SensDeLEcart, number> = { plus_haut: 0, proche: 0, plus_bas: 0 };
-  for (const f of fiches) {
-    const e = ecartDe(f.note);
-    if (e !== null) sens[sensDe(e)] += 1;
-  }
-  return sens;
-}
-
 /** Les fiches à valoriser, note obtenue supérieure à 3,5, de la meilleure à la moins bonne. */
 export const aValoriser = (fiches: readonly FicheDeLaSynthese[]) =>
   fiches
@@ -240,6 +225,49 @@ export const aAccompagner = (fiches: readonly FicheDeLaSynthese[]) =>
   fiches
     .filter((f) => f.note.n1 !== null && f.note.n1 < SEUIL_A_ACCOMPAGNER)
     .sort((a, b) => a.note.n1! - b.note.n1!);
+
+/** Un besoin en formation, et les agents pour qui un N+1 l'a noté. */
+export interface BesoinEnFormation {
+  cle: string;
+  intitule: string;
+  agents: { employeeId: string; prenom: string; nom: string; direction: string }[];
+}
+
+/** Un intitulé tel qu'il se compare : sans casse ni accents, sans blancs ni point en trop. */
+const cleDuBesoin = (intitule: string) =>
+  comparable(intitule)
+    .replace(/\s+/g, ' ')
+    .replace(/[\s.;:,!]+$/, '')
+    .trim();
+
+/**
+ * Les besoins en formation exprimés sur les fiches (ADR-0367) : un même
+ * intitulé, quelles que soient sa casse et ses accents, réunit ses agents ;
+ * les besoins qui réunissent le plus d'agents d'abord, puis l'ordre
+ * alphabétique.
+ */
+export function besoinsEnFormation(fiches: readonly FicheDeLaSynthese[]): BesoinEnFormation[] {
+  const besoins = new Map<string, BesoinEnFormation>();
+  for (const f of fiches) {
+    for (const intitule of f.formations) {
+      const cle = cleDuBesoin(intitule);
+      if (!cle) continue;
+      const besoin = besoins.get(cle) ?? { cle, intitule, agents: [] };
+      if (!besoin.agents.some((a) => a.employeeId === f.employeeId)) {
+        besoin.agents.push({
+          employeeId: f.employeeId,
+          prenom: f.prenom,
+          nom: f.nom,
+          direction: directionDe(f),
+        });
+      }
+      besoins.set(cle, besoin);
+    }
+  }
+  return [...besoins.values()].sort(
+    (a, b) => b.agents.length - a.agents.length || a.intitule.localeCompare(b.intitule, 'fr'),
+  );
+}
 
 // ──────────────────────────────────────────────── les nombres en lettres
 

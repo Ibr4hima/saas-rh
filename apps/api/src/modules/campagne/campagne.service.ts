@@ -2665,6 +2665,10 @@ function ficheDeLaSynthese(r: {
       ]),
     ),
     niveaux: { agent: niveauxDe(auto.competences), n1: niveauxDe(evaluation.competences) },
+    // Les besoins en formation du N+1, sans les lignes vides (ADR-0367).
+    formations: evaluation.formations
+      .map((f) => f.intitule.replace(/\s+/g, ' ').trim())
+      .filter((intitule) => intitule !== ''),
   };
 }
 

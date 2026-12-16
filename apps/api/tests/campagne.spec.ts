@@ -3369,6 +3369,12 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       evaluation: {
         objectifs: { [O1]: { note: 3, commentaire: '' }, [O2]: { note: 3, commentaire: '' } },
         competences: partout(GENERALES, 'B'),
+        // Une ligne laissée vide ne compte pas ; les blancs en trop s'effacent.
+        formations: [
+          { intitule: '  Paie   et déclarations sociales ' },
+          { intitule: '   ' },
+          { intitule: 'Excel avancé' },
+        ],
       },
       encadre: false,
       // L'identité du jour de la transmission, même si le poste a changé depuis.
@@ -3443,6 +3449,8 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
     });
     expect(moussa!.niveaux.agent).toEqual(partout(GENERALES, 'A'));
     expect(moussa!.niveaux.n1).toEqual(partout(GENERALES, 'B'));
+    // Les besoins en formation du N+1, dans l'ordre de la fiche (ADR-0367).
+    expect(moussa!.formations).toEqual(['Paie et déclarations sociales', 'Excel avancé']);
 
     // Sans objectif, les compétences seules ; l'identité du jour, sans figée.
     expect(fatou).toMatchObject({
@@ -3453,6 +3461,7 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
       parts: { competences: { agent: 2, n1: 3 } },
     });
     expect(Object.keys(fatou!.parts)).toEqual(['competences']);
+    expect(fatou!.formations).toEqual([]);
 
     // Avec une équipe et sans objectif : les compétences pour 70 %, les
     // capacités managériales à part pour 30 % (ADR-0341).

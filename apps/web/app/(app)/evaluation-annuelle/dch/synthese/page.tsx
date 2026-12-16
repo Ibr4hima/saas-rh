@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   moyenneDesComptes,
@@ -14,7 +14,7 @@ import {
   type PersonnelDeLaFiche,
   type SyntheseDesEvaluations,
 } from '@teranga/contracts';
-import { Card, EmptyState, Select, Skeleton } from '@teranga/ui';
+import { Card, cn, EmptyState, Select, Skeleton } from '@teranga/ui';
 import { BandeauDePage } from '../../../../../components/campagne/charte';
 import { RetourALAccueil } from '../../../../../components/campagne/fiche';
 import {
@@ -39,21 +39,21 @@ import { useMe } from '../../../../../lib/hooks';
 import {
   aAccompagner,
   aValoriser,
+  besoinsEnFormation,
   chiffre,
   chiffresDe,
   comptesDuDirecteur,
   directionDe,
   directionsDes,
-  ECART_PROCHE,
   filtrer,
   groupesDesDirections,
   groupesDuPersonnel,
   lignesDesCompetences,
   lignesDuDirecteur,
+  NOTE_DES_OBJECTIFS_ATTEINTS,
   partiesComparees,
   SEUIL_A_ACCOMPAGNER,
   SEUIL_A_VALORISER,
-  sensDesEcarts,
   totalDes,
   type Groupe,
   type LigneDeNiveaux,
@@ -297,10 +297,10 @@ function VueDEnsemble({
     <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tuile
-          label="Note obtenue"
+          label="Note moyenne"
           valeur={c.note !== null ? chiffre(c.note) : null}
           unite={`/ ${NOTE_SUR}`}
-          detail={`Moyenne sur ${pluriel(c.fiches, 'fiche')}`}
+          detail={c.fiches > 0 ? `Sur ${pluriel(c.fiches, 'évalué')}` : 'Aucun évalué'}
         />
         <Tuile
           label="Objectifs atteints"
@@ -310,11 +310,7 @@ function VueDEnsemble({
               : null
           }
           unite="%"
-          detail={
-            c.objectifs.sur > 0
-              ? `${pluriel(c.objectifs.atteints, 'fiche')} sur ${c.objectifs.sur}`
-              : 'Aucune fiche avec objectifs'
-          }
+          detail={`Note supérieure ou égale à ${chiffre(NOTE_DES_OBJECTIFS_ATTEINTS)}`}
         />
         <Tuile
           label="À valoriser"
@@ -329,49 +325,58 @@ function VueDEnsemble({
           detail={`Note inférieure à ${chiffre(SEUIL_A_ACCOMPAGNER)}`}
         />
       </div>
-      <CarteDuGraphe titre="Note obtenue par direction">
+      <CarteDuGraphe titre="Note moyenne par direction">
         <GrapheEnBarres
           colonnes={{ libelle: 'Direction', valeur: 'Note' }}
           lignes={directions.map((g) =>
-            ligneDuGroupe(g, direction !== null && g.cle !== direction),
+            ligneDuGroupe(g, direction !== null && g.cle !== direction, false),
           )}
         />
       </CarteDuGraphe>
-      <CarteDuGraphe titre="Cadres et non-cadres">
+      <CarteDuGraphe titre="Cadres vs Non-cadres">
         <GrapheEnBarres
           colonnes={{ libelle: 'Personnel', valeur: 'Note' }}
           lignes={personnels.map((g) =>
-            ligneDuGroupe(g, personnel !== null && g.cle !== personnel),
+            ligneDuGroupe(g, personnel !== null && g.cle !== personnel, true),
           )}
         />
       </CarteDuGraphe>
       <Competences fiches={fiches} />
-      <AutoEvaluationFaceAuN1 fiches={fiches} />
+      <EcartDeNotation fiches={fiches} />
       <Agents fiches={fiches} />
+      <BesoinsEnFormation fiches={fiches} />
     </>
   );
 }
 
-/** Une direction ou une catégorie de personnel : sa note obtenue moyenne, en barre. */
-function ligneDuGroupe(g: Groupe, attenuee: boolean): LigneDuGraphe {
+/**
+ * Une direction ou une catégorie de personnel : sa note moyenne, en barre.
+ * Une direction se lit sans compte ; une catégorie de personnel dit combien
+ * d'évalués elle réunit (ADR-0367).
+ */
+function ligneDuGroupe(g: Groupe, attenuee: boolean, avecLesEvalues: boolean): LigneDuGraphe {
   const note = g.chiffres.note !== null ? chiffre(g.chiffres.note) : null;
-  const fiches = g.chiffres.fiches > 0 ? pluriel(g.chiffres.fiches, 'fiche') : 'Aucune fiche';
+  const evalues = !avecLesEvalues
+    ? null
+    : g.chiffres.fiches > 0
+      ? pluriel(g.chiffres.fiches, 'évalué')
+      : 'Aucun évalué';
   const nom = g.nom && g.nom !== g.libelle ? g.nom : null;
   return {
     cle: g.cle,
     libelle: g.libelle,
-    precision: fiches,
+    precision: evalues ?? undefined,
     barre: <BarreDeNote valeur={g.chiffres.note} attenuee={attenuee} />,
     valeur: note,
-    resume: `${nom ?? g.libelle} : note obtenue moyenne ${note ?? 'aucune'}, ${fiches}`,
+    resume: `${nom ?? g.libelle} : note moyenne ${note ?? 'aucune'}${evalues ? `, ${evalues}` : ''}`,
     bulle: nom ? (
       <>
         <p className="font-bold text-ink-strong">{nom}</p>
         <p className="mt-1 text-ink-muted">
-          Note obtenue moyenne{' '}
+          Note moyenne{' '}
           <span className="font-semibold text-ink tabular-nums">{note ?? 'aucune'}</span>
         </p>
-        <p className="text-ink-muted">{fiches}</p>
+        {evalues ? <p className="text-ink-muted">{evalues}</p> : null}
       </>
     ) : undefined,
     attenuee,
@@ -449,64 +454,17 @@ function ligneDeNiveaux(
 // ──────────────────────────────────────────────── auto-évaluation
 
 /**
- * L'auto-évaluation face au N+1 : combien d'agents se notent plus haut,
- * s'accordent ou se notent plus bas, puis les deux notes moyennes, partie
- * par partie. Hors de son onglet, chaque titre dit qu'il s'agit de
- * l'auto-évaluation (ADR-0358).
+ * L'écart de notation entre l'auto-évaluation et le N+1 : les deux notes
+ * moyennes, partie par partie, et leur écart (ADR-0358, ADR-0367).
  */
-function AutoEvaluationFaceAuN1({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
-  const sens = sensDesEcarts(fiches);
+function EcartDeNotation({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
   return (
-    <>
-      <CarteDuGraphe
-        titre="Auto-évaluation : les agents face à leur N+1"
-        precision={pluriel(fiches.length, 'fiche')}
-      >
-        <dl className="grid grid-cols-3 gap-x-3">
-          <Compte
-            valeur={sens.plus_haut}
-            libelle="Se notent plus haut"
-            detail={`De plus de ${chiffre(ECART_PROCHE)} point`}
-          />
-          <Compte
-            valeur={sens.proche}
-            libelle="S’accordent"
-            detail={`À ${chiffre(ECART_PROCHE)} point près`}
-          />
-          <Compte
-            valeur={sens.plus_bas}
-            libelle="Se notent plus bas"
-            detail={`De plus de ${chiffre(ECART_PROCHE)} point`}
-          />
-        </dl>
-      </CarteDuGraphe>
-      <CarteDuGraphe
-        titre={`Auto-évaluation et N+1, en moyenne sur ${NOTE_SUR}`}
-        aCote={<LegendeAutoEtN1 />}
-      >
-        <BarresComparees parties={partiesComparees(fiches)} />
-        <p className="border-t border-line-soft pt-3 text-[12px] leading-snug text-ink-muted">
-          L’écart se compte en points : la note de l’auto-évaluation moins celle du N+1.
-        </p>
-      </CarteDuGraphe>
-    </>
-  );
-}
-
-/**
- * Un nombre d'agents : son libellé, le nombre, sa précision. Les trois
- * lignes s'alignent d'une colonne à l'autre, même quand un libellé passe
- * à la ligne.
- */
-function Compte({ valeur, libelle, detail }: { valeur: number; libelle: string; detail: string }) {
-  return (
-    <div className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-1.5">
-      <dt className="self-end text-[9.5px] font-bold tracking-[0.11em] text-ink-muted uppercase">
-        {libelle}
-      </dt>
-      <dd className="font-titre text-[30px] leading-none text-ink-strong">{valeur}</dd>
-      <dd className="text-[11.5px] leading-snug text-ink-muted">{detail}</dd>
-    </div>
+    <CarteDuGraphe
+      titre="Écart de notation entre auto-évaluation et N+1"
+      aCote={<LegendeAutoEtN1 />}
+    >
+      <BarresComparees parties={partiesComparees(fiches)} />
+    </CarteDuGraphe>
   );
 }
 
@@ -599,6 +557,9 @@ function Agents({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
   );
 }
 
+/** Les premiers agents d'une liste, avant « Afficher les x autres ». */
+const AGENTS_D_ABORD = 6;
+
 /** Une liste d'agents : à valoriser, ou à accompagner ; six d'abord, puis les autres à la demande. */
 function ListeDAgents({
   titre,
@@ -614,7 +575,7 @@ function ListeDAgents({
   vide: string;
 }) {
   const [tout, setTout] = useState(false);
-  const visibles = tout ? fiches : fiches.slice(0, 6);
+  const visibles = tout ? fiches : fiches.slice(0, AGENTS_D_ABORD);
   return (
     <Card className="flex min-w-0 flex-col">
       <div className="flex flex-col gap-1 border-b border-line-soft px-5 py-4">
@@ -657,16 +618,133 @@ function ListeDAgents({
           ))}
         </ol>
       )}
-      {fiches.length > 6 ? (
-        <button
-          type="button"
-          onClick={() => setTout((t) => !t)}
-          className="border-t border-line-soft px-5 py-3 text-left text-[12.5px] font-bold text-primary hover:bg-hover focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
-        >
-          {tout ? 'Afficher moins' : `Afficher les ${fiches.length - 6} autres`}
-        </button>
-      ) : null}
+      <AfficherLesAutres
+        total={fiches.length}
+        premiers={AGENTS_D_ABORD}
+        tout={tout}
+        basculer={() => setTout((t) => !t)}
+      />
     </Card>
+  );
+}
+
+// ──────────────────────────────────────────────── besoins en formation
+
+/** Les premiers besoins en formation, avant « Afficher les x autres » (ADR-0367). */
+const BESOINS_D_ABORD = 5;
+
+/**
+ * Les besoins en formation que les N+1 ont notés sur les fiches (ADR-0367) :
+ * un même intitulé réunit ses agents, et la ligne n'en donne que le nombre.
+ * Un clic sur la ligne déplie la liste des agents, un autre la replie. Cinq
+ * besoins d'abord, puis les autres à la demande.
+ */
+function BesoinsEnFormation({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
+  const id = useId();
+  const [tout, setTout] = useState(false);
+  const [ouverts, setOuverts] = useState<ReadonlySet<string>>(() => new Set());
+  const besoins = besoinsEnFormation(fiches);
+  const visibles = tout ? besoins : besoins.slice(0, BESOINS_D_ABORD);
+  const deplier = (cle: string) =>
+    setOuverts((avant) => {
+      const apres = new Set(avant);
+      if (!apres.delete(cle)) apres.add(cle);
+      return apres;
+    });
+  return (
+    <Card className="flex min-w-0 flex-col">
+      <div className="border-b border-line-soft px-5 py-4">
+        <h3 className="flex items-baseline gap-2 text-[14.5px] font-bold text-ink-strong">
+          Besoins en formation exprimés
+          <span className="text-[13px] font-semibold text-ink-muted tabular-nums">
+            {besoins.length}
+          </span>
+        </h3>
+      </div>
+      {besoins.length === 0 ? (
+        <EmptyState className="py-10" title="Aucun besoin en formation exprimé" />
+      ) : (
+        <ol>
+          {visibles.map((b, i) => {
+            const ouvert = ouverts.has(b.cle);
+            const liste = `${id}-agents-${i}`;
+            return (
+              <li key={b.cle} className="border-t border-line-soft first:border-t-0">
+                <button
+                  type="button"
+                  onClick={() => deplier(b.cle)}
+                  aria-expanded={ouvert}
+                  aria-controls={ouvert ? liste : undefined}
+                  className="flex w-full items-center gap-4 px-5 py-3.5 text-left hover:bg-hover focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none focus-visible:ring-inset"
+                >
+                  <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-ink-strong">
+                    {b.intitule}
+                  </span>
+                  <span className="shrink-0 text-[12.5px] font-semibold text-ink-muted tabular-nums">
+                    {pluriel(b.agents.length, 'agent')}
+                  </span>
+                  <Icon
+                    name="chevron_right"
+                    size={18}
+                    className={cn(
+                      'shrink-0 text-ink-muted transition-transform',
+                      ouvert ? '-rotate-90' : 'rotate-90',
+                    )}
+                  />
+                </button>
+                {ouvert ? (
+                  <ul id={liste} className="flex flex-col gap-1.5 px-5 pb-4">
+                    {b.agents.map((a) => (
+                      <li key={a.employeeId} className="text-[12.5px] leading-snug">
+                        <Link
+                          href={ficheDeLaDCH(a.employeeId)}
+                          className="font-semibold text-ink-strong hover:text-primary"
+                        >
+                          {a.prenom} {a.nom}
+                        </Link>
+                        <span className="text-ink-muted"> · {a.direction}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <AfficherLesAutres
+        total={besoins.length}
+        premiers={BESOINS_D_ABORD}
+        tout={tout}
+        basculer={() => setTout((t) => !t)}
+      />
+    </Card>
+  );
+}
+
+/** Le bas d'une liste trop longue : « Afficher les x autres », puis « Afficher moins ». */
+function AfficherLesAutres({
+  total,
+  premiers,
+  tout,
+  basculer,
+}: {
+  total: number;
+  premiers: number;
+  tout: boolean;
+  basculer: () => void;
+}) {
+  const autres = total - premiers;
+  if (autres <= 0) return null;
+  return (
+    <button
+      type="button"
+      onClick={basculer}
+      aria-expanded={tout}
+      className="border-t border-line-soft px-5 py-3 text-left text-[12.5px] font-bold text-primary hover:bg-hover focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+    >
+      {tout ? 'Afficher moins' : autres > 1 ? `Afficher les ${autres} autres` : 'Afficher l’autre'}
+    </button>
   );
 }
 
