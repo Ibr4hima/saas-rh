@@ -1,11 +1,15 @@
 /**
- * Les courriels d'étape de la campagne (ADR-0299).
+ * Les courriels d'étape de la campagne (ADR-0299), et leur double dans la
+ * cloche (ADR-0373).
  *
  * Ce qui compte : à chaque étape, la personne qui doit agir ensuite reçoit
  * un courriel, une fois, à son adresse professionnelle, avec le lien de la
  * page où agir ; un courriel dont l'étape ne tient plus (une auto-évaluation
  * reprise, une fiche remise à zéro) ne part pas ; une personne sans adresse
- * professionnelle ne reçoit rien, et l'étape passe quand même.
+ * professionnelle ne reçoit pas de courriel, et l'étape passe quand même.
+ * Dans sa cloche, la même annonce : l'objet du courriel, la page du bouton,
+ * sans second courriel. La fiche transmise à la DCH s'annonce dans la seule
+ * cloche de qui la dirige.
  */
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
@@ -26,7 +30,10 @@ import { loadEnv } from '../src/config/env';
 import { runMigrations } from '../src/db/migrate';
 import { TenantDb } from '../src/db/tenant-db';
 import { CampagneService } from '../src/modules/campagne/campagne.service';
+import { annoncerALaDCH } from '../src/modules/campagne/courriels';
 import { ExpediteurCourriels } from '../src/modules/courriels/expediteur';
+import { NotificationsService } from '../src/modules/notifications/notifications.service';
+import { notifier } from '../src/modules/notifications/notifier';
 import type { Courriel, Transport } from '../src/modules/courriels/transports';
 
 const env = loadEnv();
@@ -86,6 +93,18 @@ async function enFile(): Promise<
     [tenantId],
   );
   return rows;
+}
+
+/**
+ * La cloche d'un compte en campagne, la plus récente d'abord, telle que la
+ * coque de la campagne la montre (ADR-0373).
+ */
+async function cloche(qui: Nom): Promise<{ type: string; title: string; link: string | null }[]> {
+  const page = await new NotificationsService(db).list(
+    { ...session(qui), campagne: ANNEE } as SessionUser,
+    'inbox',
+  );
+  return page.items.map(({ type, title, link }) => ({ type, title, link }));
 }
 
 /** Envoie ce qui attend et rend ce qui est parti. */
@@ -247,6 +266,15 @@ describe('les courriels d’étape (ADR-0299)', () => {
     expect(c!.html).toContain(`Évaluation annuelle ${ANNEE}`);
     // Rien de l'auto-évaluation elle-même.
     expect(c!.text).not.toContain('Une année bien remplie');
+    // Son double dans la cloche : l'objet pour titre, la page du bouton pour
+    // lien (ADR-0373) ; et pas de second courriel.
+    expect(await cloche('awa')).toEqual([
+      {
+        type: 'campagne.auto_transmise',
+        title: 'Moussa SARR vous a transmis son auto-évaluation',
+        link: `/evaluation-annuelle/equipe/${agents.moussa}`,
+      },
+    ]);
     expect(await envoyer()).toEqual([]);
   });
 
@@ -257,6 +285,8 @@ describe('les courriels d’étape (ADR-0299)', () => {
     await campagne.reprendreMonAuto(session('moussa'));
     expect(await envoyer()).toEqual([]);
     expect((await enFile()).at(-1)).toMatchObject({ kind: 'auto_transmise', status: 'cancelled' });
+    // L'auto-évaluation reprise n'est plus chez le N+1 : son annonce non plus.
+    expect(await cloche('awa')).toEqual([]);
 
     await campagne.transmettreMonAuto(session('moussa'), AUTO, DIRECTEUR);
     const envoyes = await envoyer();
@@ -266,6 +296,9 @@ describe('les courriels d’étape (ADR-0299)', () => {
     expect(envoyes[0]!.text).toContain(
       'Moussa SARR a modifié son auto-évaluation et vous l’a transmise à nouveau.',
     );
+    expect((await cloche('awa')).map((n) => n.title)).toEqual([
+      'Moussa SARR vous a transmis à nouveau son auto-évaluation',
+    ]);
   });
 
   it('l’évaluation transmise : l’agent la valide, le N+2 la commente', async () => {
@@ -290,6 +323,20 @@ describe('les courriels d’étape (ADR-0299)', () => {
     expect(auN2!.text).toContain(
       `Voir la fiche : ${PORTAIL}/evaluation-annuelle/n2/${agents.moussa}`,
     );
+    expect(await cloche('moussa')).toEqual([
+      {
+        type: 'campagne.evaluation_a_valider',
+        title: 'Votre évaluation est à valider',
+        link: '/evaluation-annuelle/mon-evaluation',
+      },
+    ]);
+    expect(await cloche('dg')).toEqual([
+      {
+        type: 'campagne.fiche_au_n2',
+        title: 'Fiche d’évaluation de Moussa SARR à commenter',
+        link: `/evaluation-annuelle/n2/${agents.moussa}`,
+      },
+    ]);
   });
 
   it('les commentaires du N+2, puis la validation : le N+1 apprend chacune, et quand la fiche peut partir', async () => {
@@ -318,11 +365,27 @@ describe('les courriels d’étape (ADR-0299)', () => {
     expect(validee!.text).toContain(
       `Voir la fiche : ${PORTAIL}/evaluation-annuelle/equipe/${agents.moussa}`,
     );
+    expect((await cloche('awa')).slice(0, 2)).toEqual([
+      {
+        type: 'campagne.evaluation_validee',
+        title: 'Moussa SARR a validé son évaluation',
+        link: `/evaluation-annuelle/equipe/${agents.moussa}`,
+      },
+      {
+        type: 'campagne.commentaires_du_n2',
+        title: 'Commentaires de Cheikh MBAYE sur la fiche de Moussa SARR',
+        link: `/evaluation-annuelle/equipe/${agents.moussa}`,
+      },
+    ]);
   });
 
-  it('une fiche remise à zéro avant le départ : rien ne part', async () => {
+  it('une fiche remise à zéro avant le départ : rien ne part, et son annonce quitte la cloche', async () => {
     await campagne.transmettreMonAuto(session('fatou'), AUTO, DIRECTEUR);
+    expect((await cloche('awa'))[0]!.title).toBe('Fatou SALL vous a transmis son auto-évaluation');
     await campagne.remettreAZero(session('admin'), agents.fatou);
+    expect((await cloche('awa')).map((n) => n.title)).not.toContain(
+      'Fatou SALL vous a transmis son auto-évaluation',
+    );
     expect(await envoyer()).toEqual([]);
     expect((await enFile()).at(-1)).toMatchObject({
       kind: 'auto_transmise',
@@ -331,13 +394,16 @@ describe('les courriels d’étape (ADR-0299)', () => {
     });
   });
 
-  it('sans adresse professionnelle, personne n’est prévenu, et l’étape passe', async () => {
+  it('sans adresse professionnelle, pas de courriel, la cloche seule, et l’étape passe', async () => {
     await raw(`UPDATE employees SET work_email = NULL WHERE id = $1`, [agents.awa]);
     try {
       const avant = (await enFile()).length;
       const v = await campagne.transmettreMonAuto(session('fatou'), AUTO, DIRECTEUR);
       expect(v.etat).toBe('transmise');
       expect(await enFile()).toHaveLength(avant);
+      expect((await cloche('awa'))[0]!.title).toBe(
+        'Fatou SALL vous a transmis son auto-évaluation',
+      );
     } finally {
       await raw(`UPDATE employees SET work_email = $1 WHERE id = $2`, [ADRESSES.awa, agents.awa]);
     }
@@ -349,6 +415,8 @@ describe('les courriels d’étape (ADR-0299)', () => {
     const avant = (await enFile()).length;
     await sansCourriel.transmettreMonAuto(session('fatou'), AUTO, DIRECTEUR);
     expect(await enFile()).toHaveLength(avant);
+    // La cloche ne dépend pas du serveur de courrier (ADR-0373).
+    expect((await cloche('awa'))[0]!.title).toBe('Fatou SALL vous a transmis son auto-évaluation');
   });
 
   it('l’annonce d’un entretien restée en file ne part pas : l’entretien ne se fixe plus sur la plateforme (ADR-0348)', async () => {
@@ -392,5 +460,102 @@ describe('les courriels d’étape (ADR-0299)', () => {
         expect.objectContaining({ kind, status: 'cancelled' }),
       ),
     );
+  });
+});
+
+describe('la cloche de la campagne (ADR-0373)', () => {
+  /** La direction générale tient lieu de DCH : la personne qui la dirige reçoit l'annonce. */
+  async function dchALaDG<T>(faire: () => Promise<T>): Promise<T> {
+    await raw(
+      `UPDATE org_units SET direction_du_personnel = true WHERE tenant_id = $1 AND short_name = 'DG'`,
+      [tenantId],
+    );
+    await raw(
+      `INSERT INTO user_tenant_memberships (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'employee')
+       ON CONFLICT DO NOTHING`,
+      [randomUUID(), tenantId, comptes.dg],
+    );
+    try {
+      return await faire();
+    } finally {
+      await raw(
+        `UPDATE org_units SET direction_du_personnel = false WHERE tenant_id = $1 AND short_name = 'DG'`,
+        [tenantId],
+      );
+    }
+  }
+
+  it('la fiche transmise à la DCH : qui la dirige l’apprend dans sa cloche, sans courriel', async () => {
+    await dchALaDG(async () => {
+      const avant = (await enFile()).length;
+      await campagne.transmettreALaDCH(session('awa'), agents.moussa);
+      expect(await enFile()).toHaveLength(avant);
+      expect((await cloche('dg'))[0]).toEqual({
+        type: 'campagne.transmise_dch',
+        title: 'L’évaluation de Moussa SARR a été transmise à la DCH',
+        link: `/evaluation-annuelle/dch/${agents.moussa}`,
+      });
+      expect(await envoyer()).toEqual([]);
+    });
+  });
+
+  it('pas d’annonce à qui dirige la DCH pour une fiche transmise de sa propre main', async () => {
+    await dchALaDG(async () => {
+      const { rows } = await raw(
+        `SELECT id FROM fiches_entretien WHERE employee_id = $1 AND annee = $2`,
+        [agents.moussa, ANNEE],
+      );
+      const avant = (await cloche('dg')).length;
+      await db.withTenant({ tenantId, userId: comptes.dg }, (tx) =>
+        annoncerALaDCH(tx, tenantId, rows[0].id, comptes.dg),
+      );
+      expect(await cloche('dg')).toHaveLength(avant);
+    });
+  });
+
+  it('en campagne, la cloche ne montre que la campagne ; hors campagne, tout', async () => {
+    await db.withTenant({ tenantId, userId: comptes.moussa }, (tx) =>
+      notifier(tx, tenantId, comptes.moussa, {
+        type: 'conge_approuve',
+        sujet: 'conges',
+        title: 'Votre congé est approuvé',
+        link: '/moi/conges',
+      }),
+    );
+    const boite = new NotificationsService(db);
+    const enCampagne = { ...session('moussa'), campagne: ANNEE } as SessionUser;
+    const horsCampagne = { ...session('moussa'), campagne: null } as SessionUser;
+    expect((await cloche('moussa')).map((n) => n.title)).not.toContain('Votre congé est approuvé');
+    expect((await boite.list(horsCampagne, 'inbox')).items.map((n) => n.title)).toEqual(
+      expect.arrayContaining(['Votre congé est approuvé', 'Votre évaluation est à valider']),
+    );
+    // « Tout marquer comme lu », dans la cloche de la campagne, ne touche qu'à elle.
+    await boite.markAllRead(enCampagne);
+    const tout = (await boite.list(horsCampagne, 'inbox')).items;
+    expect(tout.find((n) => n.title === 'Votre congé est approuvé')?.readAt).toBeNull();
+    expect(tout.find((n) => n.title === 'Votre évaluation est à valider')?.readAt).not.toBeNull();
+  });
+
+  it('le récapitulatif de 16 h resté en file ne part pas : il n’existe plus', async () => {
+    const id = randomUUID();
+    await raw(
+      `INSERT INTO outbound_emails (id, tenant_id, kind, subject_id, recipient, subject, body_encrypted)
+       VALUES ($1,$2,'recapitulatif_dch',$3,$4,'1 fiche d’évaluation transmise aujourd’hui',$5)`,
+      [
+        id,
+        tenantId,
+        randomUUID(),
+        ADRESSES.dg,
+        enc.chiffrerTexte(
+          JSON.stringify({ nom: 'recapitulatif_dch', prenom: 'Cheikh', organisation: 'APIX' }),
+          `${tenantId}:outbound_emails:${id}:body`,
+        ),
+      ],
+    );
+    expect(await envoyer()).toEqual([]);
+    expect((await enFile()).at(-1)).toMatchObject({
+      kind: 'recapitulatif_dch',
+      status: 'cancelled',
+    });
   });
 });

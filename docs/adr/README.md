@@ -295,7 +295,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0287](0287-fiche-transmise-pour-commentaire.md)      | Fiche transmise pour commentaire : la section du N+2, sans pour avis                    | acceptée                                    |
 | [0288](0288-connexion-et-infrastructure-durcies.md)   | La connexion et l'infrastructure durcies après l'audit                                  | acceptée                                    |
 | [0289](0289-n2-garde-et-gestes-reverifies.md)         | Campagne : le N+2 de l'envoi garde la fiche, l'évaluateur se fige, gestes revérifiés    | acceptée, révisée par 0311                  |
-| [0290](0290-api-fermee-hors-campagne.md)              | Plateforme : l'API fermée hors campagne, et les abus bornés                             | acceptée                                    |
+| [0290](0290-api-fermee-hors-campagne.md)              | Plateforme : l'API fermée hors campagne, et les abus bornés                             | acceptée, révisée par 0373                  |
 | [0291](0291-client-web-saisies-et-session.md)         | Client web : saisies liées au compte, déconnexion sûre, retour vérifié                  | acceptée                                    |
 | [0292](0292-bilan-tire-des-competences.md)            | Fiche : points forts et faibles tirés des compétences, sans plan d'action               | acceptée, révisée par 0293 et 0295          |
 | [0293](0293-synthese-de-l-evaluation.md)              | La partie 4 de la fiche : Synthèse de l'évaluation, sans le numéro 4.1                  | acceptée, complétée par 0323                |
@@ -304,8 +304,8 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0296](0296-reprise-de-l-auto-evaluation.md)          | L'agent reprend son auto-évaluation transmise, tant que le N+1 n'a rien saisi           | acceptée                                    |
 | [0297](0297-competences-dans-l-auto-evaluation.md)    | L'agent évalue aussi ses compétences dans son auto-évaluation, à la première personne   | acceptée, complétée par 0322                |
 | [0298](0298-puce-des-objectifs-de-l-annee-ecoulee.md) | La puce des objectifs à évaluer : l'année écoulée, au lieu de l'année en cours          | acceptée                                    |
-| [0299](0299-courriels-d-etape-de-la-campagne.md)      | Un courriel à chaque étape de la campagne, à qui doit agir ensuite                      | acceptée, complétée par 0300 et 0301        |
-| [0300](0300-recapitulatif-quotidien-de-la-dch.md)     | Chaque jour ouvré à 16 h, la DCH reçoit le nombre de fiches transmises                  | acceptée, complétée par 0308                |
+| [0299](0299-courriels-d-etape-de-la-campagne.md)      | Un courriel à chaque étape de la campagne, à qui doit agir ensuite                      | acceptée, compl. 0300, 0301 et 0373         |
+| [0300](0300-recapitulatif-quotidien-de-la-dch.md)     | Chaque jour ouvré à 16 h, la DCH reçoit le nombre de fiches transmises                  | remplacée par 0373                          |
 | [0301](0301-entretien-fixe-par-le-n1.md)              | Le N+1 fixe l'entretien d'évaluation, et l'invitation part aux deux calendriers         | remplacée par 0348                          |
 | [0302](0302-entretien-dans-le-calendrier-du-n1.md)    | L'entretien dans le calendrier Microsoft 365 du N+1, et sur Teams                       | remplacée par 0348                          |
 | [0303](0303-telecharger-l-auto-evaluation.md)         | « Télécharger » sur l'auto-évaluation transmise : l'aperçu du PDF, puis le fichier      | acceptée, compl. 0304, révisée par 0350     |
@@ -313,7 +313,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0305](0305-lieu-de-l-entretien-au-choix.md)          | Le lieu de l'entretien : présentiel ou réunion Teams, au choix, sans rien à saisir      | remplacée par 0348                          |
 | [0306](0306-ajouter-au-calendrier.md)                 | Courriels de l'entretien : « Ajouter au calendrier » vers Outlook, sans pièce jointe    | remplacée par 0348                          |
 | [0307](0307-suivi-oui-ou-non.md)                      | Le suivi des évaluations : Oui ou Non pour l'auto-évaluation et l'évaluation            | acceptée, révisée par 0309                  |
-| [0308](0308-recapitulatif-sans-campagne.md)           | Pas de récapitulatif de la DCH pour une organisation sans fiche d'évaluation            | acceptée                                    |
+| [0308](0308-recapitulatif-sans-campagne.md)           | Pas de récapitulatif de la DCH pour une organisation sans fiche d'évaluation            | remplacée par 0373                          |
 | [0309](0309-suivi-filtre-dans-l-en-tete.md)           | Le suivi : le matricule en colonne, OUI ou NON en texte, le filtre dans l'en-tête       | acceptée, complétée par 0318                |
 | [0310](0310-definir-comme-n1.md)                      | Qui évalue qui : « Définir comme N+1 » construit l'organigramme                         | acceptée, révisée par 0348 et 0364          |
 | [0311](0311-la-direction-de-la-dch-lit-sa-fiche.md)   | La personne qui dirige la DCH lit sa propre fiche, partie réservée comprise             | acceptée                                    |
@@ -378,3 +378,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0370](0370-apercu-avant-telechargement.md)           | « Télécharger » ouvre l'aperçu de la fiche ; la fiche de la DCH sans l'étape du N+2     | acceptée                                    |
 | [0371](0371-etapes-periode-tant-qu-a-faire.md)        | La bande des étapes : la période tant que l'étape reste à faire                         | acceptée                                    |
 | [0372](0372-fiche-de-suivi-sans-initiales.md)         | La fiche de suivi : le nom sans initiales, des coches vertes pleines                    | acceptée                                    |
+| [0373](0373-cloche-de-la-campagne.md)                 | La cloche de la campagne : les courriels d'étape, et chaque fiche transmise à la DCH    | acceptée                                    |
+| [0374](0374-notes-dans-le-bandeau.md)                 | « Mon évaluation » : les notes sur 4 dans le bandeau                                    | acceptée                                    |

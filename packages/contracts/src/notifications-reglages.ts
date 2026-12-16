@@ -147,6 +147,15 @@ export const SUJETS = {
     icone: 'warning',
     pour: (p) => p.role === 'admin',
   },
+  // Les annonces de la campagne d'évaluation, dans la cloche (ADR-0373) :
+  // chacune double un courriel d'étape, qui part de toute façon, ou prévient
+  // la personne qui dirige la DCH d'une fiche transmise. Rien ne s'y règle.
+  campagne: {
+    groupe: 'moi',
+    libelle: 'Évaluation annuelle',
+    icone: 'checklist',
+    pour: () => false,
+  },
 } as const satisfies Record<string, DefinitionDeSujet>;
 
 export type SujetNotification = keyof typeof SUJETS;

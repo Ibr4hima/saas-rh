@@ -164,13 +164,21 @@ describe('un chiffré se lit entier, ou pas du tout', () => {
 describe('en campagne, l’API se ferme comme les écrans (ADR-0290)', () => {
   const agent = { role: 'employee', campagne: 2026 } as SessionUser;
 
-  it('un agent n’a que sa session, la campagne et la déconnexion', () => {
+  it('un agent n’a que sa session, la campagne, la déconnexion et la boîte de sa cloche', () => {
     for (const ouvert of [
       '/v1/me',
       '/v1/campagne',
       '/v1/campagne/equipe/x/pdf',
       '/v1/auth/logout',
       '/v1/auth/cles/creation',
+      // La boîte de la cloche, où ne paraît que la campagne (ADR-0373).
+      '/v1/notifications',
+      '/v1/notifications/0193f0a2-7c1d-7e51-9b0a-3c4d5e6f7a8b/read',
+      '/v1/notifications/read-all',
+      '/v1/notifications/archive',
+      '/v1/notifications/unarchive',
+      '/v1/notifications/archive-all',
+      '/v1/notifications/clear',
     ]) {
       expect(fermeeEnCampagne(agent, ouvert), ouvert).toBe(false);
     }
@@ -179,7 +187,9 @@ describe('en campagne, l’API se ferme comme les écrans (ADR-0290)', () => {
       '/v1/me/documents',
       '/v1/campagnes',
       '/v1/leave-requests',
-      '/v1/notifications',
+      '/v1/notifications/reglages',
+      '/v1/notifications/reglages/sujets',
+      '/v1/notifications-x',
       '/v1/org-units',
     ]) {
       expect(fermeeEnCampagne(agent, ferme), ferme).toBe(true);

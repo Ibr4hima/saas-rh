@@ -149,6 +149,9 @@ async function annulerCeQuiNaPlusLieu(tx: Tx): Promise<void> {
              WHEN 'entretien_fixe' THEN TRUE
              WHEN 'entretien_deplace' THEN TRUE
              WHEN 'entretien_annule' THEN TRUE
+             -- Le récapitulatif de 16 h n'existe plus (ADR-0373) : celui
+             -- qui restait en file ne part pas.
+             WHEN 'recapitulatif_dch' THEN TRUE
              ELSE FALSE
            END`);
 }

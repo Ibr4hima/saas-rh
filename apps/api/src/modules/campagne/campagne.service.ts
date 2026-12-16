@@ -122,7 +122,7 @@ import {
   uniteDuPlan,
 } from './organigramme';
 import { unitesDe } from './unites';
-import { annoncerLEtape } from './courriels';
+import { annoncerALaDCH, annoncerLEtape, retirerLesAnnonces } from './courriels';
 import { ExpediteurCourriels } from '../courriels/expediteur';
 import { directionDuPersonnel } from '../acces/dch';
 import { directionDeLUnite } from '../people/chaine';
@@ -1189,7 +1189,7 @@ async function monAutoDans(
  */
 async function reprendreMonAutoDans(tx: Tx, user: SessionUser): Promise<void> {
   const { annee, id } = await autoReprenable(tx, user);
-  const { rows } = await tx.execute(sql`
+  const { rows } = await tx.execute<{ id: string }>(sql`
     UPDATE fiches_entretien f
        SET auto_premiere_transmission_le = COALESCE(f.auto_premiere_transmission_le,
                                                     f.auto_transmise_le),
@@ -1204,6 +1204,13 @@ async function reprendreMonAutoDans(tx: Tx, user: SessionUser): Promise<void> {
     await autoReprenable(tx, user);
     ficheModifiee();
   }
+  // Reprise, l'auto-évaluation n'est plus chez le N+1 : son annonce quitte
+  // la cloche, comme son courriel encore en file ne part plus (ADR-0373).
+  await retirerLesAnnonces(
+    tx,
+    rows.map((r) => r.id),
+    'auto_transmise',
+  );
 }
 
 /** Son auto-évaluation, transmise et encore reprenable ; sinon, le refus qui dit pourquoi. */
@@ -2261,7 +2268,7 @@ const ficheTransmise = () =>
 async function transmettreALaDCHDans(tx: Tx, user: SessionUser, employeeId: string): Promise<void> {
   const { moi, annee } = await transmissibleALaDCH(tx, user, employeeId);
   // Revérifié sous le verrou de la ligne, comme l'évaluation (ADR-0289).
-  const { rows } = await tx.execute(sql`
+  const { rows } = await tx.execute<{ id: string }>(sql`
     UPDATE fiches_entretien f
        SET transmise_dch_le = now(), transmise_dch_par = ${moi}, updated_at = now()
       FROM employees e
@@ -2277,6 +2284,9 @@ async function transmettreALaDCHDans(tx: Tx, user: SessionUser, employeeId: stri
   }
   // Partie à la DCH, la fiche fige l'identité de l'agent de ce jour (ADR-0314).
   await figerLIdentite(tx, employeeId, annee);
+  // La personne qui dirige la DCH l'apprend dans sa cloche (ADR-0373).
+  const fiche = rows[0];
+  if (fiche) await annoncerALaDCH(tx, user.tenantId, fiche.id, user.userId);
 }
 
 /** La fiche, prête à partir à la DCH par la personne connectée ; sinon, le refus qui dit pourquoi. */
@@ -3203,11 +3213,17 @@ async function remettreAZeroDans(tx: Tx, user: SessionUser, employeeId: string):
   if (rows.length === 0) {
     problem(404, 'campagne.agent_introuvable', 'Agent introuvable parmi les agents de la campagne');
   }
-  await tx.execute(sql`
+  const { rows: remises } = await tx.execute<{ id: string }>(sql`
     UPDATE fiches_entretien f
        SET ${sql.raw(REMISE_A_ZERO)}, updated_at = now()
      WHERE f.employee_id = ${employeeId} AND f.annee = ${annee}
-       AND ${sql.raw(ficheCommencee('f'))}`);
+       AND ${sql.raw(ficheCommencee('f'))}
+    RETURNING f.id`);
+  // Ses annonces quittent les cloches (ADR-0373).
+  await retirerLesAnnonces(
+    tx,
+    remises.map((r) => r.id),
+  );
 }
 
 /**

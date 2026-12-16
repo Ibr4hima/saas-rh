@@ -120,6 +120,14 @@ export async function reinitialiserLaCampagne(
           WHERE id = ANY($1::uuid[])`,
         [rows.map((r) => r.id)],
       );
+      // Leurs annonces quittent les cloches (ADR-0373).
+      await client.query(
+        `UPDATE notifications n SET remplacee_le = now()
+           FROM unnest($1::uuid[]) AS x(id)
+          WHERE n.tenant_id = $2 AND n.remplacee_le IS NULL
+            AND n.dedupe_key ^@ ('campagne:' || x.id || ':')`,
+        [rows.map((r) => r.id), tenantId],
+      );
     }
     // L'évaluation des capacités managériales de l'année repart de zéro avec
     // toutes les fiches (ADR-0343, ADR-0344).

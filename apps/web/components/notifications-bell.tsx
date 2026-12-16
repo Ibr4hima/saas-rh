@@ -30,6 +30,8 @@ function relativeTime(iso: string): string {
  * l'œil trie par famille au lieu de lire dix phrases.
  */
 function iconOf(type: string): IconName {
+  // Les annonces de la campagne d'évaluation (ADR-0373).
+  if (type.startsWith('campagne.')) return 'checklist';
   if (type === 'conge_approuve') return 'event_available';
   if (type === 'conge_refuse' || type === 'contract_ended') return 'event_busy';
   if (type.startsWith('conge_')) return 'event';
@@ -49,14 +51,18 @@ function iconOf(type: string): IconName {
  *   trouve (`espaceDeLaNotification`). Sans espace, toute la boîte.
  * @param variante `menu` : au bout du logo, en tête du menu ; le panneau
  *   s'ouvre à sa droite. `entete` : dans l'en-tête du téléphone, où le menu
- *   n'existe pas ; le panneau s'ouvre dessous.
+ *   n'existe pas, ou dans la barre de la campagne ; le panneau s'ouvre dessous.
+ * @param reglages Faux dans la campagne : la page des réglages lui est fermée,
+ *   et ses annonces ne se règlent pas (ADR-0373).
  */
 export function NotificationsBell({
   espace,
   variante,
+  reglages = true,
 }: {
   espace?: Espace;
   variante: 'menu' | 'entete';
+  reglages?: boolean;
 }) {
   const queryClient = useQueryClient();
   const filtre = espace ? `espace=${espace}` : '';
@@ -205,10 +211,14 @@ export function NotificationsBell({
           viderEnCours={vider.isPending}
           onOuvrir={ouvrir}
           onFermer={fermer}
-          onRegler={() => {
-            fermer();
-            router.push('/notifications');
-          }}
+          onRegler={
+            reglages
+              ? () => {
+                  fermer();
+                  router.push('/notifications');
+                }
+              : undefined
+          }
         />
       ) : null}
     </>
@@ -288,8 +298,8 @@ function PanneauNotifications({
   viderEnCours: boolean;
   onOuvrir: (n: NotificationView) => void;
   onFermer: () => void;
-  /** Ses réglages : où chaque sujet le trouve. */
-  onRegler: () => void;
+  /** Ses réglages : où chaque sujet le trouve ; sans réglages, pas de bouton. */
+  onRegler?: () => void;
 }) {
   const [pos, setPos] = useState<{
     top: number;
@@ -387,12 +397,14 @@ function PanneauNotifications({
                   libelle="Tout archiver"
                 />
               ) : null}
-              <ActionEntete
-                onClick={onRegler}
-                disabled={false}
-                icone="settings"
-                libelle="Régler mes notifications"
-              />
+              {onRegler ? (
+                <ActionEntete
+                  onClick={onRegler}
+                  disabled={false}
+                  icone="settings"
+                  libelle="Régler mes notifications"
+                />
+              ) : null}
             </div>
           </div>
           {/* Deux vues, jamais plus : ce qui reste à voir, ce qu'on a archivé. */}

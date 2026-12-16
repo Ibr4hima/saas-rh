@@ -18,6 +18,7 @@ import { BrandMark } from '../brand-mark';
 import { ANCRE_ACTIONS } from '../entete';
 import { Icon } from '../icons';
 import { MenuCompte } from '../menu-compte';
+import { NotificationsBell } from '../notifications-bell';
 import { ServeurInjoignable } from '../serveur-injoignable';
 
 /* ────────────────────────────────────────────────────────────────
@@ -28,9 +29,11 @@ import { ServeurInjoignable } from '../serveur-injoignable';
    « Évaluation annuelle 2026 » en grand, en Anton et en capitales,
    le bouton « Suivi des évaluations » pour qui suit les fiches de l'année
    (ADR-0256), le geste de la page quand elle en a un, comme « Valider mon
-   évaluation » (ADR-0285), la date du jour et le menu du compte (le thème,
-   la sortie). Sur téléphone, le titre descend en tête de la page ; sous un
-   grand écran, le bouton et le geste de la page aussi, à droite.
+   évaluation » (ADR-0285), la date du jour, le menu du compte (le thème,
+   la sortie), puis la cloche : les annonces de la campagne, celles des
+   courriels d'étape, chacune vers sa page (ADR-0373). Sur téléphone, le
+   titre descend en tête de la page ; sous un grand écran, le bouton et le
+   geste de la page aussi, à droite.
    Dessous, la page, plafonnée à la largeur des pages de la plateforme, la
    barre alignée sur elle.
    ──────────────────────────────────────────────────────────────── */
@@ -128,7 +131,10 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
                   className={suivi ? 'hidden xl:contents' : 'hidden lg:contents'}
                 />
                 <DateDuJour />
-                <MenuCompte variante="entete" certificats={false} notifications={false} />
+                <div className="flex items-center gap-2">
+                  <MenuCompte variante="entete" certificats={false} notifications={false} />
+                  <NotificationsBell variante="entete" reglages={false} />
+                </div>
               </div>
             ) : null}
           </div>

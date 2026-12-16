@@ -1,7 +1,10 @@
 import { sql } from 'drizzle-orm';
+import { v7 as uuidv7 } from 'uuid';
 import type { Tx } from '../../db/tenant-db';
+import { directionDuPersonnel } from '../acces/dch';
 import type { ExpediteurCourriels } from '../courriels/expediteur';
-import type { EtapeDeLaCampagne } from '../courriels/gabarits';
+import { objetDe, pageDeLEtape, type EtapeDeLaCampagne } from '../courriels/gabarits';
+import { notifier } from '../notifications/notifier';
 import { enActivite } from '../people/en-activite';
 import { EVALUATEUR } from './evaluateur';
 import { nonEvalue } from './evaluable';
@@ -21,8 +24,15 @@ import { nonEvalue } from './evaluable';
    encore (une auto-évaluation reprise puis transmise à nouveau ne fait
    partir qu'un courriel). Au moment de partir, il ne part pas si l'étape n'a
    plus lieu d'être : une auto-évaluation reprise, une fiche remise à zéro
-   (cf. annulerCeQuiNaPlusLieu). Une personne qui n'est plus en activité, ou
-   sans adresse professionnelle, ne reçoit rien.
+   (cf. annulerCeQuiNaPlusLieu). Une personne qui n'est plus en activité ne
+   reçoit rien ; sans adresse professionnelle, pas de courriel.
+
+   Chaque courriel a son double dans la cloche de la même personne
+   (ADR-0373) : l'objet du courriel pour titre, la page de son bouton pour
+   lien, sans second courriel. Il naît avec l'étape, serveur de courrier ou
+   non, et remplace celui de la même étape sur la même fiche. La fiche
+   transmise à la DCH, elle, ne part pas par courriel : la personne qui
+   dirige la DCH l'apprend dans sa cloche.
    ──────────────────────────────────────────────────────────────── */
 
 export type EtapeAnnoncee = EtapeDeLaCampagne['nom'];
@@ -35,14 +45,17 @@ type Fiche = {
   agent_prenom: string;
   agent_nom: string;
   agent_email: string | null;
+  agent_compte: string | null;
   agent_actif: boolean;
   n1_prenom: string | null;
   n1_nom: string | null;
   n1_email: string | null;
+  n1_compte: string | null;
   n1_actif: boolean;
   n2_prenom: string | null;
   n2_nom: string | null;
   n2_email: string | null;
+  n2_compte: string | null;
   n2_actif: boolean;
   a_nouveau: boolean;
   validee: boolean;
@@ -50,16 +63,24 @@ type Fiche = {
   au: string | null;
 };
 
-/** Une personne à prévenir : en activité, avec une adresse professionnelle. */
-const destinataire = (prenom: string | null, email: string | null, actif: boolean) =>
-  prenom && email && actif ? { prenom, email } : null;
+/** Une personne à prévenir : en activité ; son adresse professionnelle et son compte, s'il y en a. */
+const destinataire = (
+  prenom: string | null,
+  email: string | null,
+  compte: string | null,
+  actif: boolean,
+) => (prenom && actif ? { prenom, email, compte } : null);
+
+/** La clé des annonces d'une étape sur une fiche : la plus récente remplace les autres. */
+const cleDeLAnnonce = (ficheId: string, etape: string) => `campagne:${ficheId}:${etape}:`;
 
 const nomDe = (prenom: string | null, nom: string | null) =>
   [prenom, nom].filter(Boolean).join(' ');
 
 /**
  * Annonce l'étape de la fiche `ficheId` à qui doit agir ensuite, dans la
- * transaction de l'étape. Sans serveur de courrier, rien ne part.
+ * transaction de l'étape : dans sa cloche, et par courriel quand un serveur
+ * de courrier est là.
  */
 export async function annoncerLEtape(
   tx: Tx,
@@ -68,17 +89,18 @@ export async function annoncerLEtape(
   etape: EtapeAnnoncee,
   ficheId: string,
 ): Promise<void> {
-  if (!expediteur?.actif) return;
   const { rows } = await tx.execute<Fiche>(sql`
     SELECT f.annee, o.name AS organisation,
            e.id AS agent_id, pa.given_name AS agent_prenom, pa.family_name AS agent_nom,
-           e.work_email AS agent_email,
+           e.work_email AS agent_email, pa.user_id AS agent_compte,
            (COALESCE(${enActivite(sql`e.id`)}, false)
             AND NOT ${nonEvalue(sql`e`, sql`f.annee`)}) AS agent_actif,
            p1.given_name AS n1_prenom, p1.family_name AS n1_nom, n1.work_email AS n1_email,
+           p1.user_id AS n1_compte,
            (n1.id IS NOT NULL AND COALESCE(${enActivite(sql`n1.id`)}, false)
             AND NOT ${nonEvalue(sql`n1`, sql`f.annee`)}) AS n1_actif,
            p2.given_name AS n2_prenom, p2.family_name AS n2_nom, n2.work_email AS n2_email,
+           p2.user_id AS n2_compte,
            (n2.id IS NOT NULL AND COALESCE(${enActivite(sql`n2.id`)}, false)
             AND NOT ${nonEvalue(sql`n2`, sql`f.annee`)}) AS n2_actif,
            COALESCE(f.auto_premiere_transmission_le < f.auto_transmise_le, false) AS a_nouveau,
@@ -102,10 +124,10 @@ export async function annoncerLEtape(
   const n1 = nomDe(f.n1_prenom, f.n1_nom);
   const commun = { organisation: f.organisation, annee: f.annee };
 
-  let a: { prenom: string; email: string } | null = null;
+  let a: ReturnType<typeof destinataire> = null;
   let gabarit: EtapeDeLaCampagne | null = null;
   if (etape === 'auto_transmise') {
-    a = destinataire(f.n1_prenom, f.n1_email, f.n1_actif);
+    a = destinataire(f.n1_prenom, f.n1_email, f.n1_compte, f.n1_actif);
     if (a) {
       gabarit = {
         nom: etape,
@@ -117,13 +139,13 @@ export async function annoncerLEtape(
       };
     }
   } else if (etape === 'evaluation_a_valider') {
-    a = destinataire(f.agent_prenom, f.agent_email, f.agent_actif);
+    a = destinataire(f.agent_prenom, f.agent_email, f.agent_compte, f.agent_actif);
     if (a && f.au) gabarit = { nom: etape, ...commun, prenom: a.prenom, n1, jusquau: f.au };
   } else if (etape === 'fiche_au_n2') {
-    a = destinataire(f.n2_prenom, f.n2_email, f.n2_actif);
+    a = destinataire(f.n2_prenom, f.n2_email, f.n2_compte, f.n2_actif);
     if (a) gabarit = { nom: etape, ...commun, prenom: a.prenom, n1, agent, agentId: f.agent_id };
   } else if (etape === 'evaluation_validee') {
-    a = destinataire(f.n1_prenom, f.n1_email, f.n1_actif);
+    a = destinataire(f.n1_prenom, f.n1_email, f.n1_compte, f.n1_actif);
     if (a) {
       gabarit = {
         nom: etape,
@@ -135,7 +157,7 @@ export async function annoncerLEtape(
       };
     }
   } else {
-    a = destinataire(f.n1_prenom, f.n1_email, f.n1_actif);
+    a = destinataire(f.n1_prenom, f.n1_email, f.n1_compte, f.n1_actif);
     if (a) {
       gabarit = {
         nom: etape,
@@ -150,6 +172,20 @@ export async function annoncerLEtape(
   }
   if (!a || !gabarit) return;
 
+  // Dans la cloche : l'objet du courriel, la page de son bouton (ADR-0373).
+  if (a.compte) {
+    const cle = cleDeLAnnonce(ficheId, etape);
+    await notifier(tx, tenantId, a.compte, {
+      type: `campagne.${etape}`,
+      sujet: 'campagne',
+      title: objetDe(gabarit),
+      link: pageDeLEtape(gabarit),
+      dedupeKey: `${cle}${uuidv7()}`,
+      remplace: cle,
+      sansCourriel: true,
+    });
+  }
+  if (!a.email || !expediteur?.actif) return;
   // Celui de la même étape qui attend encore n'a plus lieu de partir.
   await tx.execute(sql`
     UPDATE outbound_emails SET status = 'cancelled', body_encrypted = NULL
@@ -162,4 +198,57 @@ export async function annoncerLEtape(
     gabarit,
   });
   expediteur.bientot();
+}
+
+/**
+ * La fiche `ficheId` vient d'être transmise à la DCH par le compte
+ * `parUserId` : la personne qui dirige la DCH l'apprend dans sa cloche,
+ * sans courriel, et ouvre de là la fiche de l'agent (ADR-0373). Rien pour
+ * une fiche transmise de sa propre main.
+ */
+export async function annoncerALaDCH(
+  tx: Tx,
+  tenantId: string,
+  ficheId: string,
+  parUserId: string,
+): Promise<void> {
+  const directeur = (await directionDuPersonnel(tx))?.directeur;
+  if (!directeur || directeur.userId === parUserId) return;
+  const { rows } = await tx.execute<{ agent_id: string; prenom: string; nom: string }>(sql`
+    SELECT e.id AS agent_id, pa.given_name AS prenom, pa.family_name AS nom
+      FROM fiches_entretien f
+      JOIN employees e ON e.id = f.employee_id
+      JOIN persons pa ON pa.id = e.person_id
+     WHERE f.id = ${ficheId}`);
+  const f = rows[0];
+  if (!f) return;
+  const cle = cleDeLAnnonce(ficheId, 'transmise_dch');
+  await notifier(tx, tenantId, directeur.userId, {
+    type: 'campagne.transmise_dch',
+    sujet: 'campagne',
+    title: `L’évaluation de ${nomDe(f.prenom, f.nom)} a été transmise à la DCH`,
+    link: `/evaluation-annuelle/dch/${f.agent_id}`,
+    dedupeKey: `${cle}${uuidv7()}`,
+    remplace: cle,
+    sansCourriel: true,
+  });
+}
+
+/**
+ * Les annonces d'une étape qui n'a plus lieu, ou de toute la fiche remise à
+ * zéro (ADR-0270, ADR-0271), quittent les cloches, comme leurs courriels
+ * encore en file ne partent plus.
+ */
+export async function retirerLesAnnonces(
+  tx: Tx,
+  ficheIds: readonly string[],
+  etape?: EtapeAnnoncee,
+): Promise<void> {
+  if (ficheIds.length === 0) return;
+  const suite = etape ? `${etape}:` : '';
+  await tx.execute(sql`
+    UPDATE notifications n SET remplacee_le = now()
+      FROM unnest(${`{${ficheIds.join(',')}}`}::uuid[]) AS x(id)
+     WHERE n.dedupe_key ^@ ('campagne:' || x.id || ':' || ${suite})
+       AND n.remplacee_le IS NULL`);
 }

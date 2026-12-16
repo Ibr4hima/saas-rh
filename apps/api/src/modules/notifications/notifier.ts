@@ -33,6 +33,11 @@ export interface NotificationDraft {
    * les autres.
    */
   remplace?: string;
+  /**
+   * Son courriel part déjà par ailleurs, ou n'a pas lieu d'être : les
+   * annonces de la campagne (ADR-0373). Elle ne se double pas.
+   */
+  sansCourriel?: boolean;
 }
 
 /**
@@ -68,9 +73,11 @@ export async function notifier(
   // Déjà envoyée : rien ne change. Nouvelle : elle part par les canaux choisis,
   // et chasse les précédentes (dont le courriel, s'il attend encore, ne part plus).
   if (!cree) return;
-  await doubler(tx, tenantId, [{ id, recipientUserId: userId, title: draft.title }], (u) =>
-    u === userId ? canaux : undefined,
-  );
+  if (!draft.sansCourriel) {
+    await doubler(tx, tenantId, [{ id, recipientUserId: userId, title: draft.title }], (u) =>
+      u === userId ? canaux : undefined,
+    );
+  }
   if (!draft.remplace) return;
   await tx
     .update(t.notifications)

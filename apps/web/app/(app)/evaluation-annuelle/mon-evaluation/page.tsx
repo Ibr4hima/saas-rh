@@ -5,12 +5,16 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ceQuiManqueALaValidation,
-  dateEnLettres,
+  LIBELLES_DES_PARTS,
+  moyenneEnChiffres,
   nomDeLaFiche,
+  NOTE_SUR,
+  noteObtenue,
   TITRE_DE_LA_FICHE,
   type CommentairesDeLAgent,
   type EvaluationDuN1,
   type MonEvaluation,
+  type PartDeLaNote,
 } from '@teranga/contracts';
 import { Card, EmptyState, Skeleton } from '@teranga/ui';
 import {
@@ -39,8 +43,11 @@ import { ACCUEIL_DE_LA_CAMPAGNE, CLE_CAMPAGNE } from '../../../../lib/campagne';
    Son évaluation par le N+1 (ADR-0217), ouverte par le bouton « Valider mon
    évaluation » de l'accueil, ou par la carte de l'étape.
 
-   En tête : le N+1, le jour où l'évaluation est arrivée, le nombre
-   d'objectifs, sa validation. Dessous, la fiche telle que le N+1 l'a
+   En tête : le N+1, puis les notes de l'évaluation, sur 4, celles de la
+   note obtenue (ADR-0374) : les objectifs, les compétences tech. et soft
+   skills, et les capacités managériales quand l'agent encadre une équipe,
+   sinon la note globale. Sans objectif, « Aucun objectif », et les autres
+   notes aux poids de l'ADR-0341. Dessous, la fiche telle que le N+1 l'a
    transmise, qui s'arrête avant la partie réservée à la hiérarchie : la
    page ne la reçoit pas. Tout en bas, « Souhaitez-vous ajouter des
    commentaires à votre évaluation ? », oui ou non, puis, sur un oui, le
@@ -95,9 +102,16 @@ export default function MonEvaluationPage() {
   return <Evaluation key={requete.data.etat} vue={requete.data} />;
 }
 
+/** « 2,5 / 4 », ou rien tant que la note attend. */
+const surQuatre = (note: number | null) =>
+  note === null ? null : `${moyenneEnChiffres(note)} / ${NOTE_SUR}`;
+
 function Evaluation({ vue: v }: { vue: MonEvaluation }) {
   const n1 = v.evaluateur;
   const nomDuN1 = n1 ? `${n1.prenom} ${n1.nom}` : null;
+  // Les notes du N+1, dès l'évaluation transmise : celles de la synthèse.
+  const notes = v.evaluation ? noteObtenue(v.objectifs, v.evaluation, v.encadreUneEquipe) : null;
+  const noteDe = (part: PartDeLaNote) => notes?.parts.find((p) => p.part === part)?.note ?? null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -119,16 +133,24 @@ function Evaluation({ vue: v }: { vue: MonEvaluation }) {
         reperes={[
           <Repere key="n1" label={superieurHierarchique(n1)} valeur={nomDuN1} />,
           <Repere
-            key="recue"
-            label="Reçue le"
-            valeur={v.transmiseLe ? dateEnLettres(v.transmiseLe) : null}
+            key="objectifs"
+            label={LIBELLES_DES_PARTS.objectifs}
+            valeur={v.objectifs.length === 0 ? 'Aucun objectif' : surQuatre(noteDe('objectifs'))}
           />,
-          <Repere key="objectifs" label="Objectifs" valeur={String(v.objectifs.length)} />,
           <Repere
-            key="validee"
-            label="Validée le"
-            valeur={v.valideeLe ? dateEnLettres(v.valideeLe) : null}
+            key="competences"
+            label="Compétences tech. et soft skills"
+            valeur={surQuatre(noteDe('competences'))}
           />,
+          v.encadreUneEquipe ? (
+            <Repere
+              key="manageriales"
+              label={LIBELLES_DES_PARTS.manageriales}
+              valeur={surQuatre(noteDe('manageriales'))}
+            />
+          ) : (
+            <Repere key="globale" label="Note globale" valeur={surQuatre(notes?.note ?? null)} />
+          ),
         ]}
       />
 

@@ -76,6 +76,16 @@ const mien = (userId: string) =>
     eq(t.notifications.dansLaPlateforme, true),
   )!;
 const dansLaBoite = () => isNull(t.notifications.archivedAt);
+
+/**
+ * En campagne (ADR-0211), un compte qui n'a que l'évaluation annuelle ne voit
+ * dans sa cloche que les annonces de la campagne (ADR-0373) : ni rappels, ni
+ * avis de la plateforme, dont les pages lui sont fermées.
+ */
+const enCampagne = (user: SessionUser) =>
+  typeof user.campagne === 'number' && user.role !== 'admin';
+const deSaCloche = (user: SessionUser) =>
+  enCampagne(user) ? eq(t.notifications.sujet, 'campagne') : sql`TRUE`;
 const range = () => sql`${t.notifications.archivedAt} IS NOT NULL`;
 
 /**
@@ -149,23 +159,26 @@ export class NotificationsService {
     // Génération dans sa PROPRE transaction, et jamais bloquante : une écriture
     // qui échoue (contrainte, verrou) ne doit pas priver l'utilisateur de sa
     // boîte de réception. Dans une transaction commune, l'échec d'un INSERT
-    // avorte tout le reste, la lecture comprise.
-    try {
-      // Au nom du système : rien de tout cela n'est le geste de qui relève.
-      await this.db.withTenant(ctx, (tx) =>
-        parLeSysteme(tx, async () => {
-          // Les fériés concernent tout le monde : le rappel est créé pour
-          // l'utilisateur qui consulte (une ligne, idempotente par férié).
-          await this.generateHolidayReminders(tx, user.tenantId, user.userId);
-          // L'expiration de ses titres d'identité : à leur titulaire seul.
-          await this.generateExpiryReminders(tx, user.tenantId, user.userId);
-        }),
-      );
-    } catch (err) {
-      this.logger.error(
-        `Génération des notifications impossible (tenant ${user.tenantId}) : la boîte est servie sans elle.`,
-        err instanceof Error ? err.stack : String(err),
-      );
+    // avorte tout le reste, la lecture comprise. En campagne, rien à
+    // générer : la cloche ne montre que la campagne.
+    if (!enCampagne(user)) {
+      try {
+        // Au nom du système : rien de tout cela n'est le geste de qui relève.
+        await this.db.withTenant(ctx, (tx) =>
+          parLeSysteme(tx, async () => {
+            // Les fériés concernent tout le monde : le rappel est créé pour
+            // l'utilisateur qui consulte (une ligne, idempotente par férié).
+            await this.generateHolidayReminders(tx, user.tenantId, user.userId);
+            // L'expiration de ses titres d'identité : à leur titulaire seul.
+            await this.generateExpiryReminders(tx, user.tenantId, user.userId);
+          }),
+        );
+      } catch (err) {
+        this.logger.error(
+          `Génération des notifications impossible (tenant ${user.tenantId}) : la boîte est servie sans elle.`,
+          err instanceof Error ? err.stack : String(err),
+        );
+      }
     }
 
     return this.db.withTenant(ctx, async (tx) => {
@@ -173,7 +186,12 @@ export class NotificationsService {
         .select()
         .from(t.notifications)
         .where(
-          and(mien(user.userId), deLEspace(espace), scope === 'archive' ? range() : dansLaBoite()),
+          and(
+            mien(user.userId),
+            deSaCloche(user),
+            deLEspace(espace),
+            scope === 'archive' ? range() : dansLaBoite(),
+          ),
         )
         // Les archives se lisent par date de RANGEMENT : la dernière rangée est
         // celle qu'on vient de ranger, donc celle qu'on cherche à ressortir.
@@ -194,7 +212,7 @@ export class NotificationsService {
           dansLaBoite: sql<number>`count(*) FILTER (WHERE archived_at IS NULL)::int`,
         })
         .from(t.notifications)
-        .where(and(mien(user.userId), deLEspace(espace)));
+        .where(and(mien(user.userId), deSaCloche(user), deLEspace(espace)));
       return {
         unreadCount: compte?.nonLues ?? 0,
         archivedCount: compte?.archivees ?? 0,
@@ -231,11 +249,13 @@ export class NotificationsService {
       const rangees = await tx
         .update(t.notifications)
         .set({ archivedAt: new Date() })
-        .where(and(mien(user.userId), inArray(t.notifications.id, ids), dansLaBoite()))
+        .where(
+          and(mien(user.userId), deSaCloche(user), inArray(t.notifications.id, ids), dansLaBoite()),
+        )
         .returning({ id: t.notifications.id });
       // Ranger deux fois n'est pas une erreur ; ranger une ligne qui n'existe
       // pas en est une — on ne laisse pas l'interface croire à un succès.
-      if (rangees.length === 0) await this.exigerExistence(tx, user.userId, ids);
+      if (rangees.length === 0) await this.exigerExistence(tx, user, ids);
     });
   }
 
@@ -246,9 +266,9 @@ export class NotificationsService {
       const sorties = await tx
         .update(t.notifications)
         .set({ archivedAt: null })
-        .where(and(mien(user.userId), inArray(t.notifications.id, ids), range()))
+        .where(and(mien(user.userId), deSaCloche(user), inArray(t.notifications.id, ids), range()))
         .returning({ id: t.notifications.id });
-      if (sorties.length === 0) await this.exigerExistence(tx, user.userId, ids);
+      if (sorties.length === 0) await this.exigerExistence(tx, user, ids);
     });
   }
 
@@ -266,7 +286,7 @@ export class NotificationsService {
       tx
         .update(t.notifications)
         .set({ archivedAt: new Date() })
-        .where(and(mien(user.userId), deLEspace(espace), dansLaBoite())),
+        .where(and(mien(user.userId), deSaCloche(user), deLEspace(espace), dansLaBoite())),
     );
   }
 
@@ -286,17 +306,22 @@ export class NotificationsService {
         .update(t.notifications)
         .set({ effaceeLe: new Date() })
         .where(
-          and(mien(user.userId), deLEspace(espace), scope === 'archive' ? range() : dansLaBoite()),
+          and(
+            mien(user.userId),
+            deSaCloche(user),
+            deLEspace(espace),
+            scope === 'archive' ? range() : dansLaBoite(),
+          ),
         ),
     );
   }
 
   /** 404 si l'un des identifiants n'est pas une notification de cet utilisateur. */
-  private async exigerExistence(tx: Tx, userId: string, ids: string[]): Promise<void> {
+  private async exigerExistence(tx: Tx, user: SessionUser, ids: string[]): Promise<void> {
     const connues = await tx
       .select({ id: t.notifications.id })
       .from(t.notifications)
-      .where(and(mien(userId), inArray(t.notifications.id, ids)));
+      .where(and(mien(user.userId), deSaCloche(user), inArray(t.notifications.id, ids)));
     if (connues.length !== ids.length) {
       problem(404, 'notifications.not_found', 'Notification introuvable');
     }
@@ -311,6 +336,7 @@ export class NotificationsService {
           and(
             eq(t.notifications.id, id),
             eq(t.notifications.recipientUserId, user.userId),
+            deSaCloche(user),
             isNull(t.notifications.readAt),
           ),
         )
@@ -319,7 +345,13 @@ export class NotificationsService {
         const [exists] = await tx
           .select({ id: t.notifications.id })
           .from(t.notifications)
-          .where(and(eq(t.notifications.id, id), eq(t.notifications.recipientUserId, user.userId)))
+          .where(
+            and(
+              eq(t.notifications.id, id),
+              eq(t.notifications.recipientUserId, user.userId),
+              deSaCloche(user),
+            ),
+          )
           .limit(1);
         if (!exists) {
           problem(404, 'notifications.not_found', 'Notification introuvable');
@@ -333,7 +365,14 @@ export class NotificationsService {
       tx
         .update(t.notifications)
         .set({ readAt: new Date() })
-        .where(and(mien(user.userId), deLEspace(espace), isNull(t.notifications.readAt))),
+        .where(
+          and(
+            mien(user.userId),
+            deSaCloche(user),
+            deLEspace(espace),
+            isNull(t.notifications.readAt),
+          ),
+        ),
     );
   }
 
