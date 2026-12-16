@@ -388,3 +388,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0380](0380-resume-et-bilan-plus-larges.md)           | Le résumé et le détail du bilan : plus larges, les chiffres en liste                    | acceptée                                    |
 | [0381](0381-indicateurs-du-suivi-en-taux.md)          | Suivi des évaluations : les indicateurs du bandeau en taux                              | acceptée                                    |
 | [0382](0382-missions-et-competences-a-developper.md)  | Préoccupations et souhaits : missions et compétences à développer en deux questions     | acceptée                                    |
+| [0383](0383-image-postgres-de-la-ci.md)               | CI : l'image Postgres prise sur le miroir public d'Amazon                               | acceptée                                    |

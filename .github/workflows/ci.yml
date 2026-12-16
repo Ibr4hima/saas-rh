@@ -13,7 +13,10 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        # L'image officielle, prise sur le registre public d'Amazon et non sur
+        # Docker Hub, qui bloque parfois les adresses partagées des machines
+        # de GitHub (ADR-0383).
+        image: public.ecr.aws/docker/library/postgres:16-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
