@@ -25,7 +25,8 @@ import { ServeurInjoignable } from '../serveur-injoignable';
    La coque de la campagne d'évaluation annuelle (ADR-0211, ADR-0212).
 
    Ni menu ni espace : la plateforme ne montre que l'évaluation. En haut,
-   posée sur le fond comme celle de la plateforme, une barre avec le logo,
+   blanche sur le gris de la page et soulignée d'un filet, comme celle de
+   la plateforme de vote (ADR-0375), une barre avec le logo,
    « Évaluation annuelle 2026 » en grand, en Anton et en capitales,
    le bouton « Suivi des évaluations » pour qui suit les fiches de l'année
    (ADR-0256), le geste de la page quand elle en a un, comme « Valider mon
@@ -72,15 +73,6 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
     }
   }, [me.isError, me.error, router]);
 
-  // Le filet sous la barre ne paraît que quand la page passe dessous.
-  const [defile, setDefile] = useState(false);
-  useEffect(() => {
-    const suivre = () => setDefile(window.scrollY > 0);
-    suivre();
-    window.addEventListener('scroll', suivre, { passive: true });
-    return () => window.removeEventListener('scroll', suivre);
-  }, []);
-
   // Les places du geste de la page, et combien de gestes y sont posés (ADR-0285).
   const [barre, setBarre] = useState<HTMLElement | null>(null);
   const [tete, setTete] = useState<HTMLElement | null>(null);
@@ -102,12 +94,8 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
   return (
     <PlacesDuGeste.Provider value={places}>
       <div className="flex min-h-dvh flex-col bg-bg">
-        <header
-          className={cn(
-            'sticky top-0 z-30 border-b bg-bg transition-colors duration-200',
-            defile ? 'border-line-soft' : 'border-transparent',
-          )}
-        >
+        {/* La barre blanche, son filet toujours là, comme sur la plateforme de vote. */}
+        <header className="sticky top-0 z-30 border-b border-line-soft bg-surface">
           <div className="mx-auto flex h-14 w-full max-w-page items-center gap-4 px-4 sm:h-[76px] sm:px-6">
             <Link
               href={ACCUEIL_DE_LA_CAMPAGNE}
