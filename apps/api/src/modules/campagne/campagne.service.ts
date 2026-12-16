@@ -54,6 +54,7 @@ import {
   type FaitsDuParcours,
   type FicheDeLaSynthese,
   type EvaluateurDeLAgent,
+  type PlacementSousLeN1,
   type EtatDeLaTransmission,
   type EtatDeLEvaluation,
   type EtatDeMonEvaluation,
@@ -112,7 +113,13 @@ import {
 import { avancementDeLaFiche, ficheCommencee, REMISE_A_ZERO } from './remise-a-zero';
 import { EVALUATEUR } from './evaluateur';
 import { identiteFigeeSchema, type IdentiteFigee } from './identite-figee';
-import { placerSousLeN1 } from './organigramme';
+import {
+  lireLePlan,
+  placementPrevu,
+  placementSousLeN1,
+  placerSousLeN1,
+  uniteDuPlan,
+} from './organigramme';
 import { unitesDe } from './unites';
 import { annoncerLEtape } from './courriels';
 import { ExpediteurCourriels } from '../courriels/expediteur';
@@ -561,6 +568,22 @@ export class CampagneService {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await choisirLEvaluateurDans(tx, user, employeeId, evaluateurId, definirCommeN1);
       return administrationDans(tx, user);
+    });
+  }
+
+  /**
+   * Ce que « Définir comme N+1 » ferait de l'unité de l'agent sous ce N+1
+   * (ADR-0364) : l'unité rejointe, ou la raison de garder la sienne. Rien ne
+   * s'écrit.
+   */
+  async placementSousLeN1(
+    user: SessionUser,
+    employeeId: string,
+    n1Id: string,
+  ): Promise<PlacementSousLeN1> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      reserveALAdministration(user);
+      return placementPrevu(tx, employeeId, n1Id);
     });
   }
 
@@ -3012,11 +3035,13 @@ async function administrationDans(tx: Tx, user: SessionUser): Promise<Administra
     matricule: string;
     poste: string | null;
     direction: string | null;
+    unite_id: string | null;
     m_id: string | null;
     m_prenom: string | null;
     m_nom: string | null;
     m_matricule: string | null;
     m_poste: string | null;
+    m_unite_id: string | null;
     c_id: string | null;
     c_prenom: string | null;
     c_nom: string | null;
@@ -3028,8 +3053,10 @@ async function administrationDans(tx: Tx, user: SessionUser): Promise<Administra
     SELECT e.id, p.given_name AS prenom, p.family_name AS nom, e.employee_number AS matricule,
            a.position_title AS poste,
            ${directionDeLUnite(sql`a.org_unit_id`, 'short_name')} AS direction,
+           a.org_unit_id AS unite_id,
            m.id AS m_id, pm.given_name AS m_prenom, pm.family_name AS m_nom,
            m.employee_number AS m_matricule, am.position_title AS m_poste,
+           am.org_unit_id AS m_unite_id,
            c.id AS c_id, pc.given_name AS c_prenom, pc.family_name AS c_nom,
            c.employee_number AS c_matricule, ac.position_title AS c_poste,
            f.transmise_dch_le IS NOT NULL AS transmise,
@@ -3047,6 +3074,7 @@ async function administrationDans(tx: Tx, user: SessionUser): Promise<Administra
      WHERE ${evaluable(sql`e`)}
      ORDER BY p.family_name, p.given_name`);
   const suivante = annee + 1;
+  const plan = await lireLePlan(tx);
   return {
     annee,
     periode,
@@ -3059,6 +3087,15 @@ async function administrationDans(tx: Tx, user: SessionUser): Promise<Administra
       matricule: r.matricule,
       poste: r.poste,
       direction: r.direction,
+      unite: uniteDuPlan(plan, r.unite_id),
+      uniteDuN1: r.m_id
+        ? placementSousLeN1(plan, {
+            agentId: r.id,
+            uniteDeLAgent: r.unite_id,
+            n1Id: r.m_id,
+            uniteDuN1: r.m_unite_id,
+          }).rejoint
+        : null,
       organigramme: designee(r.m_id, r.m_prenom, r.m_nom, r.m_matricule, r.m_poste),
       choisi: designee(r.c_id, r.c_prenom, r.c_nom, r.c_matricule, r.c_poste),
       transmise: r.transmise,
@@ -3176,8 +3213,8 @@ async function choisirLEvaluateurDans(
       );
     }
   }
-  // Déjà son N+1 : rien ne bouge dans l'organigramme.
-  if (definirCommeN1 && evaluateurId && evaluateurId !== agent.manager) {
+  // Déjà son N+1, la case place l'agent dans l'unité de son N+1 (ADR-0364).
+  if (definirCommeN1 && evaluateurId) {
     await placerSousLeN1(tx, user.tenantId, employeeId, evaluateurId);
   }
   const manager = definirCommeN1 && evaluateurId ? evaluateurId : agent.manager;

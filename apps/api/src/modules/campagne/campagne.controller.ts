@@ -246,6 +246,19 @@ export class CampagneController {
     );
   }
 
+  /**
+   * Ce que « Définir comme N+1 » ferait de l'unité de l'agent sous ce N+1
+   * (ADR-0364) : l'unité rejointe, ou la raison de garder la sienne.
+   */
+  @Get('administration/evaluateurs/:employeeId/placement')
+  placementSousLeN1(
+    @Req() req: AuthenticatedRequest,
+    @Param('employeeId', ParseUUIDPipe) employeeId: string,
+    @Query('n1', ParseUUIDPipe) n1: string,
+  ) {
+    return this.campagne.placementSousLeN1(req.sessionUser, employeeId, n1);
+  }
+
   /** La fiche de l'année d'un agent, remise à zéro par l'administration (ADR-0271). */
   @Post('administration/fiches/:employeeId/remise-a-zero')
   @HttpCode(200)

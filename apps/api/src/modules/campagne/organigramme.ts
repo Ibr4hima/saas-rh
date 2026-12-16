@@ -1,8 +1,14 @@
 import { sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
+import type {
+  OrgUnitType,
+  PlacementSousLeN1,
+  RaisonDeRester,
+  UniteDeLAgent,
+} from '@teranga/contracts';
 import { problem } from '../../common/problem';
 import type { Tx } from '../../db/tenant-db';
-import { perimetre, verrouillerLaChaine } from '../people/chaine';
+import { verrouillerLaChaine } from '../people/chaine';
 import { faireSuivreLesDemandes, reconcilierLeCircuit } from '../time/visas';
 
 /* ────────────────────────────────────────────────────────────────
@@ -16,6 +22,121 @@ import { faireSuivreLesDemandes, reconcilierLeCircuit } from '../time/visas';
    personne deviendrait le N+2 de sa propre fiche, et en lirait la partie
    réservée.
    ──────────────────────────────────────────────────────────────── */
+
+/** Une unité de l'organigramme, pour décider de la place d'un agent sous son N+1. */
+interface UniteDuPlan {
+  id: string;
+  parent: string | null;
+  nom: string;
+  type: OrgUnitType;
+  sigle: string | null;
+  /** Qui dirige ses agents : son responsable, sinon qui en assure l'intérim (ADR-0362). */
+  tete: string | null;
+}
+
+/** L'organigramme du jour : les unités, et l'unité que dirige chaque responsable en titre. */
+export interface PlanDesUnites {
+  unites: Map<string, UniteDuPlan>;
+  dirigees: Map<string, string>;
+}
+
+export async function lireLePlan(tx: Tx): Promise<PlanDesUnites> {
+  const { rows } = await tx.execute<{
+    id: string;
+    parent_id: string | null;
+    name: string;
+    unit_type: OrgUnitType;
+    short_name: string | null;
+    manager_employee_id: string | null;
+    interim_employee_id: string | null;
+  }>(sql`
+    SELECT id, parent_id, name, unit_type, short_name, manager_employee_id, interim_employee_id
+      FROM org_units WHERE deleted_at IS NULL`);
+  return {
+    unites: new Map(
+      rows.map((r) => [
+        r.id,
+        {
+          id: r.id,
+          parent: r.parent_id,
+          nom: r.name,
+          type: r.unit_type,
+          sigle: r.short_name,
+          tete: r.manager_employee_id ?? r.interim_employee_id,
+        },
+      ]),
+    ),
+    dirigees: new Map(
+      rows.filter((r) => r.manager_employee_id).map((r) => [r.manager_employee_id!, r.id]),
+    ),
+  };
+}
+
+const vue = (u: UniteDuPlan): UniteDeLAgent => ({ nom: u.nom, type: u.type, sigle: u.sigle });
+
+/** Une unité du plan, telle que « Qui évalue qui » la nomme. */
+export function uniteDuPlan(plan: PlanDesUnites, id: string | null): UniteDeLAgent | null {
+  const u = id ? plan.unites.get(id) : undefined;
+  return u ? vue(u) : null;
+}
+
+/**
+ * Qui dirige d'office les agents d'une unité : sa tête, sinon la tête de la
+ * première unité au-dessus qui en a une (ADR-0034).
+ */
+function teteDOffice(plan: PlanDesUnites, depart: UniteDuPlan): string | null {
+  const vues = new Set<string>();
+  for (let u: UniteDuPlan | undefined = depart; u && !vues.has(u.id);) {
+    vues.add(u.id);
+    if (u.tete) return u.tete;
+    u = u.parent ? plan.unites.get(u.parent) : undefined;
+  }
+  return null;
+}
+
+/**
+ * Ce que « Définir comme N+1 » fait de l'unité de l'agent (ADR-0364).
+ * L'agent rejoint l'unité de son N+1 : sa direction, son département, son
+ * service ou son projet. L'agent garde la sienne dans quatre cas : à la
+ * tête d'une unité, que l'agent continue de diriger ; déjà dans l'unité du
+ * N+1 ; dans une unité qui relève déjà d'office de ce N+1 (un service sans
+ * chef du département de son N+1) ; sous un N+1 sans unité.
+ */
+export function placementSousLeN1(
+  plan: PlanDesUnites,
+  p: { agentId: string; uniteDeLAgent: string | null; n1Id: string; uniteDuN1: string | null },
+): PlacementSousLeN1 & { vers: string | null } {
+  const mienne = p.uniteDeLAgent ? (plan.unites.get(p.uniteDeLAgent) ?? null) : null;
+  const sienne = p.uniteDuN1 ? (plan.unites.get(p.uniteDuN1) ?? null) : null;
+  const reste = (raison: RaisonDeRester, unite: UniteDuPlan | null = mienne) => ({
+    rejoint: null,
+    reste: raison,
+    unite: unite ? vue(unite) : null,
+    vers: null,
+  });
+  const dirigee = plan.dirigees.get(p.agentId);
+  if (dirigee) return reste('tete', plan.unites.get(dirigee) ?? mienne);
+  if (!sienne) return reste('sans_unite');
+  if (mienne?.id === sienne.id) return reste('meme_unite');
+  if (mienne && teteDOffice(plan, mienne) === p.n1Id) return reste('releve');
+  return { rejoint: vue(sienne), reste: null, unite: mienne ? vue(mienne) : null, vers: sienne.id };
+}
+
+/** Ce que « Définir comme N+1 » ferait de l'unité de l'agent, sous ce N+1 : rien ne s'écrit. */
+export async function placementPrevu(
+  tx: Tx,
+  agentId: string,
+  n1Id: string,
+): Promise<PlacementSousLeN1> {
+  const plan = await lireLePlan(tx);
+  const r = placementSousLeN1(plan, {
+    agentId,
+    uniteDeLAgent: (await affectation(tx, agentId))?.unite ?? null,
+    n1Id,
+    uniteDuN1: (await affectation(tx, n1Id))?.unite ?? null,
+  });
+  return { rejoint: r.rejoint, reste: r.reste, unite: r.unite };
+}
 
 /** L'affectation qui fait foi : celle en cours, sinon la prochaine. */
 async function affectation(tx: Tx, employeeId: string) {
@@ -37,11 +158,10 @@ async function affectation(tx: Tx, employeeId: string) {
 /**
  * Place l'agent sous ce N+1, et dans son unité.
  *
- * Le N+1 change toujours. L'agent rejoint ensuite l'unité de son N+1 ; déjà
- * dans cette unité, ou dans une unité qui en dépend (un service du
- * département de son N+1), l'agent ne bouge pas. Le responsable d'une unité
- * reste à sa tête : son N+1 est souvent dans l'unité au-dessus. Un N+1 sans
- * unité ne déplace personne.
+ * Le N+1 change toujours. L'agent rejoint ensuite l'unité de son N+1, sauf
+ * dans les cas de `placementSousLeN1` (ADR-0364) : la tête d'une unité y
+ * reste, comme l'agent déjà dans l'unité de son N+1 ou dans une unité qui
+ * relève d'office de ce N+1 ; un N+1 sans unité ne déplace personne.
  *
  * Le déplacement est une mutation du jour : l'affectation d'avant s'arrête
  * la veille et reste dans l'historique, la nouvelle garde le poste. Une
@@ -84,18 +204,14 @@ export async function placerSousLeN1(
   // Les demandes de congé qui attendaient le N+1 d'avant passent au N+1 choisi.
   await faireSuivreLesDemandes(tx, agentId);
 
-  const { rows: tete } = await tx.execute(sql`
-    SELECT 1 FROM org_units WHERE manager_employee_id = ${agentId} AND deleted_at IS NULL LIMIT 1`);
-  if (tete.length > 0) return;
-  const unite = (await affectation(tx, n1Id))?.unite;
-  if (!unite) return;
   const avant = await affectation(tx, agentId);
-  if (avant?.unite) {
-    const { rows: dedans } = await tx.execute(sql`
-      ${perimetre(unite)}
-      SELECT 1 FROM perimetre WHERE id = ${avant.unite} LIMIT 1`);
-    if (dedans.length > 0) return;
-  }
+  const { vers: unite } = placementSousLeN1(await lireLePlan(tx), {
+    agentId,
+    uniteDeLAgent: avant?.unite ?? null,
+    n1Id,
+    uniteDuN1: (await affectation(tx, n1Id))?.unite ?? null,
+  });
+  if (!unite) return;
 
   if (!avant) {
     // Sans affectation, l'agent en reçoit une, sans poste : la fiche le complétera.

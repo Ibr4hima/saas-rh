@@ -1,10 +1,12 @@
 /**
- * « Définir comme N+1 » dans le choix de l'évaluateur de la campagne (ADR-0310).
+ * « Définir comme N+1 » dans le choix de l'évaluateur de la campagne
+ * (ADR-0310, ADR-0364).
  *
  * Ce qui compte : coché, l'évaluateur devient le N+1 de l'organigramme et
- * l'agent passe dans son unité, librement. Dans la même unité, le N+1
- * change et l'affectation reste ; ailleurs, c'est une mutation du jour, que
- * l'historique garde. Les règles de la fiche agent ne s'appliquent pas : le
+ * l'agent passe dans son unité, librement. Dans la même unité, ou dans une
+ * unité qui relève déjà d'office de ce N+1, le N+1 change et l'affectation
+ * reste ; ailleurs, c'est une mutation du jour, que l'historique garde. Le
+ * N+1 déjà en place range aussi l'agent dans son unité. Les règles de la fiche agent ne s'appliquent pas : le
  * responsable d'une unité reste à sa tête, un agent qui encadre une équipe
  * change d'unité. Seule une boucle est refusée, et rien ne s'écrit alors.
  * Sans la case, l'organigramme ne bouge pas. Dans tous les cas, l'agent
@@ -19,6 +21,7 @@ import { loadEnv } from '../src/config/env';
 import { runMigrations } from '../src/db/migrate';
 import { TenantDb } from '../src/db/tenant-db';
 import { CampagneService } from '../src/modules/campagne/campagne.service';
+import { placementSousLeN1, type PlanDesUnites } from '../src/modules/campagne/organigramme';
 
 const env = loadEnv();
 const tenantId = randomUUID();
@@ -237,15 +240,23 @@ describe('l’évaluateur de la campagne, et l’organigramme (ADR-0310)', () =>
     expect(await equipe('mariama')).not.toContain(agents.fatou);
   });
 
-  it('dans une unité qui dépend de celle du N+1, l’agent y reste et le N+1 change', async () => {
-    // Fatou Sall est au service, qui dépend de la direction d'Awa Diop.
+  it('sous la tête de la direction, l’agent d’un service rejoint la direction (ADR-0364)', async () => {
+    // Fatou Sall est au service du personnel, que le département de Mariama
+    // Cissé coiffe : sous Awa Diop, son unité ne relève pas d'office de la
+    // personne choisie, et Fatou Sall passe à la direction.
     await campagne.choisirLEvaluateur(session('admin'), agents.fatou, agents.awa, true);
     const d = await dossier('fatou');
     expect(d.n1).toBe(agents.awa);
     expect(d.affectations).toEqual([
-      { unite: unites.administration, poste: 'Secrétaire', du: '2020-01-01', au: null },
+      { unite: unites.administration, poste: 'Secrétaire', du: '2020-01-01', au: AUJOURD_HUI },
+      { unite: unites.dch, poste: 'Secrétaire', du: AUJOURD_HUI, au: null },
     ]);
-    // Déjà son N+1 : la case ne change rien.
+    expect((await ligne('fatou')).unite).toEqual({
+      nom: 'Direction du Capital Humain',
+      type: 'direction',
+      sigle: 'DCH',
+    });
+    // Déjà son N+1, et déjà dans son unité : la case ne change rien.
     await campagne.choisirLEvaluateur(session('admin'), agents.fatou, agents.awa, true);
     expect(await dossier('fatou')).toEqual(d);
     expect(await equipe('awa')).toContain(agents.fatou);
@@ -350,6 +361,71 @@ describe('l’évaluateur de la campagne, et l’organigramme (ADR-0310)', () =>
     expect((await ligne('fatou')).direction).toBe('DFC');
   });
 
+  it('dans une unité qui relève d’office du N+1, l’agent y reste (ADR-0364)', async () => {
+    // Ibou Ndiaye est au service du personnel, sans chef : le département de
+    // Mariama Cissé le coiffe.
+    expect((await ligne('ibou')).unite?.nom).toBe('Service Administration du personnel');
+    const avant = (await dossier('ibou')).affectations;
+    await campagne.choisirLEvaluateur(session('admin'), agents.ibou, agents.mariama, true);
+    const d = await dossier('ibou');
+    expect(d.n1).toBe(agents.mariama);
+    expect(d.affectations).toEqual(avant);
+    expect((await ligne('ibou')).uniteDuN1).toBeNull();
+  });
+
+  it('le N+1 déjà en place range l’agent dans son unité quand le service a son chef', async () => {
+    // Le service du personnel prend un chef : Ibou Ndiaye n'y relève plus
+    // d'office de Mariama Cissé, son N+1, qui dirige le département.
+    await raw(`UPDATE org_units SET manager_employee_id = $1 WHERE id = $2`, [
+      agents.moussa,
+      unites.administration,
+    ]);
+    expect((await ligne('ibou')).uniteDuN1).toEqual({
+      nom: 'Département Développement du personnel',
+      type: 'department',
+      sigle: null,
+    });
+    expect(
+      await campagne.placementSousLeN1(session('admin'), agents.ibou, agents.mariama),
+    ).toMatchObject({ rejoint: { nom: 'Département Développement du personnel' }, reste: null });
+    await campagne.choisirLEvaluateur(session('admin'), agents.ibou, agents.mariama, true);
+    const d = await dossier('ibou');
+    expect(d.n1).toBe(agents.mariama);
+    // L'affectation commencée aujourd'hui change simplement d'unité.
+    expect(d.affectations.at(-1)).toEqual({
+      unite: unites.developpement,
+      poste: 'Responsable de la comptabilité',
+      du: AUJOURD_HUI,
+      au: null,
+    });
+    const ibou = await ligne('ibou');
+    expect([ibou.unite?.nom, ibou.uniteDuN1, ibou.choisi]).toEqual([
+      'Département Développement du personnel',
+      null,
+      null,
+    ]);
+  });
+
+  it('l’aperçu dit ce que la case ferait, sans rien écrire', async () => {
+    const avant = await dossier('ibou');
+    expect(await campagne.placementSousLeN1(session('admin'), agents.ibou, agents.lamine)).toEqual({
+      rejoint: { nom: 'Direction Financière et Comptable', type: 'direction', sigle: 'DFC' },
+      reste: null,
+      unite: { nom: 'Département Développement du personnel', type: 'department', sigle: null },
+    });
+    expect(await dossier('ibou')).toEqual(avant);
+    expect(
+      await campagne.placementSousLeN1(session('admin'), agents.mariama, agents.awa),
+    ).toMatchObject({ rejoint: null, reste: 'tete', unite: { type: 'department' } });
+    expect(
+      await campagne.placementSousLeN1(session('admin'), agents.ibou, agents.mariama),
+    ).toMatchObject({ rejoint: null, reste: 'meme_unite' });
+    // Réservé à l'administration.
+    await expect(
+      campagne.placementSousLeN1(session('moussa'), agents.ibou, agents.lamine),
+    ).rejects.toMatchObject({ problem: { status: 403 } });
+  });
+
   it('la case demande un évaluateur', () => {
     expect(
       choixDeLEvaluateurSchema.safeParse({ evaluateurEmployeeId: null, definirCommeN1: true })
@@ -358,5 +434,60 @@ describe('l’évaluateur de la campagne, et l’organigramme (ADR-0310)', () =>
     expect(
       choixDeLEvaluateurSchema.safeParse({ evaluateurEmployeeId: agents.moussa }).success,
     ).toBe(true);
+  });
+});
+
+describe('la place de l’agent sous son N+1 (ADR-0364)', () => {
+  // La direction D, son département DEP et deux services : S1 sans chef,
+  // S2 avec son chef ; le projet P n'a qu'une personne qui en assure l'intérim.
+  const unite = (
+    id: string,
+    parent: string | null,
+    type: 'direction' | 'department' | 'service' | 'project',
+    tete: string | null,
+  ) => [id, { id, parent, nom: id, type, sigle: null, tete }] as const;
+  const plan: PlanDesUnites = {
+    unites: new Map([
+      unite('D', null, 'direction', 'tete-d'),
+      unite('DEP', 'D', 'department', 'chef-dep'),
+      unite('S1', 'DEP', 'service', null),
+      unite('S2', 'DEP', 'service', 'chef-s2'),
+      unite('P', 'D', 'project', 'interim-p'),
+    ]),
+    dirigees: new Map([
+      ['tete-d', 'D'],
+      ['chef-dep', 'DEP'],
+      ['chef-s2', 'S2'],
+    ]),
+  };
+  const place = (agentId: string, mienne: string | null, n1Id: string, sienne: string | null) => {
+    const r = placementSousLeN1(plan, {
+      agentId,
+      uniteDeLAgent: mienne,
+      n1Id,
+      uniteDuN1: sienne,
+    });
+    return r.rejoint ? `rejoint ${r.rejoint.nom}` : r.reste;
+  };
+
+  it('rejoint l’unité de son N+1, sauf dans quatre cas', () => {
+    // La tête d'une unité y reste.
+    expect(place('chef-s2', 'S2', 'tete-d', 'D')).toBe('tete');
+    // Un N+1 sans unité ne déplace personne.
+    expect(place('agent', 'S1', 'quelqu-un', null)).toBe('sans_unite');
+    // Déjà dans l'unité de son N+1.
+    expect(place('agent', 'DEP', 'collegue', 'DEP')).toBe('meme_unite');
+    // Un service sans chef relève d'office du chef du département.
+    expect(place('agent', 'S1', 'chef-dep', 'DEP')).toBe('releve');
+    // Un projet relève de qui en assure l'intérim, quelle que soit l'unité de cette personne.
+    expect(place('agent', 'P', 'interim-p', 'S2')).toBe('releve');
+    // Le service a son chef : sous le chef du département, l'agent le rejoint.
+    expect(place('agent', 'S2', 'chef-dep', 'DEP')).toBe('rejoint DEP');
+    // Sous la tête de la direction, l'agent du département passe à la direction.
+    expect(place('agent', 'DEP', 'tete-d', 'D')).toBe('rejoint D');
+    // Sous un collègue d'un service, l'agent rejoint ce service.
+    expect(place('agent', 'DEP', 'collegue', 'S1')).toBe('rejoint S1');
+    // Sans unité, l'agent prend celle de son N+1.
+    expect(place('agent', null, 'chef-s2', 'S2')).toBe('rejoint S2');
   });
 });

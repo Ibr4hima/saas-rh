@@ -5,10 +5,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LIBELLES_DE_L_AVANCEMENT,
   periodeDEvaluationEnLettres,
+  uniteAvecArticle,
   type AdministrationDeLaCampagne,
   type AvancementDeLaFiche,
   type EvaluateurDeLAgent,
   type PersonneDesignee,
+  type PlacementSousLeN1,
+  type UniteDeLAgent,
 } from '@teranga/contracts';
 import {
   Badge,
@@ -54,16 +57,37 @@ import { CLE_CAMPAGNE } from '../../../../lib/campagne';
    qui évalue qui : chaque agent à évaluer cette année, son N+1 dans
    l'organigramme, et son évaluateur pour la campagne, au choix de
    l'administration. « Définir comme N+1 » en fait aussi le N+1 de
-   l'organigramme, et l'agent passe dans son unité (ADR-0310). Une fiche
+   l'organigramme, et l'agent passe dans son unité (ADR-0310) ; la fenêtre
+   dit laquelle avant d'enregistrer, et « Rejoindre l'unité de son N+1 »
+   range l'agent dont le N+1 est déjà le bon (ADR-0364). Une fiche
    commencée se remet à zéro depuis sa ligne (ADR-0271).
    ──────────────────────────────────────────────────────────────── */
 
 const CLE = [...CLE_CAMPAGNE, 'administration'] as const;
 
-type Filtre = 'tous' | 'sans' | 'hors';
+type Filtre = 'tous' | 'sans' | 'hors' | 'ailleurs';
 
 /** Le nom d'une personne désignée. */
 const nomDe = (p: PersonneDesignee) => `${p.prenom} ${p.nom}`;
+
+/** Une unité dans une phrase : « dans le département Études », « de la DCH ». */
+const uniteDans = (preposition: 'de' | 'dans', u: UniteDeLAgent) =>
+  uniteAvecArticle(preposition, { name: u.nom, unitType: u.type, shortName: u.sigle });
+
+/**
+ * Ce que la case fait de l'unité de l'agent, en une phrase (ADR-0364) :
+ * l'unité rejointe, ou pourquoi l'agent garde la sienne.
+ */
+function phraseDuPlacement(qui: string, p: PlacementSousLeN1, aussi: boolean): string | null {
+  if (p.rejoint) return `${qui} passe ${aussi ? 'aussi ' : ''}${uniteDans('dans', p.rejoint)}.`;
+  if (p.reste === 'sans_unite') return `${qui} garde son unité : cette personne n’en a pas.`;
+  if (!p.unite) return null;
+  if (p.reste === 'tete') return `${qui} reste à la tête ${uniteDans('de', p.unite)}.`;
+  if (p.reste === 'meme_unite') {
+    return `${qui} reste ${uniteDans('dans', p.unite)}, l’unité de cette personne.`;
+  }
+  return `${qui} reste ${uniteDans('dans', p.unite)}, qui relève déjà de cette personne.`;
+}
 
 /** L'évaluateur de la campagne : le choix de l'administration, sinon le N+1 de l'organigramme. */
 const evaluateurDe = (a: EvaluateurDeLAgent) => a.choisi ?? a.organigramme;
@@ -382,7 +406,8 @@ function QuiEvalueQui({ vue: v }: { vue: AdministrationDeLaCampagne | undefined 
     (a) =>
       (filtre === 'tous' ||
         (filtre === 'sans' && !evaluateurDe(a)) ||
-        (filtre === 'hors' && a.choisi)) &&
+        (filtre === 'hors' && a.choisi) ||
+        (filtre === 'ailleurs' && a.uniteDuN1)) &&
       (!cherche ||
         plat(`${a.prenom} ${a.nom}`).includes(cherche) ||
         plat(a.matricule).includes(cherche)),
@@ -409,6 +434,7 @@ function QuiEvalueQui({ vue: v }: { vue: AdministrationDeLaCampagne | undefined 
               <option value="tous">Tous les agents</option>
               <option value="sans">Sans évaluateur</option>
               <option value="hors">Hors organigramme</option>
+              <option value="ailleurs">Hors de l’unité du N+1</option>
             </Select>
           </>
         }
@@ -495,7 +521,13 @@ function Ligne({
           <Evaluateur agent={a} />
         </div>
       </Td>
-      <Td className="max-md:hidden">{a.direction}</Td>
+      <Td className="max-md:hidden">
+        {a.direction}
+        {/* Son département, son service ou son projet, sous la direction (ADR-0364). */}
+        {a.unite && a.unite.type !== 'direction' ? (
+          <span className="block text-[11.5px] text-ink-muted">{a.unite.nom}</span>
+        ) : null}
+      </Td>
       <Td className="max-lg:hidden">{a.organigramme ? nomDe(a.organigramme) : null}</Td>
       <Td className="max-sm:hidden">
         <Evaluateur agent={a} />
@@ -547,9 +579,28 @@ function FenetreEvaluateur({
     actuel ? { id: actuel.employeeId, nom: nomDe(actuel), matricule: actuel.matricule } : null,
   );
   const [commeN1, setCommeN1] = useState(false);
-  // Le N+1 de l'organigramme l'est déjà : rien à définir.
-  const proposerN1 = choisi !== null && choisi.id !== a.organigramme?.employeeId;
+  // Un autre N+1 se définit ; le N+1 déjà en place range l'agent dans son
+  // unité, quand l'agent n'y est pas (ADR-0364).
+  const nouveauN1 = choisi !== null && choisi.id !== a.organigramme?.employeeId;
+  const proposerN1 = nouveauN1 || (choisi !== null && a.uniteDuN1 !== null);
   const definirCommeN1 = commeN1 && proposerN1;
+  // Ce que la case ferait de l'unité de l'agent, sous la personne choisie.
+  const placement = useQuery({
+    queryKey: [...CLE, 'placement', a.employeeId, choisi?.id ?? null],
+    queryFn: () =>
+      api<PlacementSousLeN1>(
+        `/campagne/administration/evaluateurs/${a.employeeId}/placement?n1=${choisi!.id}`,
+      ),
+    enabled: nouveauN1,
+  });
+  const qui = `${a.prenom} ${a.nom}`;
+  const effet = nouveauN1
+    ? placement.data
+      ? phraseDuPlacement(qui, placement.data, true)
+      : null
+    : a.uniteDuN1
+      ? phraseDuPlacement(qui, { rejoint: a.uniteDuN1, reste: null, unite: a.unite }, false)
+      : null;
   const enregistrer = useMutation({
     mutationFn: ({ id, n1 }: { id: string | null; n1: boolean }) =>
       api<AdministrationDeLaCampagne>(`/campagne/administration/evaluateurs/${a.employeeId}`, {
@@ -602,6 +653,8 @@ function FenetreEvaluateur({
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[12.5px]">
           <dt className="text-ink-muted">Matricule</dt>
           <dd className="font-mono tracking-tight text-ink-strong">{a.matricule}</dd>
+          <dt className="text-ink-muted">Unité</dt>
+          <dd className="text-ink-strong">{a.unite ? a.unite.nom : 'Aucune'}</dd>
           <dt className="text-ink-muted">N+1 dans l’organigramme</dt>
           <dd className="font-semibold text-ink-strong">
             {a.organigramme ? nomDe(a.organigramme) : 'Aucun'}
@@ -616,10 +669,15 @@ function FenetreEvaluateur({
           />
         </Field>
         {proposerN1 ? (
-          <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-ink-strong">
-            <Checkbox checked={commeN1} onChange={(e) => setCommeN1(e.target.checked)} />
-            Définir comme N+1
-          </label>
+          <div className="flex flex-col gap-1">
+            <label className="flex cursor-pointer items-center gap-2.5 text-[13px] font-medium text-ink-strong">
+              <Checkbox checked={commeN1} onChange={(e) => setCommeN1(e.target.checked)} />
+              {nouveauN1 ? 'Définir comme N+1' : 'Rejoindre l’unité de son N+1'}
+            </label>
+            {effet ? (
+              <p className="pl-[26px] text-[12px] leading-snug text-ink-muted">{effet}</p>
+            ) : null}
+          </div>
         ) : null}
         {enregistrer.error ? <ErreurDuChoix erreur={enregistrer.error} /> : null}
       </div>

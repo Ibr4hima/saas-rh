@@ -315,7 +315,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0307](0307-suivi-oui-ou-non.md)                      | Le suivi des évaluations : Oui ou Non pour l'auto-évaluation et l'évaluation            | acceptée, révisée par 0309                  |
 | [0308](0308-recapitulatif-sans-campagne.md)           | Pas de récapitulatif de la DCH pour une organisation sans fiche d'évaluation            | acceptée                                    |
 | [0309](0309-suivi-filtre-dans-l-en-tete.md)           | Le suivi : le matricule en colonne, OUI ou NON en texte, le filtre dans l'en-tête       | acceptée, complétée par 0318                |
-| [0310](0310-definir-comme-n1.md)                      | Qui évalue qui : « Définir comme N+1 » construit l'organigramme                         | acceptée, révisée par 0348                  |
+| [0310](0310-definir-comme-n1.md)                      | Qui évalue qui : « Définir comme N+1 » construit l'organigramme                         | acceptée, révisée par 0348 et 0364          |
 | [0311](0311-la-direction-de-la-dch-lit-sa-fiche.md)   | La personne qui dirige la DCH lit sa propre fiche, partie réservée comprise             | acceptée                                    |
 | [0312](0312-plateforme-complete-en-local.md)          | La plateforme complète à côté de la campagne, en local : pnpm dev:complet               | acceptée                                    |
 | [0313](0313-fiches-d-evaluation-au-dossier.md)        | Le dossier de l'agent montre ses fiches d'évaluation annuelle, plus les grilles         | acceptée, complétée par 0314, 0317 et 0319  |
@@ -369,3 +369,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0361](0361-unite-projet.md)                          | Le projet, quatrième type d'unité, que dirige un chef ou une cheffe de projet           | acceptée, précisée par 0363                 |
 | [0362](0362-interim.md)                               | L'intérim d'une unité sans responsable, confié à un agent déjà en poste ailleurs        | acceptée                                    |
 | [0363](0363-acronyme-du-projet.md)                    | L'acronyme du projet, et les agents que la colonne « Direction » de l'import y place    | acceptée                                    |
+| [0364](0364-l-agent-rejoint-l-unite-de-son-n1.md)     | Qui évalue qui : l'agent rejoint l'unité de son N+1, et l'écran le montre               | acceptée                                    |

@@ -14,7 +14,7 @@ import {
   type PartieReservee,
   type PersonnelDeLaFiche,
 } from './entretien-annuel';
-import type { Gender } from './employees';
+import type { Gender, OrgUnitType } from './employees';
 import type { DirecteurAEvaluer } from './evaluation-du-directeur';
 import type { FaitsDuParcours } from './parcours-de-la-fiche';
 
@@ -587,14 +587,49 @@ export interface EvaluateurDeLAgent {
   poste: string | null;
   /** L'abrégé de la direction (« DCH »). */
   direction: string | null;
+  /** Son unité : sa direction, son département, son service ou son projet (ADR-0364). */
+  unite: UniteDeLAgent | null;
   /** Le N+1 de l'organigramme ; `null` : l'agent n'en a pas. */
   organigramme: PersonneDesignee | null;
+  /**
+   * L'unité de son N+1 de l'organigramme, quand l'agent n'y est pas et la
+   * rejoindrait (ADR-0364) ; `null` : l'agent est à sa place.
+   */
+  uniteDuN1: UniteDeLAgent | null;
   /** Le choix de l'administration pour la campagne ; `null` : le N+1 de l'organigramme. */
   choisi: PersonneDesignee | null;
   /** Transmise à la DCH, la fiche garde son évaluateur. */
   transmise: boolean;
   /** Jusqu'où la fiche est allée ; `null` : la campagne n'y a encore rien écrit (ADR-0271). */
   avancement: AvancementDeLaFiche | null;
+}
+
+/** Une unité de l'organigramme, telle que « Qui évalue qui » la nomme (ADR-0364). */
+export interface UniteDeLAgent {
+  nom: string;
+  type: OrgUnitType;
+  sigle: string | null;
+}
+
+/**
+ * Pourquoi l'agent garde son unité sous son N+1 (ADR-0364) : l'agent dirige
+ * son unité ; l'agent est déjà dans l'unité du N+1 ; son unité relève déjà
+ * d'office de ce N+1 (un service sans chef de son département, une unité
+ * dont le N+1 assure l'intérim) ; le N+1 n'a pas d'unité.
+ */
+export type RaisonDeRester = 'tete' | 'meme_unite' | 'releve' | 'sans_unite';
+
+/**
+ * Ce que « Définir comme N+1 » fait de l'unité de l'agent (ADR-0364) :
+ * l'unité que l'agent rejoint, ou la raison de garder la sienne.
+ */
+export interface PlacementSousLeN1 {
+  /** L'unité que l'agent rejoint ; `null` : l'agent garde la sienne. */
+  rejoint: UniteDeLAgent | null;
+  /** Pourquoi l'agent garde son unité ; `null` quand l'agent en change. */
+  reste: RaisonDeRester | null;
+  /** L'unité de l'agent aujourd'hui ; pour la tête d'une unité, l'unité dirigée. */
+  unite: UniteDeLAgent | null;
 }
 
 export interface AdministrationDeLaCampagne {
@@ -623,7 +658,8 @@ export type DatesDeLaCampagne = z.infer<typeof datesDeLaCampagneSchema>;
 /**
  * L'évaluateur d'un agent pour la campagne ; `null` : le N+1 de
  * l'organigramme. `definirCommeN1` : l'évaluateur devient aussi le N+1 de
- * l'organigramme, et l'agent passe dans son unité (ADR-0310).
+ * l'organigramme, et l'agent passe dans son unité (ADR-0310, ADR-0364) ;
+ * déjà son N+1, l'évaluateur garde ce rôle et l'agent rejoint son unité.
  */
 export const choixDeLEvaluateurSchema = z
   .object({ evaluateurEmployeeId: z.uuid().nullable(), definirCommeN1: z.boolean().optional() })
