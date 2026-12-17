@@ -15,7 +15,13 @@ import { cn } from '@teranga/ui';
 import { api, ApiError } from '../lib/api';
 import { memoire } from '../app/login/connexion';
 import { LIEN_DISCRET } from '../app/login/demande-de-code';
-import { clesPossibles, gesteAnnule, presenterUneCle, retenirLAppareil } from '../lib/cles-d-acces';
+import {
+  clesPossibles,
+  gesteAnnule,
+  presenterUneCle,
+  retenirLAppareil,
+  signalerUneCleInconnue,
+} from '../lib/cles-d-acces';
 import { ouvrirSession } from '../lib/session';
 import { BoutonMarque } from './bouton-marque';
 import { BoutonOeil, ChampMarque, SaisieMarque } from './ecran-marque';
@@ -56,11 +62,13 @@ export function FormulaireMotDePasse({
   const seConnecterAvecUneCle = async () => {
     setServerError(null);
     setParCle(true);
+    let presentee: { rpId: string; identifiant: string } | null = null;
     try {
       const options = await api<OptionsDeConnexion>('/auth/cles/connexion/options', {
         method: 'POST',
       });
       const reponse = await presenterUneCle(options);
+      presentee = { rpId: options.rpId, identifiant: reponse.rawId };
       const { user } = await api<{ user: SessionUser }>('/auth/cles/connexion', {
         method: 'POST',
         body: reponse,
@@ -72,6 +80,10 @@ export function FormulaireMotDePasse({
       setParCle(false);
       // Fenêtre du système fermée : rien à dire.
       if (gesteAnnule(err)) return;
+      // Une clé retirée (ADR-0405) : l'appareil cesse de la proposer.
+      if (err instanceof ApiError && err.problem.code === 'auth.cle_inconnue' && presentee) {
+        signalerUneCleInconnue(presentee.rpId, presentee.identifiant);
+      }
       setServerError(err instanceof ApiError ? err.message : 'Connexion impossible, réessayez.');
     }
   };

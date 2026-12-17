@@ -19,6 +19,7 @@ import {
   clesPossibles,
   gesteAnnule,
   presenterUneCle,
+  signalerUneCleInconnue,
   retenirLAppareil,
 } from '../../lib/cles-d-acces';
 import { ouvrirSession } from '../../lib/session';
@@ -89,11 +90,13 @@ export default function ConnexionPage() {
     e?.preventDefault();
     setErreur(null);
     setParCle(true);
+    let presentee: { rpId: string; identifiant: string } | null = null;
     try {
       const options = await api<OptionsDeConnexion>('/auth/cles/connexion/options', {
         method: 'POST',
       });
       const reponse = await presenterUneCle(options);
+      presentee = { rpId: options.rpId, identifiant: reponse.rawId };
       const { user } = await api<{ user: SessionUser }>('/auth/cles/connexion', {
         method: 'POST',
         body: reponse,
@@ -107,6 +110,8 @@ export default function ConnexionPage() {
       if (err instanceof ApiError && err.problem.code === 'auth.cle_inconnue') {
         retenirLAppareil(false);
         setCleDAbord(false);
+        // Une clé retirée (ADR-0405) : l'appareil cesse de la proposer.
+        if (presentee) signalerUneCleInconnue(presentee.rpId, presentee.identifiant);
       }
       setErreur(err instanceof ApiError ? err.message : 'Connexion impossible, réessayez.');
     }

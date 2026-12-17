@@ -1,14 +1,17 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, eq, gt, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lt, ne, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import {
   ALGORITHMES_DES_CLES,
   DELAI_DE_LA_CLE_MS,
+  compteAPrivileges,
+  type ClesDuCompte,
   type OptionsDeConnexion,
   type OptionsDeCreation,
   type ReponseDeConnexion,
   type ReponseDeCreation,
+  type RetraitDUneCle,
   type SessionUser,
 } from '@teranga/contracts';
 import { EncryptionService } from '../../common/encryption.service';
@@ -19,6 +22,7 @@ import { TenantDb } from '../../db/tenant-db';
 import { hashToken } from '../portal/invitation';
 import { AuthService, type IssuedSession, type RequestMeta } from './auth.service';
 import { ConnexionParCodeService } from './connexion-par-code.service';
+import { nomDeLAppareil } from './nom-de-l-appareil';
 import { CleRefusee, verifierLaConnexion, verifierLaCreation } from './webauthn';
 
 /* ────────────────────────────────────────────────────────────────
@@ -39,6 +43,11 @@ import { CleRefusee, verifierLaConnexion, verifierLaCreation } from './webauthn'
    Une clé ouvre la session de la première organisation où le compte se
    connecte encore, comme le code ; un compte inactif, coupé ou fermé ne
    s'ouvre pas, clé ou non.
+
+   La personne voit ses clés, et retire celle d'un appareil perdu
+   (ADR-0405) : juste après une connexion, comme pour en créer une ; les
+   autres sessions du compte se ferment avec elle. Un compte qui ne s'ouvre
+   qu'avec une clé garde toujours la dernière.
    ──────────────────────────────────────────────────────────────── */
 
 /** Le défi d'une demande vit cinq minutes : le temps de répondre à son appareil. */
@@ -88,12 +97,8 @@ export class ClesDAccesService {
     @Inject(ConnexionParCodeService) private readonly comptes: ConnexionParCodeService,
   ) {}
 
-  /**
-   * Une clé ne se crée que juste après la connexion, quinze minutes au plus
-   * après : une session restée ouverte sur un poste ne sert pas à poser une
-   * clé qui survivrait à sa fermeture (ADR-0288).
-   */
-  async exigerUneConnexionRecente(jeton: string | undefined): Promise<void> {
+  /** La session a été ouverte il y a moins d'un quart d'heure (ADR-0288). */
+  async connexionRecente(jeton: string | undefined): Promise<boolean> {
     const [session] = jeton
       ? await this.db.global
           .select({ creeeLe: t.sessions.createdAt })
@@ -101,9 +106,20 @@ export class ClesDAccesService {
           .where(eq(t.sessions.tokenHash, hashToken(jeton)))
           .limit(1)
       : [];
-    if (!session || Date.now() - session.creeeLe.getTime() > CONNEXION_RECENTE_MS) {
-      problem(403, 'auth.connexion_recente', 'Reconnectez-vous pour créer votre clé d’accès.');
-    }
+    return Boolean(session && Date.now() - session.creeeLe.getTime() <= CONNEXION_RECENTE_MS);
+  }
+
+  /**
+   * Une clé ne se crée que juste après la connexion, quinze minutes au plus
+   * après : une session restée ouverte sur un poste ne sert pas à poser une
+   * clé qui survivrait à sa fermeture (ADR-0288). Une clé ne se retire de
+   * même qu'après une connexion récente (ADR-0405).
+   */
+  async exigerUneConnexionRecente(
+    jeton: string | undefined,
+    motif = 'Reconnectez-vous pour créer votre clé d’accès.',
+  ): Promise<void> {
+    if (!(await this.connexionRecente(jeton))) problem(403, 'auth.connexion_recente', motif);
   }
 
   /**
@@ -196,6 +212,7 @@ export class ClesDAccesService {
     user: SessionUser,
     reponse: ReponseDeCreation,
     jetonDeSession?: string,
+    navigateur?: string,
   ): Promise<void> {
     const pris = await this.prendreLeDefi(jeton, 'creation');
     if (!pris || pris.userId !== user.userId) return demandeExpiree();
@@ -218,6 +235,7 @@ export class ClesDAccesService {
         compteur: cle.compteur,
         transports: cle.transports,
         sauvegardee: cle.sauvegardee,
+        appareil: nomDeLAppareil(navigateur),
       })
       .onConflictDoNothing({ target: t.clesDAcces.identifiant })
       .returning({ id: t.clesDAcces.id });
@@ -322,5 +340,93 @@ export class ClesDAccesService {
       );
     }
     return this.auth.issueSession(cle.userId, ouvert.tenantId, meta, 'cle');
+  }
+
+  /**
+   * Les clés du compte de la session, la plus récente d'abord (ADR-0405) :
+   * leur appareil, leurs dates, et si elles se synchronisent.
+   */
+  async lister(user: SessionUser, jetonDeSession: string | undefined): Promise<ClesDuCompte> {
+    const cles = await this.db.global
+      .select({
+        id: t.clesDAcces.id,
+        appareil: t.clesDAcces.appareil,
+        sauvegardee: t.clesDAcces.sauvegardee,
+        creeeLe: t.clesDAcces.createdAt,
+        utiliseeLe: t.clesDAcces.derniereUtilisation,
+        identifiant: t.clesDAcces.identifiant,
+      })
+      .from(t.clesDAcces)
+      .where(eq(t.clesDAcces.userId, user.userId))
+      .orderBy(desc(t.clesDAcces.createdAt), desc(t.clesDAcces.id));
+    return {
+      cles: cles.map((c) => ({
+        id: c.id,
+        appareil: c.appareil,
+        synchronisee: c.sauvegardee,
+        creeeLe: c.creeeLe.toISOString(),
+        utiliseeLe: c.utiliseeLe?.toISOString() ?? null,
+        identifiant: c.identifiant,
+      })),
+      obligatoire: compteAPrivileges(user),
+      connexionRecente: await this.connexionRecente(jetonDeSession),
+      rpId: this.site().rpId,
+      poignee: this.poignee(user.userId),
+    };
+  }
+
+  /**
+   * Retirer une clé du compte, celle d'un appareil perdu (ADR-0405) : juste
+   * après une connexion, comme pour en créer une. Les autres sessions du
+   * compte se ferment avec elle : celle que l'appareil perdu gardait
+   * ouverte aussi. Un compte qui ne s'ouvre qu'avec une clé garde la
+   * dernière ; « Mot de passe oublié ? » les remplace toutes.
+   */
+  async retirer(
+    user: SessionUser,
+    cleId: string,
+    jetonDeSession: string | undefined,
+  ): Promise<RetraitDUneCle> {
+    await this.exigerUneConnexionRecente(
+      jetonDeSession,
+      'Reconnectez-vous pour retirer une clé d’accès.',
+    );
+    if (!jetonDeSession) return problem(401, 'auth.session_required', 'Authentification requise');
+    const obligatoire = compteAPrivileges(user);
+    return this.db.global.transaction(async (tx) => {
+      // Les clés du compte, verrouillées : deux retraits à la fois ne
+      // laissent pas sans clé un compte qui ne s'ouvre qu'avec elle.
+      const cles = await tx
+        .select({ id: t.clesDAcces.id })
+        .from(t.clesDAcces)
+        .where(eq(t.clesDAcces.userId, user.userId))
+        .for('update');
+      if (!cles.some((c) => c.id === cleId)) {
+        return problem(404, 'auth.cle_introuvable', 'Cette clé d’accès n’existe plus.');
+      }
+      if (obligatoire && cles.length <= 1) {
+        return problem(
+          409,
+          'auth.derniere_cle',
+          'Ajoutez d’abord une autre clé : votre compte ne s’ouvre qu’avec une clé d’accès.',
+        );
+      }
+      await tx
+        .delete(t.clesDAcces)
+        .where(and(eq(t.clesDAcces.id, cleId), eq(t.clesDAcces.userId, user.userId)));
+      const fermees = await tx
+        .update(t.sessions)
+        .set({ revokedAt: new Date() })
+        .where(
+          and(
+            eq(t.sessions.userId, user.userId),
+            isNull(t.sessions.revokedAt),
+            ne(t.sessions.tokenHash, hashToken(jetonDeSession)),
+          ),
+        )
+        .returning({ id: t.sessions.id });
+      this.logger.log(`Clé retirée ; ${fermees.length} autre(s) session(s) fermée(s).`);
+      return { sessionsFermees: fermees.length };
+    });
   }
 }

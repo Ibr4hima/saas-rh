@@ -1211,6 +1211,8 @@ export const clesDAcces = pgTable('cles_d_acces', {
   sauvegardee: boolean('sauvegardee').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   derniereUtilisation: timestamp('derniere_utilisation', { withTimezone: true }),
+  /** Le système et le navigateur de sa création (migration 0171, ADR-0405) ; `null` : avant. */
+  appareil: text('appareil'),
 });
 
 /** Le défi d'une création ou d'une connexion par clé d'accès (migration 0144). */

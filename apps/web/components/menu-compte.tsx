@@ -9,6 +9,7 @@ import { api, isUnauthorized } from '../lib/api';
 import { useMe } from '../lib/hooks';
 import { fermerSession } from '../lib/session';
 import { ecranDeConnexion, memoire } from '../app/login/connexion';
+import { CLES_DU_COMPTE } from '../lib/cles-d-acces';
 import { compteDe, effacerLesCopies, oublierLaCleDesCopies } from '../lib/copies';
 import { toutEnregistrer } from './campagne/enregistrement';
 import { COMMANDE, COMMANDE_ACTIVE } from './entete';
@@ -27,8 +28,8 @@ import { usePreferences } from './preferences';
    (ADR-0115), ou sa silhouette dans l'en-tête du téléphone. Il porte ce qui
    appartient à la PERSONNE plutôt qu'à un écran : l'espace où l'on
    travaille (« Mon espace » ou « Gestion RH », pour qui a les deux), ses
-   certificats APIX Academy (dans Mon espace), ses notifications, le thème,
-   et la sortie. L'autre espace s'y choisit comme le thème : la rangée dit où
+   certificats APIX Academy (dans Mon espace), ses notifications, ses clés
+   d'accès (ADR-0405), le thème, et la sortie. L'autre espace s'y choisit comme le thème : la rangée dit où
    l'on va, et un point sur le bouton dit que quelque chose y attend.
    (La densité des tableaux y figurait ; elle a été retirée, les tableaux
    sont confortables pour tous.) La déconnexion se range en bas, derrière un
@@ -296,6 +297,17 @@ export function MenuCompte({
               }}
             />
           ) : null}
+          {/* Ses clés d'accès : celle d'un appareil perdu s'y retire
+              (ADR-0405). L'écran ramène ici. */}
+          <Rangee
+            icone="lock"
+            libelle="Clés d’accès"
+            onClick={() => {
+              setOuvert(false);
+              const ici = `${window.location.pathname}${window.location.search}`;
+              router.push(`${CLES_DU_COMPTE}?suite=${encodeURIComponent(ici)}`);
+            }}
+          />
           <Rangee
             icone={nuit ? 'light_mode' : 'dark_mode'}
             libelle={nuit ? 'Mode clair' : 'Mode sombre'}

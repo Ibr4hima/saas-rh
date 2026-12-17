@@ -88,3 +88,37 @@ export interface OptionsDeConnexion {
   userVerification: 'required';
   allowCredentials: [];
 }
+
+/** Une clé d'accès du compte, telle que sa liste la montre (ADR-0405). */
+export interface CleDuCompte {
+  id: string;
+  /** Le système et le navigateur de sa création (« iPhone · Safari ») ; `null` : inconnus. */
+  appareil: string | null;
+  /** Gardée par le trousseau du compte (iCloud, Google…) : elle suit ses autres appareils. */
+  synchronisee: boolean;
+  creeeLe: string;
+  /** Sa dernière connexion ; `null` : jamais utilisée pour se connecter. */
+  utiliseeLe: string | null;
+  /** Son identifiant (base64url) : l'appareil apprend ainsi les clés qui valent encore. */
+  identifiant: string;
+}
+
+/** Les clés d'accès du compte de la session (ADR-0405). */
+export interface ClesDuCompte {
+  cles: CleDuCompte[];
+  /**
+   * Le compte ne s'ouvre qu'avec une clé (administration ou DCH, ADR-0399) :
+   * sa dernière clé ne se retire pas.
+   */
+  obligatoire: boolean;
+  /** La session a été ouverte il y a moins d'un quart d'heure : une clé s'ajoute ou se retire. */
+  connexionRecente: boolean;
+  /** Le site des clés et la poignée du compte, pour le dire à l'appareil. */
+  rpId: string;
+  poignee: string;
+}
+
+/** Une clé retirée : les autres sessions du compte se sont fermées avec elle. */
+export interface RetraitDUneCle {
+  sessionsFermees: number;
+}

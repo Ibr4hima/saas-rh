@@ -12,6 +12,9 @@ import type {
    l'appareil, et sa réponse au serveur.
    ──────────────────────────────────────────────────────────────── */
 
+/** L'écran des clés du compte (ADR-0405) : les voir, retirer celle d'un appareil perdu. */
+export const CLES_DU_COMPTE = '/compte/cles-d-acces';
+
 /** Le navigateur sait créer et présenter des clés d'accès (et la page est servie en HTTPS, ou en local). */
 export function clesPossibles(): boolean {
   return (
@@ -92,6 +95,47 @@ export async function presenterUneCle(o: OptionsDeConnexion): Promise<ReponseDeC
     authenticatorAttachment:
       (cle.authenticatorAttachment as 'platform' | 'cross-platform' | null) ?? null,
   };
+}
+
+/**
+ * Ce que l'appareil peut apprendre du site (WebAuthn Signal API) : une clé
+ * que le serveur ne reconnaît plus, ou la liste des clés qui valent encore
+ * pour le compte. Le gestionnaire de clés (iCloud, Google…) cesse alors de
+ * proposer une clé retirée (ADR-0405). Sans cette interface, rien ne se
+ * passe : le serveur refuse de toute façon une clé retirée.
+ */
+type Signaux = {
+  signalUnknownCredential?: (o: { rpId: string; credentialId: string }) => Promise<void>;
+  signalAllAcceptedCredentials?: (o: {
+    rpId: string;
+    userId: string;
+    allAcceptedCredentialIds: string[];
+  }) => Promise<void>;
+};
+
+const signaux = (): Signaux | null =>
+  typeof window !== 'undefined' && typeof window.PublicKeyCredential === 'function'
+    ? (window.PublicKeyCredential as unknown as Signaux)
+    : null;
+
+/** Le serveur ne reconnaît plus cette clé : l'appareil ne la propose plus. */
+export function signalerUneCleInconnue(rpId: string, identifiant: string): void {
+  const s = signaux();
+  if (!s?.signalUnknownCredential) return;
+  void s.signalUnknownCredential({ rpId, credentialId: identifiant }).catch(() => undefined);
+}
+
+/** Les clés qui valent encore pour ce compte : l'appareil oublie les autres. */
+export function signalerLesClesValables(
+  rpId: string,
+  poignee: string,
+  identifiants: string[],
+): void {
+  const s = signaux();
+  if (!s?.signalAllAcceptedCredentials) return;
+  void s
+    .signalAllAcceptedCredentials({ rpId, userId: poignee, allAcceptedCredentialIds: identifiants })
+    .catch(() => undefined);
 }
 
 /** La personne a fermé la fenêtre du système, ou n'a pas répondu à temps. */

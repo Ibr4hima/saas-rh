@@ -410,3 +410,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0402](0402-reponses-d-une-phrase-bornees.md)         | Les réponses d'une phrase tiennent en quatre lignes : 350 caractères, sans l'afficher   | acceptée                                    |
 | [0403](0403-transmissions-sous-la-version-lue.md)     | Les transmissions sous la version lue ; le brouillon des Directeurs versionné           | acceptée                                    |
 | [0404](0404-copies-du-navigateur-chiffrees.md)        | Les copies du navigateur, chiffrées pour leur compte                                    | acceptée                                    |
+| [0405](0405-retrait-des-cles-d-acces.md)              | Les clés d'accès du compte, et le retrait de celle d'un appareil perdu                  | acceptée                                    |

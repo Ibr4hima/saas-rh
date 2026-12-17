@@ -1,8 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
+  Get,
   HttpCode,
   Inject,
+  Param,
+  ParseUUIDPipe,
   Post,
   Req,
   Res,
@@ -13,10 +17,12 @@ import type { Request, Response } from 'express';
 import {
   reponseDeConnexionSchema,
   reponseDeCreationSchema,
+  type ClesDuCompte,
   type OptionsDeConnexion,
   type OptionsDeCreation,
   type ReponseDeConnexion,
   type ReponseDeCreation,
+  type RetraitDUneCle,
   type SessionUser,
 } from '@teranga/contracts';
 import { CONNEXIONS_PAR_CLE, Limiteur, adresseDuClient } from '../../common/limiteur';
@@ -36,7 +42,8 @@ const jetonDeSession = (req: Request): string | undefined =>
 
 /**
  * Les clés d'accès (ADR-0247) : créer une clé, session ouverte ; ouvrir une
- * session avec elle.
+ * session avec elle ; voir ses clés, retirer celle d'un appareil perdu
+ * (ADR-0405).
  */
 @Controller('auth/cles')
 export class ClesDAccesController {
@@ -82,12 +89,39 @@ export class ClesDAccesController {
   ): Promise<{ ok: true }> {
     try {
       await this.service.exigerUneConnexionRecente(jetonDeSession(req));
-      await this.service.creer(jetonDe(req), req.sessionUser, body, jetonDeSession(req));
+      await this.service.creer(
+        jetonDe(req),
+        req.sessionUser,
+        body,
+        jetonDeSession(req),
+        req.headers['user-agent'],
+      );
     } finally {
       // Pris ou non, le défi ne resservira pas.
       res.clearCookie(DEFI_COOKIE, optionsDuCookie());
     }
     return { ok: true };
+  }
+
+  /** Les clés du compte de la session, jamais mises en cache. */
+  @Get()
+  @UseGuards(SessionGuard)
+  lister(
+    @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ClesDuCompte> {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.service.lister(req.sessionUser, jetonDeSession(req));
+  }
+
+  /** Retirer une clé du compte : les autres sessions se ferment avec elle. */
+  @Delete(':id')
+  @UseGuards(SessionGuard)
+  retirer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<RetraitDUneCle> {
+    return this.service.retirer(req.sessionUser, id, jetonDeSession(req));
   }
 
   @Post('connexion/options')

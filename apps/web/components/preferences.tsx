@@ -42,10 +42,11 @@ export const CLE_THEME = 'teranga-theme';
 
 /**
  * Les pages toujours en clair (ADR-0187) : les pages publiques, et les
- * écrans de la connexion, le code et la clé d'accès compris.
+ * écrans de la connexion, le code et la clé d'accès compris, comme celui
+ * des clés du compte (ADR-0405).
  */
 export const PAGES_EN_CLAIR =
-  /^\/(postuler|verifier|invitation|reinitialisation)\/|^\/(login|register|mot-de-passe-oublie)(\/|$)/;
+  /^\/(postuler|verifier|invitation|reinitialisation)\/|^\/(login|register|mot-de-passe-oublie|compte)(\/|$)/;
 
 /** Le script inline du <head>. Écrit en une ligne, sans dépendance, et
     tolérant à l'échec : en navigation privée, `localStorage` peut lever.
