@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Gender } from './employees';
-import { autoEvaluationSchema, COMPETENCES, type CleDeCompetence } from './entretien-annuel';
+import { autoEvaluationEcriteSchema, COMPETENCES, type CleDeCompetence } from './entretien-annuel';
 import { niveauSchema, type Niveau } from './evaluations';
 
 /* ────────────────────────────────────────────────────────────────
@@ -126,7 +126,7 @@ export const ceQuiManqueALEvaluationDuDirecteur = (niveaux: NiveauxDuDirecteur):
  * à évaluer et ne l'a pas encore fait.
  */
 export const transmissionDeLAutoSchema = z.object({
-  auto: autoEvaluationSchema,
+  auto: autoEvaluationEcriteSchema,
   directeur: brouillonDuDirecteurSchema.optional(),
 });
 export type TransmissionDeLAuto = z.infer<typeof transmissionDeLAutoSchema>;

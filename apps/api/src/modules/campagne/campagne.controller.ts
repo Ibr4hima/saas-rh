@@ -25,7 +25,7 @@ import {
   ecritureDeLAutoSchema,
   ecritureDeLEvaluationSchema,
   participationALEvaluationSchema,
-  partieReserveeSchema,
+  partieReserveeEcriteSchema,
   ecritureDesCommentairesSchema,
   ecritureDesObjectifsSchema,
   transmissionDeLAutoSchema,
@@ -124,7 +124,7 @@ export class CampagneController {
   enregistrerPartieReservee(
     @Req() req: AuthenticatedRequest,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
-    @Body(new ZodValidationPipe(partieReserveeSchema)) body: PartieReservee,
+    @Body(new ZodValidationPipe(partieReserveeEcriteSchema)) body: PartieReservee,
     // La version que la page a lue : la fiche refuse le texte si la saisie
     // a changé ailleurs depuis (ADR-0395).
     @Headers('if-match') ifMatch: string | undefined,

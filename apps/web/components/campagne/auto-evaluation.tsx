@@ -187,19 +187,23 @@ export function EnTeteDeLObjectif({
 export function Question({
   question,
   requise = false,
-  min,
+  unePhrase = false,
   valeur,
   onChange,
 }: {
   question: string;
   requise?: boolean;
-  /** Le nombre de caractères attendus au moins (ADR-0320), dit en haut à droite (ADR-0342). */
-  min?: number;
+  /**
+   * Une réponse en une phrase : 30 caractères au moins (ADR-0320), dits en
+   * haut à droite (ADR-0342), et quatre lignes au plus, sans les dire (ADR-0402).
+   */
+  unePhrase?: boolean;
   valeur: string;
   onChange: (texte: string) => void;
 }) {
   const id = useId();
   const minimum = `${id}-minimum`;
+  const min = unePhrase ? UNE_PHRASE : undefined;
   return (
     <Field
       label={insecables(question)}
@@ -209,7 +213,8 @@ export function Question({
     >
       <ZoneDeTexte
         id={id}
-        max={MAX}
+        max={unePhrase ? LONGUEURS_DE_LA_FICHE.phrase : MAX}
+        compteur={!unePhrase}
         aria-describedby={min ? minimum : undefined}
         value={valeur}
         onChange={(e) => onChange(e.target.value)}
@@ -324,7 +329,7 @@ function ChampDeLaQuestion({
     <Question
       question={q.question}
       requise={q.requise}
-      min={q.unePhrase ? UNE_PHRASE : undefined}
+      unePhrase={q.unePhrase}
       valeur={auto[q.cle]}
       onChange={texte}
     />

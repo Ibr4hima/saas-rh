@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import {
-  autoEvaluationSchema,
-  evaluationDuN1Schema,
+  autoEvaluationEcriteSchema,
+  evaluationDuN1EcriteSchema,
   LONGUEURS_DE_LA_FICHE,
   MAXIMUMS_DE_LA_FICHE,
   objectifAVenirSchema,
-  partieReserveeSchema,
+  partieReserveeEcriteSchema,
   type AutoEvaluation,
   type CommentairesDeLAgent,
   type EvaluationDuN1,
@@ -314,8 +314,8 @@ export interface EvaluationDeLAgent {
 
 /** L'écriture de l'évaluation du N+1 : le brouillon, ou la version transmise. */
 export const ecritureDeLEvaluationSchema = z.object({
-  evaluation: evaluationDuN1Schema,
-  reservee: partieReserveeSchema,
+  evaluation: evaluationDuN1EcriteSchema,
+  reservee: partieReserveeEcriteSchema,
 });
 export type EcritureDeLEvaluation = z.infer<typeof ecritureDeLEvaluationSchema>;
 
@@ -375,7 +375,7 @@ export interface MonAutoEvaluation {
 }
 
 /** L'écriture de son auto-évaluation : le brouillon, ou la version transmise. */
-export const ecritureDeLAutoSchema = z.object({ auto: autoEvaluationSchema });
+export const ecritureDeLAutoSchema = z.object({ auto: autoEvaluationEcriteSchema });
 export type EcritureDeLAuto = z.infer<typeof ecritureDeLAutoSchema>;
 
 /** Son évaluation par le N+1, telle que l'agent la lit (ADR-0217) : jamais la partie réservée. */

@@ -585,6 +585,12 @@ export const LONGUEURS_DE_LA_FICHE = {
   intitule: 600,
   /** Une réponse ou un commentaire. */
   texte: 2000,
+  /**
+   * Une réponse en une phrase au moins (ADR-0320) : quatre lignes au plus de
+   * son champ sur un ordinateur (ADR-0402). L'écran ne l'affiche pas : le
+   * champ s'arrête là, et l'API refuse au-delà.
+   */
+  phrase: 350,
   /** Une cellule d'un tableau : une formation souhaitée. */
   ligne: 300,
 } as const;
@@ -626,6 +632,11 @@ export const NOMBRE_D_OBJECTIFS_A_VENIR = { min: 3, max: 5 } as const;
 
 const texte = z.string().max(LONGUEURS_DE_LA_FICHE.texte);
 const ligne = z.string().max(LONGUEURS_DE_LA_FICHE.ligne);
+/**
+ * Une réponse en une phrase, à l'écriture seulement (ADR-0402) : la lecture
+ * garde la limite des textes, pour ne jamais perdre une réponse écrite avant.
+ */
+const phrase = z.string().max(LONGUEURS_DE_LA_FICHE.phrase);
 
 /**
  * Un objectif de l'année évaluée, tel que la DCH l'a donné, ou que le N+1
@@ -669,6 +680,15 @@ export const appreciationDuN1Schema = z.preprocess(
 );
 export type AppreciationDuN1 = z.infer<typeof appreciationDuN1Schema>;
 
+/** L'appréciation du N+1, à l'écriture : son commentaire tient en quatre lignes (ADR-0402). */
+const appreciationDuN1EcriteSchema = z.preprocess(
+  avecSaNote,
+  z.object({
+    note: noteDObjectifSchema.nullable(),
+    commentaire: phrase,
+  }),
+);
+
 /**
  * L'auto-évaluation : tout ce que l'agent écrit. Une réponse en puces garde
  * une puce par ligne. Un choix oui ou non vaut `null` tant que l'agent n'a
@@ -706,6 +726,15 @@ export const autoEvaluationSchema = z.object({
   // écrite avant ne se relit plus.
 });
 export type AutoEvaluation = z.infer<typeof autoEvaluationSchema>;
+
+/**
+ * L'auto-évaluation, à l'écriture : le vécu de l'année et l'avenir
+ * professionnel tiennent en quatre lignes (ADR-0402).
+ */
+export const autoEvaluationEcriteSchema = autoEvaluationSchema.extend({
+  vecu: phrase,
+  avenir: phrase,
+});
 
 /** Le choix oui ou non de l'auto-évaluation : les difficultés (ADR-0382). */
 export type ChoixDeLAuto = 'aDesDifficultes';
@@ -804,6 +833,11 @@ export const evaluationDuN1Schema = z.object({
 });
 export type EvaluationDuN1 = z.infer<typeof evaluationDuN1Schema>;
 
+/** L'évaluation du N+1, à l'écriture : ses commentaires d'objectif tiennent en quatre lignes (ADR-0402). */
+export const evaluationDuN1EcriteSchema = evaluationDuN1Schema.extend({
+  objectifs: z.record(z.uuid(), appreciationDuN1EcriteSchema),
+});
+
 /** La partie strictement réservée à la hiérarchie : jamais lue par l'agent. */
 export const partieReserveeSchema = z.object({
   comprehension: niveauSchema.nullable(),
@@ -811,6 +845,9 @@ export const partieReserveeSchema = z.object({
   observations: texte,
 });
 export type PartieReservee = z.infer<typeof partieReserveeSchema>;
+
+/** La partie réservée, à l'écriture : le bilan général tient en quatre lignes (ADR-0402). */
+export const partieReserveeEcriteSchema = partieReserveeSchema.extend({ observations: phrase });
 
 /** La question posée à l'agent au bas de son évaluation, avant de la valider (ADR-0294). */
 export const QUESTION_DES_COMMENTAIRES =

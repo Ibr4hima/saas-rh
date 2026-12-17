@@ -379,7 +379,7 @@ function Resultats({
                         <Question
                           question="Commentaire"
                           requise
-                          min={UNE_PHRASE}
+                          unePhrase
                           valeur={n1.commentaire}
                           onChange={(commentaire) => changer(o.id, { commentaire })}
                         />
@@ -818,7 +818,8 @@ function Reservee({
               aria-label={BILAN_GENERAL_DU_N1}
               aria-required
               aria-describedby={minimumDuBilan}
-              max={LONGUEURS_DE_LA_FICHE.texte}
+              max={LONGUEURS_DE_LA_FICHE.phrase}
+              compteur={false}
               value={r.observations}
               onChange={(ev) => onChange({ observations: ev.target.value })}
             />

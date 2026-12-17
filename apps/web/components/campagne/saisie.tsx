@@ -246,15 +246,19 @@ export function MinimumDeCaracteres({
  * texte sans faire défiler une petite boîte. Près de sa limite, celle de la
  * place que le texte a sur le PDF, elle compte ses caractères, sous la zone :
  * dans un long texte, c'est là qu'on écrit. Le minimum d'une réponse en une
- * phrase s'affiche au-dessus, avec `MinimumDeCaracteres` (ADR-0342).
+ * phrase s'affiche au-dessus, avec `MinimumDeCaracteres` (ADR-0342) ; son
+ * maximum ne s'affiche pas (`compteur={false}`, ADR-0402) : la zone s'arrête.
  */
 export function ZoneDeTexte({
   max,
+  compteur = true,
   value,
   className,
   ...props
 }: Omit<ComponentProps<typeof Textarea>, 'maxLength' | 'minLength' | 'value'> & {
   max: number;
+  /** `false` : la limite tient, sans compter les caractères à l'écran. */
+  compteur?: boolean;
   value: string;
 }) {
   const cadre = useRef<HTMLDivElement>(null);
@@ -280,7 +284,7 @@ export function ZoneDeTexte({
         className={cn('min-h-[58px] resize-none overflow-hidden text-[12.5px]', className)}
         {...props}
       />
-      {value.length >= max * 0.8 ? (
+      {compteur && value.length >= max * 0.8 ? (
         <p className="mt-1 text-right text-[11px] text-ink-muted tabular-nums">
           {value.length} / {max}
         </p>

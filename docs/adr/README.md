@@ -407,3 +407,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0399](0399-cle-d-acces-obligatoire.md)               | La clé d'accès, obligatoire pour l'administration et la DCH                             | acceptée                                    |
 | [0400](0400-risques-acceptes.md)                      | Deux risques connus, gardés en connaissance de cause                                    | acceptée                                    |
 | [0401](0401-mot-de-passe-sans-le-prenom.md)           | Le mot de passe : dix caractères, différent du prénom, deux règles gardées au serveur   | acceptée                                    |
+| [0402](0402-reponses-d-une-phrase-bornees.md)         | Les réponses d'une phrase tiennent en quatre lignes : 350 caractères, sans l'afficher   | acceptée                                    |
