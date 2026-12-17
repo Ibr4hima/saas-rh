@@ -23,6 +23,7 @@ import {
   Field,
   Input,
   Select,
+  Skeleton,
   Table,
   TBody,
   Td,
@@ -38,7 +39,7 @@ import {
   RetourALAccueil,
 } from '../../../../components/campagne/fiche';
 import { ChoixDUnAgent, type AgentChoisi } from '../../../../components/complements-fiche';
-import { Repere } from '../../../../components/fiche';
+import { Repere, RepereEnAttente } from '../../../../components/fiche';
 import { CartePleine, CorpsDefilant } from '../../../../components/gabarit';
 import { messageDe } from '../../../../components/campagne/saisie';
 import { Icon } from '../../../../components/icons';
@@ -218,12 +219,25 @@ export default function AdministrationDeLaCampagnePage() {
                   valeur={String(agents.filter((a) => !a.evalue).length)}
                 />,
               ]
-            : undefined
+            : [
+                <RepereEnAttente key="agents" label="Agents à évaluer" />,
+                <RepereEnAttente key="sans" label="Sans évaluateur" />,
+                <RepereEnAttente key="hors" label="Évaluations hors organigramme" />,
+                <RepereEnAttente key="hors-evaluation" label="Hors évaluation" />,
+              ]
         }
       />
-      {v ? <Dates key={JSON.stringify(v.periode)} vue={v} /> : null}
-      {v ? <DatesDesObjectifs key={JSON.stringify(v.objectifs.periode)} vue={v} /> : null}
-      <QuiEvalueQui vue={v} />
+      {v ? (
+        <>
+          <Dates key={JSON.stringify(v.periode)} vue={v} />
+          <DatesDesObjectifs key={JSON.stringify(v.objectifs.periode)} vue={v} />
+          <QuiEvalueQui vue={v} />
+        </>
+      ) : (
+        // Tant que la vue manque, un seul bloc : les sections arrivent
+        // ensemble, sans pousser celles qui s'affichaient déjà (ADR-0396).
+        <Skeleton className="mt-5 h-[520px] w-full rounded-bloc" />
+      )}
       {objectifsOuverts && v ? (
         <FenetreImportDesObjectifs annee={v.annee} onClose={() => setObjectifsOuverts(false)} />
       ) : null}

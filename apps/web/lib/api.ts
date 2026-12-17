@@ -32,7 +32,7 @@ export async function api<T>(
   const res = await fetch(`${API_BASE}/v1${path}`, {
     method: options.method ?? 'GET',
     credentials: 'include',
-    signal: options.signal,
+    signal: options.signal ?? delaiDe(binaire, options.keepalive),
     // Une requête qui doit partir même si l'onglet se ferme.
     keepalive: options.keepalive,
     headers: {
@@ -88,6 +88,27 @@ export async function erreurDe(res: Response): Promise<ApiError> {
 
 export function isUnauthorized(err: unknown): boolean {
   return err instanceof ApiError && err.problem.status === 401;
+}
+
+/**
+ * Le temps qu'une requête peut prendre : passé ce délai, elle échoue comme
+ * un réseau coupé, et la page propose de réessayer au lieu d'attendre sans
+ * fin (ADR-0396). Un fichier envoyé a plus de temps ; une requête qui doit
+ * partir avec l'onglet fermé n'en a pas.
+ */
+function delaiDe(binaire: boolean, keepalive?: boolean): AbortSignal | undefined {
+  if (keepalive || typeof AbortSignal.timeout !== 'function') return undefined;
+  return AbortSignal.timeout(binaire ? 120_000 : 30_000);
+}
+
+/**
+ * Un échec qui peut passer : le réseau, le serveur, l'attente. Un refus
+ * (droits, périmètre, saisie invalide, session) ne change pas en réessayant.
+ */
+export function echecPassager(erreur: unknown): boolean {
+  if (!(erreur instanceof ApiError)) return true;
+  const s = erreur.problem.status;
+  return s >= 500 || s === 408 || s === 429;
 }
 
 /** URL absolue d'une route API — pour les téléchargements directs (PDF…). */

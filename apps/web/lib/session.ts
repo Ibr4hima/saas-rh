@@ -43,9 +43,14 @@ function annoncer(evenement: Evenement) {
   leCanal()?.postMessage(evenement);
 }
 
-/** Une session vient de s'ouvrir dans cet onglet. */
-export function ouvrirSession(client: QueryClient) {
+/**
+ * Une session vient de s'ouvrir dans cet onglet. `compte` : celui que la
+ * connexion vient de rendre, le même que /me ; la page suivante s'affiche
+ * sans l'attendre (ADR-0396).
+ */
+export function ouvrirSession(client: QueryClient, compte?: SessionUser) {
   client.clear();
+  if (compte) client.setQueryData(['me'], compte);
   annoncer('ouverte');
 }
 

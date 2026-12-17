@@ -10,6 +10,7 @@ import {
   type OptionsDeConnexion,
   type SessionUser,
 } from '@teranga/contracts';
+import { cn } from '@teranga/ui';
 import { BoutonMarque } from '../../components/bouton-marque';
 import { BoutonOeil, ChampMarque, EcranMarque, SaisieMarque } from '../../components/ecran-marque';
 import { api, ApiError } from '../../lib/api';
@@ -77,9 +78,9 @@ export default function ConnexionPage() {
   }, []);
 
   /** La session ouverte : rien de ce qu'un autre compte a lu dans cet onglet ne lui survit. */
-  const entrer = () => {
+  const entrer = (compte: SessionUser) => {
     oublierLaConnexion();
-    ouvrirSession(queryClient);
+    ouvrirSession(queryClient, compte);
     router.replace(pageDeRetour());
   };
 
@@ -93,9 +94,12 @@ export default function ConnexionPage() {
         method: 'POST',
       });
       const reponse = await presenterUneCle(options);
-      await api<{ user: SessionUser }>('/auth/cles/connexion', { method: 'POST', body: reponse });
+      const { user } = await api<{ user: SessionUser }>('/auth/cles/connexion', {
+        method: 'POST',
+        body: reponse,
+      });
       retenirLAppareil(true);
-      entrer();
+      entrer(user);
     } catch (err) {
       setParCle(false);
       // Fenêtre du système fermée : rien à dire.
@@ -118,11 +122,11 @@ export default function ConnexionPage() {
     if (!adresse || !motDePasse) return setErreur('Merci de renseigner les deux champs.');
     setEnvoi(true);
     try {
-      await api<{ user: SessionUser }>('/auth/login', {
+      const { user } = await api<{ user: SessionUser }>('/auth/login', {
         method: 'POST',
         body: { email: adresse, password: motDePasse },
       });
-      entrer();
+      entrer(user);
     } catch (err) {
       setErreur(err instanceof ApiError ? err.message : 'Connexion impossible, réessayez.');
       setEnvoi(false);
@@ -239,16 +243,19 @@ export default function ConnexionPage() {
           Se connecter
         </BoutonMarque>
 
-        {cles ? (
-          <button
-            type="button"
-            disabled={parCle || envoi}
-            onClick={() => void seConnecterAvecUneCle()}
-            className={LIEN_DISCRET}
-          >
-            {parCle ? 'Connexion…' : 'Se connecter avec une clé d’accès'}
-          </button>
-        ) : null}
+        {/* Sa place est gardée dès le premier rendu : le lien n'apparaît
+            qu'une fois le navigateur sondé, sans faire sauter la carte
+            (ADR-0396). */}
+        <button
+          type="button"
+          disabled={!cles || parCle || envoi}
+          aria-hidden={!cles || undefined}
+          tabIndex={cles ? undefined : -1}
+          onClick={() => void seConnecterAvecUneCle()}
+          className={cn(LIEN_DISCRET, !cles && 'invisible')}
+        >
+          {parCle ? 'Connexion…' : 'Se connecter avec une clé d’accès'}
+        </button>
       </form>
     </EcranMarque>
   );

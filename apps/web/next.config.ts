@@ -1,4 +1,15 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import type { NextConfig } from 'next';
+
+/**
+ * Les contrats partagés, à leur source. Leur compilation CommonJS, que lit
+ * l'API, ne se laisse pas élaguer : le navigateur recevait tout le paquet, et
+ * zod avec ses quelque soixante-dix langues. Lue à la source, la compilation
+ * de production ne garde que ce que le site emploie (ADR-0396). Le serveur
+ * de développement (Turbopack) garde la compilation CommonJS.
+ */
+const CONTRATS_SOURCE = path.resolve(process.cwd(), '../../packages/contracts/src/index.ts');
 
 /**
  * Le serveur de développement et la compilation de production n'écrivent PAS
@@ -35,7 +46,13 @@ const nextConfig: NextConfig = {
   distDir:
     process.env.NODE_ENV === 'development' ? (process.env.WEB_DIST_DIR ?? '.next-dev') : '.next',
   reactStrictMode: true,
-  transpilePackages: ['@teranga/ui'],
+  transpilePackages: ['@teranga/ui', '@teranga/contracts'],
+  webpack(config: { resolve: { alias?: Record<string, string> } }) {
+    if (existsSync(CONTRATS_SOURCE)) {
+      config.resolve.alias = { ...config.resolve.alias, '@teranga/contracts$': CONTRATS_SOURCE };
+    }
+    return config;
+  },
   // Le site ne passe aucune image par l'optimiseur de Next (pas de
   // next/image) : la route /_next/image reste fermée, et avec elle les
   // failles qu'elle a portées (ADR-0390).

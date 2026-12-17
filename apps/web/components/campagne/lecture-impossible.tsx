@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Card, EmptyState } from '@teranga/ui';
-import { ApiError } from '../../lib/api';
+import { echecPassager } from '../../lib/api';
 import { Icon, type IconName } from '../icons';
 
 /* ────────────────────────────────────────────────────────────────
@@ -11,13 +11,6 @@ import { Icon, type IconName } from '../icons';
    recharger. Un refus (une fiche hors du périmètre, introuvable, une
    session terminée) ne change pas en réessayant : le bouton ne s'offre pas.
    ──────────────────────────────────────────────────────────────── */
-
-/** Un échec qui peut passer : le réseau, le serveur, l'attente. */
-export function echecPassager(erreur: unknown): boolean {
-  if (!(erreur instanceof ApiError)) return true;
-  const s = erreur.problem.status;
-  return s >= 500 || s === 408 || s === 429;
-}
 
 export function LectureImpossible({
   icone,

@@ -211,6 +211,32 @@ export function Repere({
 }
 
 /**
+ * Un repère dont la valeur arrive : son libellé, et la place de sa valeur à
+ * sa hauteur, pour que rien ne saute quand elle s'affiche (ADR-0396).
+ */
+export function RepereEnAttente({
+  label,
+  secondeLigne = false,
+}: {
+  label: string;
+  /** La seconde ligne, plus discrète, qu'aura la valeur. */
+  secondeLigne?: boolean;
+}) {
+  return (
+    <Repere
+      label={label}
+      valeur={
+        <span className="inline-block h-[1.05em] w-14 animate-pulse rounded bg-line-soft align-middle" />
+      }
+    >
+      {secondeLigne ? (
+        <span className="inline-block h-[1em] w-20 animate-pulse rounded bg-line-soft align-middle" />
+      ) : null}
+    </Repere>
+  );
+}
+
+/**
  * Un champ vide reste vide : on balaie la carte pour ce qui est renseigné, pas
  * pour compter les tirets. La ligne garde sa hauteur, et un lecteur d'écran
  * dit ce que l'œil voit.

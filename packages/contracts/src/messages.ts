@@ -1,4 +1,7 @@
 import { z } from 'zod';
+// La seule langue de zod que le site emploie : le français, sans les autres
+// dans le code du navigateur (ADR-0396).
+import { fr } from 'zod/locales';
 
 /* ────────────────────────────────────────────────────────────────
    Les messages de validation, en français.
@@ -48,7 +51,7 @@ function messageFr(issue: z.core.$ZodRawIssue): string | undefined {
 }
 
 z.config({
-  ...z.locales.fr(),
+  ...fr(),
   customError: messageFr,
   // Dans le navigateur, le site interdit d'évaluer du code (politique de
   // sécurité du contenu) : zod valide sans compiler, et n'essaie même pas.

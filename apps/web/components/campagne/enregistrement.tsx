@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { heureEnLettres } from '@teranga/contracts';
 import { Button, Card, cn } from '@teranga/ui';
-import { api, ApiError, isUnauthorized } from '../../lib/api';
+import { api, ApiError, echecPassager, isUnauthorized } from '../../lib/api';
 import {
   compteDe,
   effacerCopie,
@@ -45,10 +45,13 @@ import { Icon } from '../icons';
    de recharger la dernière version, ou de garder ce qui est écrit ici.
    ──────────────────────────────────────────────────────────────── */
 
-/** Le temps, après la dernière frappe, avant d'enregistrer. */
-const DELAI = 800;
+/**
+ * Le temps, après la dernière frappe, avant d'enregistrer. La copie gardée
+ * dans le navigateur prend chaque frappe ; le serveur, une pause (ADR-0396).
+ */
+const DELAI = 1500;
 /** Le plus long temps sans envoi pendant une frappe continue. */
-const DELAI_MAX = 4000;
+const DELAI_MAX = 8000;
 /** Le temps avant la relance qui suit le n-ième échec : 2 s, 4 s, 8 s… 30 s au plus. */
 const relance = (echecs: number) => Math.min(30_000, 2000 * 2 ** Math.max(0, echecs - 1));
 
@@ -108,11 +111,7 @@ export async function toutEnregistrer(delai = 5000): Promise<boolean> {
  * évaluation fermée, transmise…) ne se relance pas, ni une session
  * terminée : la reconnexion reprendra la copie.
  */
-const aRelancer = (e: unknown) => {
-  if (!(e instanceof ApiError)) return true;
-  const s = e.problem.status;
-  return s >= 500 || s === 408 || s === 429;
-};
+const aRelancer = echecPassager;
 
 /** La fiche a refusé le texte : la saisie a changé ailleurs depuis la lecture de la page. */
 const modifieeAilleurs = (e: unknown) => e instanceof ApiError && e.problem.status === 412;

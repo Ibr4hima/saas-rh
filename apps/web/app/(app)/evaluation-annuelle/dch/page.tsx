@@ -13,7 +13,7 @@ import {
 import { classesDeBouton, cn, EmptyState, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
 import { ActionDeLaBarre, BoutonDeLaBarre } from '../../../../components/campagne/coque';
 import { RetourALAccueil } from '../../../../components/campagne/fiche';
-import { Repere } from '../../../../components/fiche';
+import { Repere, RepereEnAttente } from '../../../../components/fiche';
 import {
   BandeauDePage,
   OuiNonEnTexte,
@@ -145,7 +145,9 @@ export default function SuiviDeLaDCHPage() {
       <BandeauDePage
         icone="folder_managed"
         titre="Suivi des évaluations"
-        sousTitre={v ? `${TITRE_DE_LA_FICHE} ${v.annee}` : TITRE_DE_LA_FICHE}
+        // L'année de la campagne, dès la session : le sous-titre ne change
+        // pas de longueur quand le suivi arrive (ADR-0396).
+        sousTitre={`${TITRE_DE_LA_FICHE} ${v?.annee ?? me.data?.campagne ?? ''}`.trimEnd()}
         reperes={
           v
             ? [
@@ -172,7 +174,12 @@ export default function SuiviDeLaDCHPage() {
                   {sur(enAttente)}
                 </Repere>,
               ]
-            : undefined
+            : [
+                <RepereEnAttente key="agents" label="Agents à évaluer" />,
+                <RepereEnAttente key="completude" label="Taux de complétude" secondeLigne />,
+                <RepereEnAttente key="autos" label="Taux d’auto-évalués" secondeLigne />,
+                <RepereEnAttente key="attente" label="En attente d’évaluation" secondeLigne />,
+              ]
         }
       />
 

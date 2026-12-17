@@ -4,7 +4,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { useState } from 'react';
 import { LogoContext } from '../components/brand-mark';
 import { ThemeProvider } from '../components/preferences';
-import { isUnauthorized } from '../lib/api';
+import { echecPassager, isUnauthorized } from '../lib/api';
 import { useGardeDeSession } from '../lib/session';
 
 export function Providers({
@@ -27,7 +27,14 @@ export function Providers({
       }
     };
     const nouveau: QueryClient = new QueryClient({
-      defaultOptions: { queries: { refetchOnWindowFocus: false } },
+      defaultOptions: {
+        queries: {
+          refetchOnWindowFocus: false,
+          // Un refus ne se relance pas : la page le dit tout de suite, au lieu
+          // d'attendre trois essais (ADR-0396).
+          retry: (essais, erreur) => essais < 2 && echecPassager(erreur),
+        },
+      },
       queryCache: new QueryCache({ onError: (e, requete) => sessionRefusee(e, requete.queryKey) }),
       mutationCache: new MutationCache({ onError: (e) => sessionRefusee(e) }),
     });

@@ -401,3 +401,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0393](0393-campagne-durcie.md)                       | Une campagne aux transitions sûres, au journal sobre et aux documents bornés            | acceptée                                    |
 | [0394](0394-saisies-sans-perte.md)                    | Des saisies qui ne se perdent pas, et des pages qui disent quoi faire                   | acceptée                                    |
 | [0395](0395-version-des-saisies.md)                   | Deux onglets ne s'écrasent plus : la version de la saisie                               | acceptée                                    |
+| [0396](0396-fluidite.md)                              | Une plateforme plus légère : moins de code, rien qui saute, rien qui attend             | acceptée                                    |

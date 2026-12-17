@@ -12,13 +12,9 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { premierDuMois } from '@teranga/contracts';
+import { peut, premierDuMois } from '@teranga/contracts';
 import { cn, Skeleton } from '@teranga/ui';
-import {
-  ACCUEIL_DE_LA_CAMPAGNE,
-  SUIVI_DE_LA_DCH,
-  useAccueilDeLaCampagne,
-} from '../../lib/campagne';
+import { ACCUEIL_DE_LA_CAMPAGNE, SUIVI_DE_LA_DCH } from '../../lib/campagne';
 import { versLaConnexion } from '../../app/login/connexion';
 import { isUnauthorized } from '../../lib/api';
 import { useMe } from '../../lib/hooks';
@@ -71,7 +67,6 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const ici = usePathname();
   const me = useMe();
-  const accueil = useAccueilDeLaCampagne();
   // Le compte de la session, même /me vidé : l'administration se reconnecte
   // sur son écran.
   const administration = useRef(false);
@@ -94,11 +89,13 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
   const compter = useCallback((n: 1 | -1) => setGestes((g) => g + n), []);
   const places = useMemo(() => ({ barre, page: tete, compter }), [barre, tete, compter]);
 
-  const annee = accueil.data?.annee ?? me.data?.campagne ?? null;
+  // L'année et le bouton du suivi se lisent sur la session : la coque ne
+  // relit pas l'accueil de la campagne sur chaque page (ADR-0396).
+  const annee = me.data?.campagne ?? null;
   const titre = `Évaluation annuelle${annee ? ` ${annee}` : ''}`;
   // Le suivi des évaluations, pour qui a l'habilitation « Tableau de bord ».
   // Sur sa propre page, il laisse la place à la synthèse (ADR-0326).
-  const suivi = Boolean(me.data && accueil.data?.dch) && ici !== SUIVI_DE_LA_DCH;
+  const suivi = peut(me.data, 'pilotage') && ici !== SUIVI_DE_LA_DCH;
   // Ce que porte la barre à gauche de la date, dans l'ordre : le suivi, le
   // geste de la page. Sur un grand écran, le premier tient à côté du titre
   // entier ; les deux n'y tiennent qu'à partir de 1 280 px. En dessous, ils

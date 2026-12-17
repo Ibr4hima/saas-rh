@@ -88,13 +88,13 @@ export default function NouveauMotDePassePage() {
     if (!conforme || confirm !== password) return;
     setEnvoi(true);
     try {
-      await api<{ user: SessionUser }>('/auth/code/mot-de-passe', {
+      const { user } = await api<{ user: SessionUser }>('/auth/code/mot-de-passe', {
         method: 'POST',
         body: { password },
       });
       oublierLaConnexion();
       // Rien de ce qu'un autre compte a lu dans cet onglet ne lui survit.
-      ouvrirSession(queryClient);
+      ouvrirSession(queryClient, user);
       // Sur un appareil qui le permet, la clé d'accès, facultative (ADR-0247).
       router.replace(clesPossibles() ? versLEcran('/login/cle') : pageDeRetour());
     } catch (err) {

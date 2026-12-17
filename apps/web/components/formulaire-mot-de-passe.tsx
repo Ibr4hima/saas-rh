@@ -42,12 +42,12 @@ export function FormulaireMotDePasse({
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(null);
     try {
-      await api<{ user: SessionUser }>('/auth/login', {
+      const { user } = await api<{ user: SessionUser }>('/auth/login', {
         method: 'POST',
         body: administration ? { ...values, administration: true } : values,
       });
       // Rien de ce qu'un autre compte a lu dans cet onglet ne lui survit.
-      ouvrirSession(queryClient);
+      ouvrirSession(queryClient, user);
       router.replace(destination());
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : 'Connexion impossible, réessayez.');

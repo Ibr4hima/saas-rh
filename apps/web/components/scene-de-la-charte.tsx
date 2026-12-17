@@ -65,7 +65,7 @@ export function SceneDeLaCharte({
   children,
 }: {
   /** La ligne en capitales sous le logo. */
-  signature: string;
+  signature: React.ReactNode;
   /** Ce qui s'affiche à défaut de fichier de logo. */
   repli?: React.ReactNode;
   /** À droite du pied, en face des droits. */
