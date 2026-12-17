@@ -1,6 +1,6 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { hash as argonHash } from '@node-rs/argon2';
+import { argonHash } from '../../common/argon';
 import { and, asc, eq, gt, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import {
@@ -292,11 +292,16 @@ export class ConnexionParCodeService {
       if (ecoule !== null && Number(ecoule) < DELAI_ENTRE_ENVOIS_SECONDES) {
         return { ok: false, raison: 'trop_tot' };
       }
-      // Seul le dernier code vaut : les précédents tombent. Ils comptent
-      // toujours dans les plafonds d'envoi.
+      // Le nouveau code et celui d'avant valent : un courriel arrivé en
+      // retard sert encore (ADR-0392). Les plus anciens tombent ; tous
+      // comptent dans les plafonds d'envoi.
       await tx.execute(sql`
         UPDATE codes_de_connexion SET expires_at = now()
-         WHERE compteur = ${compteur} AND used_at IS NULL AND expires_at > now()`);
+         WHERE compteur = ${compteur} AND used_at IS NULL AND expires_at > now()
+           AND id NOT IN (SELECT id FROM codes_de_connexion
+                           WHERE compteur = ${compteur} AND used_at IS NULL
+                             AND expires_at > now()
+                           ORDER BY created_at DESC LIMIT 1)`);
       const code = Array.from(
         { length: LONGUEUR_DU_CODE },
         () => ALPHABET_DU_CODE[randomInt(ALPHABET_DU_CODE.length)],
@@ -788,6 +793,12 @@ export class ConnexionParCodeService {
       .returning({ essais: t.connexionsEnAttente.essais });
     if (!compte) return codeBloque();
     const { essais } = compte;
+    // Et pour la personne, compté AVANT la comparaison : de cent saisies
+    // lancées en même temps sur dix connexions, dix au plus sont comparées.
+    // Un code juste efface le compte (ADR-0392).
+    if ((await this.echecs.compter(ECHECS_DE_CODE_PAR_COUPLE, attente.compteur)).bloque) {
+      codeBloque();
+    }
 
     const propre = codeSaisi(saisie);
     const forme =
@@ -798,7 +809,6 @@ export class ConnexionParCodeService {
     let bon: string | null = null;
     for (const c of actifs) if (egales(empreinte, c.codeHash) && forme) bon = c.id;
     if (!bon || !attente.tenantId || (!attente.userId && !attente.employeeId)) {
-      await this.echecs.compter(ECHECS_DE_CODE_PAR_COUPLE, attente.compteur);
       return essais >= ESSAIS_PAR_CONNEXION ? codeBloque() : codeIncorrect();
     }
     const codeId = bon;

@@ -36,6 +36,15 @@ const siteLocal = (url: string) => {
   return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
 };
 
+/**
+ * La production, déclarée ou de fait : un site qui sort de la machine ou du
+ * bureau suit les règles de la production, même si NODE_ENV a été oublié
+ * (ADR-0392). Sans cela, un oubli rouvrait l'inscription, les cookies en
+ * clair et les adresses de développement.
+ */
+export const enProduction = (e: { NODE_ENV: string; PUBLIC_WEB_URL: string }): boolean =>
+  e.NODE_ENV === 'production' || !siteLocal(e.PUBLIC_WEB_URL);
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -172,7 +181,7 @@ export const envSchema = z
     /** La boîte qui envoie (rh@apix.sn) ; par défaut, l'adresse de MAIL_FROM. */
     GRAPH_SENDER: z.string().min(3).optional(),
   })
-  .refine((e) => e.NODE_ENV !== 'production' || e.TRUST_PROXY !== undefined, {
+  .refine((e) => !enProduction(e) || e.TRUST_PROXY !== undefined, {
     message:
       "TRUST_PROXY doit être réglé en production : les proxys devant l'API, ou 'false' si elle est exposée directement",
     path: ['TRUST_PROXY'],
@@ -190,34 +199,26 @@ export const envSchema = z
   // La clé publiée ne chiffre que des données d'essai : refusée en
   // production, et dès que le site sort de la machine ou du bureau, même
   // si NODE_ENV a été oublié (ADR-0288).
-  .refine(
-    (e) =>
-      e.DATA_ENCRYPTION_KEY !== CLE_DE_DEVELOPPEMENT ||
-      (e.NODE_ENV !== 'production' && siteLocal(e.PUBLIC_WEB_URL)),
-    {
-      message:
-        'DATA_ENCRYPTION_KEY : la clé de développement est publique, en générer une (openssl rand -base64 32)',
-      path: ['DATA_ENCRYPTION_KEY'],
-    },
-  )
+  .refine((e) => e.DATA_ENCRYPTION_KEY !== CLE_DE_DEVELOPPEMENT || !enProduction(e), {
+    message:
+      'DATA_ENCRYPTION_KEY : la clé de développement est publique, en générer une (openssl rand -base64 32)',
+    path: ['DATA_ENCRYPTION_KEY'],
+  })
   // En production, rien ne passe en clair sur le réseau, et rien ne s'ouvre
   // par défaut : l'API refuse de démarrer plutôt que de tourner mal réglée.
-  .refine((e) => e.NODE_ENV !== 'production' || e.COOKIE_SECURE, {
+  .refine((e) => !enProduction(e) || e.COOKIE_SECURE, {
     message: 'COOKIE_SECURE doit valoir true en production : la session ne passe qu’en HTTPS',
     path: ['COOKIE_SECURE'],
   })
-  .refine((e) => e.NODE_ENV !== 'production' || e.PUBLIC_WEB_URL.startsWith('https://'), {
+  .refine((e) => !enProduction(e) || e.PUBLIC_WEB_URL.startsWith('https://'), {
     message: 'PUBLIC_WEB_URL doit être en https:// en production',
     path: ['PUBLIC_WEB_URL'],
   })
-  .refine(
-    (e) => e.NODE_ENV !== 'production' || e.CORS_ORIGINS.every((o) => o.startsWith('https://')),
-    {
-      message: 'CORS_ORIGINS : seulement des origines https:// en production',
-      path: ['CORS_ORIGINS'],
-    },
-  )
-  .refine((e) => e.NODE_ENV !== 'production' || !e.INSCRIPTION_OUVERTE, {
+  .refine((e) => !enProduction(e) || e.CORS_ORIGINS.every((o) => o.startsWith('https://')), {
+    message: 'CORS_ORIGINS : seulement des origines https:// en production',
+    path: ['CORS_ORIGINS'],
+  })
+  .refine((e) => !enProduction(e) || !e.INSCRIPTION_OUVERTE, {
     message:
       'INSCRIPTION_OUVERTE ne peut pas être ouverte en production : n’importe qui créerait une organisation',
     path: ['INSCRIPTION_OUVERTE'],

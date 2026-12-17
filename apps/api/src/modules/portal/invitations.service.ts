@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
+import { argonHash, argonVerify } from '../../common/argon';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import type {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { AttenteDuCode, CodeValide } from '@teranga/contracts';
+import { cheminDeRetour, type AttenteDuCode, type CodeValide } from '@teranga/contracts';
 
 /** Les deux écrans qui demandent un code (ADR-0321). */
 export const PREMIERE_CONNEXION = '/login/premiere-connexion';
@@ -62,20 +62,14 @@ export function nomEnCapitales(saisie: string): string {
 
 /**
  * La page d'où l'on venait (le lien d'un courriel), si c'en est une du
- * portail : un chemin, jamais une adresse d'un autre site. L'adresse se lit
- * comme le navigateur la suivrait : une tabulation ou un retour à la ligne
- * glissés dans « //autre.site » n'en font pas un chemin du portail
- * (ADR-0291).
+ * portail : un chemin, jamais une adresse d'un autre site (ADR-0291,
+ * ADR-0392 ; cf. `cheminDeRetour`).
  */
 function suiteDeLaPage(): string | null {
-  const suite = new URLSearchParams(window.location.search).get('suite');
-  if (!suite?.startsWith('/')) return null;
-  try {
-    const lue = new URL(suite, window.location.origin);
-    return lue.origin === window.location.origin ? `${lue.pathname}${lue.search}${lue.hash}` : null;
-  } catch {
-    return null;
-  }
+  return cheminDeRetour(
+    new URLSearchParams(window.location.search).get('suite'),
+    window.location.origin,
+  );
 }
 
 /** Où aller une fois la session ouverte. */

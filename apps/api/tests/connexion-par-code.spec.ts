@@ -485,10 +485,25 @@ describe('la demande', () => {
     // Le deuxième code, remplacé par le troisième avant de partir, ne part
     // plus : seuls le premier, déjà reçu, et le dernier sont envoyés.
     expect(transport.envoyes).toHaveLength(2);
-    // Seul le dernier code reçu sert : les précédents sont tombés (ADR-0288).
+    // Deux renvois plus tard, le premier code est tombé : seuls le dernier
+    // et celui d'avant valent (ADR-0288, ADR-0392).
     expect((await refus(service.verifier(d.jeton, premier))).code).toBe('auth.code_incorrect');
     const dernier = codeDe(transport.envoyes.at(-1)!);
     const { session } = await entrer(d.jeton, dernier);
+    expect(session.user.userId).toBe(awa.userId);
+  });
+
+  it('après un renvoi, le code d’avant sert encore : un courriel en retard n’est pas perdu (ADR-0392)', async () => {
+    const awa = await creerCompte('Awa', 'Diop', { dossier: 'actif' });
+    const d = await demander('Diop', awa.locale);
+    const premier = await recevoir();
+    await reculer(d.jeton, 50);
+    const renvoi = await service.renvoyer(d.jeton);
+    await renvoi.enFond;
+    await expediteur.envoyerCeQuiAttend();
+    expect(codeDe(transport.envoyes.at(-1)!)).not.toBe(premier);
+    // Le premier courriel arrive après le second : son code ouvre la connexion.
+    const { session } = await entrer(d.jeton, premier);
     expect(session.user.userId).toBe(awa.userId);
   });
 
@@ -802,7 +817,7 @@ describe('les routes', () => {
 
   it('la demande pose le cookie de la connexion ; le mot de passe, celui de la session', async () => {
     const awa = await creerCompte('Awa', 'Diop', { dossier: 'actif' });
-    const ctrl = new ConnexionParCodeController(service, new Limiteur(db));
+    const ctrl = new ConnexionParCodeController(service, new Limiteur(db), enc);
 
     const demande = reponse();
     expect(await ctrl.demander({ nom: 'Diop', email: awa.locale }, requete(), demande.res)).toEqual(

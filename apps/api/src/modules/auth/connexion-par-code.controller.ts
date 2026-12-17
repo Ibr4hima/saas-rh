@@ -23,8 +23,10 @@ import {
   empreinte,
   type Regle,
 } from '../../common/limiteur';
+import { EncryptionService } from '../../common/encryption.service';
 import { problem } from '../../common/problem';
 import { ZodValidationPipe } from '../../common/zod.pipe';
+import { reconnaitreLAppareil } from './appareil';
 import { ATTENTE_COOKIE, SESSION_COOKIE, optionsDuCookie } from './auth.constants';
 import { ConnexionParCodeService } from './connexion-par-code.service';
 
@@ -42,6 +44,7 @@ export class ConnexionParCodeController {
   constructor(
     @Inject(ConnexionParCodeService) private readonly service: ConnexionParCodeService,
     @Inject(Limiteur) private readonly limiteur: Limiteur,
+    @Inject(EncryptionService) private readonly enc: EncryptionService,
   ) {}
 
   /** Chaque geste se compte, par adresse réseau, avant tout travail. */
@@ -72,7 +75,9 @@ export class ConnexionParCodeController {
     await this.limiter(DEMANDES_DE_CODE, req, res);
     const demande = await this.service.demander(body, jetonDe(req));
     void demande.enFond;
-    res.cookie(ATTENTE_COOKIE, demande.jeton, optionsDuCookie(demande.expiresAt));
+    // Sans date : le cookie part avec le navigateur, la connexion en attente
+    // expire de son côté au serveur (ADR-0392).
+    res.cookie(ATTENTE_COOKIE, demande.jeton, optionsDuCookie());
     return demande.attente;
   }
 
@@ -116,6 +121,8 @@ export class ConnexionParCodeController {
     await this.limiteur.oublier(ECHECS_PAR_COMPTE, empreinte(email));
     res.cookie(SESSION_COOKIE, session.token, optionsDuCookie(session.expiresAt));
     res.clearCookie(ATTENTE_COOKIE, optionsDuCookie());
+    // L'appareil de la première connexion est reconnu dès la suivante (ADR-0392).
+    reconnaitreLAppareil(res, this.enc, empreinte(email));
     return { user: session.user };
   }
 

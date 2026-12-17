@@ -29,6 +29,96 @@ export type Problem = z.infer<typeof problemSchema>;
 
 export const PASSWORD_MIN_LENGTH = 12;
 
+/**
+ * Les mots que l'on essaie en premier pour deviner un mot de passe, ceux du
+ * monde entier et ceux d'ici. Une fois retirés les chiffres, les signes et
+ * les accents, « Motdepasse2026! » n'est plus que « motdepasse », et
+ * « Apix@Dakar2026 » que « apix » puis « dakar » (ADR-0392).
+ */
+const MOTS_COURANTS = new Set([
+  'motdepasse',
+  'motdepass',
+  'mdp',
+  'password',
+  'passwd',
+  'pass',
+  'passe',
+  'azerty',
+  'azertyuiop',
+  'qwerty',
+  'qwertyuiop',
+  'abc',
+  'abcd',
+  'abcde',
+  'abcdef',
+  'bonjour',
+  'bonsoir',
+  'salut',
+  'hello',
+  'bienvenue',
+  'welcome',
+  'soleil',
+  'amour',
+  'jetaime',
+  'iloveyou',
+  'secret',
+  'admin',
+  'administrateur',
+  'administration',
+  'utilisateur',
+  'user',
+  'test',
+  'changeme',
+  'letmein',
+  'senegal',
+  'dakar',
+  'thies',
+  'teranga',
+  'apix',
+  'rh',
+  'drh',
+  'dch',
+  'capitalhumain',
+  'evaluation',
+  'campagne',
+  'janvier',
+  'fevrier',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'aout',
+  'septembre',
+  'octobre',
+  'novembre',
+  'decembre',
+]);
+
+/**
+ * Le mot de passe n'est fait que de mots courants (trois au plus), une fois
+ * retirés chiffres, signes et accents : il se devine.
+ */
+export function motDePasseCourant(password: string): boolean {
+  const lettres = password
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z]/g, '');
+  if (!lettres) return false;
+  // Le nombre de mots courants qu'il faut pour écrire les i premières lettres.
+  const mots: number[] = Array.from({ length: lettres.length + 1 }, () => Infinity);
+  mots[0] = 0;
+  for (let fin = 1; fin <= lettres.length; fin += 1) {
+    for (let debut = Math.max(0, fin - 14); debut < fin; debut += 1) {
+      if (mots[debut]! + 1 < mots[fin]! && MOTS_COURANTS.has(lettres.slice(debut, fin))) {
+        mots[fin] = mots[debut]! + 1;
+      }
+    }
+  }
+  return mots[lettres.length]! <= 3;
+}
+
 export interface PasswordRule {
   libelle: string;
   ok: (password: string) => boolean;
@@ -41,6 +131,8 @@ export interface PasswordRule {
  * MÊME liste. Une politique écrite deux fois dérive : la coche verte finirait
  * par promettre ce que l'API refuse, ou l'inverse.
  */
+const PASSWORD_COMMON_RULE = 'Pas un mot de passe courant';
+
 export const PASSWORD_RULES: PasswordRule[] = [
   {
     libelle: `${PASSWORD_MIN_LENGTH} caractères minimum`,
@@ -50,6 +142,7 @@ export const PASSWORD_RULES: PasswordRule[] = [
   { libelle: 'Une minuscule', ok: (p) => /[a-z]/.test(p) },
   { libelle: 'Un chiffre', ok: (p) => /\d/.test(p) },
   { libelle: 'Un caractère spécial', ok: (p) => /[^A-Za-z0-9]/.test(p) },
+  { libelle: PASSWORD_COMMON_RULE, ok: (p) => p.length > 0 && !motDePasseCourant(p) },
 ];
 
 export const PASSWORD_EMAIL_RULE = 'Différent de votre email';
@@ -83,9 +176,15 @@ export function passwordRulesFor(email: string): PasswordRule[] {
 
 /** Ce qui manque encore, en une phrase — c'est ce que le serveur renverra. */
 export function passwordShortfall(password: string): string | null {
-  const manque = PASSWORD_RULES.filter((r) => !r.ok(password)).map((r) => r.libelle.toLowerCase());
-  if (manque.length === 0) return null;
-  return `Le mot de passe doit comporter : ${manque.join(', ')}.`;
+  const manque = PASSWORD_RULES.filter(
+    (r) => r.libelle !== PASSWORD_COMMON_RULE && !r.ok(password),
+  ).map((r) => r.libelle.toLowerCase());
+  const phrases: string[] = [];
+  if (manque.length > 0) phrases.push(`Le mot de passe doit comporter : ${manque.join(', ')}.`);
+  if (motDePasseCourant(password)) {
+    phrases.push('Ce mot de passe se devine trop facilement : choisissez-en un autre.');
+  }
+  return phrases.length > 0 ? phrases.join(' ') : null;
 }
 
 export const passwordSchema = z

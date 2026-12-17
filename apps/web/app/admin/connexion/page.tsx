@@ -20,8 +20,10 @@ export default function ConnexionDeLAdministrationPage() {
       pied={
         <>
           Mot de passe oublié ?{' '}
+          {/* Le lien par email : le code des agents ne trouve pas un compte
+              sans adresse de l'APIX (ADR-0392). */}
           <Link
-            href="/mot-de-passe-oublie"
+            href="/admin/mot-de-passe-oublie"
             className="font-bold text-primary underline-offset-4 hover:underline"
           >
             Réinitialisez-le

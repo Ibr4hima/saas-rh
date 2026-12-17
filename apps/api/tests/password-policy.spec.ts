@@ -16,7 +16,7 @@ import {
   PASSWORD_RULES,
 } from '@teranga/contracts';
 
-const BON = 'Teranga2026!';
+const BON = 'Baobab#Lune26';
 
 describe('ce qui manque au mot de passe', () => {
   it('ne dit rien quand tout est là', () => {
@@ -35,7 +35,15 @@ describe('ce qui manque au mot de passe', () => {
   });
 
   it('accepte l’espace comme caractère spécial', () => {
-    expect(passwordShortfall('Mot De Passe 9')).toBeNull();
+    expect(passwordShortfall('Lune Bleue 92x')).toBeNull();
+  });
+
+  it('refuse un mot de passe courant, même conforme aux autres règles (ADR-0392)', () => {
+    for (const courant of ['Teranga2026!', 'Mot De Passe 9', 'Azerty#2026!']) {
+      expect(passwordShortfall(courant), courant).toBe(
+        'Ce mot de passe se devine trop facilement : choisissez-en un autre.',
+      );
+    }
   });
 });
 
@@ -62,7 +70,7 @@ describe('le mot de passe ne reprend pas l’identifiant', () => {
     expect(passwordDiffersFromEmail('Teranga2026!', 'abc@apix.sn')).toBe(true);
   });
 
-  it('figure dans la liste affichée, après les cinq autres', () => {
+  it('figure dans la liste affichée, après les autres', () => {
     const regles = passwordRulesFor('k.faye@apix.sn');
     expect(regles).toHaveLength(PASSWORD_RULES.length + 1);
     expect(regles.at(-1)?.libelle).toBe('Différent de votre email');

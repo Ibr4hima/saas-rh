@@ -25,9 +25,12 @@ import {
   type RegisterInput,
   type SessionUser,
 } from '@teranga/contracts';
+import { EncryptionService } from '../../common/encryption.service';
 import {
   ECHECS_PAR_ADRESSE,
+  ECHECS_PAR_APPAREIL,
   ECHECS_PAR_COMPTE,
+  INSCRIPTIONS_PAR_ADRESSE,
   Limiteur,
   OUBLIS_PAR_ADRESSE,
   OUBLIS_PAR_COMPTE,
@@ -37,6 +40,7 @@ import {
 import { ProblemException, pourLeJournal, problem } from '../../common/problem';
 import { ZodValidationPipe } from '../../common/zod.pipe';
 import { loadEnv } from '../../config/env';
+import { APPAREIL_COOKIE, appareilDuCompte, reconnaitreLAppareil } from './appareil';
 import { SESSION_COOKIE, optionsDuCookie } from './auth.constants';
 import { AuthService, type IssuedSession } from './auth.service';
 import { ReinitialisationService } from './reinitialisation.service';
@@ -45,6 +49,9 @@ import { AuthenticatedRequest, SessionGuard } from './session.guard';
 function meta(req: Request): { ip?: string; userAgent?: string } {
   return { ip: req.ip, userAgent: req.headers['user-agent'] };
 }
+
+const cookieDe = (req: Request, nom: string): string | undefined =>
+  (req.cookies as Record<string, string> | undefined)?.[nom];
 
 /** Un jeton de lien tel qu'on les fabrique (32 octets en base64url). */
 const JETON = /^[A-Za-z0-9_-]{20,64}$/;
@@ -57,6 +64,7 @@ export class AuthController {
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(Limiteur) private readonly limiteur: Limiteur,
     @Inject(ReinitialisationService) private readonly reinitialisation: ReinitialisationService,
+    @Inject(EncryptionService) private readonly enc: EncryptionService,
   ) {}
 
   private setCookie(res: Response, session: IssuedSession): void {
@@ -86,6 +94,12 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ user: SessionUser }> {
+    // Dix par heure et par adresse, comptées avant tout travail (ADR-0392).
+    const verdict = await this.limiteur.compter(INSCRIPTIONS_PAR_ADRESSE, adresseDuClient(req));
+    if (verdict.bloque) {
+      res.setHeader('Retry-After', String(verdict.reessayerDans));
+      problem(429, 'auth.trop_de_demandes', 'Trop de demandes, réessayez plus tard');
+    }
     const session = await this.auth.register(body, meta(req));
     this.setCookie(res, session);
     return { user: session.user };
@@ -117,8 +131,14 @@ export class AuthController {
     };
     const adresse = adresseDuClient(req);
     const compte = empreinte(body.email);
+    // Un appareil où le compte s'est déjà connecté a ses propres essais : les
+    // mauvais mots de passe tapés ailleurs ne le bloquent pas (ADR-0392).
+    const graine = appareilDuCompte(this.enc, compte, cookieDe(req, APPAREIL_COOKIE));
+    const [regle, sujet] = graine
+      ? [ECHECS_PAR_APPAREIL, `${compte}|${graine}`]
+      : [ECHECS_PAR_COMPTE, compte];
     bloquer(await this.limiteur.consulter(ECHECS_PAR_ADRESSE, adresse));
-    bloquer(await this.limiteur.compter(ECHECS_PAR_COMPTE, compte));
+    bloquer(await this.limiteur.compter(regle, sujet));
     let session: IssuedSession;
     try {
       session = await this.auth.login(body, meta(req));
@@ -128,8 +148,9 @@ export class AuthController {
       }
       throw err;
     }
-    await this.limiteur.oublier(ECHECS_PAR_COMPTE, compte);
+    await this.limiteur.oublier(regle, sujet);
     this.setCookie(res, session);
+    if (!graine) reconnaitreLAppareil(res, this.enc, compte);
     return { user: session.user };
   }
 

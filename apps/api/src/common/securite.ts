@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { Env } from '../config/env';
+import { enProduction, type Env } from '../config/env';
 
 /* ────────────────────────────────────────────────────────────────
    Ce que l'API dit au navigateur, et ce qu'elle refuse d'emblée.
@@ -21,7 +21,9 @@ export function originesAutorisees(
   env: Pick<Env, 'NODE_ENV' | 'PUBLIC_WEB_URL' | 'CORS_ORIGINS'>,
 ): string[] {
   const origines = new Set([new URL(env.PUBLIC_WEB_URL).origin, ...env.CORS_ORIGINS]);
-  if (env.NODE_ENV !== 'production') {
+  // Les ports locaux, pour le développement seulement : un site public n'en
+  // a pas, NODE_ENV oublié ou non (ADR-0392).
+  if (!enProduction(env)) {
     for (const o of ORIGINES_DE_DEVELOPPEMENT) origines.add(o);
   }
   return [...origines];

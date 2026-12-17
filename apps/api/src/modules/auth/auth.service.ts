@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
+import { argonHash, argonVerify } from '../../common/argon';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import type { LoginInput, RegisterInput, SessionUser } from '@teranga/contracts';
@@ -37,6 +37,9 @@ function slugify(name: string): string {
     .slice(0, 48);
 }
 
+/** Les inscriptions de ce processus, l'une après l'autre (ADR-0392). */
+let inscriptionsEnFile: Promise<unknown> = Promise.resolve();
+
 @Injectable()
 export class AuthService {
   constructor(@Inject(TenantDb) private readonly db: TenantDb) {}
@@ -52,15 +55,25 @@ export class AuthService {
   }
 
   async register(input: RegisterInput, meta: RequestMeta): Promise<IssuedSession> {
+    // Fermée, la réponse part aussitôt : ni verrou, ni connexion retenue. Le
+    // verrou passait avant cette question, et dix inscriptions simultanées
+    // prenaient toutes les connexions à la base, pour tout le monde (ADR-0392).
+    await this.refuserSiFermee();
     // Deux premières inscriptions simultanées ne font pas deux organisations :
-    // le verrou tient jusqu'à ce que la première soit écrite.
-    return this.db.global.transaction(async (verrou) => {
-      await verrou.execute(sql`SELECT pg_advisory_xact_lock(hashtext('inscription'))`);
-      return this.inscrire(input, meta);
-    });
+    // le verrou tient jusqu'à ce que la première soit écrite. Dans ce
+    // processus, elles passent l'une après l'autre : une seule attend le
+    // verrou, les autres n'occupent pas de connexion pendant ce temps.
+    const tour = inscriptionsEnFile.then(() =>
+      this.db.global.transaction(async (verrou) => {
+        await verrou.execute(sql`SELECT pg_advisory_xact_lock(hashtext('inscription'))`);
+        return this.inscrire(input, meta);
+      }),
+    );
+    inscriptionsEnFile = tour.catch(() => undefined);
+    return tour;
   }
 
-  private async inscrire(input: RegisterInput, meta: RequestMeta): Promise<IssuedSession> {
+  private async refuserSiFermee(): Promise<void> {
     if (!(await this.inscriptionOuverte())) {
       problem(
         403,
@@ -69,6 +82,12 @@ export class AuthService {
         'Les comptes sont créés sur invitation de la Direction du Capital Humain.',
       );
     }
+  }
+
+  private async inscrire(input: RegisterInput, meta: RequestMeta): Promise<IssuedSession> {
+    // Sous le verrou, la question se repose : une autre inscription a pu
+    // passer entre-temps.
+    await this.refuserSiFermee();
     const existing = await this.db.global
       .select({ id: t.users.id })
       .from(t.users)
@@ -282,6 +301,7 @@ export class AuthService {
             organizationSlug: t.tenants.slug,
             role: t.userTenantMemberships.role,
             accesCoupeLe: t.userTenantMemberships.accesCoupeLe,
+            statut: t.users.status,
           })
           .from(t.userTenantMemberships)
           .innerJoin(t.tenants, eq(t.tenants.id, t.userTenantMemberships.tenantId))
@@ -293,8 +313,9 @@ export class AuthService {
             ),
           )
           .limit(1);
-        // Un accès coupé ferme aussi les sessions qui auraient survécu.
-        if (!row || row.accesCoupeLe) return null;
+        // Un accès coupé ferme aussi les sessions qui auraient survécu ; un
+        // compte désactivé aussi, comme à la connexion (ADR-0392).
+        if (!row || row.accesCoupeLe || row.statut !== 'active') return null;
         // Plus en activité : le portail reste ouvert, restreint, un mois
         // après son dernier jour ; ce délai passé, le cookie encore valide
         // n'ouvre plus rien. C'est ici que la porte se referme.

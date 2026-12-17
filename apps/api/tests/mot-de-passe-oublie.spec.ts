@@ -405,7 +405,7 @@ describe('la route', () => {
     } as unknown as ReinitialisationService;
     return {
       demandes,
-      ctrl: new AuthController(new AuthService(db), new Limiteur(db), reinit),
+      ctrl: new AuthController(new AuthService(db), new Limiteur(db), reinit, enc),
     };
   }
   const requete = (ip: string) => ({ ip, headers: {} }) as never;
@@ -461,7 +461,7 @@ describe('la route', () => {
     const reinit = {
       demander: () => Promise.reject(panne),
     } as unknown as ReinitialisationService;
-    const ctrl = new AuthController(new AuthService(db), new Limiteur(db), reinit);
+    const ctrl = new AuthController(new AuthService(db), new Limiteur(db), reinit, enc);
     const journal = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const ip = `10.${Math.floor(Math.random() * 250)}.3.${Math.floor(Math.random() * 250)}`;
     try {

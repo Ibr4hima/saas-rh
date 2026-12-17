@@ -47,6 +47,22 @@ export const ECHECS_PAR_COMPTE: Regle = {
   max: 10,
 };
 
+/**
+ * Les mots de passe faux d'un compte depuis un appareil où il s'est déjà
+ * connecté : dix par quart d'heure, comptés à part de ceux des appareils
+ * inconnus (ADR-0392).
+ */
+export const ECHECS_PAR_APPAREIL: Regle = {
+  bucket: 'connexion_appareil',
+  fenetreSecondes: 900,
+  max: 10,
+};
+/** Les inscriptions d'une adresse : dix par heure (ADR-0392). */
+export const INSCRIPTIONS_PAR_ADRESSE: Regle = {
+  bucket: 'inscription_ip',
+  fenetreSecondes: 3600,
+  max: 10,
+};
 /** Les liens « mot de passe oublié » demandés d'une adresse : dix par heure. */
 export const OUBLIS_PAR_ADRESSE: Regle = { bucket: 'oubli_ip', fenetreSecondes: 3600, max: 10 };
 /** Les vérifications publiques de certificat d'une adresse : soixante par dix minutes. */

@@ -231,7 +231,7 @@ export function motDePasseConforme(password: string, email: string): boolean {
  * Les règles viennent des contrats — les mêmes que le serveur revalide. Une
  * liste recopiée dans l'écran finirait par promettre ce que l'API refuse.
  *
- * Elle ne paraît qu'une fois la saisie commencée : six lignes de contraintes
+ * Elle ne paraît qu'une fois la saisie commencée : sept lignes de contraintes
  * sur un champ vide accueillent mal, et elles n'apprennent rien tant qu'il n'y
  * a rien à vérifier.
  */

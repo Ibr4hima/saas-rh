@@ -85,7 +85,9 @@ const contexteDuCorps = (tenantId: string, id: string) => `${tenantId}:outbound_
  * Un courriel qui n'a plus lieu d'être ne part pas. L'invitation qu'il porte
  * a été remplacée par une autre, close (dossier archivé) ou déjà acceptée ;
  * le lien « mot de passe oublié » a servi, expiré ou cédé la place à un
- * autre ; le code de connexion a expiré, ou un autre code a servi ; la notification a été lue, rangée, remplacée par une plus récente
+ * autre ; le code de connexion a expiré, un autre code a servi, ou un plus
+ * récent l'a remplacé avant son départ (ADR-0392) ; la notification a été
+ * lue, rangée, remplacée par une plus récente
  * ou effacée, ou l'accès de son destinataire a été coupé ; la candidature
  * a été supprimée (ou rouverte, pour un refus) ; l'étape de la campagne
  * qu'il annonce ne tient plus (une auto-évaluation reprise, une fiche remise
@@ -110,7 +112,10 @@ async function annulerCeQuiNaPlusLieu(tx: Tx): Promise<void> {
              WHEN 'code_connexion' THEN NOT EXISTS (
                SELECT 1 FROM codes_de_connexion c
                 WHERE c.id = o.subject_id
-                  AND c.used_at IS NULL AND c.expires_at > now())
+                  AND c.used_at IS NULL AND c.expires_at > now()
+                  AND NOT EXISTS (SELECT 1 FROM codes_de_connexion plus
+                                   WHERE plus.compteur = c.compteur
+                                     AND plus.created_at > c.created_at))
              WHEN 'notification' THEN NOT EXISTS (
                SELECT 1 FROM notifications n
                  JOIN user_tenant_memberships m

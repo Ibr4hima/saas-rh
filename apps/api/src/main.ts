@@ -65,7 +65,14 @@ async function bootstrap(): Promise<void> {
   // entier : la vidéo d'une leçon, 1,3 Go à 4 Mo/s, n'arrivait jamais. Ce
   // délai se tient désormais route par route, dans la porte des corps ; les
   // en-têtes gardent le leur, une minute (ADR-0069).
-  (app.getHttpServer() as Server).requestTimeout = 0;
+  const serveur = app.getHttpServer() as Server;
+  serveur.requestTimeout = 0;
+  // Une connexion gardée ouverte se ferme après le répartiteur de charge qui
+  // la réutilise (60 s chez la plupart), jamais avant : sinon une requête
+  // part sur une connexion que Node vient de couper, et échoue en 502. Les
+  // en-têtes ont une seconde de plus (ADR-0392).
+  serveur.keepAliveTimeout = 65_000;
+  serveur.headersTimeout = 66_000;
   console.log(`API Teranga RH démarrée sur http://localhost:${env.PORT}/v1/health`);
   arreterProprement(app);
 }
