@@ -14,6 +14,7 @@ import type {
 } from '@teranga/contracts';
 import {
   LIBELLES_PERSONNEL,
+  litLesEvaluations,
   peut,
   posteDAdjoint,
   posteDeResponsable,
@@ -602,8 +603,9 @@ export function FicheEmploye({ id, soi = false }: { id: string; soi?: boolean })
           <CarteRemuneration e={e} />
 
           {/* Les fiches d'évaluation annuelle transmises à la DCH : l'original
-              au dossier, pour qui suit l'évaluation (ADR-0313). */}
-          {!soi && peut(me.data, 'pilotage') ? (
+              au dossier, pour qui suit l'évaluation (ADR-0313), pas pour le
+              seul compte d'administration (ADR-0398). */}
+          {!soi && litLesEvaluations(me.data) ? (
             <CarteDesEvaluationsAnnuelles
               employeeId={e.id}
               nom={`${e.person.givenName} ${e.person.familyName}`}

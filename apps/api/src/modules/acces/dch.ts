@@ -635,26 +635,49 @@ export async function capacitesDe(
   tx: Tx,
   userId: string,
   role: string,
-): Promise<{ capacites: Capacite[]; estAgent: boolean; dirigeLaDCH: boolean; estDG: boolean }> {
+): Promise<{
+  capacites: Capacite[];
+  estAgent: boolean;
+  dirigeLaDCH: boolean;
+  estDG: boolean;
+  /** Le tableau de bord tenu de la DCH, pas du rôle d'administrateur (ADR-0398). */
+  pilotageDeLaDCH: boolean;
+}> {
   const base = new Set<Capacite>(role === 'admin' ? CAPACITES_DE_L_ADMINISTRATEUR : []);
   const moi = await agentDuCompte(tx, userId);
-  if (!moi) return { capacites: [...base], estAgent: false, dirigeLaDCH: false, estDG: false };
+  if (!moi) {
+    return {
+      capacites: [...base],
+      estAgent: false,
+      dirigeLaDCH: false,
+      estDG: false,
+      pilotageDeLaDCH: false,
+    };
+  }
   const estDG = (await directeurGeneral(tx)) === moi;
   const dch = await directionDuPersonnel(tx);
   if (dch?.directeurEmployeeId === moi) {
     // Tout ce qui se délègue ; les textes restent à l'administrateur.
-    return { capacites: [...CAPACITES_DELEGABLES], estAgent: true, dirigeLaDCH: true, estDG };
+    return {
+      capacites: [...CAPACITES_DELEGABLES],
+      estAgent: true,
+      dirigeLaDCH: true,
+      estDG,
+      pilotageDeLaDCH: true,
+    };
   }
   const { rows } = await tx.execute<{ capacite: string }>(sql`
     SELECT capacite FROM habilitations WHERE employee_id = ${moi} AND fin_at IS NULL`);
+  let pilotageDeLaDCH = false;
   if (rows.length > 0 && dch && (await membreDCH(tx, dch, moi)) !== 'parti') {
     for (const r of rows) {
       if ((CAPACITES_DELEGABLES as readonly string[]).includes(r.capacite)) {
         base.add(r.capacite as Capacite);
+        if (r.capacite === 'pilotage') pilotageDeLaDCH = true;
       }
     }
   }
-  return { capacites: [...base], estAgent: true, dirigeLaDCH: false, estDG };
+  return { capacites: [...base], estAgent: true, dirigeLaDCH: false, estDG, pilotageDeLaDCH };
 }
 
 export async function nomDe(tx: Tx, employeeId: string): Promise<string> {

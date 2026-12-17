@@ -767,12 +767,14 @@ describe('les accès se lisent dans l’organigramme', () => {
       estAgent: true,
       dirigeLaDCH: false,
       estDG: false,
+      pilotageDeLaDCH: false,
     });
     expect(await de(sansDossier)).toEqual({
       capacites: [],
       estAgent: false,
       dirigeLaDCH: false,
       estDG: false,
+      pilotageDeLaDCH: false,
     });
   });
 

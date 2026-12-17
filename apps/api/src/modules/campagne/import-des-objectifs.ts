@@ -306,7 +306,16 @@ export function lireLeClasseurDesObjectifs(fichier: Buffer): FeuilleXlsx {
  */
 export async function importerLesObjectifsDans(
   tx: Tx,
-  { tenantId, annee }: { tenantId: string; annee: number },
+  {
+    tenantId,
+    annee,
+    soi = new Set<string>(),
+  }: {
+    tenantId: string;
+    annee: number;
+    /** Les dossiers du compte qui importe : ses propres objectifs ne s'importent pas (ADR-0398). */
+    soi?: ReadonlySet<string>;
+  },
   feuille: FeuilleXlsx,
   appliquer: boolean,
 ): Promise<ImportDesObjectifs> {
@@ -430,6 +439,14 @@ export async function importerLesObjectifsDans(
     }
     vus.set(agent.employeeId, ligne);
 
+    if (soi.has(agent.employeeId)) {
+      rendre(
+        'refusee',
+        'Vos propres objectifs ne s’importent pas depuis votre compte : un autre compte d’administration peut le faire.',
+        agent,
+      );
+      return;
+    }
     if (agent.nonEvalue) {
       rendre(
         'hors_evaluation',

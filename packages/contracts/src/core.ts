@@ -264,6 +264,12 @@ export const sessionUserSchema = z.object({
   estAgent: z.boolean().default(false),
   /** Dirige la Direction du Capital Humain : toutes les habilitations, et les délégations. */
   dirigeLaDCH: z.boolean().default(false),
+  /**
+   * Le « Tableau de bord » tenu de la DCH : la personne qui la dirige, ou à
+   * qui elle le confie. Pas celui que le rôle d'administrateur donne aussi :
+   * seul ce pilotage-là ouvre les évaluations annuelles (ADR-0398).
+   */
+  pilotageDeLaDCH: z.boolean().default(false),
   /** Directeur général : la tête de l'organigramme, que personne n'évalue. */
   estDG: z.boolean().default(false),
   /**

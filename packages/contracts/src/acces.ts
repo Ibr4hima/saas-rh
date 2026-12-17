@@ -579,6 +579,30 @@ export function peut(
   return detenues.includes(capacite) || (EMPORTE[capacite] ?? []).some((c) => detenues.includes(c));
 }
 
+/**
+ * Ce compte lit-il les évaluations annuelles : le suivi de la DCH, les fiches transmises
+ * (partie réservée comprise), leurs PDF, la synthèse ? Le « Tableau de bord »,
+ * mais tenu de la DCH (ADR-0398) : le rôle d'administrateur, compte
+ * technique, règle la campagne sans en lire le contenu. Un administrateur
+ * qui dirige la DCH, ou à qui elle confie le tableau de bord, les lit à ce
+ * titre-là.
+ */
+export function litLesEvaluations(
+  user:
+    | {
+        role: string;
+        capacites?: readonly string[];
+        dirigeLaDCH?: boolean;
+        pilotageDeLaDCH?: boolean;
+      }
+    | null
+    | undefined,
+): boolean {
+  if (!user) return false;
+  if (user.role === 'admin') return Boolean(user.dirigeLaDCH || user.pilotageDeLaDCH);
+  return peut(user, 'pilotage');
+}
+
 /** A-t-il au moins une habilitation de gestion ? (espace de gestion au menu) */
 export function gereQuelqueChose(
   user: { role: string; capacites?: readonly string[] } | null | undefined,

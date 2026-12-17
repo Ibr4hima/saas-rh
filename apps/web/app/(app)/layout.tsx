@@ -18,6 +18,7 @@ import {
   genereQuelqueChose,
   gereQuelqueChose,
   nomCourt,
+  litLesEvaluations,
   peut,
   premierDuMois,
   type CompteursValidations,
@@ -1304,7 +1305,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
     // d'administration ; le reste, chaque page montre à la personne ce qui
     // la concerne.
     if (commence(ADMINISTRATION_DE_LA_CAMPAGNE)) return u.role === 'admin';
-    if (commence(SUIVI_DE_LA_DCH)) return peut(u, 'pilotage');
+    if (commence(SUIVI_DE_LA_DCH)) return litLesEvaluations(u);
     if (commence(ACCUEIL_DE_LA_CAMPAGNE)) return true;
     if (commence('/moi') || commence('/calendrier') || commence('/notifications')) return true;
     // L'organigramme est un annuaire interne ; les textes de référence, le

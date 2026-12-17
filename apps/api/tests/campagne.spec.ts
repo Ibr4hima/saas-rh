@@ -1788,7 +1788,8 @@ describe('la transmission à la DCH (ADR-0221)', () => {
     ]) {
       await expect(geste()).rejects.toMatchObject({ problem: { status: 403 } });
     }
-    // L'habilitation « Tableau de bord », confiée par la DCH, ou l'administration.
+    // L'habilitation « Tableau de bord », confiée par la DCH : le compte
+    // d'administration ne la tient plus pour la campagne (ADR-0398).
     const dch = { ...session('fatou'), capacites: ['pilotage'] } as SessionUser;
     const suivi = await campagne.suiviDeLaDCH(dch);
     // Le brouillon de Fatou Sall ne compte pas : son auto-évaluation n'est pas faite.
@@ -1875,7 +1876,9 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       ['MBAYE', ['FALL'], ['DIOP'], 1 / 2],
     ]);
     expect(bilan.sansEvaluateur).toEqual([]);
-    expect((await campagne.accueil(session('admin'))).dch).toEqual({ fiches: 5, transmises: 3 });
+    expect((await campagne.accueil(dch)).dch).toEqual({ fiches: 5, transmises: 3 });
+    // Le compte d'administration règle la campagne sans la suivre (ADR-0398).
+    expect((await campagne.accueil(session('admin'))).dch).toBeNull();
     expect((await campagne.accueil(session('awa'))).dch).toBeNull();
 
     await expect(campagne.ficheDeLaDCH(dch, agents.awa)).rejects.toMatchObject({
@@ -1916,7 +1919,12 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       `UPDATE org_units SET direction_du_personnel = false, manager_employee_id = NULL WHERE id = $1`,
       [unites.dch],
     );
-    const f = await campagne.ficheDeLaDCH(session('admin'), agents.ibou);
+    // Sans direction à la DCH, le compte d'administration ne lit pas la
+    // fiche pour autant (ADR-0398) ; qui tient le tableau de bord, si.
+    await expect(campagne.ficheDeLaDCH(session('admin'), agents.ibou)).rejects.toMatchObject({
+      problem: { status: 403, code: 'auth.forbidden' },
+    });
+    const f = await campagne.ficheDeLaDCH(dch, agents.ibou);
     expect(f.fiche.reservee.comprehension).toBe('B');
     expect(f.commentairesDuN2?.texte).toBe(
       'Un agent fiable, à préparer à plus de responsabilités.',

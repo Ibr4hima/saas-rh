@@ -12,7 +12,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { peut, premierDuMois } from '@teranga/contracts';
+import { litLesEvaluations, premierDuMois } from '@teranga/contracts';
 import { cn, Skeleton } from '@teranga/ui';
 import { ACCUEIL_DE_LA_CAMPAGNE, SUIVI_DE_LA_DCH } from '../../lib/campagne';
 import { versLaConnexion } from '../../app/login/connexion';
@@ -93,9 +93,10 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
   // relit pas l'accueil de la campagne sur chaque page (ADR-0396).
   const annee = me.data?.campagne ?? null;
   const titre = `Évaluation annuelle${annee ? ` ${annee}` : ''}`;
-  // Le suivi des évaluations, pour qui a l'habilitation « Tableau de bord ».
-  // Sur sa propre page, il laisse la place à la synthèse (ADR-0326).
-  const suivi = peut(me.data, 'pilotage') && ici !== SUIVI_DE_LA_DCH;
+  // Le suivi des évaluations, pour qui tient le « Tableau de bord » de la DCH,
+  // pas pour le seul compte d'administration (ADR-0398). Sur sa propre page,
+  // il laisse la place à la synthèse (ADR-0326).
+  const suivi = litLesEvaluations(me.data) && ici !== SUIVI_DE_LA_DCH;
   // Ce que porte la barre à gauche de la date, dans l'ordre : le suivi, le
   // geste de la page. Sur un grand écran, le premier tient à côté du titre
   // entier ; les deux n'y tiennent qu'à partir de 1 280 px. En dessous, ils

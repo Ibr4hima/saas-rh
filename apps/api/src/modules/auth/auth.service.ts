@@ -334,8 +334,14 @@ export class AuthService {
           .limit(1);
         // Pendant ce mois, il n'est plus agent de l'APIX : aucune
         // habilitation, même si la liste ne l'a pas encore rangé.
-        const { capacites, estAgent, dirigeLaDCH, estDG } = finDAcces
-          ? { capacites: [], estAgent: false, dirigeLaDCH: false, estDG: false }
+        const { capacites, estAgent, dirigeLaDCH, estDG, pilotageDeLaDCH } = finDAcces
+          ? {
+              capacites: [],
+              estAgent: false,
+              dirigeLaDCH: false,
+              estDG: false,
+              pilotageDeLaDCH: false,
+            }
           : await capacitesDe(tx, session.userId, row.role);
         return {
           userId: session.userId,
@@ -351,6 +357,7 @@ export class AuthService {
           capacites,
           estAgent,
           dirigeLaDCH,
+          pilotageDeLaDCH,
           estDG,
           finDAcces,
           gender:

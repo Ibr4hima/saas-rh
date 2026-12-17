@@ -25,6 +25,7 @@ import {
   genereQuelqueChose,
   gereQuelqueChose,
   lettreDatee,
+  litLesEvaluations,
   peut,
   peutGenerer,
   requestableDocSchema,
@@ -1793,6 +1794,31 @@ describe('on ne contourne pas le système : rien sur soi-même', () => {
     ).toBe(true);
     // Et la directrice les tient toujours.
     expect((await session(mariama)).capacites).toContain('recrutement.candidatures');
+  });
+
+  it('l’administrateur a le tableau de bord, pas les évaluations annuelles ; la DCH les lit (ADR-0398)', async () => {
+    const commeAdmin = {
+      role: 'admin',
+      ...(await db.withTenant({ tenantId, userId: admin.userId }, (tx) =>
+        capacitesDe(tx, admin.userId, 'admin'),
+      )),
+    };
+    expect(peut(commeAdmin, 'pilotage')).toBe(true);
+    expect(commeAdmin.pilotageDeLaDCH).toBe(false);
+    expect(litLesEvaluations(commeAdmin)).toBe(false);
+    const directeur = await session(mariama);
+    expect(directeur.pilotageDeLaDCH).toBe(true);
+    expect(litLesEvaluations(directeur)).toBe(true);
+    expect((await session(awa)).pilotageDeLaDCH).toBe(false);
+    await habiliter(awa, 'pilotage');
+    try {
+      const delegue = await session(awa);
+      expect(delegue.pilotageDeLaDCH).toBe(true);
+      expect(litLesEvaluations(delegue)).toBe(true);
+    } finally {
+      await habiliter(awa, 'pilotage', false);
+    }
+    expect(litLesEvaluations(await session(awa))).toBe(false);
   });
 
   it('qui gère les dossiers ne touche pas au sien — celui d’un collègue, si', async () => {

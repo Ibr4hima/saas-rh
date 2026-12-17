@@ -34,7 +34,7 @@ import {
   partieReserveeSchema,
   partieReserveeVide,
   personnelDeLaFiche,
-  peut,
+  litLesEvaluations,
   sansLignesVides,
   type AccueilDeLaCampagne,
   type AdministrationDeLaCampagne,
@@ -212,7 +212,7 @@ export class CampagneService {
       const annee = await anneeDeLaCampagne(tx);
       const { periode, phase } = await periodeDe(tx, annee);
       const moi = await employeDuCompte(tx, user.userId);
-      const dch = peut(user, 'pilotage') ? await suiviEnBref(tx, annee) : null;
+      const dch = litLesEvaluations(user) ? await suiviEnBref(tx, annee) : null;
       if (!moi) {
         return {
           annee,
@@ -581,7 +581,12 @@ export class CampagneService {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       const annee = await anneeDeLaCampagne(tx);
       await ficheNonVerrouillee(tx, annee);
-      return importerLesObjectifsDans(tx, { tenantId: user.tenantId, annee }, feuille, appliquer);
+      return importerLesObjectifsDans(
+        tx,
+        { tenantId: user.tenantId, annee, soi: await dossiersDuCompte(tx, user.userId) },
+        feuille,
+        appliquer,
+      );
     });
   }
 
@@ -2617,9 +2622,13 @@ async function reprenableAuN2(
   return { moi, annee };
 }
 
-/** Le suivi de la DCH et la lecture des fiches : l'habilitation « Tableau de bord ». */
+/**
+ * Le suivi de la DCH et la lecture des fiches : l'habilitation « Tableau de
+ * bord », tenue de la DCH. Le rôle d'administrateur règle la campagne sans en
+ * lire le contenu (ADR-0398).
+ */
 function reserveALaDCH(user: SessionUser): void {
-  if (!peut(user, 'pilotage')) {
+  if (!litLesEvaluations(user)) {
     problem(403, 'auth.forbidden', 'Vous n’avez pas les droits nécessaires pour cette action');
   }
 }
@@ -3302,6 +3311,37 @@ function reserveALAdministration(user: SessionUser): void {
   }
 }
 
+/**
+ * L'administration ne règle pas ce qui touche à sa propre évaluation
+ * (ADR-0398) : un compte d'administration relié à un dossier d'agent ne
+ * remet pas sa fiche à zéro, ne choisit ni ne retire sa participation, ne
+ * choisit pas son évaluateur, ne se désigne évaluateur de personne. Il le
+ * laisse à un autre compte d'administration.
+ */
+async function pasPourSoi(
+  tx: Tx,
+  user: SessionUser,
+  employeeId: string,
+  titre = 'Votre propre évaluation ne se règle pas depuis votre compte',
+): Promise<void> {
+  if (await saPropreFiche(tx, user.userId, employeeId)) {
+    problem(
+      403,
+      'campagne.administration_de_soi',
+      titre,
+      'Un autre compte d’administration peut le faire.',
+    );
+  }
+}
+
+/** Les dossiers de la personne du compte : celui d'aujourd'hui, et ceux d'avant (ADR-0393). */
+async function dossiersDuCompte(tx: Tx, userId: string): Promise<Set<string>> {
+  const { rows } = await tx.execute<{ id: string }>(sql`
+    SELECT e.id FROM employees e JOIN persons p ON p.id = e.person_id
+     WHERE p.user_id = ${userId}`);
+  return new Set(rows.map((r) => r.id));
+}
+
 /** Une personne désignée, lue sous un préfixe de colonnes (`m_`, `c_`). */
 const designee = (
   id: string | null,
@@ -3447,6 +3487,7 @@ async function fixerLesDatesDans(tx: Tx, user: SessionUser, d: DatesDeLaCampagne
  */
 async function remettreAZeroDans(tx: Tx, user: SessionUser, employeeId: string): Promise<void> {
   reserveALAdministration(user);
+  await pasPourSoi(tx, user, employeeId);
   const annee = await anneeDeLaCampagne(tx);
   const { rows } = await tx.execute(
     sql`SELECT 1 FROM employees e WHERE e.id = ${employeeId} AND ${evaluable(sql`e`, annee)}`,
@@ -3481,6 +3522,7 @@ async function fixerLaParticipationDans(
   evalue: boolean,
 ): Promise<void> {
   reserveALAdministration(user);
+  await pasPourSoi(tx, user, employeeId);
   const annee = await anneeDeLaCampagne(tx);
   const { rows } = await tx.execute<{ transmise: boolean }>(sql`
     SELECT f.transmise_dch_le IS NOT NULL AS transmise
@@ -3521,6 +3563,16 @@ async function choisirLEvaluateurDans(
   definirCommeN1: boolean,
 ): Promise<void> {
   reserveALAdministration(user);
+  await pasPourSoi(tx, user, employeeId);
+  // Se désigner évaluateur ouvrirait la fiche de l'agent à ce compte.
+  if (evaluateurId) {
+    await pasPourSoi(
+      tx,
+      user,
+      evaluateurId,
+      'Vous désigner pour évaluer un agent ne se fait pas depuis votre compte',
+    );
+  }
   const annee = await anneeDeLaCampagne(tx);
   const lire = async () => {
     const { rows } = await tx.execute<{
