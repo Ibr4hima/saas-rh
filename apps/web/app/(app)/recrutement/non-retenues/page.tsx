@@ -38,6 +38,7 @@ import {
   ThCases,
   useSelection,
 } from '../../../../components/tableau';
+import { MessageEnLigne } from '../../../../components/message';
 
 /**
  * Ce qu'un geste fait relire : cette page et l'entrée du menu, les offres
@@ -267,12 +268,7 @@ function SupprimerModal({
       footer={
         <>
           {erreur ? (
-            <p
-              role="alert"
-              className="min-w-0 flex-1 rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger"
-            >
-              {erreur}
-            </p>
+            <MessageEnLigne className="min-w-0 flex-1 text-xs">{erreur}</MessageEnLigne>
           ) : null}
           <Button variant="secondary" onClick={onClose}>
             Annuler

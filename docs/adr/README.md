@@ -419,3 +419,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0411](0411-fond-fafafa-a-nouveau.md)                 | Le fond des pages revient à #FAFAFA                                                     | acceptée                                    |
 | [0412](0412-ecran-du-code-sans-indesirables.md)       | L'écran du code ne renvoie plus aux courriers indésirables                              | acceptée                                    |
 | [0413](0413-cle-d-acces-facultative-a-nouveau.md)     | La clé d'accès redevient un choix pour l'administration et la DCH                       | acceptée                                    |
+| [0414](0414-messages-sans-encadre-teinte.md)          | Des messages sans encadré teinté, comme dans les grands logiciels en ligne              | acceptée                                    |

@@ -24,6 +24,7 @@ import { ChoixDeLaLettre, type LettreChoisie } from '../../../../components/lett
 import { DANS_L_ORDRE, Etape, ListeDesDocuments } from '../../../../components/liste-des-documents';
 import { Page } from '../../../../components/gabarit';
 import { compte } from '../../../../lib/mots';
+import { MessageEnLigne } from '../../../../components/message';
 
 /*
    « Demander un document » : ce que l'agent demande à la Direction du
@@ -227,14 +228,7 @@ export default function DemanderUnDocumentPage() {
           disabled={!moi.data || !demandables.data}
         />
       </Etape>
-      {erreur ? (
-        <p
-          role="alert"
-          className="rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger"
-        >
-          {erreur}
-        </p>
-      ) : null}
+      {erreur ? <MessageEnLigne className="text-xs">{erreur}</MessageEnLigne> : null}
     </Page>
   );
 }

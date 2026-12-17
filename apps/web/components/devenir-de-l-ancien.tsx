@@ -12,6 +12,7 @@ import {
 import { cn, Field, Input, Select } from '@teranga/ui';
 import { libelleResponsable, n1DOffice, useResponsablesPossibles } from '../lib/responsables';
 import { ChoixUnite, directionDe } from './choix-unite';
+import { MessageEnLigne } from './message';
 
 /*
    Ce que devient celui qui quitte la tête d'une unité (ADR-0038) : il reste
@@ -241,9 +242,7 @@ export function DevenirDeLAncien({
 
       {valeur.choix === 'tete' && lu.cible ? (
         lu.cible.id === quittee.id ? (
-          <p className="rounded-md bg-danger-soft px-3 py-2 text-[12.5px] text-danger">
-            {ancien.nom} quitte la tête de cette unité.
-          </p>
+          <MessageEnLigne>{ancien.nom} quitte la tête de cette unité.</MessageEnLigne>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 sm:items-start">
             <Field label="Nouveau poste" htmlFor={`${idPrefix}-poste-tete`}>

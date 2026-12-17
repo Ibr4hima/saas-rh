@@ -6,6 +6,7 @@ import type { OptionsDeCreation } from '@teranga/contracts';
 import { Skeleton } from '@teranga/ui';
 import { BoutonMarque } from '../../../components/bouton-marque';
 import { EcranMarque } from '../../../components/ecran-marque';
+import { MessageEnLigne } from '../../../components/message';
 import { api, ApiError } from '../../../lib/api';
 import {
   cleDejaSurLAppareil,
@@ -27,8 +28,6 @@ import { pageDeRetour, versLEcran } from '../connexion';
    (ADR-0413) : « Plus tard » laisse passer, le mot de passe suffit.
    ──────────────────────────────────────────────────────────────── */
 
-const ALERTE =
-  'rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-center text-[12.5px] font-medium text-danger';
 const LIEN =
   'mx-auto -mt-1 text-[13px] font-semibold text-ink-muted underline-offset-4 hover:text-primary hover:underline disabled:opacity-60';
 
@@ -111,11 +110,7 @@ export default function CleDAccesPage() {
       pied="Contactez la DCH en cas de soucis."
     >
       <form method="post" onSubmit={creer} className="mt-6 flex flex-col gap-4" noValidate>
-        {erreur ? (
-          <p role="alert" className={ALERTE}>
-            {erreur}
-          </p>
-        ) : null}
+        {erreur ? <MessageEnLigne>{erreur}</MessageEnLigne> : null}
 
         <BoutonMarque enCours={enCours} libelleEnCours="Création de la clé…">
           Créer ma clé d’accès

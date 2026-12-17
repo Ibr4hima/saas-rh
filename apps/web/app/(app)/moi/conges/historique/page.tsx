@@ -31,6 +31,7 @@ import { Page } from '../../../../../components/gabarit';
 import { api, ApiError, apiUrl } from '../../../../../lib/api';
 import { dureeAbsence, periodeAbsence, resumeVisas } from '../../../../../lib/absences';
 import { formatDate } from '../../../../../lib/hooks';
+import { MessageEnLigne } from '../../../../../components/message';
 
 /* ————————————————————————————————————————————————————————————————
    L'historique des absences et congés : un tableau, une ligne par demande
@@ -97,15 +98,7 @@ export default function HistoriqueCongesPage() {
 
   return (
     <Page>
-      {erreur ? (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-bloc bg-danger-soft px-3.5 py-2.5 text-[12.5px] text-danger ring-1 ring-current/15 ring-inset"
-        >
-          <Icon name="error" size={15} className="mt-px shrink-0" />
-          {erreur}
-        </p>
-      ) : null}
+      {erreur ? <MessageEnLigne>{erreur}</MessageEnLigne> : null}
 
       {chargement ? (
         <Skeleton className="h-48 w-full rounded-bloc" />

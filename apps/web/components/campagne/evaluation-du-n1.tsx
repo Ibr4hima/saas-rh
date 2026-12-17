@@ -767,7 +767,7 @@ function Reservee({
       qui={commentairesDuN2 ? undefined : PAR_LE_N1}
     >
       {complete ? null : onChange ? (
-        <p className="flex gap-2.5 border-b border-line-soft bg-primary-soft px-5 py-3.5 text-[13px] leading-relaxed text-ink-strong">
+        <p className="flex gap-2.5 border-b border-line-soft px-5 py-3.5 text-[13px] leading-relaxed text-ink-strong">
           <Icon name="visibility_off" size={18} className="mt-px shrink-0 text-primary" />
           {/* Le texte de l'APIX (ADR-0357). */}
           <span>

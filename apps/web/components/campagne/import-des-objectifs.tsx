@@ -14,6 +14,7 @@ import { CLE_CAMPAGNE } from '../../lib/campagne';
 import { Icon } from '../icons';
 import { Modal, ModalSection } from '../modal';
 import { messageDe } from './saisie';
+import { MessageEnLigne } from '../message';
 
 /* ────────────────────────────────────────────────────────────────
    « Importer les objectifs », dans l'administration de la campagne
@@ -130,14 +131,7 @@ export function FenetreImportDesObjectifs({
         )
       }
     >
-      {erreur ? (
-        <p
-          role="alert"
-          className="mb-4 rounded-bloc bg-danger-soft px-3.5 py-2.5 text-[12.5px] font-semibold text-danger"
-        >
-          {erreur}
-        </p>
-      ) : null}
+      {erreur ? <MessageEnLigne className="mb-4">{erreur}</MessageEnLigne> : null}
 
       {etape === 'depot' ? (
         <div className="flex flex-col gap-4">
@@ -195,15 +189,11 @@ export function FenetreImportDesObjectifs({
       ) : rapport ? (
         <div className="flex flex-col gap-5">
           {etape === 'fait' ? (
-            <p
-              role="status"
-              className="flex items-center gap-2 rounded-bloc bg-success-soft px-3.5 py-2.5 text-[13px] font-semibold text-success ring-1 ring-current/15 ring-inset"
-            >
-              <Icon name="check_circle" size={18} />
+            <MessageEnLigne ton="succes">
               {aPoser.length > 0
                 ? `Objectifs importés pour ${compte(aPoser.length, 'agent')}.`
                 : 'Aucun objectif n’a changé.'}
-            </p>
+            </MessageEnLigne>
           ) : null}
           <Bilan lignes={lignes} />
           {aRevoir.length > 0 ? (

@@ -23,6 +23,7 @@ import { LoadFailure } from '../../../../../../components/load-failure';
 import { pourcent } from '../../../../../../lib/academy';
 import { api, ApiError, apiUrl } from '../../../../../../lib/api';
 import { compte } from '../../../../../../lib/mots';
+import { MessageEnLigne } from '../../../../../../components/message';
 
 /* ————————————————————————————————————————————————————————————————
    L'essai de l'évaluation, pour la RH.
@@ -169,14 +170,7 @@ export default function EssaiPage() {
 
 function Erreur({ texte }: { texte: string | null }) {
   if (!texte) return null;
-  return (
-    <p
-      role="alert"
-      className="rounded-bloc bg-danger-soft px-3 py-2 text-[12.5px] font-semibold text-danger"
-    >
-      {texte}
-    </p>
-  );
+  return <MessageEnLigne>{texte}</MessageEnLigne>;
 }
 
 // ———————————————————————————— l'accueil
@@ -282,7 +276,7 @@ function Resultat({
           {exigees}. Rien n’a été enregistré.
         </p>
         {r.passed ? (
-          <div className="mt-2 flex w-full flex-col items-center gap-3 rounded-bloc border border-success/25 bg-success-soft/50 px-5 py-4">
+          <div className="mt-2 flex w-full flex-col items-center gap-3 rounded-bloc border border-card-line bg-surface px-5 py-4">
             <p className="text-[13px] leading-relaxed text-ink">
               Voici le certificat qu’un agent recevrait. Cet aperçu porte la mention « spécimen » :
               il n’a pas de numéro et ne peut pas être vérifié.

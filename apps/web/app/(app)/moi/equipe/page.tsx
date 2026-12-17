@@ -18,6 +18,7 @@ import { MentionContinuite } from '../../../../components/continuite';
 import { FenetreRappel, MentionConge } from '../../../../components/conge-valide';
 import { CartePleine, CorpsDefilant, Page } from '../../../../components/gabarit';
 import { Icon } from '../../../../components/icons';
+import { MessageEnLigne } from '../../../../components/message';
 import { Modal } from '../../../../components/modal';
 import { StatutAbsence } from '../../../../components/statut-absence';
 import { dureeAbsence, periodeAbsence, resumeVisas } from '../../../../lib/absences';
@@ -116,17 +117,13 @@ export default function CongesEquipePage() {
   return (
     <Page>
       {message ? (
-        <p
+        <MessageEnLigne
+          ton={message.ton === 'ok' ? 'succes' : 'erreur'}
           role="status"
-          className={
-            message.ton === 'ok'
-              ? 'flex shrink-0 items-center gap-2 rounded-bloc bg-success-soft px-3.5 py-2.5 text-[12.5px] text-success ring-1 ring-current/15 ring-inset'
-              : 'flex shrink-0 items-center gap-2 rounded-bloc bg-danger-soft px-3.5 py-2.5 text-[12.5px] text-danger ring-1 ring-current/15 ring-inset'
-          }
+          className="shrink-0"
         >
-          <Icon name={message.ton === 'ok' ? 'check_circle' : 'error'} size={16} />
           {message.texte}
-        </p>
+        </MessageEnLigne>
       ) : null}
 
       {/* ———— À valider ———— */}

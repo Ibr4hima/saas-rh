@@ -17,6 +17,7 @@ import {
 } from '../../../components/ecran-marque';
 import { Icon } from '../../../components/icons';
 import { api, ApiError } from '../../../lib/api';
+import { MessageEnLigne } from '../../../components/message';
 
 /**
  * Le lien reçu par courriel : on choisit son nouveau mot de passe. Il sert
@@ -171,14 +172,7 @@ export default function ReinitialisationPage() {
           />
         </ChampMarque>
 
-        {erreur ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-center text-[12.5px] font-medium text-danger"
-          >
-            {erreur}
-          </p>
-        ) : null}
+        {erreur ? <MessageEnLigne>{erreur}</MessageEnLigne> : null}
 
         <BoutonMarque
           enCours={enregistrement.isPending}

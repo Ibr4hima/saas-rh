@@ -22,6 +22,7 @@ import { compte } from '../lib/mots';
 import { Icon } from './icons';
 import { Modal, ModalSection } from './modal';
 import { FenetreSuppression } from './reglages-absences';
+import { MessageEnLigne } from './message';
 
 /* ————————————————————————————————————————————————————————————————
    L'évaluation finale, dans l'atelier de la RH.
@@ -170,14 +171,7 @@ export function SectionEvaluation({ formation: f }: { formation: CourseAdminView
             </div>
           ) : null}
 
-          {erreur ? (
-            <p
-              role="alert"
-              className="rounded-bloc bg-danger-soft px-3 py-2 text-[12.5px] font-semibold text-danger"
-            >
-              {erreur}
-            </p>
-          ) : null}
+          {erreur ? <MessageEnLigne>{erreur}</MessageEnLigne> : null}
 
           {banque > 0 ? (
             <ol className="flex flex-col">
@@ -390,12 +384,7 @@ function FenetreQuestion({
       footer={
         <>
           {erreur ? (
-            <p
-              role="alert"
-              className="min-w-0 flex-1 rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger"
-            >
-              {erreur}
-            </p>
+            <MessageEnLigne className="min-w-0 flex-1 text-xs">{erreur}</MessageEnLigne>
           ) : null}
           <Button variant="secondary" onClick={onClose}>
             Annuler

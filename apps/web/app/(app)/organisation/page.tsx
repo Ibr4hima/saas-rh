@@ -50,6 +50,7 @@ import { Icon } from '../../../components/icons';
 import { Modal } from '../../../components/modal';
 import { Organigramme } from '../../../components/organigramme';
 import { CartePleine, Page } from '../../../components/gabarit';
+import { MessageEnLigne } from '../../../components/message';
 
 /**
  * « Direction Financière › Service Comptabilité » : les noms d'unités ne sont
@@ -710,11 +711,11 @@ function UnitPanel({
                 surprise : on dit combien de personnes y perdent leur unité, et
                 ce qu'elles gardent. */}
             {unit.attachedEmployees > 0 && !reassignTo ? (
-              <p className="rounded-md bg-warning-soft px-3 py-2 text-[12px] text-warning">
+              <MessageEnLigne ton="attention" className="text-[12px]">
                 {unit.attachedEmployees === 1
                   ? '1 personne n’aura plus d’unité de rattachement : son poste, son dossier et son historique sont conservés, et vous pourrez la rattacher ailleurs depuis sa fiche.'
                   : `${unit.attachedEmployees} personnes n’auront plus d’unité de rattachement : leur poste, leur dossier et leur historique sont conservés, et vous pourrez les rattacher ailleurs depuis leur fiche.`}
-              </p>
+              </MessageEnLigne>
             ) : null}
             {apercuDissolution.data && aDesConsequences(apercuDissolution.data) ? (
               <ListeConsequences consequences={apercuDissolution.data} />
@@ -1029,9 +1030,7 @@ function UnitPanel({
         </CardContent>
       </Card>
 
-      {error ? (
-        <p className="rounded-md bg-danger-soft px-3 py-2 text-[12.5px] text-danger">{error}</p>
-      ) : null}
+      {error ? <MessageEnLigne>{error}</MessageEnLigne> : null}
     </Modal>
   );
 }
@@ -1203,11 +1202,7 @@ function FenetreNouvelleUnite({
                 />
               </Field>
             ) : null}
-            {serverError ? (
-              <p className="rounded-md bg-danger-soft px-3 py-2 text-[12.5px] text-danger">
-                {serverError}
-              </p>
-            ) : null}
+            {serverError ? <MessageEnLigne>{serverError}</MessageEnLigne> : null}
           </form>
         </CardContent>
       </Card>

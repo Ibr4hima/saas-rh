@@ -31,6 +31,7 @@ import { dureeLisible, FAMILLES, horloge } from '../../../../../lib/academy';
 import { api, ApiError, apiUrl } from '../../../../../lib/api';
 import { useMe } from '../../../../../lib/hooks';
 import { compte } from '../../../../../lib/mots';
+import { MessageEnLigne } from '../../../../../components/message';
 
 /* ————————————————————————————————————————————————————————————————
    L'atelier d'une formation.
@@ -331,14 +332,7 @@ export default function AtelierFormationPage() {
         </div>
       </Card>
 
-      {erreur ? (
-        <p
-          role="alert"
-          className="rounded-bloc bg-danger-soft px-4 py-2.5 text-[12.5px] font-semibold text-danger"
-        >
-          {erreur}
-        </p>
-      ) : null}
+      {erreur ? <MessageEnLigne>{erreur}</MessageEnLigne> : null}
 
       {/* ———— Ce qui attend la RH avant publication ———— */}
       {!f.published && f.obstacles.length > 0 ? (

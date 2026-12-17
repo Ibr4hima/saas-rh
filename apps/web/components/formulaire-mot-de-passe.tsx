@@ -25,6 +25,7 @@ import {
 import { ouvrirSession } from '../lib/session';
 import { BoutonMarque } from './bouton-marque';
 import { BoutonOeil, ChampMarque, SaisieMarque } from './ecran-marque';
+import { MessageEnLigne } from './message';
 
 /**
  * L'adresse entière et le mot de passe, sur l'écran de la marque : la
@@ -151,14 +152,7 @@ export function FormulaireMotDePasse({
         <BoutonOeil visible={showPwd} onToggle={() => setShowPwd((v) => !v)} />
       </ChampMarque>
 
-      {serverError ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-center text-[12.5px] font-medium text-danger"
-        >
-          {serverError}
-        </p>
-      ) : null}
+      {serverError ? <MessageEnLigne>{serverError}</MessageEnLigne> : null}
 
       <BoutonMarque enCours={isSubmitting} disabled={parCle} libelleEnCours="Connexion…">
         Se connecter

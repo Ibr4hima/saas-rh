@@ -33,6 +33,7 @@ import { api } from '../../../../lib/api';
 import { formatDate, useMe } from '../../../../lib/hooks';
 import { Page } from '../../../../components/gabarit';
 import { SqueletteTableau } from '../../../../components/tableau';
+import { MessageEnLigne } from '../../../../components/message';
 
 /** Dakar vit à UTC : la date du jour se lit sans décalage. */
 function aujourdhui(): string {
@@ -345,9 +346,7 @@ function FenetreFerie({
         </>
       }
     >
-      {erreur ? (
-        <p className="rounded-bloc bg-danger-soft px-3 py-2 text-[12.5px] text-danger">{erreur}</p>
-      ) : null}
+      {erreur ? <MessageEnLigne>{erreur}</MessageEnLigne> : null}
 
       <ModalSection title="Le jour">
         <ModalGrid>

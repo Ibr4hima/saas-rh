@@ -37,6 +37,7 @@ import { useMesSignalements } from '../../../../../components/signalement';
 import { SqueletteTableau } from '../../../../../components/tableau';
 import { valeurSignalee } from '../../../../../components/telephone';
 import { EnTetePliable, Pastille } from '../../../../../components/traitement-dch';
+import { MessageEnLigne } from '../../../../../components/message';
 
 /** « Attestation de travail », « Bulletin de salaire · 3 derniers mois ». */
 const documentsDe = (r: DocumentRequestView) =>
@@ -207,15 +208,7 @@ export default function SuiviDemandesDocumentsPage() {
 
   return (
     <Page>
-      {erreur ? (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-bloc bg-danger-soft px-3.5 py-2.5 text-[12.5px] text-danger ring-1 ring-current/15 ring-inset"
-        >
-          <Icon name="error" size={15} className="mt-px shrink-0" />
-          {erreur}
-        </p>
-      ) : null}
+      {erreur ? <MessageEnLigne>{erreur}</MessageEnLigne> : null}
 
       <CartePleine>
         <CardHeader className="flex shrink-0 items-center gap-2">

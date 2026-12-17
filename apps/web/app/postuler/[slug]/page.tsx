@@ -29,6 +29,7 @@ import {
 } from '../../../components/offre-fiche';
 import { useThemeClair } from '../../../components/preferences';
 import { anciennete, useHorlogeMinute } from '../../../lib/temps';
+import { MessageEnLigne } from '../../../components/message';
 
 const INVALID_MESSAGES: Record<string, string> = {
   not_found: "Cette offre n'existe pas ou n'est plus publiée.",
@@ -92,7 +93,7 @@ function PieceJointe({
 
   if (fichier) {
     return (
-      <div className="flex items-center gap-3 rounded-bloc border border-success/35 bg-success-soft px-3.5 py-3">
+      <div className="flex items-center gap-3 rounded-bloc border border-card-line bg-surface px-3.5 py-3">
         {champ('sr-only')}
         <Icon name="check_circle" size={20} className="shrink-0 text-success" />
         {/* Le nom du fichier est le titre de la pièce, et se corrige ici même,
@@ -682,26 +683,11 @@ export default function ApplyPage() {
                       />
                     ))}
                   </div>
-                  {fileError ? (
-                    <p
-                      role="alert"
-                      className="mt-3 rounded-bloc bg-danger-soft px-3 py-2 text-[12.5px] text-danger"
-                    >
-                      {fileError}
-                    </p>
-                  ) : null}
+                  {fileError ? <MessageEnLigne className="mt-3">{fileError}</MessageEnLigne> : null}
                 </fieldset>
               ) : null}
 
-              {serverError ? (
-                <p
-                  ref={alerte}
-                  role="alert"
-                  className="rounded-bloc border border-danger/30 bg-danger-soft px-4 py-3 text-[12.5px] font-medium text-danger"
-                >
-                  {serverError}
-                </p>
-              ) : null}
+              {serverError ? <MessageEnLigne ref={alerte}>{serverError}</MessageEnLigne> : null}
 
               <div>
                 <Button

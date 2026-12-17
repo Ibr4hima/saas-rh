@@ -23,6 +23,7 @@ import { Modal, ModalSection } from '../modal';
 import { ChiffresEnTete, type ChiffreEnTete } from './chiffres-en-tete';
 import { NoteDonnee } from './notes';
 import { NiveauDonne } from './saisie';
+import { Encart } from '../message';
 
 /* ────────────────────────────────────────────────────────────────
    Le résumé de l'évaluation d'un agent, ouvert d'un clic sur sa ligne du
@@ -75,17 +76,11 @@ export function ResumeDeLEvaluation({
       {vue.data ? (
         <Resume v={vue.data} />
       ) : vue.isError ? (
-        <p
-          role="alert"
-          className="flex gap-2.5 rounded-bloc border border-danger/25 bg-danger-soft px-4 py-3 text-[13px] leading-relaxed text-ink-strong"
-        >
-          <Icon name="error" size={18} className="mt-px shrink-0 text-danger" />
-          <span>
-            {vue.error instanceof ApiError
-              ? vue.error.message
-              : 'Le résumé ne s’ouvre pas pour l’instant. Réessayez dans un moment.'}
-          </span>
-        </p>
+        <Encart ton="erreur">
+          {vue.error instanceof ApiError
+            ? vue.error.message
+            : 'Le résumé ne s’ouvre pas pour l’instant. Réessayez dans un moment.'}
+        </Encart>
       ) : (
         <div className="flex flex-col gap-4" aria-busy="true">
           <Skeleton className="h-40 w-full rounded-bloc" />

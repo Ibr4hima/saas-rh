@@ -40,6 +40,7 @@ import { Modal, ModalSection } from './modal';
 import { Onglets } from './onglets';
 import { Organigramme } from './organigramme';
 import { Pagination, usePagination } from './pagination';
+import { MessageEnLigne } from './message';
 
 /* ────────────────────────────────────────────────────────────────
    Importer le fichier du personnel de la DCH (ADR-0159).
@@ -375,14 +376,7 @@ export function FenetreImportEmployes({ onClose }: { onClose: () => void }) {
         )
       }
     >
-      {erreur ? (
-        <p
-          role="alert"
-          className="mb-4 rounded-bloc bg-danger-soft px-3.5 py-2.5 text-[12.5px] font-semibold text-danger"
-        >
-          {erreur}
-        </p>
-      ) : null}
+      {erreur ? <MessageEnLigne className="mb-4">{erreur}</MessageEnLigne> : null}
 
       {etape === 'depot' ? (
         <>
@@ -579,15 +573,12 @@ function Compte({
 
   if (bloquant) {
     return (
-      <p
-        role="alert"
-        className="rounded-bloc bg-danger-soft px-3.5 py-3 text-[12.5px] leading-relaxed text-danger"
-      >
+      <MessageEnLigne className="leading-relaxed">
         <b>Ce fichier ne peut pas être importé.</b> Colonne
         {rapport.colonnesManquantes.length > 1 ? 's' : ''} absente
         {rapport.colonnesManquantes.length > 1 ? 's' : ''} : {rapport.colonnesManquantes.join(', ')}
         . Ajoutez-les à la première ligne du classeur.
-      </p>
+      </MessageEnLigne>
     );
   }
 

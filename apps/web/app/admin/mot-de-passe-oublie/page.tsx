@@ -8,6 +8,7 @@ import { demandeDeLienSchema, type DemandeDeLien } from '@teranga/contracts';
 import { BoutonMarque } from '../../../components/bouton-marque';
 import { ChampMarque, EcranMarque, SaisieMarque } from '../../../components/ecran-marque';
 import { api, ApiError } from '../../../lib/api';
+import { MessageEnLigne } from '../../../components/message';
 
 /**
  * Le mot de passe oublié d'un compte d'administration (ADR-0392). Ce compte
@@ -51,12 +52,13 @@ export default function MotDePasseOublieDeLAdministrationPage() {
       note={{ icone: 'lock', texte: 'Accès réservé aux comptes d’administration' }}
     >
       {envoye ? (
-        <p
-          role="status"
-          className="mt-6 rounded-lg border border-success/20 bg-success/10 px-3.5 py-3 text-center text-[13px] font-medium text-ink"
+        <MessageEnLigne
+          ton="info"
+          icone="mail"
+          className="mt-6 text-[13.5px] leading-relaxed text-ink"
         >
           Si un compte porte cette adresse, un lien vient d’y être envoyé. Il est valable une heure.
-        </p>
+        </MessageEnLigne>
       ) : (
         // En POST : envoyé avant que la page ne soit prête, le formulaire
         // n'écrit pas l'adresse dans l'URL.
@@ -74,14 +76,7 @@ export default function MotDePasseOublieDeLAdministrationPage() {
             />
           </ChampMarque>
 
-          {serverError ? (
-            <p
-              role="alert"
-              className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-center text-[12.5px] font-medium text-danger"
-            >
-              {serverError}
-            </p>
-          ) : null}
+          {serverError ? <MessageEnLigne>{serverError}</MessageEnLigne> : null}
 
           <BoutonMarque enCours={isSubmitting} libelleEnCours="Envoi…">
             Recevoir le lien

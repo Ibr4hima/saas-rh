@@ -13,6 +13,7 @@ import {
 import { Skeleton } from '@teranga/ui';
 import { BoutonMarque } from '../../../components/bouton-marque';
 import { EcranMarque } from '../../../components/ecran-marque';
+import { MessageEnLigne } from '../../../components/message';
 import { Icon } from '../../../components/icons';
 import { api, ApiError, isUnauthorized } from '../../../lib/api';
 import { CLES_DU_COMPTE, clesPossibles, signalerLesClesValables } from '../../../lib/cles-d-acces';
@@ -36,10 +37,6 @@ import { pageDeRetour, versLaConnexion } from '../../login/connexion';
    comme la campagne, depuis le menu du compte.
    ──────────────────────────────────────────────────────────────── */
 
-const ALERTE =
-  'rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-center text-[12.5px] font-medium text-danger';
-const NOTE =
-  'rounded-lg border border-line-soft bg-surface-raised px-3.5 py-3 text-center text-[12.5px] leading-relaxed text-ink';
 const LIEN =
   'mx-auto text-[13px] font-semibold text-ink-muted underline-offset-4 hover:text-primary hover:underline disabled:opacity-60';
 const SECONDAIRE =
@@ -164,17 +161,15 @@ export default function ClesDuComptePage() {
     >
       <div className="mt-6 flex flex-col gap-4">
         {message ? (
-          <p role={message.erreur ? 'alert' : 'status'} className={message.erreur ? ALERTE : NOTE}>
+          <MessageEnLigne ton={message.erreur ? 'erreur' : 'succes'}>
             {message.texte}
-          </p>
+          </MessageEnLigne>
         ) : null}
 
         {!d ? (
           liste.isError && !isUnauthorized(liste.error) ? (
             <div className="flex flex-col gap-3">
-              <p role="alert" className={ALERTE}>
-                Impossible d’afficher vos clés pour l’instant.
-              </p>
+              <MessageEnLigne>Impossible d’afficher vos clés pour l’instant.</MessageEnLigne>
               <button
                 type="button"
                 onClick={() => void liste.refetch()}
@@ -201,10 +196,10 @@ export default function ClesDuComptePage() {
                 }}
                 className="flex flex-col gap-3"
               >
-                <p className={NOTE}>
+                <MessageEnLigne ton="info" icone="lock" role="note" className="text-ink">
                   Pour ajouter ou retirer une clé, reconnectez-vous : votre connexion date de plus
                   d’un quart d’heure.
-                </p>
+                </MessageEnLigne>
                 <BoutonMarque enCours={enCours} libelleEnCours="Déconnexion…">
                   Me reconnecter
                 </BoutonMarque>
@@ -262,7 +257,7 @@ export default function ClesDuComptePage() {
                     </div>
 
                     {recente && aRetirer === cle.id ? (
-                      <div className="mt-3 rounded-lg bg-danger-soft px-3.5 py-3">
+                      <div className="mt-3 rounded-lg border border-line-soft px-3.5 py-3">
                         <p className="text-[12.5px] leading-relaxed text-ink">
                           Retirer cette clé ? Elle n’ouvrira plus votre compte
                           {cle.synchronisee ? ', sur aucun de vos appareils' : ''}, et vos autres

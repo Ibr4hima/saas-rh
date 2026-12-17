@@ -49,6 +49,7 @@ import { Modal, ModalSection } from '../../../../components/modal';
 import { RechercheDuTableau, SqueletteTableau } from '../../../../components/tableau';
 import { api, ApiError } from '../../../../lib/api';
 import { CLE_CAMPAGNE } from '../../../../lib/campagne';
+import { MessageEnLigne } from '../../../../components/message';
 
 /* ────────────────────────────────────────────────────────────────
    L'administration de la campagne (ADR-0222), réservée aux comptes
@@ -510,12 +511,7 @@ function QuiEvalueQui({ vue: v }: { vue: AdministrationDeLaCampagne | undefined 
         Qui évalue qui
       </TitreDeSection>
       {recocher.error ? (
-        <p
-          role="alert"
-          className="rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger"
-        >
-          {messageDe(recocher.error)}
-        </p>
+        <MessageEnLigne className="text-xs">{messageDe(recocher.error)}</MessageEnLigne>
       ) : null}
       <CartePleine>
         {!v ? (
@@ -907,12 +903,9 @@ function FenetreRetrait({
       footer={
         <>
           {retirer.error ? (
-            <p
-              role="alert"
-              className="min-w-0 flex-1 rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger"
-            >
+            <MessageEnLigne className="min-w-0 flex-1 text-xs">
               {messageDe(retirer.error)}
-            </p>
+            </MessageEnLigne>
           ) : null}
           <Button variant="secondary" onClick={onClose}>
             Annuler
@@ -1016,12 +1009,9 @@ function FenetreRemiseAZero({
       footer={
         <>
           {remettre.error ? (
-            <p
-              role="alert"
-              className="min-w-0 flex-1 rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger"
-            >
+            <MessageEnLigne className="min-w-0 flex-1 text-xs">
               {messageDe(remettre.error)}
-            </p>
+            </MessageEnLigne>
           ) : null}
           <Button variant="secondary" onClick={onClose}>
             Annuler

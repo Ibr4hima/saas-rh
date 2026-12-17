@@ -19,6 +19,7 @@ import { useMe } from '../../../../../lib/hooks';
 import { Icon } from '../../../../../components/icons';
 import { Page } from '../../../../../components/gabarit';
 import { FenetreSuppression } from '../../../../../components/reglages-absences';
+import { MessageEnLigne } from '../../../../../components/message';
 
 /**
  * Déposer un texte de référence.
@@ -231,9 +232,7 @@ export default function DeposerTextePage({ params }: { params: Promise<{ slug: s
         onErreur={setErreur}
       />
 
-      {erreur ? (
-        <p className="rounded-md bg-danger-soft px-3 py-2 text-[12.5px] text-danger">{erreur}</p>
-      ) : null}
+      {erreur ? <MessageEnLigne>{erreur}</MessageEnLigne> : null}
 
       <div className="flex items-center justify-end gap-2">
         {existant.data ? (
@@ -315,10 +314,11 @@ function CompteRendu({ analyse }: { analyse: ReturnType<typeof analyserTexte> })
         </span>
       </p>
       {problemes.length > 0 ? (
-        <ul className="flex flex-col gap-1 rounded-md bg-warning-soft px-3 py-2">
+        <ul className="flex flex-col gap-1">
           {problemes.map((p, i) => (
-            <li key={i} className="text-[12px] leading-snug text-warning">
-              {p}
+            <li key={i} className="flex items-start gap-2 text-[12px] leading-snug text-warning">
+              <Icon name="warning" size={14} aria-hidden className="mt-px shrink-0" />
+              <span className="min-w-0">{p}</span>
             </li>
           ))}
         </ul>

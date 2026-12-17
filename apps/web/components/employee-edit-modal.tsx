@@ -43,6 +43,7 @@ import {
 import { ribEnCours } from './champs-du-rib';
 import { Modal, ModalGrid, ModalSection } from './modal';
 import { composeWorkEmail, localWorkEmail, WorkEmailInput } from './work-email-input';
+import { MessageEnLigne } from './message';
 
 /**
  * Formulaire à plat (chaînes vides pour « vide »), re-mappé à l'envoi :
@@ -311,12 +312,7 @@ function EditForm({ employee, onClose }: { employee: EmployeeDetail; onClose: ()
       footer={
         <>
           {serverError ? (
-            <p
-              role="alert"
-              className="min-w-0 flex-1 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger"
-            >
-              {serverError}
-            </p>
+            <MessageEnLigne className="min-w-0 flex-1 text-xs">{serverError}</MessageEnLigne>
           ) : null}
           <Button variant="secondary" onClick={onClose}>
             Annuler

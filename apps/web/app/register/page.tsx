@@ -23,6 +23,7 @@ import {
 } from '../../components/ecran-marque';
 import { api, ApiError } from '../../lib/api';
 import { enregistreEnCapitales } from '../../lib/capitales';
+import { MessageEnLigne } from '../../components/message';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -219,14 +220,7 @@ export default function RegisterPage() {
           />
         </ChampMarque>
 
-        {serverError ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-center text-[12.5px] font-medium text-danger"
-          >
-            {serverError}
-          </p>
-        ) : null}
+        {serverError ? <MessageEnLigne>{serverError}</MessageEnLigne> : null}
 
         <BoutonMarque
           enCours={isSubmitting}

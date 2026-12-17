@@ -14,6 +14,7 @@ import { longueurDUneReponse, NIVEAUX, POINTS_DU_NIVEAU, type Niveau } from '@te
 import { Button, cn, Textarea } from '@teranga/ui';
 import { ApiError } from '../../lib/api';
 import { Modal } from '../modal';
+import { MessageEnLigne } from '../message';
 
 /*
    Les briques de saisie des fiches de la campagne : les niveaux de A à D, à
@@ -338,14 +339,7 @@ export function Confirmation({
 }
 
 export function Erreur({ children }: { children: ReactNode }) {
-  return (
-    <p
-      role="alert"
-      className="mb-3 rounded-bloc bg-danger-soft px-3 py-2 text-[12.5px] leading-relaxed text-danger"
-    >
-      {children}
-    </p>
-  );
+  return <MessageEnLigne className="mb-3 leading-relaxed">{children}</MessageEnLigne>;
 }
 
 /** Le message d'une erreur de l'API, ou celui qu'on donne à défaut. */

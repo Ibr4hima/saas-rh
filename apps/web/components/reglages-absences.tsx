@@ -6,6 +6,7 @@ import { Button } from '@teranga/ui';
 import { Icon } from './icons';
 import { Modal, ModalSection } from './modal';
 import { api, ApiError } from '../lib/api';
+import { MessageEnLigne } from './message';
 
 /**
  * Ce que les écrans de paramétrage des congés ont en commun — les types
@@ -110,9 +111,7 @@ export function FenetreSuppression({
         </>
       }
     >
-      {erreur ? (
-        <p className="rounded-bloc bg-danger-soft px-3 py-2 text-[12.5px] text-danger">{erreur}</p>
-      ) : null}
+      {erreur ? <MessageEnLigne>{erreur}</MessageEnLigne> : null}
       <ModalSection title="Conséquences">{children}</ModalSection>
     </Modal>
   );

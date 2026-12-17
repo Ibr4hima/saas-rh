@@ -81,6 +81,7 @@ import { Page } from './gabarit';
 import { RetourDeLEcran } from './entete';
 import { Sceau } from './sceau';
 import { FenetreSignalement, useMesSignalements } from './signalement';
+import { MessageEnLigne } from './message';
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Actif',
@@ -983,12 +984,7 @@ function AssignmentsCard({
         footer={
           <>
             {error ? (
-              <p
-                role="alert"
-                className="min-w-0 flex-1 rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger"
-              >
-                {error}
-              </p>
+              <MessageEnLigne className="min-w-0 flex-1 text-xs">{error}</MessageEnLigne>
             ) : null}
             <Button variant="secondary" onClick={() => setOpen(false)}>
               Annuler
@@ -1102,10 +1098,10 @@ function AssignmentsCard({
             </Field>
           </ModalGrid>
           {dirigeAilleurs ? (
-            <p className="mt-3.5 rounded-md bg-danger-soft px-3 py-2 text-[12.5px] text-danger">
+            <MessageEnLigne className="mt-3.5">
               Déjà à la tête de « {dirigeAilleurs.nom} » : désignez d’abord une autre personne à sa
               place.
-            </p>
+            </MessageEnLigne>
           ) : null}
           {bloqueeParLaDate && !designe ? (
             <p className="mt-3.5 flex items-start gap-2 text-[12.5px] leading-relaxed text-ink">
@@ -1566,12 +1562,7 @@ function CorrectionContrat({
           footer={
             <>
               {erreur ? (
-                <p
-                  role="alert"
-                  className="min-w-0 flex-1 rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger"
-                >
-                  {erreur}
-                </p>
+                <MessageEnLigne className="min-w-0 flex-1 text-xs">{erreur}</MessageEnLigne>
               ) : null}
               <Button variant="secondary" onClick={() => setOuvert(false)}>
                 Annuler
@@ -1782,11 +1773,7 @@ function PortalCard({
                 Rétablir l’accès
               </Button>
             </div>
-            {error ? (
-              <p className="rounded-bloc bg-danger-soft/55 px-3 py-2 text-[12.5px] text-danger ring-1 ring-danger/25 ring-inset">
-                {error}
-              </p>
-            ) : null}
+            {error ? <MessageEnLigne>{error}</MessageEnLigne> : null}
           </>
         ) : (
           <>
@@ -1808,11 +1795,7 @@ function PortalCard({
               </Button>
             </div>
 
-            {error ? (
-              <p className="rounded-bloc bg-danger-soft/55 px-3 py-2 text-[12.5px] text-danger ring-1 ring-danger/25 ring-inset">
-                {error}
-              </p>
-            ) : null}
+            {error ? <MessageEnLigne>{error}</MessageEnLigne> : null}
 
             {inviteUrl && invite ? (
               <div className="rounded-bloc border border-primary/20 bg-primary-soft/45 p-3">
@@ -2164,12 +2147,7 @@ function NouveauContrat({
         footer={
           <>
             {erreur ? (
-              <p
-                role="alert"
-                className="min-w-0 flex-1 rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger"
-              >
-                {erreur}
-              </p>
+              <MessageEnLigne className="min-w-0 flex-1 text-xs">{erreur}</MessageEnLigne>
             ) : null}
             <Button variant="secondary" onClick={fermer}>
               Annuler
@@ -2189,10 +2167,9 @@ function NouveauContrat({
       >
         <div className="flex flex-col gap-3.5">
           {remplace && !inactif ? (
-            <p className="flex items-start gap-2 rounded-bloc bg-warning-soft px-3.5 py-2.5 text-[12.5px] font-semibold text-warning ring-1 ring-current/15 ring-inset">
-              <Icon name="warning" size={16} className="mt-px shrink-0" />
+            <MessageEnLigne ton="attention">
               {prenom} est actuellement sous contrat : ce nouveau contrat remplacera l’ancien.
-            </p>
+            </MessageEnLigne>
           ) : null}
           <Field label="Type" htmlFor="contrat-type" required>
             <Select id="contrat-type" value={type} onChange={(ev) => setType(ev.target.value)}>

@@ -10,9 +10,9 @@ import {
   type EtatDeLAttente,
   type InfoDuCode,
 } from '@teranga/contracts';
-import { cn } from '@teranga/ui';
 import { BoutonMarque } from '../../../components/bouton-marque';
 import { ChampMarque, EcranMarque, SaisieMarque } from '../../../components/ecran-marque';
+import { MessageEnLigne } from '../../../components/message';
 import { api, ApiError } from '../../../lib/api';
 import { memoire, NOUVEAU_MOT_DE_PASSE, useEcranDeConnexion, versLEcran } from '../connexion';
 
@@ -161,17 +161,13 @@ export default function CodePage() {
     >
       <form method="post" onSubmit={valider} className="mt-6 flex flex-col gap-4" noValidate>
         {enTete ? (
-          <p
-            role="status"
-            className={cn(
-              'rounded-lg border px-3.5 py-2.5 text-center text-[12.5px] leading-relaxed font-medium text-ink',
-              enTete.attente
-                ? 'border-warning/25 bg-warning-soft'
-                : 'border-primary/15 bg-primary-soft',
-            )}
+          <MessageEnLigne
+            ton={enTete.attente ? 'attention' : 'info'}
+            icone={enTete.attente ? 'schedule' : 'mail'}
+            className={enTete.attente ? undefined : 'text-ink'}
           >
             {enTete.texte}
-          </p>
+          </MessageEnLigne>
         ) : null}
 
         <ChampMarque id="code" label="Code reçu par email" erreur={erreur ?? undefined}>

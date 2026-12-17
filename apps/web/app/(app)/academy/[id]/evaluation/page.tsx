@@ -26,6 +26,7 @@ import { LoadFailure } from '../../../../../components/load-failure';
 import { pourcent, quandLisible } from '../../../../../lib/academy';
 import { api, ApiError } from '../../../../../lib/api';
 import { compte } from '../../../../../lib/mots';
+import { MessageEnLigne } from '../../../../../components/message';
 
 /* ————————————————————————————————————————————————————————————————
    L'évaluation finale.
@@ -275,14 +276,7 @@ function Accueil({
             </li>
           ))}
         </ul>
-        {erreur ? (
-          <p
-            role="alert"
-            className="rounded-bloc bg-danger-soft px-3 py-2 text-[12.5px] font-semibold text-danger"
-          >
-            {erreur}
-          </p>
-        ) : null}
+        {erreur ? <MessageEnLigne>{erreur}</MessageEnLigne> : null}
         <div className="flex flex-col gap-3 border-t border-line-soft pt-5 sm:flex-row sm:items-center">
           <p className="flex-1 text-[12.5px] text-ink-muted">
             {f.mode !== 'suivi'
@@ -362,7 +356,7 @@ function Resultat({
         </p>
 
         {r.passed && r.certificat ? (
-          <div className="mt-2 flex w-full flex-col items-center gap-3 rounded-bloc border border-success/25 bg-success-soft/50 px-5 py-4">
+          <div className="mt-2 flex w-full flex-col items-center gap-3 rounded-bloc border border-card-line bg-surface px-5 py-4">
             <p className="text-[13px] leading-relaxed text-ink">
               Votre certificat{' '}
               <b className="font-mono font-bold tracking-tight">{r.certificat.number}</b> est prêt.
@@ -374,14 +368,7 @@ function Resultat({
             </Button>
           </div>
         ) : null}
-        {erreur ? (
-          <p
-            role="alert"
-            className="rounded-bloc bg-danger-soft px-3 py-2 text-[12.5px] font-semibold text-danger"
-          >
-            {erreur}
-          </p>
-        ) : null}
+        {erreur ? <MessageEnLigne>{erreur}</MessageEnLigne> : null}
       </div>
 
       {!r.expired ? (

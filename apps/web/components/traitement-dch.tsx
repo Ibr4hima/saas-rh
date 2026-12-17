@@ -12,6 +12,7 @@ import { Button, CardHeader, CardTitle, cn } from '@teranga/ui';
 import { api, ApiError } from '../lib/api';
 import { useMe } from '../lib/hooks';
 import { Icon, type IconName } from './icons';
+import { MessageEnLigne } from './message';
 
 /* ————————————————————————————————————————————————————————————————
    Ce que les files de la DCH ont en commun : qui traite, le retour d'une
@@ -31,17 +32,13 @@ export const texteErreur = (err: unknown) =>
 /** Le retour d'une action, en tête de page. */
 export function BandeauMessage({ message }: { message: NonNullable<Message> }) {
   return (
-    <p
+    <MessageEnLigne
+      ton={message.ton === 'ok' ? 'succes' : 'erreur'}
       role="status"
-      className={
-        message.ton === 'ok'
-          ? 'flex shrink-0 items-center gap-2 rounded-bloc bg-success-soft px-3.5 py-2.5 text-[12.5px] text-success ring-1 ring-current/15 ring-inset'
-          : 'flex shrink-0 items-center gap-2 rounded-bloc bg-danger-soft px-3.5 py-2.5 text-[12.5px] text-danger ring-1 ring-current/15 ring-inset'
-      }
+      className="shrink-0"
     >
-      <Icon name={message.ton === 'ok' ? 'check_circle' : 'error'} size={16} />
       {message.texte}
-    </p>
+    </MessageEnLigne>
   );
 }
 

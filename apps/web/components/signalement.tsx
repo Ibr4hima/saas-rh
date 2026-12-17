@@ -22,6 +22,7 @@ import { Icon } from './icons';
 import { Modal, ModalSection } from './modal';
 import { PhoneInput } from './phone-input';
 import { formatTelephone } from './telephone';
+import { MessageEnLigne } from './message';
 
 /* ————————————————————————————————————————————————————————————————
    Signaler un changement — ce que l'agent fait corriger lui-même.
@@ -170,12 +171,7 @@ export function FenetreSignalement({
         ) : (
           <>
             {error ? (
-              <p
-                role="alert"
-                className="min-w-0 flex-1 rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger"
-              >
-                {error}
-              </p>
+              <MessageEnLigne className="min-w-0 flex-1 text-xs">{error}</MessageEnLigne>
             ) : null}
             <Button variant="secondary" onClick={onClose}>
               Annuler

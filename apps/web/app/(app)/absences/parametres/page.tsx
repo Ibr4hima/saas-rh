@@ -39,6 +39,7 @@ import { api } from '../../../../lib/api';
 import { useMe } from '../../../../lib/hooks';
 import { CartePleine, CorpsDefilant, Page } from '../../../../components/gabarit';
 import { SqueletteTableau } from '../../../../components/tableau';
+import { MessageEnLigne } from '../../../../components/message';
 
 // =============================================================================
 // Page
@@ -339,9 +340,7 @@ function FenetreType({
         </>
       }
     >
-      {erreur ? (
-        <p className="rounded-bloc bg-danger-soft px-3 py-2 text-[12.5px] text-danger">{erreur}</p>
-      ) : null}
+      {erreur ? <MessageEnLigne>{erreur}</MessageEnLigne> : null}
 
       <ModalSection title="Intitulé">
         <Field label="Type d’absence" htmlFor="typeName" required>

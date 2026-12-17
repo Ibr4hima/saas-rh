@@ -32,6 +32,7 @@ import { demain } from '../lib/temps';
 import { type ViewableDoc } from './doc-viewer';
 import { FenetreDocument } from './fenetre-document';
 import { Modal } from './modal';
+import { MessageEnLigne } from './message';
 
 const STATUS_LABELS: Record<string, string> = {
   pending: 'En vérification',
@@ -185,9 +186,9 @@ export function EmployeeDocumentsCard({
         {documents.isLoading ? (
           <Skeleton className="h-20 w-full" />
         ) : documents.isError ? (
-          <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
+          <MessageEnLigne className="text-sm">
             Chargement des documents impossible. Rechargez la page.
-          </p>
+          </MessageEnLigne>
         ) : pieces.length === 0 && !manquante ? (
           depot ? (
             // Vide, la carte est elle-même l'invitation à déposer.
@@ -339,9 +340,9 @@ export function EmployeeDocumentsCard({
                   ) : null}
                 </div>
                 {d.status === 'rejected' && d.reviewComment ? (
-                  <p className="mt-2.5 rounded-[8px] bg-danger-soft px-2.5 py-1.5 text-[11.5px] text-danger">
+                  <MessageEnLigne className="mt-2.5 text-[11.5px]">
                     Motif du rejet : {d.reviewComment}
-                  </p>
+                  </MessageEnLigne>
                 ) : null}
                 {rejectingId === d.id ? (
                   <div className="mt-2.5 flex items-center gap-2">
@@ -374,11 +375,7 @@ export function EmployeeDocumentsCard({
           </ul>
         )}
 
-        {error ? (
-          <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
-            {error}
-          </p>
-        ) : null}
+        {error ? <MessageEnLigne className="text-sm">{error}</MessageEnLigne> : null}
       </CardContent>
 
       {depot ? (

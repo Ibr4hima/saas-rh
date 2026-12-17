@@ -7,6 +7,7 @@ import { horloge } from '../lib/academy';
 import { compte } from '../lib/mots';
 import { Icon, type IconName } from './icons';
 import { Modal } from './modal';
+import { MessageEnLigne } from './message';
 
 /* ————————————————————————————————————————————————————————————————
    La copie de l'évaluation finale : une question à la fois, la minuterie
@@ -245,14 +246,7 @@ export function Copie({
           })}
         </div>
 
-        {erreur ? (
-          <p
-            role="alert"
-            className="rounded-bloc bg-danger-soft px-3 py-2 text-[12.5px] font-semibold text-danger"
-          >
-            {erreur}
-          </p>
-        ) : null}
+        {erreur ? <MessageEnLigne>{erreur}</MessageEnLigne> : null}
       </div>
 
       <div className="flex items-center gap-2 border-t border-line-soft px-5 py-4 sm:px-7">

@@ -13,6 +13,7 @@ import { Button, classesDeBouton, cn } from '@teranga/ui';
 import { ficheDeLaDCH } from '../../lib/campagne';
 import { Icon } from '../icons';
 import { Modal, ModalSection } from '../modal';
+import { Encart } from '../message';
 
 /* ────────────────────────────────────────────────────────────────
    La fiche de suivi d'un agent, ouverte d'un clic sur sa ligne du suivi
@@ -54,16 +55,10 @@ export function FicheDeSuivi({ fiche: f, onClose }: { fiche: FicheSuivie; onClos
       {/* Personne pour l'évaluer : rien ne bouge tant que l'administration
           n'a pas désigné d'évaluateur. */}
       {f.n1 === null && !transmise ? (
-        <p
-          role="status"
-          className="flex gap-2.5 rounded-bloc border border-warning/30 bg-warning-soft px-4 py-3 text-[13px] leading-relaxed text-ink-strong"
-        >
-          <Icon name="warning" size={18} className="mt-px shrink-0 text-warning" />
-          <span>
-            Aucun N+1 n’est désigné pour cet agent : sa fiche ne peut pas être évaluée.
-            L’administration de la campagne désigne l’évaluateur dans « Qui évalue qui ».
-          </span>
-        </p>
+        <Encart ton="attention" role="status">
+          Aucun N+1 n’est désigné pour cet agent : sa fiche ne peut pas être évaluée.
+          L’administration de la campagne désigne l’évaluateur dans « Qui évalue qui ».
+        </Encart>
       ) : null}
       <ModalSection title="Signataires">
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">

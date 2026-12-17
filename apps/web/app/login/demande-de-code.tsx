@@ -16,6 +16,7 @@ import {
   type MOT_DE_PASSE_OUBLIE,
   type PREMIERE_CONNEXION,
 } from './connexion';
+import { MessageEnLigne } from '../../components/message';
 
 /* ────────────────────────────────────────────────────────────────
    La demande d'un code (ADR-0204), pour la première connexion comme pour
@@ -96,14 +97,7 @@ export function ChampAdresseProfessionnelle({
 
 /** Une erreur, en tête du bouton. */
 export function MessageDErreur({ texte }: { texte: string | null }) {
-  return texte ? (
-    <p
-      role="alert"
-      className="rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-center text-[12.5px] font-medium text-danger"
-    >
-      {texte}
-    </p>
-  ) : null;
+  return texte ? <MessageEnLigne>{texte}</MessageEnLigne> : null;
 }
 
 export function DemandeDeCode({
