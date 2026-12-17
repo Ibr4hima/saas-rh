@@ -3,7 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import type { LienDeReinitialisation, SessionUser } from '@teranga/contracts';
+import {
+  PASSWORD_MIN_LENGTH,
+  type LienDeReinitialisation,
+  type SessionUser,
+} from '@teranga/contracts';
 import { Skeleton } from '@teranga/ui';
 import { BoutonMarque, LienMarque } from '../../../components/bouton-marque';
 import {
@@ -113,7 +117,8 @@ export default function ReinitialisationPage() {
   }
 
   const email = lien.data.email;
-  const conforme = motDePasseConforme(password, email);
+  const prenoms = lien.data.prenoms;
+  const conforme = motDePasseConforme(password, prenoms);
   const discordance = conforme && confirm.length > 0 && password !== confirm;
 
   return (
@@ -150,20 +155,20 @@ export default function ReinitialisationPage() {
               type={showPwd ? 'text' : 'password'}
               autoComplete="new-password"
               autoFocus
-              placeholder="12 caractères minimum"
+              placeholder={`${PASSWORD_MIN_LENGTH} caractères minimum`}
               className="pr-11"
               value={password}
               onChange={(e) => {
                 setErreur(null);
                 setPassword(e.target.value);
                 // Redevenu non conforme : la confirmation repart de zéro.
-                if (!motDePasseConforme(e.target.value, email)) setConfirm('');
+                if (!motDePasseConforme(e.target.value, prenoms)) setConfirm('');
               }}
               {...SANS_COPIER_COLLER}
             />
             <BoutonOeil visible={showPwd} onToggle={() => setShowPwd((v) => !v)} />
           </ChampMarque>
-          <ReglesMotDePasse password={password} email={email} />
+          <ReglesMotDePasse password={password} prenoms={prenoms} />
         </div>
 
         <ChampMarque

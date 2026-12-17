@@ -406,3 +406,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0398](0398-administration-sans-lecture.md)           | Le compte d'administration règle la campagne sans en lire le contenu                    | acceptée                                    |
 | [0399](0399-cle-d-acces-obligatoire.md)               | La clé d'accès, obligatoire pour l'administration et la DCH                             | acceptée                                    |
 | [0400](0400-risques-acceptes.md)                      | Deux risques connus, gardés en connaissance de cause                                    | acceptée                                    |
+| [0401](0401-mot-de-passe-sans-le-prenom.md)           | Le mot de passe : dix caractères, différent du prénom, deux règles gardées au serveur   | acceptée                                    |

@@ -160,10 +160,14 @@ export interface AttenteDuCode {
  */
 export type MotDePasseAEnregistrer = 'a_creer' | 'a_changer';
 
-/** Le code juste : le mot de passe à enregistrer, et l'adresse du compte, pour ses règles. */
+/**
+ * Le code juste : le mot de passe à enregistrer, l'adresse du compte, et ses
+ * prénoms, pour les règles du mot de passe (ADR-0401).
+ */
 export interface CodeValide {
   motDePasse: MotDePasseAEnregistrer;
   identifiant: string;
+  prenoms: string;
 }
 
 /**

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import type { AcceptResult, InvitationInfo } from '@teranga/contracts';
+import { PASSWORD_MIN_LENGTH, type AcceptResult, type InvitationInfo } from '@teranga/contracts';
 import { Skeleton } from '@teranga/ui';
 import { BoutonMarque } from '../../../components/bouton-marque';
 import {
@@ -107,7 +107,7 @@ export default function InvitationPage() {
   // Un compte en service porte cette adresse : son mot de passe le relie au
   // dossier, sans en choisir un autre.
   const relier = invite.accueil === 'compte';
-  const conforme = motDePasseConforme(password, invite.email ?? '');
+  const conforme = motDePasseConforme(password, invite.givenName ?? '');
   const discordance = conforme && confirm.length > 0 && password !== confirm;
 
   return (
@@ -173,20 +173,20 @@ export default function InvitationPage() {
                   type={showPwd ? 'text' : 'password'}
                   autoComplete="new-password"
                   autoFocus
-                  placeholder="12 caractères minimum"
+                  placeholder={`${PASSWORD_MIN_LENGTH} caractères minimum`}
                   className="pr-11"
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
                     // Redevenu non conforme : la confirmation repart de zéro.
-                    if (!motDePasseConforme(e.target.value, invite.email ?? '')) setConfirm('');
+                    if (!motDePasseConforme(e.target.value, invite.givenName ?? '')) setConfirm('');
                   }}
                   {...SANS_COPIER_COLLER}
                 />
                 <BoutonOeil visible={showPwd} onToggle={() => setShowPwd((v) => !v)} />
               </ChampMarque>
               {/* Les règles verrouillent la confirmation. */}
-              <ReglesMotDePasse password={password} email={invite.email ?? ''} />
+              <ReglesMotDePasse password={password} prenoms={invite.givenName ?? ''} />
             </div>
 
             <ChampMarque

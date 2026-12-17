@@ -5,6 +5,7 @@ import { and, asc, eq, gt, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import {
   passwordDiffersFromEmail,
+  passwordDiffersFromGivenNames,
   passwordShortfall,
   type LienDeReinitialisation,
 } from '@teranga/contracts';
@@ -36,13 +37,25 @@ const lienInvalide = (): never =>
 
 /**
  * La politique du mot de passe, au serveur : celle que l'écran coche en
- * direct, et la règle qui le compare à l'adresse du compte. Pour le lien
- * comme pour le code (ADR-0321).
+ * direct, les prénoms du compte, et les deux règles qu'il ne montre pas, les
+ * mots courants et l'adresse (ADR-0401). Pour le lien comme pour le code
+ * (ADR-0321).
  */
-export function exigerUnMotDePasseConforme(password: string, email: string): void {
+export function exigerUnMotDePasseConforme(
+  password: string,
+  compte: { email: string; prenoms: string },
+): void {
   const manque = passwordShortfall(password);
   if (manque) problem(422, 'auth.weak_password', 'Mot de passe trop faible', manque);
-  if (!passwordDiffersFromEmail(password, email)) {
+  if (!passwordDiffersFromGivenNames(password, compte.prenoms)) {
+    problem(
+      422,
+      'auth.password_reprend_le_prenom',
+      'Mot de passe trop proche du prénom',
+      'Le mot de passe ne doit pas reprendre votre prénom.',
+    );
+  }
+  if (!passwordDiffersFromEmail(password, compte.email)) {
     problem(
       422,
       'auth.password_reprend_l_adresse',
@@ -163,6 +176,7 @@ export class ReinitialisationService {
         id: t.passwordResets.id,
         userId: t.passwordResets.userId,
         email: t.users.email,
+        prenoms: t.users.givenName,
         passwordHash: t.users.passwordHash,
         status: t.users.status,
       })
@@ -181,10 +195,10 @@ export class ReinitialisationService {
     return lien;
   }
 
-  /** La page du lien : valable ou non, et l'adresse qu'il rouvre. */
+  /** La page du lien : valable ou non, l'adresse qu'il rouvre et les prénoms du compte. */
   async lien(token: string): Promise<LienDeReinitialisation> {
     const lien = await this.valable(token);
-    return lien ? { valide: true, email: lien.email } : { valide: false };
+    return lien ? { valide: true, email: lien.email, prenoms: lien.prenoms } : { valide: false };
   }
 
   /**
@@ -197,7 +211,7 @@ export class ReinitialisationService {
     password: string,
   ): Promise<{ email: string; userId: string; tenantId: string | null }> {
     const lien = (await this.valable(token)) ?? lienInvalide();
-    exigerUnMotDePasseConforme(password, lien.email);
+    exigerUnMotDePasseConforme(password, lien);
     // Argon2id AVANT la transaction : pas de travail long sous verrou.
     const passwordHash = await argonHash(password);
     await this.db.global.transaction(async (tx) => {

@@ -228,8 +228,8 @@ export const SANS_COPIER_COLLER = {
  * sont pas, la confirmation reste fermée : on ne confirme pas un mot de passe
  * que le serveur refusera.
  */
-export function motDePasseConforme(password: string, email: string): boolean {
-  return passwordRulesFor(email).every((regle) => regle.ok(password));
+export function motDePasseConforme(password: string, prenoms: string): boolean {
+  return passwordRulesFor(prenoms).every((regle) => regle.ok(password));
 }
 
 /**
@@ -238,18 +238,18 @@ export function motDePasseConforme(password: string, email: string): boolean {
  * Les règles viennent des contrats — les mêmes que le serveur revalide. Une
  * liste recopiée dans l'écran finirait par promettre ce que l'API refuse.
  *
- * Elle ne paraît qu'une fois la saisie commencée : sept lignes de contraintes
+ * Elle ne paraît qu'une fois la saisie commencée : six lignes de contraintes
  * sur un champ vide accueillent mal, et elles n'apprennent rien tant qu'il n'y
  * a rien à vérifier.
  */
-export function ReglesMotDePasse({ password, email }: { password: string; email: string }) {
+export function ReglesMotDePasse({ password, prenoms }: { password: string; prenoms: string }) {
   if (password.length === 0) return null;
   return (
     <ul
       aria-label="Exigences du mot de passe"
       className="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2"
     >
-      {passwordRulesFor(email).map((regle) => {
+      {passwordRulesFor(prenoms).map((regle) => {
         const ok = regle.ok(password);
         return (
           <li

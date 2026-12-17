@@ -12,7 +12,11 @@ import type {
   InviterPlusieursResult,
   SessionUser,
 } from '@teranga/contracts';
-import { passwordDiffersFromEmail, passwordShortfall } from '@teranga/contracts';
+import {
+  passwordDiffersFromEmail,
+  passwordDiffersFromGivenNames,
+  passwordShortfall,
+} from '@teranga/contracts';
 import { ECHECS_PAR_COMPTE, Limiteur, empreinte } from '../../common/limiteur';
 import { problem, ProblemException } from '../../common/problem';
 import * as t from '../../db/schema';
@@ -507,6 +511,15 @@ export class InvitationsService {
           const manque = passwordShortfall(password);
           if (manque) {
             problem(422, 'portal.weak_password', 'Mot de passe trop faible', manque);
+          }
+          // Les prénoms du dossier, ceux que le compte portera (ADR-0401).
+          if (!passwordDiffersFromGivenNames(password, personne?.givenName ?? '')) {
+            problem(
+              422,
+              'portal.weak_password',
+              'Mot de passe trop faible',
+              'Le mot de passe ne doit pas reprendre votre prénom.',
+            );
           }
           if (!passwordDiffersFromEmail(password, invitation.email)) {
             problem(

@@ -21,7 +21,10 @@ import { runMigrations } from '../src/db/migrate';
 import { TenantDb } from '../src/db/tenant-db';
 import { AuthController } from '../src/modules/auth/auth.controller';
 import { AuthService } from '../src/modules/auth/auth.service';
-import { ReinitialisationService } from '../src/modules/auth/reinitialisation.service';
+import {
+  exigerUnMotDePasseConforme,
+  ReinitialisationService,
+} from '../src/modules/auth/reinitialisation.service';
 import { ExpediteurCourriels } from '../src/modules/courriels/expediteur';
 import type { Courriel, Transport } from '../src/modules/courriels/transports';
 import { effacerLesMotsDePasseEchus } from '../src/modules/people/en-activite';
@@ -235,7 +238,7 @@ describe('la demande', () => {
     expect(parti!.text).toContain('Ce lien est personnel et valable une heure.');
     expect(parti!.html).toContain('Mot de passe oublié');
     const jeton = jetonDuCourriel(parti!);
-    expect(await service.lien(jeton)).toEqual({ valide: true, email: awa.email });
+    expect(await service.lien(jeton)).toEqual({ valide: true, email: awa.email, prenoms: 'Awa' });
     expect((await courriels())[0]).toMatchObject({ status: 'sent', body_encrypted: null });
   });
 
@@ -348,7 +351,7 @@ describe('le nouveau mot de passe', () => {
     expect(session.user.userId).toBe(awa.userId);
   });
 
-  it('un mot de passe faible ou qui reprend l’adresse est refusé, le lien reste valable', async () => {
+  it('un mot de passe faible, ou qui reprend le prénom, est refusé, le lien reste valable', async () => {
     const awa = await creerCompte('Awa');
     const jeton = await recevoirUnLien(awa.email);
     expect(await refus(service.enregistrer(jeton, 'court'))).toMatchObject({
@@ -357,9 +360,21 @@ describe('le nouveau mot de passe', () => {
     });
     expect(await refus(service.enregistrer(jeton, 'Awa@Mot2passe!'))).toMatchObject({
       status: 422,
-      code: 'auth.password_reprend_l_adresse',
+      code: 'auth.password_reprend_le_prenom',
     });
     expect(await service.lien(jeton)).toMatchObject({ valide: true });
+  });
+
+  it('refuse sans l’afficher l’adresse et les mots courants (ADR-0401)', async () => {
+    const compte = { email: 'fatou.kerbal@apix.sn', prenoms: 'Fatou' };
+    const essai = (password: string) =>
+      refus(Promise.resolve().then(() => exigerUnMotDePasseConforme(password, compte)));
+    expect(await essai('Kerbal#2026xx')).toEqual({
+      status: 422,
+      code: 'auth.password_reprend_l_adresse',
+    });
+    expect(await essai('Azerty#2026!')).toEqual({ status: 422, code: 'auth.weak_password' });
+    expect(() => exigerUnMotDePasseConforme('Baobab#Lune26', compte)).not.toThrow();
   });
 
   it('un lien expiré ne sert plus', async () => {

@@ -3,7 +3,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import type { CodeValide, EtatDeLAttente, SessionUser } from '@teranga/contracts';
+import {
+  PASSWORD_MIN_LENGTH,
+  type CodeValide,
+  type EtatDeLAttente,
+  type SessionUser,
+} from '@teranga/contracts';
 import { Skeleton } from '@teranga/ui';
 import { BoutonMarque } from '../../../components/bouton-marque';
 import {
@@ -56,7 +61,11 @@ export default function NouveauMotDePassePage() {
         if (!actif) return;
         if (!etat.enAttente) return recommencer(null);
         if (etat.etape === 'code') return router.replace(versLEcran('/login/code'));
-        setValide({ motDePasse: etat.motDePasse, identifiant: etat.identifiant });
+        setValide({
+          motDePasse: etat.motDePasse,
+          identifiant: etat.identifiant,
+          prenoms: etat.prenoms,
+        });
       })
       .catch(() => undefined);
     return () => {
@@ -79,7 +88,8 @@ export default function NouveauMotDePassePage() {
   }
 
   const email = valide.identifiant;
-  const conforme = motDePasseConforme(password, email);
+  const prenoms = valide.prenoms;
+  const conforme = motDePasseConforme(password, prenoms);
   const discordance = conforme && confirm.length > 0 && password !== confirm;
 
   const enregistrer = async (e: React.FormEvent) => {
@@ -136,7 +146,7 @@ export default function NouveauMotDePassePage() {
               type={showPwd ? 'text' : 'password'}
               autoComplete="new-password"
               autoFocus
-              placeholder="12 caractères minimum"
+              placeholder={`${PASSWORD_MIN_LENGTH} caractères minimum`}
               className="pr-11"
               maxLength={128}
               value={password}
@@ -144,13 +154,13 @@ export default function NouveauMotDePassePage() {
                 setErreur(null);
                 setPassword(e.target.value);
                 // Redevenu non conforme : la confirmation repart de zéro.
-                if (!motDePasseConforme(e.target.value, email)) setConfirm('');
+                if (!motDePasseConforme(e.target.value, prenoms)) setConfirm('');
               }}
               {...SANS_COPIER_COLLER}
             />
             <BoutonOeil visible={showPwd} onToggle={() => setShowPwd((v) => !v)} />
           </ChampMarque>
-          <ReglesMotDePasse password={password} email={email} />
+          <ReglesMotDePasse password={password} prenoms={prenoms} />
         </div>
 
         <ChampMarque

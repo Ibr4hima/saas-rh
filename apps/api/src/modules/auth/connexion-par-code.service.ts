@@ -727,13 +727,21 @@ export class ConnexionParCodeService {
   private async codeValide(userId: string | null): Promise<CodeValide> {
     const [compte] = userId
       ? await this.db.global
-          .select({ email: t.users.email, passwordHash: t.users.passwordHash })
+          .select({
+            email: t.users.email,
+            prenoms: t.users.givenName,
+            passwordHash: t.users.passwordHash,
+          })
           .from(t.users)
           .where(eq(t.users.id, userId))
           .limit(1)
       : [];
     if (!compte) return connexionExpiree();
-    return { motDePasse: compte.passwordHash ? 'a_changer' : 'a_creer', identifiant: compte.email };
+    return {
+      motDePasse: compte.passwordHash ? 'a_changer' : 'a_creer',
+      identifiant: compte.email,
+      prenoms: compte.prenoms,
+    };
   }
 
   /**
@@ -884,7 +892,7 @@ export class ConnexionParCodeService {
     const { userId, tenantId } = attente;
     const compte = userId && tenantId ? await this.compteOuvert(userId, tenantId) : null;
     if (!userId || !tenantId || !compte) return accesFerme();
-    exigerUnMotDePasseConforme(password, compte.email);
+    exigerUnMotDePasseConforme(password, { email: compte.email, prenoms: compte.prenom });
     // Argon2id avant la transaction : pas de travail long sous verrou.
     const passwordHash = await argonHash(password);
     await this.db.global.transaction(async (tx) => {

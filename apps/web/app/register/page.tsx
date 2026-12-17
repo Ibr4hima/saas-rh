@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { registerInputSchema, type RegisterInput, type SessionUser } from '@teranga/contracts';
+import {
+  PASSWORD_MIN_LENGTH,
+  registerInputSchema,
+  type RegisterInput,
+  type SessionUser,
+} from '@teranga/contracts';
 import { BoutonMarque } from '../../components/bouton-marque';
 import {
   BoutonOeil,
@@ -30,10 +35,10 @@ export default function RegisterPage() {
 
   // Suivis en direct pour cocher les règles à la frappe.
   const password = form.watch('password') ?? '';
-  const email = form.watch('email') ?? '';
+  const givenName = form.watch('givenName') ?? '';
   // La confirmation ne vit pas dans le schéma : c'est une garde de saisie, pas
   // une donnée que l'API reçoit.
-  const conforme = motDePasseConforme(password, email);
+  const conforme = motDePasseConforme(password, givenName);
   const discordance = conforme && confirm.length > 0 && password !== confirm;
 
   // Les inscriptions ne s'ouvrent que si le serveur le permet : sinon,
@@ -171,21 +176,21 @@ export default function RegisterPage() {
               id="password"
               type={showPwd ? 'text' : 'password'}
               autoComplete="new-password"
-              placeholder="12 caractères minimum"
+              placeholder={`${PASSWORD_MIN_LENGTH} caractères minimum`}
               className="pr-11"
               aria-invalid={errors.password ? true : undefined}
               aria-describedby={errors.password ? 'password-erreur' : undefined}
               {...form.register('password', {
                 // Redevenu non conforme : la confirmation repart de zéro.
                 onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-                  if (!motDePasseConforme(e.target.value, email)) setConfirm('');
+                  if (!motDePasseConforme(e.target.value, givenName)) setConfirm('');
                 },
               })}
               {...SANS_COPIER_COLLER}
             />
             <BoutonOeil visible={showPwd} onToggle={() => setShowPwd((v) => !v)} />
           </ChampMarque>
-          <ReglesMotDePasse password={password} email={email} />
+          <ReglesMotDePasse password={password} prenoms={givenName} />
         </div>
 
         <ChampMarque

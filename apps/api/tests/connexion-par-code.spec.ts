@@ -532,7 +532,7 @@ describe('le code', () => {
     // Saisi en minuscules, avec des espaces : il passe. Le compte a un mot
     // de passe : il est à changer (ADR-0321).
     const saisie = `${code.slice(0, 3)} ${code.slice(3)}`.toLowerCase();
-    const valide = { motDePasse: 'a_changer', identifiant: awa.email };
+    const valide = { motDePasse: 'a_changer', identifiant: awa.email, prenoms: 'Awa' };
     expect(await service.verifier(d.jeton, saisie)).toEqual(valide);
     expect(await service.etat(d.jeton)).toEqual({
       enAttente: true,
@@ -711,6 +711,7 @@ describe('le mot de passe, après le code (ADR-0321)', () => {
     expect(await service.verifier(d.jeton, code)).toEqual({
       motDePasse: 'a_creer',
       identifiant: awa.email,
+      prenoms: 'Awa',
     });
     expect(await sessionsOuvertes(awa.userId)).toBe(0);
     // Plus de code à redemander.
@@ -720,9 +721,14 @@ describe('le mot de passe, après le code (ADR-0321)', () => {
       status: 422,
       code: 'auth.weak_password',
     });
+    // Le prénom d'abord, puis l'adresse sans le prénom (ADR-0401).
     expect(await refus(service.enregistrerLeMotDePasse(d.jeton, `${awa.locale}!A1`, meta))).toEqual(
-      { status: 422, code: 'auth.password_reprend_l_adresse' },
+      { status: 422, code: 'auth.password_reprend_le_prenom' },
     );
+    expect(await refus(service.enregistrerLeMotDePasse(d.jeton, `${marque}#Aa1x`, meta))).toEqual({
+      status: 422,
+      code: 'auth.password_reprend_l_adresse',
+    });
     expect(await sessionsOuvertes(awa.userId)).toBe(0);
 
     const { session } = await service.enregistrerLeMotDePasse(d.jeton, MOT_DE_PASSE, meta);
@@ -842,6 +848,7 @@ describe('les routes', () => {
     expect(await ctrl.valider({ code }, requete({ [ATTENTE_COOKIE]: jeton }), saisie.res)).toEqual({
       motDePasse: 'a_changer',
       identifiant: awa.email,
+      prenoms: 'Awa',
     });
     expect(saisie.poses).toEqual({});
     expect(saisie.effaces).toEqual([]);
@@ -878,6 +885,7 @@ describe('en campagne, le dossier reçoit son code (ADR-0246)', () => {
     expect(await service.verifier(d.jeton, code)).toEqual({
       motDePasse: 'a_creer',
       identifiant: ibou.email,
+      prenoms: 'Ibou',
     });
     const { rows } = await raw(
       `SELECT p.user_id, u.password_hash, u.given_name, u.family_name, u.status, m.role

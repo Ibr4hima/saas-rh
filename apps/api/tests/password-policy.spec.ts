@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   acceptInvitationSchema,
   passwordDiffersFromEmail,
+  passwordDiffersFromGivenNames,
   passwordRulesFor,
   passwordShortfall,
   registerInputSchema,
@@ -30,8 +31,9 @@ describe('ce qui manque au mot de passe', () => {
   });
 
   it('compte les caractères, pas les octets — un « é » vaut un caractère', () => {
-    // 11 caractères : il en manque un, quoi qu'en dise la longueur en octets.
-    expect(passwordShortfall('Éléphant1!x')).toContain('12 caractères minimum');
+    // 9 caractères, 11 octets : il en manque un, quoi qu'en dise la longueur en octets.
+    expect(passwordShortfall('Éléphan1!')).toContain('10 caractères minimum');
+    expect(passwordShortfall('Éléphant1!')).not.toContain('caractères minimum');
   });
 
   it('accepte l’espace comme caractère spécial', () => {
@@ -70,11 +72,73 @@ describe('le mot de passe ne reprend pas l’identifiant', () => {
     expect(passwordDiffersFromEmail('Teranga2026!', 'abc@apix.sn')).toBe(true);
   });
 
-  it('figure dans la liste affichée, après les autres', () => {
+  it('laisse sa place, dans la liste affichée, à la règle du prénom (ADR-0401)', () => {
     const regles = passwordRulesFor('k.faye@apix.sn');
     expect(regles).toHaveLength(PASSWORD_RULES.length + 1);
-    expect(regles.at(-1)?.libelle).toBe('Différent de votre email');
+    expect(regles.at(-1)?.libelle).toBe('Différent de votre prénom');
     expect(regles.at(-1)?.ok('kfaye2026!X')).toBe(false);
+  });
+});
+
+describe('le mot de passe ne reprend pas le prénom (ADR-0401)', () => {
+  it('ne liste plus les mots courants : le serveur seul les refuse', () => {
+    expect(PASSWORD_RULES.map((r) => r.libelle)).toEqual([
+      '10 caractères minimum',
+      'Une majuscule',
+      'Une minuscule',
+      'Un chiffre',
+      'Un caractère spécial',
+    ]);
+    expect(passwordShortfall('Azerty#2026!')).toBe(
+      'Ce mot de passe se devine trop facilement : choisissez-en un autre.',
+    );
+  });
+
+  it('repère le prénom, sans tenir compte des capitales ni des accents', () => {
+    expect(passwordDiffersFromGivenNames('Lamine#2026x', 'Lamine')).toBe(false);
+    expect(passwordDiffersFromGivenNames('xxFATOU2026!', 'Fatou')).toBe(false);
+    expect(passwordDiffersFromGivenNames('ÏBOU#2026xx', 'Ibou')).toBe(false);
+    expect(passwordDiffersFromGivenNames('Baobab#Lune26', 'Lamine')).toBe(true);
+  });
+
+  it('vérifie chacun des prénoms du compte', () => {
+    for (const prenoms of ['Awa Fatou', 'Awa-Fatou', 'Fatou Awa']) {
+      expect(passwordDiffersFromGivenNames('Fatou#2026xx', prenoms), prenoms).toBe(false);
+      expect(passwordDiffersFromGivenNames('Baobab#Lune26', prenoms), prenoms).toBe(true);
+    }
+  });
+
+  it('ne s’applique pas à un prénom de moins de trois lettres', () => {
+    expect(passwordDiffersFromGivenNames('Baobab#Al2026', 'Al')).toBe(true);
+    expect(passwordRulesFor('Al')).toEqual(PASSWORD_RULES);
+    expect(passwordRulesFor('')).toEqual(PASSWORD_RULES);
+  });
+
+  it('se coche en direct, à la fin de la liste affichée', () => {
+    const regles = passwordRulesFor('Lamine');
+    expect(regles.map((r) => r.libelle)).toEqual([
+      ...PASSWORD_RULES.map((r) => r.libelle),
+      'Différent de votre prénom',
+    ]);
+    expect(regles.at(-1)?.ok('Lamine#2026x')).toBe(false);
+    expect(regles.at(-1)?.ok('Baobab#Lune26')).toBe(true);
+  });
+
+  it('refuse l’inscription d’un mot de passe qui reprend le prénom, sur le champ', () => {
+    const r = registerInputSchema.safeParse({
+      organizationName: 'APIX',
+      givenName: 'Lamine',
+      familyName: 'ESSAI',
+      email: 'lamine@exemple.sn',
+      password: 'Lamine#2026x',
+    });
+    expect(r.success).toBe(false);
+    if (!r.success) {
+      expect(r.error.issues.map((i) => [i.path[0], i.message])).toContainEqual([
+        'password',
+        'Le mot de passe ne doit pas reprendre votre prénom.',
+      ]);
+    }
   });
 });
 

@@ -27,7 +27,7 @@ export type Problem = z.infer<typeof problemSchema>;
 
 // ---------- Auth ----------
 
-export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MIN_LENGTH = 10;
 
 /**
  * Les mots que l'on essaie en premier pour deviner un mot de passe, ceux du
@@ -130,9 +130,11 @@ export interface PasswordRule {
  * L'écran affiche cette liste et la coche en direct ; le serveur revalide la
  * MÊME liste. Une politique écrite deux fois dérive : la coche verte finirait
  * par promettre ce que l'API refuse, ou l'inverse.
+ *
+ * Le serveur refuse aussi, sans que l'écran les liste, un mot de passe fait
+ * de mots courants et celui qui reprend l'adresse (ADR-0401) : son refus dit
+ * alors pourquoi.
  */
-const PASSWORD_COMMON_RULE = 'Pas un mot de passe courant';
-
 export const PASSWORD_RULES: PasswordRule[] = [
   {
     libelle: `${PASSWORD_MIN_LENGTH} caractères minimum`,
@@ -142,10 +144,33 @@ export const PASSWORD_RULES: PasswordRule[] = [
   { libelle: 'Une minuscule', ok: (p) => /[a-z]/.test(p) },
   { libelle: 'Un chiffre', ok: (p) => /\d/.test(p) },
   { libelle: 'Un caractère spécial', ok: (p) => /[^A-Za-z0-9]/.test(p) },
-  { libelle: PASSWORD_COMMON_RULE, ok: (p) => p.length > 0 && !motDePasseCourant(p) },
 ];
 
-export const PASSWORD_EMAIL_RULE = 'Différent de votre email';
+export const PASSWORD_GIVEN_NAME_RULE = 'Différent de votre prénom';
+
+/** Sans accents ni capitales : « Élodie » et « elodie » se comparent. */
+const sansAccents = (texte: string): string =>
+  texte
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/**
+ * Les prénoms du compte, un par un (« Awa Marie », « Marie-Awa ») : ceux de
+ * trois lettres au moins. En dessous, trop de mots les contiennent par
+ * hasard ; la règle cesse de s'appliquer, comme celle de l'adresse.
+ */
+export function prenomsDuCompte(prenoms: string): string[] {
+  return sansAccents(prenoms)
+    .split(/[^a-z]+/)
+    .filter((prenom) => prenom.length >= 3);
+}
+
+/** Le mot de passe ne reprend aucun des prénoms du compte (ADR-0401). */
+export function passwordDiffersFromGivenNames(password: string, prenoms: string): boolean {
+  const p = sansAccents(password);
+  return prenomsDuCompte(prenoms).every((prenom) => !p.includes(prenom));
+}
 
 /**
  * Le mot de passe ne reprend pas l'identifiant.
@@ -166,19 +191,21 @@ export function passwordDiffersFromEmail(password: string, email: string): boole
   return true;
 }
 
-/** Les règles à afficher, celle qui dépend de l'adresse comprise. */
-export function passwordRulesFor(email: string): PasswordRule[] {
+/**
+ * Les règles à afficher, celle des prénoms comprise quand le compte en a un.
+ * L'adresse et les mots courants restent au serveur (ADR-0401).
+ */
+export function passwordRulesFor(prenoms: string): PasswordRule[] {
+  if (prenomsDuCompte(prenoms).length === 0) return PASSWORD_RULES;
   return [
     ...PASSWORD_RULES,
-    { libelle: PASSWORD_EMAIL_RULE, ok: (p) => passwordDiffersFromEmail(p, email) },
+    { libelle: PASSWORD_GIVEN_NAME_RULE, ok: (p) => passwordDiffersFromGivenNames(p, prenoms) },
   ];
 }
 
 /** Ce qui manque encore, en une phrase — c'est ce que le serveur renverra. */
 export function passwordShortfall(password: string): string | null {
-  const manque = PASSWORD_RULES.filter(
-    (r) => r.libelle !== PASSWORD_COMMON_RULE && !r.ok(password),
-  ).map((r) => r.libelle.toLowerCase());
+  const manque = PASSWORD_RULES.filter((r) => !r.ok(password)).map((r) => r.libelle.toLowerCase());
   const phrases: string[] = [];
   if (manque.length > 0) phrases.push(`Le mot de passe doit comporter : ${manque.join(', ')}.`);
   if (motDePasseCourant(password)) {
@@ -203,8 +230,12 @@ export const registerInputSchema = z
     email: z.email().max(254),
     password: passwordSchema,
   })
-  // La règle qui croise deux champs ne peut pas vivre dans `passwordSchema` :
-  // elle a besoin de l'adresse.
+  // Les règles qui croisent deux champs ne peuvent pas vivre dans
+  // `passwordSchema` : elles ont besoin du prénom et de l'adresse.
+  .refine((v) => passwordDiffersFromGivenNames(v.password, v.givenName), {
+    message: 'Le mot de passe ne doit pas reprendre votre prénom.',
+    path: ['password'] as PropertyKey[],
+  })
   .refine((v) => passwordDiffersFromEmail(v.password, v.email), {
     message: 'Le mot de passe ne doit pas reprendre votre adresse email.',
     path: ['password'] as PropertyKey[],
@@ -236,7 +267,9 @@ export const nouveauMotDePasseSchema = z.object({ password: z.string().min(1).ma
 export type NouveauMotDePasse = z.infer<typeof nouveauMotDePasseSchema>;
 
 /** Ce que la page du lien apprend : l'adresse du compte, pour la règle qui la croise. */
-export type LienDeReinitialisation = { valide: true; email: string } | { valide: false };
+/** Le lien valable : l'adresse qu'il rouvre, et les prénoms du compte, pour ses règles. */
+export type LienDeReinitialisation =
+  { valide: true; email: string; prenoms: string } | { valide: false };
 
 /**
  * Deux sortes de comptes : l'administrateur (compte technique, hors
