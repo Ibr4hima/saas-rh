@@ -924,6 +924,11 @@ export class ConnexionParCodeService {
           ),
         );
     });
-    return { session: await this.auth.issueSession(userId, tenantId, meta), email: compte.email };
+    // Le code reçu par email, puis le mot de passe : une session venue du
+    // courriel, qui permet de créer la clé d'accès (ADR-0399).
+    return {
+      session: await this.auth.issueSession(userId, tenantId, meta, 'courriel'),
+      email: compte.email,
+    };
   }
 }

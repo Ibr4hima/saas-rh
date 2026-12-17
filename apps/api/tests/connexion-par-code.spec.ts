@@ -762,7 +762,7 @@ describe('le mot de passe, après le code (ADR-0321)', () => {
   it('oublié, il se change : les autres sessions se ferment, les clés d’accès tombent', async () => {
     const awa = await creerCompte('Awa', 'Diop', { dossier: 'actif' });
     const auth = new AuthService(db);
-    await auth.issueSession(awa.userId, tenantId, meta);
+    await auth.issueSession(awa.userId, tenantId, meta, 'mot_de_passe');
     await raw(
       `INSERT INTO cles_d_acces (id, user_id, identifiant, cle_publique, algorithme)
        VALUES ($1, $2, $3, '\\x00', -7)`,
@@ -1077,13 +1077,20 @@ describe('en campagne, la personne décochée ne se connecte pas (ADR-0365)', ()
       reglages.CAMPAGNE_D_EVALUATION = null;
       expect(await auth.resolveSession(session.token)).not.toBeNull();
 
-      // Un compte d'administration s'ouvre toujours : la campagne s'administre avec ce compte.
+      // Un compte d'administration n'est pas fermé par la campagne, qui
+      // s'administre avec lui : il s'ouvre avec sa clé d'accès, et son mot
+      // de passe seul le dit, sans parler de la campagne (ADR-0399).
       reglages.CAMPAGNE_D_EVALUATION = ANNEE;
       await raw(`UPDATE user_tenant_memberships SET role = 'admin' WHERE user_id = $1`, [
         awa.userId,
       ]);
-      const admin = await auth.login({ email: awa.email, password: MOT_DE_PASSE }, meta);
-      expect(admin.user.userId).toBe(awa.userId);
+      expect(await refus(auth.login({ email: awa.email, password: MOT_DE_PASSE }, meta))).toEqual({
+        status: 403,
+        code: 'auth.cle_exigee',
+      });
+      const pourLaCle = await auth.sessionPourLaCle(awa.userId, tenantId, meta);
+      expect(pourLaCle?.user.userId).toBe(awa.userId);
+      expect(pourLaCle?.user.cleDAcces).toBe('a_creer');
     } finally {
       reglages.CAMPAGNE_D_EVALUATION = avant;
     }

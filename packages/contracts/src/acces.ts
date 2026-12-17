@@ -603,6 +603,18 @@ export function litLesEvaluations(
   return peut(user, 'pilotage');
 }
 
+/**
+ * Un compte d'administration ou de la DCH : le rôle d'administrateur, la
+ * direction de la DCH, ou une habilitation qu'elle confie (un agent n'en a
+ * aucune). Sa session s'ouvre avec sa clé d'accès (ADR-0399).
+ */
+export function compteAPrivileges(
+  user: { role: string; capacites?: readonly string[]; dirigeLaDCH?: boolean } | null | undefined,
+): boolean {
+  if (!user) return false;
+  return user.role === 'admin' || Boolean(user.dirigeLaDCH) || (user.capacites?.length ?? 0) > 0;
+}
+
 /** A-t-il au moins une habilitation de gestion ? (espace de gestion au menu) */
 export function gereQuelqueChose(
   user: { role: string; capacites?: readonly string[] } | null | undefined,

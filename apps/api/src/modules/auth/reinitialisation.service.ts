@@ -192,7 +192,10 @@ export class ReinitialisationService {
    * compte tombent, toutes ses sessions se ferment et ses clés d'accès
    * s'effacent : qui avait le mot de passe d'avant n'a plus rien d'ouvert.
    */
-  async enregistrer(token: string, password: string): Promise<{ email: string }> {
+  async enregistrer(
+    token: string,
+    password: string,
+  ): Promise<{ email: string; userId: string; tenantId: string | null }> {
     const lien = (await this.valable(token)) ?? lienInvalide();
     exigerUnMotDePasseConforme(password, lien.email);
     // Argon2id AVANT la transaction : pas de travail long sous verrou.
@@ -236,6 +239,9 @@ export class ReinitialisationService {
       // volée ne survit pas au nouveau mot de passe (ADR-0288).
       await tx.delete(t.clesDAcces).where(eq(t.clesDAcces.userId, lien.userId));
     });
-    return { email: lien.email };
+    // L'organisation où le compte se connecte encore : un compte
+    // d'administration ou de la DCH y crée aussitôt sa clé (ADR-0399).
+    const ouverte = await this.organisationOuverte(lien.userId);
+    return { email: lien.email, userId: lien.userId, tenantId: ouverte?.tenantId ?? null };
   }
 }

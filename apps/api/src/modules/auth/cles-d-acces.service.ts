@@ -185,11 +185,17 @@ export class ClesDAccesService {
     };
   }
 
-  /** La clé que l'appareil vient de créer, vérifiée, ajoutée au compte de la session. */
+  /**
+   * La clé que l'appareil vient de créer, vérifiée, ajoutée au compte de la
+   * session. Une session venue du courriel (code ou lien, puis mot de passe)
+   * la porte désormais : la clé tient lieu de preuve, la personne continue
+   * sans se reconnecter (ADR-0399).
+   */
   async creer(
     jeton: string | undefined,
     user: SessionUser,
     reponse: ReponseDeCreation,
+    jetonDeSession?: string,
   ): Promise<void> {
     const pris = await this.prendreLeDefi(jeton, 'creation');
     if (!pris || pris.userId !== user.userId) return demandeExpiree();
@@ -217,6 +223,17 @@ export class ClesDAccesService {
       .returning({ id: t.clesDAcces.id });
     if (!ajoutee)
       problem(409, 'auth.cle_deja_enregistree', 'Cette clé d’accès est déjà enregistrée.');
+    if (jetonDeSession) {
+      await this.db.global
+        .update(t.sessions)
+        .set({ preuve: 'cle' })
+        .where(
+          and(
+            eq(t.sessions.tokenHash, hashToken(jetonDeSession)),
+            eq(t.sessions.preuve, 'courriel'),
+          ),
+        );
+    }
   }
 
   /**
@@ -304,6 +321,6 @@ export class ClesDAccesService {
         'Votre accès au portail est fermé : adressez-vous à la Direction du Capital Humain.',
       );
     }
-    return this.auth.issueSession(cle.userId, ouvert.tenantId, meta);
+    return this.auth.issueSession(cle.userId, ouvert.tenantId, meta, 'cle');
   }
 }

@@ -404,3 +404,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0396](0396-fluidite.md)                              | Une plateforme plus légère : moins de code, rien qui saute, rien qui attend             | acceptée                                    |
 | [0397](0397-accessibilite.md)                         | Une plateforme lisible, au clavier comme au téléphone                                   | acceptée                                    |
 | [0398](0398-administration-sans-lecture.md)           | Le compte d'administration règle la campagne sans en lire le contenu                    | acceptée                                    |
+| [0399](0399-cle-d-acces-obligatoire.md)               | La clé d'accès, obligatoire pour l'administration et la DCH                             | acceptée                                    |

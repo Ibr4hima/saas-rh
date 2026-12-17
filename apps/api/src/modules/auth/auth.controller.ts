@@ -193,18 +193,36 @@ export class AuthController {
     return this.reinitialisation.lien(token);
   }
 
+  /**
+   * Le nouveau mot de passe, par le lien reçu. Un compte d'administration ou
+   * de la DCH, dont le mot de passe seul n'ouvre plus rien, reçoit aussitôt
+   * sa session pour créer sa clé d'accès (ADR-0399) ; les autres, 204, puis
+   * la connexion.
+   */
   @Post('auth/reinitialisation/:token')
-  @HttpCode(204)
   async reinitialiser(
     @Param('token') token: string,
     @Body(new ZodValidationPipe(nouveauMotDePasseSchema)) body: NouveauMotDePasse,
-  ): Promise<void> {
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ user: SessionUser } | undefined> {
     if (!JETON.test(token)) {
       problem(410, 'auth.lien_invalide', 'Ce lien n’est plus valable', 'Demandez un nouveau lien.');
     }
-    const { email } = await this.reinitialisation.enregistrer(token, body.password);
+    const { email, userId, tenantId } = await this.reinitialisation.enregistrer(
+      token,
+      body.password,
+    );
     // Un nouveau mot de passe efface les essais manqués avec l'ancien.
     await this.limiteur.oublier(ECHECS_PAR_COMPTE, empreinte(email));
+    const session = tenantId ? await this.auth.sessionPourLaCle(userId, tenantId, meta(req)) : null;
+    if (!session) {
+      res.status(204);
+      return undefined;
+    }
+    this.setCookie(res, session);
+    res.status(200);
+    return { user: session.user };
   }
 
   @Post('auth/logout')

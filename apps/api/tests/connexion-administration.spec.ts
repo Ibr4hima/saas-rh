@@ -2,10 +2,10 @@
  * La page de connexion de l'administration (ADR-0210) : l'adresse et le mot
  * de passe, comme la connexion par mot de passe des agents.
  *
- * Ce qui compte : seul un compte d'administration y ouvre sa session ; un
- * compte d'agent y est refusé, et entre toujours par les pages des agents ;
- * un mauvais mot de passe reste un mauvais mot de passe, sans rien dire du
- * rôle.
+ * Ce qui compte : seul un compte d'administration y ouvre sa session, avec
+ * sa clé d'accès (ADR-0399) ; un compte d'agent y est refusé, et entre
+ * toujours par les pages des agents ; un mauvais mot de passe reste un
+ * mauvais mot de passe, sans rien dire du rôle.
  */
 import { randomUUID } from 'node:crypto';
 import { hash as argonHash } from '@node-rs/argon2';
@@ -83,14 +83,16 @@ afterAll(async () => {
 });
 
 describe('la connexion de l’administration', () => {
-  it('ouvre la session d’un compte d’administration', async () => {
+  it('le mot de passe juste d’un compte d’administration n’ouvre rien : sa clé d’accès, si (ADR-0399)', async () => {
     const email = await creerCompte('Admin', 'admin');
-    const { token, user } = await auth.login(
-      { email, password: MOT_DE_PASSE, administration: true },
-      {},
+    expect(
+      await refus(auth.login({ email, password: MOT_DE_PASSE, administration: true }, {})),
+    ).toEqual({ status: 403, code: 'auth.cle_exigee' });
+    const { rows } = await raw(
+      `SELECT count(*)::int AS n FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.email = $1`,
+      [email],
     );
-    expect(token).toBeTruthy();
-    expect(user.role).toBe('admin');
+    expect(rows[0].n).toBe(0);
   });
 
   it('refuse un compte d’agent, qui entre toujours par ses pages', async () => {

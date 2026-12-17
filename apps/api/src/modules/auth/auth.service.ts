@@ -3,7 +3,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { argonHash, argonVerify } from '../../common/argon';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
-import type { LoginInput, RegisterInput, SessionUser } from '@teranga/contracts';
+import {
+  compteAPrivileges,
+  type LoginInput,
+  type RegisterInput,
+  type SessionUser,
+} from '@teranga/contracts';
 import { loadEnv } from '../../config/env';
 import { TenantDb } from '../../db/tenant-db';
 import * as t from '../../db/schema';
@@ -21,6 +26,24 @@ export interface IssuedSession {
 export interface RequestMeta {
   ip?: string;
   userAgent?: string;
+}
+
+/**
+ * Ce qui a ouvert une session (ADR-0399) : la clé d'accès ; le courriel (le
+ * code ou le lien reçu, puis le mot de passe) ; le mot de passe seul.
+ */
+export type PreuveDeSession = 'cle' | 'courriel' | 'mot_de_passe';
+
+/**
+ * La clé que la session doit encore apporter : un compte d'administration
+ * ou de la DCH n'ouvre ses pages qu'avec sa clé d'accès (ADR-0399).
+ */
+export function cleDAccesExigee(
+  privilegie: boolean,
+  preuve: PreuveDeSession | null,
+): SessionUser['cleDAcces'] {
+  if (!privilegie || preuve === 'cle') return null;
+  return preuve === 'courriel' ? 'a_creer' : 'a_presenter';
 }
 
 function hashToken(token: string): string {
@@ -120,7 +143,9 @@ export class AuthService {
       });
     });
 
-    return this.issueSession(userId, tenantId, meta);
+    // Le compte d'administration ainsi créé passe ensuite par le lien de
+    // « Mot de passe oublié » pour créer sa clé d'accès (ADR-0399).
+    return this.issueSession(userId, tenantId, meta, 'mot_de_passe');
   }
 
   async login(input: LoginInput, meta: RequestMeta): Promise<IssuedSession> {
@@ -225,7 +250,66 @@ export class AuthService {
       );
     }
 
-    return this.issueSession(user.id, selected.tenantId, meta);
+    // Un compte d'administration ou de la DCH s'ouvre avec sa clé d'accès,
+    // jamais avec son seul mot de passe (ADR-0399) : le mot de passe juste
+    // n'ouvre rien, il dit seulement quoi faire.
+    // Pendant le mois qui suit un départ, le compte n'est plus que l'agent qui
+    // s'en va (cf. resolveSession) : rien de plus à exiger.
+    if (!acces.finDAcces && (await this.privilegie(user.id, selected.tenantId, selected.role))) {
+      const [cle] = await this.db.global
+        .select({ id: t.clesDAcces.id })
+        .from(t.clesDAcces)
+        .where(eq(t.clesDAcces.userId, user.id))
+        .limit(1);
+      const lien =
+        selected.role === 'admin'
+          ? 'le lien reçu par email vous mène à sa création'
+          : 'le code reçu par email vous mène à sa création';
+      problem(
+        403,
+        'auth.cle_exigee',
+        cle ? 'Connectez-vous avec votre clé d’accès' : 'Créez d’abord votre clé d’accès',
+        cle
+          ? 'Votre compte a des droits d’administration ou de la DCH : il s’ouvre avec sa clé d’accès, sans mot de passe.'
+          : `Votre compte a des droits d’administration ou de la DCH : il s’ouvre avec une clé d’accès. Passez par « Mot de passe oublié ? » : ${lien}.`,
+      );
+    }
+
+    return this.issueSession(user.id, selected.tenantId, meta, 'mot_de_passe');
+  }
+
+  /** Un compte d'administration ou de la DCH, dans cette organisation (ADR-0399). */
+  private async privilegie(userId: string, tenantId: string, role: string): Promise<boolean> {
+    return this.db.withTenant({ tenantId, userId }, async (tx) =>
+      compteAPrivileges({ role, ...(await capacitesDe(tx, userId, role)) }),
+    );
+  }
+
+  /**
+   * Après le lien de « Mot de passe oublié », reçu par email (ADR-0399) : un
+   * compte d'administration ou de la DCH, dont le mot de passe seul n'ouvre
+   * plus rien, reçoit une session le temps de créer sa clé d'accès. Les
+   * autres comptes se connectent ensuite comme avant : `null`.
+   */
+  async sessionPourLaCle(
+    userId: string,
+    tenantId: string,
+    meta: RequestMeta,
+  ): Promise<IssuedSession | null> {
+    const [membre] = await this.db.withUser(userId, (tx) =>
+      tx
+        .select({ role: t.userTenantMemberships.role })
+        .from(t.userTenantMemberships)
+        .where(
+          and(
+            eq(t.userTenantMemberships.userId, userId),
+            eq(t.userTenantMemberships.tenantId, tenantId),
+          ),
+        )
+        .limit(1),
+    );
+    if (!membre || !(await this.privilegie(userId, tenantId, membre.role))) return null;
+    return this.issueSession(userId, tenantId, meta, 'courriel');
   }
 
   async logout(token: string): Promise<void> {
@@ -359,6 +443,14 @@ export class AuthService {
           dirigeLaDCH,
           pilotageDeLaDCH,
           estDG,
+          cleDAcces: cleDAccesExigee(
+            compteAPrivileges({
+              role: finDAcces ? 'employee' : row.role,
+              capacites,
+              dirigeLaDCH,
+            }),
+            session.preuve ?? null,
+          ),
           finDAcces,
           gender:
             personne?.gender === 'female' || personne?.gender === 'male' ? personne.gender : null,
@@ -368,7 +460,12 @@ export class AuthService {
     );
   }
 
-  async issueSession(userId: string, tenantId: string, meta: RequestMeta): Promise<IssuedSession> {
+  async issueSession(
+    userId: string,
+    tenantId: string,
+    meta: RequestMeta,
+    preuve: PreuveDeSession,
+  ): Promise<IssuedSession> {
     const env = loadEnv();
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + env.SESSION_DUREE_MAX_JOURS * 24 * 3600 * 1000);
@@ -381,6 +478,7 @@ export class AuthService {
       ip: meta.ip,
       userAgent: meta.userAgent?.slice(0, 512),
       expiresAt,
+      preuve,
     });
 
     const user = await this.resolveSession(token);

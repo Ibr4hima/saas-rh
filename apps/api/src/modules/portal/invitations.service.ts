@@ -596,7 +596,14 @@ export class InvitationsService {
 
     // Possession prouvée dans les deux cas (compte créé, ou mot de passe du
     // compte existant vérifié) : la session est émise directement.
-    const session = await this.auth.issueSession(outcome.userId, outcome.tenantId, meta);
+    // Le lien de l'invitation vient par email : une session venue du
+    // courriel (ADR-0399).
+    const session = await this.auth.issueSession(
+      outcome.userId,
+      outcome.tenantId,
+      meta,
+      'courriel',
+    );
     return { result: { existingUser: outcome.existingUser }, session };
   }
 }

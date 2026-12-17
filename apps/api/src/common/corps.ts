@@ -16,6 +16,7 @@ import {
   type SessionUser,
 } from '@teranga/contracts';
 import { fermeeEnCampagne } from './campagne-ouverte';
+import { fermeeSansCle } from './cle-exigee';
 import { ProblemException } from './problem';
 import { CANDIDATURES, CANDIDATURES_PAR_ADRESSE, adresseDuClient, type Limiteur } from './limiteur';
 import { texteSainDansLeJson } from './texte-sain';
@@ -292,6 +293,18 @@ export function porteDesCorps(portier: Portier): RequestHandler {
               403,
               'auth.forbidden',
               'Vous n’avez pas les droits nécessaires pour cette action',
+            ),
+          );
+        }
+        // Sans sa clé d'accès, un compte d'administration ou de la DCH
+        // n'envoie aucun fichier : la garde le refuserait après (ADR-0399).
+        if (fermeeSansCle(user, chemin)) {
+          return refuser(
+            refus(
+              403,
+              'auth.cle_exigee',
+              'Clé d’accès exigée',
+              'Votre compte a des droits d’administration ou de la DCH : reconnectez-vous avec votre clé d’accès.',
             ),
           );
         }

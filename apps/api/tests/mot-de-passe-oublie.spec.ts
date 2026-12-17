@@ -318,7 +318,11 @@ describe('le nouveau mot de passe', () => {
     );
     const jeton = await recevoirUnLien(awa.email);
 
-    expect(await service.enregistrer(jeton, 'UnNouveauSecret2026!')).toEqual({ email: awa.email });
+    expect(await service.enregistrer(jeton, 'UnNouveauSecret2026!')).toEqual({
+      email: awa.email,
+      userId: awa.userId,
+      tenantId,
+    });
 
     const { rows } = await raw(`SELECT password_hash FROM users WHERE id = $1`, [awa.userId]);
     expect(await argonVerify(rows[0].password_hash, 'UnNouveauSecret2026!')).toBe(true);
@@ -479,6 +483,9 @@ describe('la route', () => {
   it('un jeton mal formé n’ouvre rien', async () => {
     const { ctrl } = controleur();
     expect(await ctrl.lienDeReinitialisation('court')).toEqual({ valide: false });
-    expect((await refus(ctrl.reinitialiser('court', { password: 'x' }))).status).toBe(410);
+    expect(
+      (await refus(ctrl.reinitialiser('court', { password: 'x' }, requete('10.0.0.1'), reponse())))
+        .status,
+    ).toBe(410);
   });
 });

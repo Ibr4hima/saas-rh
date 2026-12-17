@@ -66,7 +66,7 @@ async function creerCompte(
     `INSERT INTO user_tenant_memberships (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'employee')`,
     [randomUUID(), tenantId, userId],
   );
-  const session = await auth.issueSession(userId, tenantId, meta);
+  const session = await auth.issueSession(userId, tenantId, meta, 'mot_de_passe');
   return { userId, user: session.user, jeton: session.token };
 }
 

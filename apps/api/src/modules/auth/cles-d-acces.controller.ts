@@ -82,7 +82,7 @@ export class ClesDAccesController {
   ): Promise<{ ok: true }> {
     try {
       await this.service.exigerUneConnexionRecente(jetonDeSession(req));
-      await this.service.creer(jetonDe(req), req.sessionUser, body);
+      await this.service.creer(jetonDe(req), req.sessionUser, body, jetonDeSession(req));
     } finally {
       // Pris ou non, le défi ne resservira pas.
       res.clearCookie(DEFI_COOKIE, optionsDuCookie());

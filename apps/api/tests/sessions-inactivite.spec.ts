@@ -24,7 +24,7 @@ const raw = (q: string, p: unknown[] = []) => ownerPool.query(q, p as never[]);
 
 /** Une session ouverte, puis vieillie : dernier geste il y a `heures`. */
 async function session(heures = 0): Promise<{ token: string; id: string }> {
-  const { token } = await auth.issueSession(userId, tenantId, {});
+  const { token } = await auth.issueSession(userId, tenantId, {}, 'mot_de_passe');
   const { rows } = await raw(
     `UPDATE sessions SET last_seen_at = now() - make_interval(hours => $2)
       WHERE user_id = $1 AND id = (SELECT id FROM sessions WHERE user_id = $1

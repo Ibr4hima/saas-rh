@@ -56,6 +56,8 @@ export const sessions = pgTable('sessions', {
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
   /** Le dernier geste de l'agent (migration 0091) : trois jours sans, la session se ferme. */
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Ce qui a ouvert la session (migration 0170, ADR-0399) ; `null` : avant, le mot de passe. */
+  preuve: text('preuve').$type<'cle' | 'courriel' | 'mot_de_passe'>(),
 });
 
 /** Les liens « mot de passe oublié » : globaux, comme les sessions (migration 0089). */

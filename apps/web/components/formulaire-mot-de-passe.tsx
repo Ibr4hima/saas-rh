@@ -5,9 +5,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { loginInputSchema, type LoginInput, type SessionUser } from '@teranga/contracts';
+import {
+  loginInputSchema,
+  type LoginInput,
+  type OptionsDeConnexion,
+  type SessionUser,
+} from '@teranga/contracts';
+import { cn } from '@teranga/ui';
 import { api, ApiError } from '../lib/api';
 import { memoire } from '../app/login/connexion';
+import { LIEN_DISCRET } from '../app/login/demande-de-code';
+import { clesPossibles, gesteAnnule, presenterUneCle, retenirLAppareil } from '../lib/cles-d-acces';
 import { ouvrirSession } from '../lib/session';
 import { BoutonMarque } from './bouton-marque';
 import { BoutonOeil, ChampMarque, SaisieMarque } from './ecran-marque';
@@ -16,7 +24,8 @@ import { BoutonOeil, ChampMarque, SaisieMarque } from './ecran-marque';
  * L'adresse entière et le mot de passe, sur l'écran de la marque : la
  * connexion de l'administration (ADR-0210), où seul un compte
  * d'administration ouvre sa session. Les agents se connectent sur `/login`,
- * à leur adresse professionnelle (ADR-0321).
+ * à leur adresse professionnelle (ADR-0321). Le compte d'administration
+ * s'ouvre avec sa clé d'accès (ADR-0399) : elle se présente sous le bouton.
  * `destination` : la page où aller une fois la session ouverte.
  */
 export function FormulaireMotDePasse({
@@ -38,6 +47,34 @@ export function FormulaireMotDePasse({
   const [majuscules, setMajuscules] = useState(false);
   const form = useForm<LoginInput>({ resolver: zodResolver(loginInputSchema) });
   const { errors, isSubmitting } = form.formState;
+  /** Le navigateur sait se servir des clés d'accès. Lu après le premier rendu. */
+  const [cles, setCles] = useState(false);
+  const [parCle, setParCle] = useState(false);
+  useEffect(() => setCles(clesPossibles()), []);
+
+  /** La clé de l'appareil, ou d'un téléphone à côté : le système demande laquelle. */
+  const seConnecterAvecUneCle = async () => {
+    setServerError(null);
+    setParCle(true);
+    try {
+      const options = await api<OptionsDeConnexion>('/auth/cles/connexion/options', {
+        method: 'POST',
+      });
+      const reponse = await presenterUneCle(options);
+      const { user } = await api<{ user: SessionUser }>('/auth/cles/connexion', {
+        method: 'POST',
+        body: reponse,
+      });
+      retenirLAppareil(true);
+      ouvrirSession(queryClient, user);
+      router.replace(destination());
+    } catch (err) {
+      setParCle(false);
+      // Fenêtre du système fermée : rien à dire.
+      if (gesteAnnule(err)) return;
+      setServerError(err instanceof ApiError ? err.message : 'Connexion impossible, réessayez.');
+    }
+  };
 
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(null);
@@ -110,9 +147,23 @@ export function FormulaireMotDePasse({
         </p>
       ) : null}
 
-      <BoutonMarque enCours={isSubmitting} libelleEnCours="Connexion…">
+      <BoutonMarque enCours={isSubmitting} disabled={parCle} libelleEnCours="Connexion…">
         Se connecter
       </BoutonMarque>
+
+      {/* Sa place est gardée dès le premier rendu : le lien n'apparaît
+          qu'une fois le navigateur sondé, sans faire sauter la carte
+          (ADR-0396). */}
+      <button
+        type="button"
+        disabled={!cles || parCle || isSubmitting}
+        aria-hidden={!cles || undefined}
+        tabIndex={cles ? undefined : -1}
+        onClick={() => void seConnecterAvecUneCle()}
+        className={cn(LIEN_DISCRET, !cles && 'invisible')}
+      >
+        {parCle ? 'Connexion…' : 'Se connecter avec une clé d’accès'}
+      </button>
     </form>
   );
 }
