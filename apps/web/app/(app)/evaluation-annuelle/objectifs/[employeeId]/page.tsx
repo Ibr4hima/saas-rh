@@ -11,7 +11,7 @@ import {
   type EcritureDesObjectifs,
   type ObjectifsDeLAgent,
 } from '@teranga/contracts';
-import { Card, EmptyState, Skeleton } from '@teranga/ui';
+import { Skeleton } from '@teranga/ui';
 import { AideAuxObjectifs } from '../../../../../components/campagne/aide-aux-objectifs';
 import { CarteDeLaFiche } from '../../../../../components/campagne/auto-evaluation';
 import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
@@ -22,9 +22,9 @@ import {
 import { RetourALAccueil } from '../../../../../components/campagne/fiche';
 import { TableauDesObjectifs } from '../../../../../components/campagne/objectifs';
 import { Confirmation, messageDe } from '../../../../../components/campagne/saisie';
-import { Icon } from '../../../../../components/icons';
 import { api, ApiError } from '../../../../../lib/api';
 import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';
+import { LectureImpossible } from '../../../../../components/campagne/lecture-impossible';
 
 /* ────────────────────────────────────────────────────────────────
    Les objectifs d'un agent de son équipe, que fixe son N+1 dans
@@ -58,17 +58,17 @@ export default function ObjectifsDeLAgentPage() {
         horsCampagne={{ href: EQUIPE_DE_LA_CAMPAGNE }}
       />
       {vue.error ? (
-        <Card>
-          <EmptyState
-            className="py-12"
-            icon={<Icon name="groups" size={22} />}
-            title={
-              vue.error instanceof ApiError
-                ? vue.error.problem.title
-                : 'Impossible d’afficher les objectifs de cet agent'
-            }
-          />
-        </Card>
+        <LectureImpossible
+          icone="groups"
+          titre={
+            vue.error instanceof ApiError
+              ? vue.error.problem.title
+              : 'Impossible d’afficher les objectifs de cet agent'
+          }
+          erreur={vue.error}
+          enCours={vue.isFetching}
+          onReessayer={() => void vue.refetch()}
+        />
       ) : !v || !vue.isFetchedAfterMount ? (
         // La saisie part de la fiche relue à l'ouverture, jamais d'une copie
         // gardée en mémoire depuis une visite précédente (ADR-0280).

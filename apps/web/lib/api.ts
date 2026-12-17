@@ -58,12 +58,28 @@ export async function api<T>(
   return (corps ? JSON.parse(corps) : undefined) as T;
 }
 
+/**
+ * Ce que dit une réponse qui n'est pas celle de l'API (une passerelle, un
+ * équilibreur qui répond à sa place) : une phrase, plutôt que « Erreur 502 »
+ * (ADR-0394).
+ */
+function titreSansCorps(status: number): string {
+  if (status === 429) return 'Trop de demandes à la fois : réessayez dans un instant.';
+  if (status === 413) return 'L’envoi est trop volumineux.';
+  if (status === 408 || status >= 500) return 'Le serveur ne répond pas pour l’instant.';
+  return `Erreur ${status}`;
+}
+
 /** L'erreur d'une réponse refusée, telle que l'API l'a dite ; à défaut, son statut. */
 export async function erreurDe(res: Response): Promise<ApiError> {
   try {
     return new ApiError((await res.json()) as Problem);
   } catch {
-    return new ApiError({ type: 'about:blank', title: `Erreur ${res.status}`, status: res.status });
+    return new ApiError({
+      type: 'about:blank',
+      title: titreSansCorps(res.status),
+      status: res.status,
+    });
   }
 }
 

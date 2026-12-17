@@ -1,9 +1,9 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { heureEnLettres } from '@teranga/contracts';
-import { Button, Card } from '@teranga/ui';
+import { Button, Card, cn } from '@teranga/ui';
 import { api, ApiError, isUnauthorized } from '../../lib/api';
 import {
   compteDe,
@@ -346,25 +346,54 @@ export function BarreDeTransmission({
   /** Sous l'enregistrement : pourquoi le bouton attend, quand ce n'est pas la saisie (ADR-0356). */
   indication?: ReactNode;
 }) {
+  const incomplete = manque.length > 0;
+  // La liste de ce qui manque ne s'affiche pas d'office (ADR-0254) : le
+  // bouton, grisé, la donne à qui le touche, et elle se retire une fois
+  // tout rempli (ADR-0394).
+  const [aMontrer, setAMontrer] = useState(false);
+  useEffect(() => {
+    if (!incomplete) setAMontrer(false);
+  }, [incomplete]);
+  const idDuManque = useId();
   return (
     <Card className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:gap-5">
       <div className="min-w-0 flex-1 text-[12px] leading-relaxed">
         <EtatEcrit etat={etat} />
         {indication}
+        {aMontrer && incomplete ? (
+          <p id={idDuManque} role="status" className="text-ink">
+            {phraseDuManque(manque)}
+          </p>
+        ) : null}
       </div>
       {/* Sur un téléphone, les gestes l'un sous l'autre, sur toute la largeur. */}
       <div className="flex flex-col gap-2 *:w-full sm:flex-row sm:items-center sm:*:w-auto">
         {avant}
         <Button
-          className="h-9 shrink-0 px-5"
-          disabled={manque.length > 0 || enCours}
-          onClick={onTransmettre}
+          className={cn('h-9 shrink-0 px-5', incomplete && 'opacity-50')}
+          disabled={enCours}
+          aria-disabled={incomplete || undefined}
+          aria-describedby={aMontrer && incomplete ? idDuManque : undefined}
+          onClick={() => (incomplete ? setAMontrer(true) : onTransmettre())}
         >
           {libelle}
         </Button>
       </div>
     </Card>
   );
+}
+
+/** Ce qui reste à remplir, en une phrase : les trois premiers, puis le compte des autres. */
+export function phraseDuManque(manque: readonly string[]): string {
+  const premiers = manque.slice(0, 3);
+  const autres = manque.length - premiers.length;
+  const liste =
+    autres > 0
+      ? `${premiers.join(', ')} et ${autres === 1 ? 'un autre élément' : `${autres} autres éléments`}`
+      : premiers.length > 1
+        ? `${premiers.slice(0, -1).join(', ')} et ${premiers[premiers.length - 1]}`
+        : premiers[0];
+  return `Il reste à compléter : ${liste}.`;
 }
 
 /** Où en est l'enregistrement de la saisie : aussi dans la barre vers la DCH (ADR-0356). */

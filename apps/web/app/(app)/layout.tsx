@@ -3,7 +3,15 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   CAPACITES_DOCUMENTS,
   CAPACITES_PIECES,
@@ -40,6 +48,7 @@ import {
 import { ANCRE_ONGLETS } from '../../components/onglets';
 import { RechercheAcademy } from '../../components/recherche-academy';
 import { api, isUnauthorized } from '../../lib/api';
+import { versLaConnexion } from '../login/connexion';
 import {
   ACCUEIL_DE_LA_CAMPAGNE,
   ADMINISTRATION_DE_LA_CAMPAGNE,
@@ -1197,6 +1206,10 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const gouttiere = useGouttiere();
   const fondu = useFonduEnBas();
   const me = useMe();
+  // Le compte de la session, même /me vidé : l'administration se reconnecte
+  // sur son écran.
+  const administration = useRef(false);
+  if (me.data) administration.current = me.data.role === 'admin';
   const router = useRouter();
   const pathname = usePathname();
   const large = useEcranLarge();
@@ -1336,10 +1349,11 @@ function AppShell({ children }: { children: React.ReactNode }) {
   // ferme pas la session (ADR-0291).
   useEffect(() => {
     if (me.isError && isUnauthorized(me.error)) {
-      const suite = `${window.location.pathname}${window.location.search}`;
-      router.replace(`/login?suite=${encodeURIComponent(suite)}`);
+      // Une session qui avait servi ici a pris fin : l'écran de connexion
+      // le dit (ADR-0394). Fermée par la personne, elle a déjà vidé /me.
+      router.replace(versLaConnexion(me.data !== undefined, administration.current));
     }
-  }, [me.isError, me.error, router]);
+  }, [me.isError, me.error, me.data, router]);
 
   // En campagne (ADR-0211), un agent ne voit que l'évaluation annuelle :
   // chaque page de la plateforme complète renvoie à l'accueil de la campagne.

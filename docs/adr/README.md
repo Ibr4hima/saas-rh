@@ -399,3 +399,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0391](0391-classeurs-lus-sans-piege.md)              | Des classeurs lus en un seul passage, et des textes que la base accepte                 | acceptée                                    |
 | [0392](0392-connexion-durcie.md)                      | Une connexion qu'un tiers ne bloque pas, et qui ne mène qu'au site                      | acceptée                                    |
 | [0393](0393-campagne-durcie.md)                       | Une campagne aux transitions sûres, au journal sobre et aux documents bornés            | acceptée                                    |
+| [0394](0394-saisies-sans-perte.md)                    | Des saisies qui ne se perdent pas, et des pages qui disent quoi faire                   | acceptée                                    |

@@ -33,6 +33,31 @@ export const memoire: {
   erreur: null,
 };
 
+/**
+ * Le mot de l'écran de connexion quand la session, ouverte dans l'onglet,
+ * a pris fin (inactivité, durée maximale, mot de passe changé ailleurs) :
+ * la reconnexion ramène à la page, et la saisie en cours y attend
+ * (ADR-0280, ADR-0394).
+ */
+export const SESSION_TERMINEE =
+  'Votre session a pris fin : reconnectez-vous pour reprendre là où vous en étiez.';
+
+/** L'écran de connexion du compte : celui de l'administration pour son compte (ADR-0210). */
+export const ecranDeConnexion = (administration: boolean): string =>
+  administration ? '/admin/connexion' : '/login';
+
+/**
+ * La page quitte la session refusée pour la connexion. `ouverte` : la
+ * session avait servi dans l'onglet, l'écran de connexion le dit.
+ * `administration` : le compte était celui de l'administration, qui ne se
+ * connecte pas sur l'écran des agents.
+ */
+export function versLaConnexion(ouverte: boolean, administration: boolean): string {
+  if (ouverte && memoire.erreur === null) memoire.erreur = SESSION_TERMINEE;
+  const suite = `${window.location.pathname}${window.location.search}`;
+  return `${ecranDeConnexion(administration)}?suite=${encodeURIComponent(suite)}`;
+}
+
 /** La connexion terminée : rien de ce qui a été saisi ne reste dans l'onglet. */
 export function oublierLaConnexion(): void {
   Object.assign(memoire, {

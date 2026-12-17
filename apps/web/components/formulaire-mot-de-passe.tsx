@@ -3,10 +3,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { loginInputSchema, type LoginInput, type SessionUser } from '@teranga/contracts';
 import { api, ApiError } from '../lib/api';
+import { memoire } from '../app/login/connexion';
 import { ouvrirSession } from '../lib/session';
 import { BoutonMarque } from './bouton-marque';
 import { BoutonOeil, ChampMarque, SaisieMarque } from './ecran-marque';
@@ -27,7 +28,12 @@ export function FormulaireMotDePasse({
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [serverError, setServerError] = useState<string | null>(null);
+  // Ce que l'écran précédent avait à dire (une session terminée, une saisie
+  // perdue à la déconnexion), une fois (ADR-0394).
+  const [serverError, setServerError] = useState<string | null>(() => memoire.erreur);
+  useEffect(() => {
+    memoire.erreur = null;
+  }, []);
   const [showPwd, setShowPwd] = useState(false);
   const [majuscules, setMajuscules] = useState(false);
   const form = useForm<LoginInput>({ resolver: zodResolver(loginInputSchema) });

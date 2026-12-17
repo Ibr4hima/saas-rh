@@ -83,6 +83,7 @@ import {
   type Groupe,
   type LigneDeNiveaux,
 } from '../../../../../lib/synthese';
+import { LectureImpossible } from '../../../../../components/campagne/lecture-impossible';
 
 /* ────────────────────────────────────────────────────────────────
    La synthèse des évaluations (ADR-0332, simplifiée par l'ADR-0334), pour
@@ -148,17 +149,17 @@ export default function SyntheseDesEvaluationsPage() {
           />
         </Card>
       ) : synthese.error ? (
-        <Card>
-          <EmptyState
-            className="py-12"
-            icon={<Icon name="trending_up" size={22} />}
-            title={
-              synthese.error instanceof ApiError
-                ? synthese.error.problem.title
-                : 'Impossible d’afficher la synthèse des évaluations'
-            }
-          />
-        </Card>
+        <LectureImpossible
+          icone="trending_up"
+          titre={
+            synthese.error instanceof ApiError
+              ? synthese.error.problem.title
+              : 'Impossible d’afficher la synthèse des évaluations'
+          }
+          erreur={synthese.error}
+          enCours={synthese.isFetching}
+          onReessayer={() => void synthese.refetch()}
+        />
       ) : (
         <>
           <BandeauDePage

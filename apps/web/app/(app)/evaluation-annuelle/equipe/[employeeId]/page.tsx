@@ -13,7 +13,7 @@ import {
   type EvaluationDeLAgent,
   type PartieReservee,
 } from '@teranga/contracts';
-import { Button, Card, Checkbox, EmptyState, Skeleton } from '@teranga/ui';
+import { Button, Card, Checkbox, Skeleton } from '@teranga/ui';
 import {
   BarreDeTransmission,
   EtatEcrit,
@@ -45,6 +45,7 @@ import { Icon } from '../../../../../components/icons';
 import { api, ApiError } from '../../../../../lib/api';
 import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';
 import { aujourdhui } from '../../../../../lib/temps';
+import { LectureImpossible } from '../../../../../components/campagne/lecture-impossible';
 
 /* ────────────────────────────────────────────────────────────────
    Un agent de l'équipe, ouvert depuis sa carte (ADR-0211) : sa fiche,
@@ -97,17 +98,17 @@ export default function AgentDeLEquipePage() {
         horsCampagne={{ libelle: 'Mon équipe', href: EQUIPE_DE_LA_CAMPAGNE }}
       />
       {vue.error ? (
-        <Card>
-          <EmptyState
-            className="py-12"
-            icon={<Icon name="groups" size={22} />}
-            title={
-              vue.error instanceof ApiError
-                ? vue.error.problem.title
-                : 'Impossible d’afficher la fiche de cet agent'
-            }
-          />
-        </Card>
+        <LectureImpossible
+          icone="groups"
+          titre={
+            vue.error instanceof ApiError
+              ? vue.error.problem.title
+              : 'Impossible d’afficher la fiche de cet agent'
+          }
+          erreur={vue.error}
+          enCours={vue.isFetching}
+          onReessayer={() => void vue.refetch()}
+        />
       ) : !v || !vue.isFetchedAfterMount ? (
         // La saisie part de la fiche relue à l'ouverture, jamais d'une copie
         // gardée en mémoire depuis une visite précédente (ADR-0280).

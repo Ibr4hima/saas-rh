@@ -34,6 +34,7 @@ import {
 import { Repere } from '../../../../components/fiche';
 import { BandeauDePage } from '../../../../components/campagne/charte';
 import { TelechargerApresApercu } from '../../../../components/campagne/apercu';
+import { LectureImpossible } from '../../../../components/campagne/lecture-impossible';
 import { Confirmation, messageDe } from '../../../../components/campagne/saisie';
 import { Icon } from '../../../../components/icons';
 import { api, ApiError } from '../../../../lib/api';
@@ -79,17 +80,20 @@ export default function MonEvaluationPage() {
     return (
       <div className="flex flex-col gap-4">
         <RetourALAccueil libelle="Accueil" horsCampagne={{ libelle: 'Mon évaluation' }} />
-        <Card>
-          <EmptyState
-            className="py-12"
-            icon={<Icon name="checklist" size={22} />}
-            title={messageDe(requete.error, 'Impossible d’afficher votre évaluation')}
-          />
-        </Card>
+        <LectureImpossible
+          icone="checklist"
+          titre={messageDe(requete.error, 'Impossible d’afficher votre évaluation')}
+          erreur={requete.error}
+          enCours={requete.isFetching}
+          onReessayer={() => void requete.refetch()}
+        />
       </div>
     );
   }
-  if (!requete.data) {
+  // Les commentaires partent de l'évaluation relue à l'ouverture, jamais
+  // d'une copie gardée en mémoire depuis une visite précédente (ADR-0280,
+  // ADR-0394).
+  if (!requete.data || !requete.isFetchedAfterMount) {
     return (
       <div className="flex flex-col gap-4">
         <RetourALAccueil libelle="Accueil" horsCampagne={{ libelle: 'Mon évaluation' }} />

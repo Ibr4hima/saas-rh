@@ -10,18 +10,7 @@ import {
   type FicheSuivie,
   type SuiviDeLaDCH,
 } from '@teranga/contracts';
-import {
-  Card,
-  classesDeBouton,
-  cn,
-  EmptyState,
-  Table,
-  TBody,
-  Td,
-  Th,
-  THead,
-  Tr,
-} from '@teranga/ui';
+import { classesDeBouton, cn, EmptyState, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
 import { ActionDeLaBarre, BoutonDeLaBarre } from '../../../../components/campagne/coque';
 import { RetourALAccueil } from '../../../../components/campagne/fiche';
 import { Repere } from '../../../../components/fiche';
@@ -46,6 +35,7 @@ import {
   SYNTHESE_DES_EVALUATIONS,
 } from '../../../../lib/campagne';
 import { useMe } from '../../../../lib/hooks';
+import { LectureImpossible } from '../../../../components/campagne/lecture-impossible';
 
 /* ────────────────────────────────────────────────────────────────
    Le suivi des évaluations (ADR-0221, ADR-0256) : chaque agent à évaluer
@@ -104,17 +94,17 @@ export default function SuiviDeLaDCHPage() {
     return (
       <div className="flex flex-col gap-4">
         <RetourALAccueil libelle="Accueil" horsCampagne={null} />
-        <Card>
-          <EmptyState
-            className="py-12"
-            icon={<Icon name="folder_managed" size={22} />}
-            title={
-              suivi.error instanceof ApiError
-                ? suivi.error.problem.title
-                : 'Impossible d’afficher le suivi des évaluations'
-            }
-          />
-        </Card>
+        <LectureImpossible
+          icone="folder_managed"
+          titre={
+            suivi.error instanceof ApiError
+              ? suivi.error.problem.title
+              : 'Impossible d’afficher le suivi des évaluations'
+          }
+          erreur={suivi.error}
+          enCours={suivi.isFetching}
+          onReessayer={() => void suivi.refetch()}
+        />
       </div>
     );
   }

@@ -22,6 +22,7 @@ import {
 } from '../../lib/cles-d-acces';
 import { ouvrirSession } from '../../lib/session';
 import {
+  memoire,
   MOT_DE_PASSE_OUBLIE,
   oublierLaConnexion,
   pageDeRetour,
@@ -55,13 +56,19 @@ export default function ConnexionPage() {
   const [motDePasse, setMotDePasse] = useState('');
   const [visible, setVisible] = useState(false);
   const [majuscules, setMajuscules] = useState(false);
-  const [erreur, setErreur] = useState<string | null>(null);
+  // Ce que l'écran précédent avait à dire (une saisie perdue à la
+  // déconnexion, une session terminée), une fois (ADR-0394).
+  const [erreur, setErreur] = useState<string | null>(() => memoire.erreur);
   const [envoi, setEnvoi] = useState(false);
   /** Le navigateur sait se servir des clés d'accès. Lu après le premier rendu. */
   const [cles, setCles] = useState(false);
   /** Cet appareil a déjà servi une clé : elle passe avant le mot de passe. */
   const [cleDAbord, setCleDAbord] = useState(false);
   const [parCle, setParCle] = useState(false);
+
+  useEffect(() => {
+    memoire.erreur = null;
+  }, []);
 
   useEffect(() => {
     const possibles = clesPossibles();

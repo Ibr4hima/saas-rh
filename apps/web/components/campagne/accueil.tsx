@@ -29,6 +29,7 @@ import {
   objectifsDeLAgent,
   useAccueilDeLaCampagne,
 } from '../../lib/campagne';
+import { LectureImpossible } from './lecture-impossible';
 
 /* ────────────────────────────────────────────────────────────────
    L'accueil de la campagne d'évaluation annuelle (ADR-0211), à la charte
@@ -79,17 +80,17 @@ export function AccueilDeLaCampagne({ vue = 'accueil' }: { vue?: 'accueil' | 'eq
 
   if (accueil.error) {
     return (
-      <Card>
-        <EmptyState
-          className="py-12"
-          icon={<Icon name="rate_review" size={22} />}
-          title={
-            accueil.error instanceof ApiError
-              ? accueil.error.problem.title
-              : 'Impossible d’afficher l’évaluation annuelle'
-          }
-        />
-      </Card>
+      <LectureImpossible
+        icone="rate_review"
+        titre={
+          accueil.error instanceof ApiError
+            ? accueil.error.problem.title
+            : 'Impossible d’afficher l’évaluation annuelle'
+        }
+        erreur={accueil.error}
+        enCours={accueil.isFetching}
+        onReessayer={() => void accueil.refetch()}
+      />
     );
   }
   if (!v) return <Squelette />;

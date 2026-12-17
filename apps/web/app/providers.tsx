@@ -1,9 +1,10 @@
 'use client';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { LogoContext } from '../components/brand-mark';
 import { ThemeProvider } from '../components/preferences';
+import { isUnauthorized } from '../lib/api';
 import { useGardeDeSession } from '../lib/session';
 
 export function Providers({
@@ -14,12 +15,24 @@ export function Providers({
   /** Le logo installé, trouvé au serveur ; null sans fichier. */
   logo: string | null;
 }) {
-  const [client] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: { queries: { refetchOnWindowFocus: false } },
-      }),
-  );
+  const [client] = useState(() => {
+    // Une lecture ou un geste refusés faute de session : /me se relit, et la
+    // page passe à la connexion, qui dit que la session a pris fin. Sans
+    // cela, une session échue en silence laissait la page sur un refus
+    // (ADR-0394).
+    const sessionRefusee = (erreur: unknown, cle?: readonly unknown[]) => {
+      if (isUnauthorized(erreur) && cle?.[0] !== 'me') {
+        // Une relecture déjà partie suffit.
+        void nouveau.invalidateQueries({ queryKey: ['me'] }, { cancelRefetch: false });
+      }
+    };
+    const nouveau: QueryClient = new QueryClient({
+      defaultOptions: { queries: { refetchOnWindowFocus: false } },
+      queryCache: new QueryCache({ onError: (e, requete) => sessionRefusee(e, requete.queryKey) }),
+      mutationCache: new MutationCache({ onError: (e) => sessionRefusee(e) }),
+    });
+    return nouveau;
+  });
   useGardeDeSession(client);
   return (
     <QueryClientProvider client={client}>

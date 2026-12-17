@@ -8,7 +8,7 @@ import { cn } from '@teranga/ui';
 import { api, isUnauthorized } from '../lib/api';
 import { useMe } from '../lib/hooks';
 import { fermerSession } from '../lib/session';
-import { memoire } from '../app/login/connexion';
+import { ecranDeConnexion, memoire } from '../app/login/connexion';
 import { compteDe, effacerLesCopies } from '../lib/copies';
 import { toutEnregistrer } from './campagne/enregistrement';
 import { COMMANDE, COMMANDE_ACTIVE } from './entete';
@@ -88,6 +88,10 @@ export function MenuCompte({
   const soi: IconName = me.data?.gender === 'female' ? 'person_2' : 'person';
   const [ouvert, setOuvert] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  /** La déconnexion attend l'enregistrement de ce qui a été saisi. */
+  const [enCours, setEnCours] = useState(false);
+  /** Ce qui a été saisi n'a pas pu partir : partir quand même se choisit (ADR-0394). */
+  const [quandMeme, setQuandMeme] = useState(false);
   const bouton = useRef<HTMLButtonElement>(null);
   // Le panneau vit dans un portail : il n'est plus DANS le bouton, et le
   // garde « clic à l'extérieur » doit le connaître, sinon choisir « Mode
@@ -96,6 +100,13 @@ export function MenuCompte({
 
   // Fermer au clic ailleurs et à Échap : un menu qui reste ouvert quand on
   // travaille autour se transforme en obstacle.
+  // Le menu refermé, ce qu'il disait de la déconnexion ne vaut plus.
+  useEffect(() => {
+    if (ouvert) return;
+    setErreur(null);
+    setQuandMeme(false);
+  }, [ouvert]);
+
   useEffect(() => {
     if (!ouvert) return;
     const auClic = (e: PointerEvent) => {
@@ -116,22 +127,38 @@ export function MenuCompte({
     };
   }, [ouvert]);
 
-  const seDeconnecter = async () => {
+  const seDeconnecter = async (malgreLaPerte = false) => {
+    if (enCours) return;
     setErreur(null);
+    setEnCours(true);
     // Ce qui attend d'être enregistré part d'abord, la session encore
-    // ouverte (ADR-0291).
-    const toutEstEnregistre = await toutEnregistrer();
+    // ouverte (ADR-0291). S'il ne part pas, la session reste ouverte : la
+    // déconnexion effacerait la copie gardée dans le navigateur, et la
+    // saisie avec elle. La personne réessaie, ou part quand même, en le
+    // sachant (ADR-0394).
+    const toutEstEnregistre = await toutEnregistrer(malgreLaPerte ? 1500 : 5000);
+    if (!toutEstEnregistre && !malgreLaPerte) {
+      setEnCours(false);
+      setQuandMeme(true);
+      setErreur(
+        'Votre dernière saisie n’est pas encore enregistrée : vérifiez la connexion, puis réessayez. Vous déconnecter maintenant la perdrait.',
+      );
+      return;
+    }
     try {
       await api('/auth/logout', { method: 'POST' });
     } catch (e) {
       // Déjà fermée, la session : la déconnexion est faite. Sinon, elle
       // tient encore, et la personne doit le savoir.
       if (!isUnauthorized(e)) {
+        setEnCours(false);
         setErreur('Déconnexion impossible pour l’instant. Vérifiez la connexion, puis réessayez.');
         return;
       }
     }
+    setEnCours(false);
     setOuvert(false);
+    const administration = me.data?.role === 'admin';
     // Les copies des saisies de ce compte ne restent pas dans le navigateur ;
     // ce qui n'a pas pu partir est dit sur l'écran de connexion.
     if (me.data) effacerLesCopies(compteDe(me.data));
@@ -144,7 +171,8 @@ export function MenuCompte({
     // L'écran de connexion est toujours en clair : on y passe dès le geste,
     // pas une fois la page de connexion chargée (ADR-0282).
     document.documentElement.dataset.theme = 'light';
-    router.replace('/login');
+    // L'administration se reconnecte sur son écran, pas sur celui des agents.
+    router.replace(ecranDeConnexion(administration));
   };
 
   const nuit = theme === 'sombre';
@@ -282,10 +310,20 @@ export function MenuCompte({
           ) : null}
           <Rangee
             icone="logout"
-            libelle="Se déconnecter"
+            libelle={enCours ? 'Déconnexion…' : 'Se déconnecter'}
             danger
+            inactive={enCours}
             onClick={() => void seDeconnecter()}
           />
+          {quandMeme ? (
+            <Rangee
+              icone="logout"
+              libelle="Se déconnecter quand même"
+              danger
+              inactive={enCours}
+              onClick={() => void seDeconnecter(true)}
+            />
+          ) : null}
         </Panneau>
       ) : null}
     </div>
@@ -416,6 +454,7 @@ function Rangee({
   libelle,
   danger,
   badge,
+  inactive,
   onClick,
 }: {
   icone: IconName;
@@ -423,15 +462,19 @@ function Rangee({
   danger?: boolean;
   /** Ce qui attend derrière la rangée (l'autre espace). */
   badge?: number;
+  /** Le geste est en cours : un second clic n'y ajoute rien. */
+  inactive?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       role="menuitem"
+      disabled={inactive}
+      aria-busy={inactive || undefined}
       onClick={onClick}
       className={cn(
-        'group flex w-full items-center gap-2.5 rounded-controle-sm px-2.5 py-2 text-left text-[12.5px] font-medium transition-colors duration-150',
+        'group flex w-full items-center gap-2.5 rounded-controle-sm px-2.5 py-2 text-left text-[12.5px] font-medium transition-colors duration-150 disabled:cursor-wait disabled:opacity-60',
         danger
           ? 'text-ink hover:bg-danger-soft hover:text-danger'
           : 'text-ink hover:bg-hover hover:text-ink-strong',

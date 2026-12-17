@@ -3,7 +3,7 @@
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { nomDeLaFiche, type FicheAuDossier, type FichePourLaDCH } from '@teranga/contracts';
-import { Card, EmptyState, Skeleton } from '@teranga/ui';
+import { Skeleton } from '@teranga/ui';
 import {
   CommentairesDuN2Lus,
   FicheDuN1,
@@ -17,11 +17,11 @@ import {
 } from '../../../../../components/campagne/fiche';
 import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
 import { TelechargerApresApercu } from '../../../../../components/campagne/apercu';
-import { Icon } from '../../../../../components/icons';
 import { Onglets, OngletsDeLEntete } from '../../../../../components/onglets';
 import { api, ApiError } from '../../../../../lib/api';
 import { CLE_CAMPAGNE, ficheDeLaDCH, SUIVI_DE_LA_DCH } from '../../../../../lib/campagne';
 import { useMe } from '../../../../../lib/hooks';
+import { LectureImpossible } from '../../../../../components/campagne/lecture-impossible';
 
 /* ────────────────────────────────────────────────────────────────
    La fiche d'un agent, transmise à la DCH (ADR-0221) : sa fiche, comme
@@ -107,17 +107,17 @@ export default function FicheDeLaDCHPage() {
         </>
       )}
       {erreur ? (
-        <Card>
-          <EmptyState
-            className="py-12"
-            icon={<Icon name="folder_managed" size={22} />}
-            title={
-              erreur instanceof ApiError
-                ? erreur.problem.title
-                : 'Impossible d’afficher la fiche de cet agent'
-            }
-          />
-        </Card>
+        <LectureImpossible
+          icone="folder_managed"
+          titre={
+            erreur instanceof ApiError
+              ? erreur.problem.title
+              : 'Impossible d’afficher la fiche de cet agent'
+          }
+          erreur={erreur}
+          enCours={dossier.isFetching || vue.isFetching}
+          onReessayer={() => void (dossier.error ? dossier.refetch() : vue.refetch())}
+        />
       ) : !v ? (
         <>
           <Skeleton className="mb-4 h-[158px] w-full rounded-bloc" />

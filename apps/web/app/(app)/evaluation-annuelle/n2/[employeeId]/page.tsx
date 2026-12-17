@@ -36,6 +36,7 @@ import { Confirmation, messageDe, ZoneDeTexte } from '../../../../../components/
 import { Icon } from '../../../../../components/icons';
 import { api, ApiError } from '../../../../../lib/api';
 import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';
+import { LectureImpossible } from '../../../../../components/campagne/lecture-impossible';
 
 /* ────────────────────────────────────────────────────────────────
    La fiche d'un agent, ouverte par son N+2 depuis l'accueil (ADR-0218) :
@@ -74,17 +75,17 @@ export default function FicheDuN2Page() {
         horsCampagne={{ libelle: 'Mon équipe', href: EQUIPE_DE_LA_CAMPAGNE }}
       />
       {vue.error ? (
-        <Card>
-          <EmptyState
-            className="py-12"
-            icon={<Icon name="groups" size={22} />}
-            title={
-              vue.error instanceof ApiError
-                ? vue.error.problem.title
-                : 'Impossible d’afficher la fiche de cet agent'
-            }
-          />
-        </Card>
+        <LectureImpossible
+          icone="groups"
+          titre={
+            vue.error instanceof ApiError
+              ? vue.error.problem.title
+              : 'Impossible d’afficher la fiche de cet agent'
+          }
+          erreur={vue.error}
+          enCours={vue.isFetching}
+          onReessayer={() => void vue.refetch()}
+        />
       ) : !v || !vue.isFetchedAfterMount ? (
         // La saisie part de la fiche relue à l'ouverture, jamais d'une copie
         // gardée en mémoire depuis une visite précédente (ADR-0280).

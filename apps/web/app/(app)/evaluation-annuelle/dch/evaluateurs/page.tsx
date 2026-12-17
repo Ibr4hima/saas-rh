@@ -11,7 +11,7 @@ import {
   type EvaluateurDuSuivi,
   type SuiviDeLaDCH,
 } from '@teranga/contracts';
-import { Card, cn, EmptyState, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
+import { cn, EmptyState, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
 import { BilanDeLEvaluateur } from '../../../../../components/campagne/bilan-de-l-evaluateur';
 import { Jauge } from '../../../../../components/campagne/chiffres-en-tete';
 import { BandeauDePage, TitreDeSection } from '../../../../../components/campagne/charte';
@@ -28,6 +28,7 @@ import {
 } from '../../../../../components/tableau';
 import { api, ApiError } from '../../../../../lib/api';
 import { CLE_CAMPAGNE, SUIVI_DE_LA_DCH } from '../../../../../lib/campagne';
+import { LectureImpossible } from '../../../../../components/campagne/lecture-impossible';
 
 /* ────────────────────────────────────────────────────────────────
    Le bilan des évaluateurs (ADR-0379), ouvert du suivi des évaluations :
@@ -94,17 +95,17 @@ export default function BilanDesEvaluateursPage() {
           href={SUIVI_DE_LA_DCH}
           horsCampagne={{ href: SUIVI_DE_LA_DCH }}
         />
-        <Card>
-          <EmptyState
-            className="py-12"
-            icon={<Icon name="groups" size={22} />}
-            title={
-              suivi.error instanceof ApiError
-                ? suivi.error.problem.title
-                : 'Impossible d’afficher le bilan des évaluateurs'
-            }
-          />
-        </Card>
+        <LectureImpossible
+          icone="groups"
+          titre={
+            suivi.error instanceof ApiError
+              ? suivi.error.problem.title
+              : 'Impossible d’afficher le bilan des évaluateurs'
+          }
+          erreur={suivi.error}
+          enCours={suivi.isFetching}
+          onReessayer={() => void suivi.refetch()}
+        />
       </div>
     );
   }

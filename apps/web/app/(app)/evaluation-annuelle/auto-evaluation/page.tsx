@@ -15,7 +15,7 @@ import {
   type AutoEvaluation,
   type MonAutoEvaluation,
 } from '@teranga/contracts';
-import { Button, Card, EmptyState, Skeleton } from '@teranga/ui';
+import { Button, Skeleton } from '@teranga/ui';
 import {
   AutoEvaluationEnLecture,
   SaisieDeLAuto,
@@ -43,6 +43,7 @@ import { Confirmation, messageDe } from '../../../../components/campagne/saisie'
 import { Icon } from '../../../../components/icons';
 import { api, ApiError } from '../../../../lib/api';
 import { ACCUEIL_DE_LA_CAMPAGNE, CLE_CAMPAGNE } from '../../../../lib/campagne';
+import { LectureImpossible } from '../../../../components/campagne/lecture-impossible';
 
 /* ────────────────────────────────────────────────────────────────
    L'auto-évaluation de la personne connectée (ADR-0214, ADR-0215), ouverte
@@ -91,13 +92,13 @@ export default function AutoEvaluationPage() {
     return (
       <div className="flex flex-col gap-4">
         <RetourALAccueil libelle="Accueil" horsCampagne={{ libelle: 'Mon évaluation' }} />
-        <Card>
-          <EmptyState
-            className="py-12"
-            icon={<Icon name="rate_review" size={22} />}
-            title={messageDe(requete.error, 'Impossible d’afficher votre auto-évaluation')}
-          />
-        </Card>
+        <LectureImpossible
+          icone="rate_review"
+          titre={messageDe(requete.error, 'Impossible d’afficher votre auto-évaluation')}
+          erreur={requete.error}
+          enCours={requete.isFetching}
+          onReessayer={() => void requete.refetch()}
+        />
       </div>
     );
   }

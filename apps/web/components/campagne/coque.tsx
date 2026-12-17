@@ -2,7 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { premierDuMois } from '@teranga/contracts';
 import { cn, Skeleton } from '@teranga/ui';
@@ -11,6 +19,7 @@ import {
   SUIVI_DE_LA_DCH,
   useAccueilDeLaCampagne,
 } from '../../lib/campagne';
+import { versLaConnexion } from '../../app/login/connexion';
 import { isUnauthorized } from '../../lib/api';
 import { useMe } from '../../lib/hooks';
 import { majuscule } from '../../lib/mots';
@@ -63,15 +72,20 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
   const ici = usePathname();
   const me = useMe();
   const accueil = useAccueilDeLaCampagne();
+  // Le compte de la session, même /me vidé : l'administration se reconnecte
+  // sur son écran.
+  const administration = useRef(false);
+  if (me.data) administration.current = me.data.role === 'admin';
 
   // Sans session, la connexion ramène ici. Un serveur qui ne répond pas
   // ne ferme pas la session (ADR-0291).
   useEffect(() => {
     if (me.isError && isUnauthorized(me.error)) {
-      const suite = `${window.location.pathname}${window.location.search}`;
-      router.replace(`/login?suite=${encodeURIComponent(suite)}`);
+      // Une session qui avait servi ici a pris fin : l'écran de connexion
+      // le dit (ADR-0394). Fermée par la personne, elle a déjà vidé /me.
+      router.replace(versLaConnexion(me.data !== undefined, administration.current));
     }
-  }, [me.isError, me.error, router]);
+  }, [me.isError, me.error, me.data, router]);
 
   // Les places du geste de la page, et combien de gestes y sont posés (ADR-0285).
   const [barre, setBarre] = useState<HTMLElement | null>(null);
