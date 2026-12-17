@@ -18,6 +18,7 @@ import { classeurXlsx, type CelluleDuClasseur } from '../src/common/classeur-xls
 import { loadEnv } from '../src/config/env';
 import { runMigrations } from '../src/db/migrate';
 import { TenantDb } from '../src/db/tenant-db';
+import { CampagneController } from '../src/modules/campagne/campagne.controller';
 import { CampagneService } from '../src/modules/campagne/campagne.service';
 
 const env = loadEnv();
@@ -392,6 +393,8 @@ describe('l’import des objectifs de l’année (ADR-0389)', () => {
       ['invalide', '13 objectifs : la fiche en porte 12 au plus.'],
       ['invalide', 'L’objectif 1 dépasse 600 caractères.'],
     ]);
+    // L'aperçu montre l'objectif trop long coupé à la limite (ADR-0391).
+    expect(r.lignes[1]!.objectifs).toEqual([`${'x'.repeat(600)}…`]);
   });
 
   it('un classeur sans colonnes d’objectifs, ou illisible, est refusé', async () => {
@@ -436,6 +439,49 @@ describe('l’import des objectifs de l’année (ADR-0389)', () => {
           WHERE tenant_id = $4 AND annee = $5`,
         [jour(-2), jour(3), jour(10), tenantId, ANNEE],
       );
+    }
+  });
+});
+
+describe('l’aperçu se demande tel quel (ADR-0391)', () => {
+  /** Le contrôleur seul : ce qu'il demande au service, selon le paramètre reçu. */
+  const demande = (apercu: unknown) => {
+    const appels: boolean[] = [];
+    const controleur = new CampagneController({
+      importerLesObjectifs: async (_u: SessionUser, _f: Buffer, appliquer: boolean) => {
+        appels.push(appliquer);
+        return {} as ImportDesObjectifs;
+      },
+    } as unknown as CampagneService);
+    const req = { sessionUser: session('admin'), body: Buffer.from('PK') } as never;
+    return {
+      appels,
+      reponse: controleur.importerLesObjectifs(req, apercu as string | undefined),
+    };
+  };
+
+  it('« ?apercu=1 » lit sans écrire ; sans le paramètre, l’import s’applique', async () => {
+    const lecture = demande('1');
+    await lecture.reponse;
+    expect(lecture.appels).toEqual([false]);
+    const ecriture = demande(undefined);
+    await ecriture.reponse;
+    expect(ecriture.appels).toEqual([true]);
+  });
+
+  it('une autre valeur est refusée : l’import ne s’applique pas par mégarde', () => {
+    for (const valeur of ['oui', 'true', '0', '', ['1', '1']]) {
+      let erreur: unknown = null;
+      let appels: boolean[] = [];
+      try {
+        ({ appels } = demande(valeur));
+      } catch (e) {
+        erreur = e;
+      }
+      expect(erreur, JSON.stringify(valeur)).toMatchObject({
+        problem: { status: 400, code: 'import.apercu_invalide' },
+      });
+      expect(appels).toEqual([]);
     }
   });
 });

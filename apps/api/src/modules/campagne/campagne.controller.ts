@@ -288,11 +288,16 @@ export class CampagneController {
     @Req() req: AuthenticatedRequest,
     @Query('apercu') apercu: string | undefined,
   ) {
+    // L'aperçu se demande tel quel : « ?apercu=oui » ou « ?apercu=1&apercu=1 »
+    // n'appliquent pas l'import par mégarde (ADR-0391).
+    if (apercu !== undefined && apercu !== '1') {
+      problem(400, 'import.apercu_invalide', 'Paramètre « apercu » invalide : 1 ou rien');
+    }
     const fichier = (req as unknown as { body?: unknown }).body;
     if (!Buffer.isBuffer(fichier) || fichier.length === 0) {
       problem(415, 'import.corps_absent', 'Envoyez le classeur .xlsx en corps de requête');
     }
-    return this.campagne.importerLesObjectifs(req.sessionUser, fichier, apercu !== '1');
+    return this.campagne.importerLesObjectifs(req.sessionUser, fichier, apercu === undefined);
   }
 
   /** La fiche de l'année d'un agent, remise à zéro par l'administration (ADR-0271). */

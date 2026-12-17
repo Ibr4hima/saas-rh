@@ -140,13 +140,16 @@ export function ListeAPuces({
     const debut = zone.selectionStart;
     const fin = zone.selectionEnd;
     // Les lignes écrites, sans leur tiret ; au-delà de la place qui reste, coupées.
-    const place = max - (valeur.length - (fin - debut));
-    const lignes = colle
+    const place = Math.max(0, max - (valeur.length - (fin - debut)));
+    const ecrites = colle
       .split(/\r?\n/)
       .map((l) => l.replace(MARQUE, '').trimEnd())
       .filter((l) => l.trim() !== '')
-      .join('\n')
-      .slice(0, Math.max(0, place))
+      .join('\n');
+    // Coupé à la place qui reste, sans couper un emoji en deux (ADR-0391).
+    const dernier = ecrites.charCodeAt(place - 1);
+    const lignes = ecrites
+      .slice(0, dernier >= 0xd800 && dernier <= 0xdbff ? place - 1 : place)
       .split('\n');
     const apres = texte.slice(fin);
     const nouvelles = lignes.map((l, k) => (k === 0 ? texte.slice(0, debut) + l : l));

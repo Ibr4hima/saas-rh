@@ -167,6 +167,10 @@ export function rapprocher<T>(
     const seuil = tolerance(compact.length);
     if (seuil > 0) {
       const proches = cles
+        // La distance vaut au moins l'écart des longueurs : une case bien plus
+        // longue que les libellés ne se compare à aucun, et son coût, qui
+        // croissait comme le carré de sa longueur, reste borné (ADR-0391).
+        .filter((c) => Math.abs(c.compact.length - compact.length) <= seuil)
         .map((c) => ({ ...c, d: distance(compact, c.compact) }))
         .filter((c) => c.d <= seuil)
         .sort((a, b) => a.d - b.d);

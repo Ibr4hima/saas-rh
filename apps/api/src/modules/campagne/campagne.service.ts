@@ -119,7 +119,7 @@ import {
 import { avancementDeLaFiche, ficheCommencee, REMISE_A_ZERO } from './remise-a-zero';
 import { EVALUATEUR } from './evaluateur';
 import { classeurDeLaSynthese } from './classeur-de-la-synthese';
-import { importerLesObjectifsDans } from './import-des-objectifs';
+import { importerLesObjectifsDans, lireLeClasseurDesObjectifs } from './import-des-objectifs';
 import { identiteFigeeSchema, type IdentiteFigee } from './identite-figee';
 import {
   lireLePlan,
@@ -560,11 +560,13 @@ export class CampagneService {
     fichier: Buffer,
     appliquer: boolean,
   ): Promise<ImportDesObjectifs> {
+    reserveALAdministration(user);
+    // Le classeur se lit d'abord, hors de la base (ADR-0391).
+    const feuille = lireLeClasseurDesObjectifs(fichier);
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      reserveALAdministration(user);
       const annee = await anneeDeLaCampagne(tx);
       await ficheNonVerrouillee(tx, annee);
-      return importerLesObjectifsDans(tx, { tenantId: user.tenantId, annee }, fichier, appliquer);
+      return importerLesObjectifsDans(tx, { tenantId: user.tenantId, annee }, feuille, appliquer);
     });
   }
 

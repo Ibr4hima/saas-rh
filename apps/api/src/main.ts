@@ -8,6 +8,7 @@ import { porteDesCorps } from './common/corps';
 import { Limiteur } from './common/limiteur';
 import { pourLeJournal, ProblemFilter } from './common/problem';
 import { controleDOrigine, entetesDeSecurite, originesAutorisees } from './common/securite';
+import { cheminSansControle, requeteSaine } from './common/texte-sain';
 import { loadEnv } from './config/env';
 import { SESSION_COOKIE } from './modules/auth/auth.constants';
 import { AuthService } from './modules/auth/auth.service';
@@ -24,6 +25,9 @@ async function bootstrap(): Promise<void> {
   const express = app.getHttpAdapter().getInstance() as import('express').Express;
   // Le serveur ne dit pas ce qu'il est.
   express.disable('x-powered-by');
+  // Les paramètres de l'adresse perdent le caractère nul et les
+  // demi-caractères, que la base refuse (ADR-0391).
+  express.set('query parser', requeteSaine);
   // Les en-têtes de sécurité d'abord : même un refus les porte.
   app.use(entetesDeSecurite(env));
   // Derrière un reverse proxy, req.ip doit être l'adresse du client (anti-abus).
@@ -36,6 +40,8 @@ async function bootstrap(): Promise<void> {
   app.enableCors({ origin: origines, credentials: true, maxAge: 600 });
   // Un geste venu d'un autre site s'arrête ici, avant toute lecture.
   app.use(controleDOrigine(origines));
+  // Un chemin qui porte un caractère de contrôle ne va pas plus loin.
+  app.use(cheminSansControle);
   // Le cookie d'abord : la porte des corps reconnaît la session avant de
   // lire un fichier. Chaque route qui reçoit un fichier y est décrite, avec
   // sa taille et qui peut l'emprunter (cf. common/corps.ts) ; ailleurs, un

@@ -15,18 +15,23 @@ import {
   type Capacite,
   type SessionUser,
 } from '@teranga/contracts';
+import { fermeeEnCampagne } from './campagne-ouverte';
 import { ProblemException } from './problem';
 import { CANDIDATURES, CANDIDATURES_PAR_ADRESSE, adresseDuClient, type Limiteur } from './limiteur';
+import { texteSainDansLeJson } from './texte-sain';
 
 /* ────────────────────────────────────────────────────────────────
    Les corps de requête : qui peut envoyer quoi, avant d'en lire un octet.
 
    Un fichier ne se lit que sur la route qui l'attend, à la taille qu'elle
    attend, et seulement une fois l'envoyeur reconnu : une session ouverte
-   (et l'habilitation de la route, pour les gros envois), ou, pour la
-   candidature publique, une adresse sous sa limite et une place libre.
-   Ailleurs, un corps JSON d'un mégaoctet au plus. Les corps compressés ne
-   se décompressent pas : la limite porte sur ce qui arrive.
+   (et l'habilitation ou le rôle de la route, pour les gros envois ; la
+   route ouverte au compte en campagne), ou, pour la candidature publique,
+   une adresse sous sa limite et une place libre. Ailleurs, un corps JSON
+   d'un mégaoctet au plus. Les corps compressés ne se décompressent pas :
+   la limite porte sur ce qui arrive. Chaque texte d'un corps JSON perd le
+   caractère nul et les demi-caractères isolés, que la base refuse
+   (ADR-0391).
    ──────────────────────────────────────────────────────────────── */
 
 const UUID = '[0-9a-fA-F-]{36}';
@@ -90,8 +95,8 @@ interface Route {
   chemin: RegExp;
   analyseur: Analyseur;
   limite: number;
-  /** Qui l'emprunte : un compte (avec l'habilitation dite), ou le public. */
-  acces: { session: true; capacite?: Capacite } | { candidature: true };
+  /** Qui l'emprunte : un compte (avec l'habilitation ou le rôle dits), ou le public. */
+  acces: { session: true; capacite?: Capacite; role?: 'admin' } | { candidature: true };
 }
 
 export const ROUTES_A_FICHIER: Route[] = [
@@ -162,13 +167,14 @@ export const ROUTES_A_FICHIER: Route[] = [
     acces: { session: true, capacite: 'personnel.gerer' },
   },
   // Les objectifs de l'année, importés par l'administration de la campagne
-  // (ADR-0389) : le service vérifie le compte d'administration.
+  // (ADR-0389) : le classeur ne se lit que pour un compte d'administration
+  // (ADR-0391).
   {
     methode: 'POST',
     chemin: /^\/v1\/campagne\/administration\/objectifs\/import$/,
     analyseur: 'binaire',
     limite: 12 * MO,
-    acces: { session: true },
+    acces: { session: true, role: 'admin' },
   },
   {
     methode: 'PUT',
@@ -204,7 +210,7 @@ const analyseur = (a: Analyseur, limite: number): RequestHandler =>
   a === 'flux'
     ? (_req, _res, next) => next()
     : a === 'json'
-      ? json({ limit: limite, inflate: false })
+      ? json({ limit: limite, inflate: false, reviver: texteSainDansLeJson })
       : a === 'pdf'
         ? raw({ type: 'application/pdf', limit: limite, inflate: false })
         : // Le classeur : c'est son contenu qui tranche, pas le type annoncé
@@ -232,7 +238,7 @@ const refus = (status: number, code: string, title: string, detail?: string) =>
  */
 export function porteDesCorps(portier: Portier): RequestHandler {
   const routes = ROUTES_A_FICHIER.map((r) => ({ ...r, lire: analyseur(r.analyseur, r.limite) }));
-  const ailleurs = json({ limit: LIMITE_AILLEURS });
+  const ailleurs = json({ limit: LIMITE_AILLEURS, inflate: false, reviver: texteSainDansLeJson });
   let candidaturesEnCours = 0;
   /** Une candidature à la fois par adresse : trois envois lents ne prennent pas toutes les places. */
   const enCoursParAdresse = new Map<string, number>();
@@ -277,12 +283,26 @@ export function porteDesCorps(portier: Portier): RequestHandler {
         if (!user) {
           return refuser(refus(401, 'auth.session_required', 'Authentification requise'));
         }
-        if (route.acces.capacite && !peut(user, route.acces.capacite)) {
+        if (
+          (route.acces.capacite && !peut(user, route.acces.capacite)) ||
+          (route.acces.role && user.role !== route.acces.role)
+        ) {
           return refuser(
             refus(
               403,
               'auth.forbidden',
               'Vous n’avez pas les droits nécessaires pour cette action',
+            ),
+          );
+        }
+        // Le compte en campagne n'a que l'évaluation annuelle : un fichier
+        // pour une autre route ne se lit pas, la garde le refuserait après.
+        if (fermeeEnCampagne(user, chemin)) {
+          return refuser(
+            refus(
+              403,
+              'campagne.hors_campagne',
+              'Pendant la campagne, seule l’évaluation annuelle est ouverte',
             ),
           );
         }

@@ -7,6 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { request as http, type Server } from 'node:http';
+import { gzipSync } from 'node:zlib';
 import type { AddressInfo } from 'node:net';
 import cookieParser from 'cookie-parser';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -25,8 +26,16 @@ let limiteur: Limiteur;
 let server: Server;
 let port: number;
 
-const SESSION_RH = { userId: 'rh', role: 'employee', capacites: ['personnel.gerer'] };
-const SESSION_AGENT = { userId: 'agent', role: 'employee', capacites: [] };
+const SESSION_RH = {
+  userId: 'rh',
+  role: 'employee',
+  capacites: ['personnel.gerer'],
+  campagne: null,
+};
+const SESSION_AGENT = { userId: 'agent', role: 'employee', capacites: [], campagne: null };
+/** En campagne (ADR-0211) : l'administration garde toute l'API, l'agent n'a que la campagne. */
+const SESSION_ADMIN = { userId: 'admin', role: 'admin', capacites: [], campagne: 2026 };
+const SESSION_CAMPAGNE = { userId: 'campagne', role: 'employee', capacites: [], campagne: 2026 };
 
 beforeAll(async () => {
   await runMigrations(env.DATABASE_URL);
@@ -45,16 +54,18 @@ beforeAll(async () => {
       limiteur,
       cookie: 'tg_session',
       session: async (jeton) =>
-        (jeton === 'rh'
-          ? SESSION_RH
-          : jeton === 'agent'
-            ? SESSION_AGENT
-            : null) as SessionUser | null,
+        (({
+          rh: SESSION_RH,
+          agent: SESSION_AGENT,
+          admin: SESSION_ADMIN,
+          campagne: SESSION_CAMPAGNE,
+        })[jeton] ?? null) as SessionUser | null,
     }),
   );
   app.all('/{*chemin}', (req: Request, res: Response) => {
     res.json({
       lu: Buffer.isBuffer(req.body) ? req.body.length : JSON.stringify(req.body ?? null).length,
+      corps: Buffer.isBuffer(req.body) ? undefined : req.body,
     });
   });
   app.use(
@@ -87,16 +98,18 @@ function envoyer(
   chemin: string,
   options: {
     longueur?: number;
-    envoyes?: string;
+    envoyes?: string | Buffer;
     cookie?: string;
     type?: string;
     ip?: string;
     port?: number;
+    entetes?: Record<string, string>;
   },
-): Promise<{ status: number; code?: string; lu?: number }> {
+): Promise<{ status: number; code?: string; lu?: number; corps?: unknown }> {
   return new Promise((resolve, reject) => {
     const headers: Record<string, string> = {
       'content-type': options.type ?? 'application/json',
+      ...options.entetes,
     };
     if (options.longueur !== undefined) headers['content-length'] = String(options.longueur);
     else headers['transfer-encoding'] = 'chunked';
@@ -201,6 +214,89 @@ describe('la porte des corps', () => {
       ip: '203.0.113.8',
     });
     expect(autre.status).toBe(200);
+  });
+});
+
+describe('la porte des corps, avant de lire (ADR-0391)', () => {
+  const OBJECTIFS = '/v1/campagne/administration/objectifs/import';
+
+  it('le classeur des objectifs ne se lit que pour un compte d’administration', async () => {
+    for (const cookie of ['agent', 'campagne', 'rh']) {
+      const r = await envoyer('POST', OBJECTIFS, {
+        longueur: 10 * 1024 * 1024,
+        type: 'application/octet-stream',
+        cookie,
+      });
+      expect(r, cookie).toMatchObject({ status: 403, code: 'auth.forbidden' });
+    }
+    const admin = await envoyer('POST', OBJECTIFS, {
+      longueur: 4,
+      envoyes: Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+      type: 'application/octet-stream',
+      cookie: 'admin',
+    });
+    expect(admin).toMatchObject({ status: 200, lu: 4 });
+  });
+
+  it('en campagne, un fichier pour une autre route ne se lit pas', async () => {
+    for (const chemin of [`/v1/employees/${UUID}/documents`, '/v1/absence-requests']) {
+      const r = await envoyer('POST', chemin, { longueur: 5 * 1024 * 1024, cookie: 'campagne' });
+      expect(r, chemin).toMatchObject({ status: 403, code: 'campagne.hors_campagne' });
+    }
+    // L'administration garde toute l'API, en campagne comme ailleurs.
+    const admin = await envoyer('POST', '/v1/absence-requests', {
+      longueur: JSON_PETIT.length,
+      envoyes: JSON_PETIT,
+      cookie: 'admin',
+    });
+    expect(admin).toMatchObject({ status: 200 });
+  });
+
+  it('chaque texte d’un corps JSON perd le caractère nul et les demi-caractères', async () => {
+    const envoye = {
+      texte: 'avant\u0000après',
+      liste: ['\ud800seul', 'emoji \u{1F600} entier', 'cloche\u0007'],
+      imbrique: { garde: 'tabulation\tet\nligne' },
+      nombre: 3,
+    };
+    const attendu = {
+      texte: 'avantaprès',
+      liste: ['\uFFFDseul', 'emoji \u{1F600} entier', 'cloche'],
+      imbrique: { garde: 'tabulation\tet\nligne' },
+      nombre: 3,
+    };
+    const corps = JSON.stringify(envoye);
+    for (const [chemin, cookie] of [
+      ['/v1/campagne/auto', 'agent'],
+      ['/v1/absence-requests', 'agent'],
+    ] as const) {
+      const r = await envoyer('PUT', chemin, {
+        longueur: Buffer.byteLength(corps),
+        envoyes: corps,
+        cookie,
+      });
+      // `/v1/absence-requests` n'accepte que POST : la porte lit alors le corps comme ailleurs.
+      expect(r, chemin).toMatchObject({ status: 200, corps: attendu });
+    }
+    const fichier = await envoyer('POST', '/v1/absence-requests', {
+      longueur: Buffer.byteLength(corps),
+      envoyes: corps,
+      cookie: 'agent',
+    });
+    expect(fichier).toMatchObject({ status: 200, corps: attendu });
+  });
+
+  it('un corps compressé ne se décompresse pas', async () => {
+    const compresse = gzipSync(Buffer.from(JSON.stringify({ a: 'x'.repeat(10_000) })));
+    for (const chemin of ['/v1/campagne/auto', '/v1/absence-requests']) {
+      const r = await envoyer('POST', chemin, {
+        longueur: compresse.length,
+        envoyes: compresse,
+        cookie: 'agent',
+        entetes: { 'content-encoding': 'gzip' },
+      });
+      expect(r, chemin).toMatchObject({ status: 415 });
+    }
   });
 });
 

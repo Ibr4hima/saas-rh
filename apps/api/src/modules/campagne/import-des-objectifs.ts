@@ -12,7 +12,12 @@ import {
 import { sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import { problem } from '../../common/problem';
-import { lirePremiereFeuille, XlsxIllisible, type CelluleXlsx } from '../../common/xlsx';
+import {
+  lirePremiereFeuille,
+  XlsxIllisible,
+  type CelluleXlsx,
+  type FeuilleXlsx,
+} from '../../common/xlsx';
 import type { Tx } from '../../db/tenant-db';
 import { dansLaCampagne, nonEvalue } from './evaluable';
 import { avancementDeLaFiche } from './remise-a-zero';
@@ -35,6 +40,26 @@ import { avancementDeLaFiche } from './remise-a-zero';
    transmise à l'agent. Un objectif dont l'intitulé ne change pas garde
    son identifiant, et les notes déjà données le suivent.
    ──────────────────────────────────────────────────────────────── */
+
+/**
+ * Les lignes d'agents qu'un classeur peut porter. Bien au-delà d'un effectif
+ * réel : un fichier plus long se découpe, chaque partie s'importe à part, et
+ * l'aperçu reste lisible (ADR-0391).
+ */
+export const MAX_LIGNES_D_OBJECTIFS = 5_000;
+
+/**
+ * Ce que l'aperçu renvoie d'un nom, d'un matricule ou d'un email lu dans le
+ * fichier : de quoi reconnaître la ligne, pas une cellule entière.
+ */
+const REPERE_EN_APERCU = 200;
+
+/** Un texte coupé à `max` caractères, sans couper un emoji en deux. */
+function tronque(texte: string, max: number): string {
+  if (texte.length <= max) return texte;
+  const c = texte.charCodeAt(max - 1);
+  return `${texte.slice(0, c >= 0xd800 && c <= 0xdbff ? max - 1 : max)}…`;
+}
 
 /** Un intitulé tel qu'il se compare : sans casse ni accents, la ponctuation en espaces. */
 const cle = (texte: string): string =>
@@ -263,23 +288,28 @@ function avertissement(a: AgentDeLaCampagne): string | null {
 }
 
 /**
- * Lit le classeur et dit ce que devient chaque ligne ; avec `appliquer`,
- * pose les objectifs sur les fiches, dans la même transaction.
+ * Lit le classeur, AVANT la transaction : une lecture longue ne retient pas
+ * une connexion à la base que d'autres attendent (ADR-0391).
  */
-export async function importerLesObjectifsDans(
-  tx: Tx,
-  { tenantId, annee }: { tenantId: string; annee: number },
-  fichier: Buffer,
-  appliquer: boolean,
-): Promise<ImportDesObjectifs> {
-  let feuille;
+export function lireLeClasseurDesObjectifs(fichier: Buffer): FeuilleXlsx {
   try {
-    feuille = lirePremiereFeuille(fichier);
+    return lirePremiereFeuille(fichier);
   } catch (err) {
     if (err instanceof XlsxIllisible) problem(422, 'import.illisible', err.message);
     throw err;
   }
+}
 
+/**
+ * Dit ce que devient chaque ligne de la feuille ; avec `appliquer`, pose les
+ * objectifs sur les fiches, dans la même transaction.
+ */
+export async function importerLesObjectifsDans(
+  tx: Tx,
+  { tenantId, annee }: { tenantId: string; annee: number },
+  feuille: FeuilleXlsx,
+  appliquer: boolean,
+): Promise<ImportDesObjectifs> {
   // La ligne des intitulés : la première, parmi les vingt premières, qui
   // porte une colonne d'objectif et une colonne qui relie.
   const rang = feuille.lignes.slice(0, 20).findIndex((l) => {
@@ -313,13 +343,24 @@ export async function importerLesObjectifsDans(
     const objectifs = colonnes.objectifs.map((k) => objectifDe(cellules[k])).filter(Boolean);
     // Une ligne vide, ou de simples notes sous le tableau : rien à dire.
     if (!evalue && !matricule && !email && objectifs.length === 0) return;
+    if (lignes.length >= MAX_LIGNES_D_OBJECTIFS) {
+      problem(
+        422,
+        'campagne.objectifs_trop_de_lignes',
+        'Classeur trop long',
+        `Le classeur dépasse ${MAX_LIGNES_D_OBJECTIFS.toLocaleString('fr-FR')} lignes : répartissez-les dans plusieurs fichiers, importés l’un après l’autre.`,
+      );
+    }
 
+    // Ce que la ligne dit, tel que l'aperçu le montre : un objectif trop long
+    // reste reconnaissable sans revenir en entier ; une ligne à poser n'en
+    // porte aucun de trop long, ses objectifs restent intacts.
     const base = {
       ligne,
-      evalue: evalue || null,
-      matricule: matricule || null,
-      email: email || null,
-      objectifs,
+      evalue: evalue ? tronque(evalue, REPERE_EN_APERCU) : null,
+      matricule: matricule ? tronque(matricule, REPERE_EN_APERCU) : null,
+      email: email ? tronque(email, REPERE_EN_APERCU) : null,
+      objectifs: objectifs.map((o) => tronque(o, LONGUEURS_DE_LA_FICHE.intitule)),
     };
     const rendre = (
       etat: LigneDImportDesObjectifs['etat'],
@@ -353,7 +394,7 @@ export async function importerLesObjectifsDans(
     if (agent && evalue && !nomPresent(evalue, agent)) {
       rendre(
         'invalide',
-        `${parMatricule ? 'Ce matricule' : 'Cet email'} est celui de ${agent.prenom} ${agent.nom}, pas de ${cite(evalue)}.`,
+        `${parMatricule ? 'Ce matricule' : 'Cet email'} est celui de ${agent.prenom} ${agent.nom}, pas de ${cite(base.evalue ?? '')}.`,
       );
       return;
     }
