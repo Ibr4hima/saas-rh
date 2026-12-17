@@ -1,0 +1,38 @@
+# Teranga RH · Caddy devant le site et l'API (ADR-0407).
+#
+# Installé par « sudo saas-rh-publier », jamais avant que le compte
+# d'administration existe. Caddy obtient et renouvelle les certificats
+# HTTPS (Let's Encrypt), redirige le HTTP vers le HTTPS et sert le HTTP/3.
+#
+# Les en-têtes de sécurité (HSTS compris), la compression et la politique du
+# contenu viennent des applications : rien ne se répète ici. Aucun journal
+# des accès : les liens de réinitialisation portent un jeton dans leur
+# adresse.
+
+(commun) {
+	# Le serveur ne dit pas ce qu'il est.
+	header -Server
+}
+
+app.rh-apix.com {
+	import commun
+	reverse_proxy 127.0.0.1:3000 {
+		# Pendant un redémarrage, la requête attend le site au lieu d'échouer.
+		lb_try_duration 15s
+	}
+}
+
+api.rh-apix.com {
+	import commun
+	reverse_proxy 127.0.0.1:3001 {
+		lb_try_duration 15s
+	}
+}
+
+# Le domaine nu mène au site. Redirection temporaire : le domaine pourra
+# servir autrement à la plateforme complète.
+rh-apix.com, www.rh-apix.com {
+	import commun
+	header Strict-Transport-Security "max-age=63072000"
+	redir https://app.rh-apix.com{uri}
+}

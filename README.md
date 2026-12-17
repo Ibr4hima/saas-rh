@@ -38,3 +38,5 @@ pnpm test                     # dont le test d'étanchéité RLS
 | Modèle économique, pricing XOF, relation APIX                            | [07-modele-economique.md](docs/architecture/07-modele-economique.md)               |
 | Roadmap d'exécution et plan de construction                              | [08-roadmap.md](docs/architecture/08-roadmap.md)                                   |
 | Revue critique adverse et arbitrages                                     | [09-revue-critique.md](docs/architecture/09-revue-critique.md)                     |
+
+🚀 **[Déployer l'évaluation annuelle → `deploiement/`](deploiement/README.md)** : un serveur Ubuntu 24.04, Caddy et systemd, des versions qui se basculent et se reprennent, une sauvegarde chaque nuit (ADR-0407).

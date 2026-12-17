@@ -1,0 +1,48 @@
+# Teranga RH · l'API (NestJS), derrière Caddy (ADR-0407).
+# Écoute le port 3001 de toutes les adresses : le pare-feu (ufw) ne laisse
+# entrer que 22, 80 et 443. Elle lit la version en ligne, sans pouvoir
+# l'écrire.
+[Unit]
+Description=Teranga RH : API
+Wants=network-online.target postgresql.service
+After=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=saas-rh
+Group=saas-rh
+WorkingDirectory=/srv/saas-rh/courante/apps/api
+EnvironmentFile=/etc/saas-rh/saas-rh.env
+Environment=HOME=/var/lib/saas-rh
+ExecStart=/usr/bin/node /srv/saas-rh/courante/apps/api/dist/main.js
+Restart=always
+RestartSec=3
+# Les requêtes en cours ont vingt-cinq secondes pour finir (ADR-0067).
+TimeoutStopSec=35
+LimitNOFILE=65536
+StateDirectory=saas-rh
+StateDirectoryMode=0750
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# Pas de MemoryDenyWriteExecute : le compilateur à la volée de V8 en a besoin.
+
+[Install]
+WantedBy=multi-user.target

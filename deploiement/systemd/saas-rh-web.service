@@ -1,0 +1,42 @@
+# Teranga RH · le site (Next.js), derrière Caddy (ADR-0407).
+# N'écoute que 127.0.0.1 ; ne reçoit aucun secret : l'adresse de l'API est
+# inscrite dans la compilation.
+[Unit]
+Description=Teranga RH : site
+Wants=network-online.target
+After=network-online.target saas-rh-api.service
+
+[Service]
+Type=simple
+User=saas-rh
+Group=saas-rh
+WorkingDirectory=/srv/saas-rh/courante/apps/web
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOME=/var/lib/saas-rh
+ExecStart=/usr/bin/node /srv/saas-rh/courante/apps/web/node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# Pas de MemoryDenyWriteExecute : le compilateur à la volée de V8 en a besoin.
+
+[Install]
+WantedBy=multi-user.target
