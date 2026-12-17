@@ -409,3 +409,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0401](0401-mot-de-passe-sans-le-prenom.md)           | Le mot de passe : dix caractères, différent du prénom, deux règles gardées au serveur   | acceptée                                    |
 | [0402](0402-reponses-d-une-phrase-bornees.md)         | Les réponses d'une phrase tiennent en quatre lignes : 350 caractères, sans l'afficher   | acceptée                                    |
 | [0403](0403-transmissions-sous-la-version-lue.md)     | Les transmissions sous la version lue ; le brouillon des Directeurs versionné           | acceptée                                    |
+| [0404](0404-copies-du-navigateur-chiffrees.md)        | Les copies du navigateur, chiffrées pour leur compte                                    | acceptée                                    |

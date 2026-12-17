@@ -24,6 +24,7 @@ import {
   type NouveauMotDePasse,
   type RegisterInput,
   type SessionUser,
+  type CleDesCopies,
 } from '@teranga/contracts';
 import { EncryptionService } from '../../common/encryption.service';
 import {
@@ -240,5 +241,23 @@ export class AuthController {
   @UseGuards(SessionGuard)
   me(@Req() req: AuthenticatedRequest): SessionUser {
     return req.sessionUser;
+  }
+
+  /**
+   * La clé des copies que le navigateur garde des saisies (ADR-0404) :
+   * propre au compte, rendue à sa session seulement, jamais mise en cache.
+   */
+  @Get('auth/cle-des-copies')
+  @UseGuards(SessionGuard)
+  cleDesCopies(
+    @Req() req: AuthenticatedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): CleDesCopies {
+    res.setHeader('Cache-Control', 'no-store');
+    const { tenantId, userId } = req.sessionUser;
+    return {
+      cle: this.enc.cleDesCopies(tenantId, userId).toString('base64url'),
+      compte: `${tenantId}:${userId}`,
+    };
   }
 }

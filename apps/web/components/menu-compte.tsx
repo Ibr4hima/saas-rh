@@ -9,7 +9,7 @@ import { api, isUnauthorized } from '../lib/api';
 import { useMe } from '../lib/hooks';
 import { fermerSession } from '../lib/session';
 import { ecranDeConnexion, memoire } from '../app/login/connexion';
-import { compteDe, effacerLesCopies } from '../lib/copies';
+import { compteDe, effacerLesCopies, oublierLaCleDesCopies } from '../lib/copies';
 import { toutEnregistrer } from './campagne/enregistrement';
 import { COMMANDE, COMMANDE_ACTIVE } from './entete';
 import { LIBELLES_ESPACE, type Espace } from './espace';
@@ -162,6 +162,8 @@ export function MenuCompte({
     // Les copies des saisies de ce compte ne restent pas dans le navigateur ;
     // ce qui n'a pas pu partir est dit sur l'écran de connexion.
     if (me.data) effacerLesCopies(compteDe(me.data));
+    // Leur clé quitte aussi la mémoire de la page (ADR-0404).
+    oublierLaCleDesCopies();
     if (!toutEstEnregistre) {
       memoire.erreur = 'Votre dernière saisie n’a pas pu être enregistrée avant la déconnexion.';
     }

@@ -3,7 +3,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { SessionUser } from '@teranga/contracts';
 import { useEffect } from 'react';
-import { compteDe, effacerLesCopies, purgerLesCopies } from './copies';
+import { compteDe, effacerLesCopies, oublierLaCleDesCopies, purgerLesCopies } from './copies';
 
 /* Un cache, un compte.
 
@@ -78,6 +78,8 @@ export function useGardeDeSession(client: QueryClient) {
       if (proprietaire !== compte) {
         purgerLesCopies();
         effacerLesCopies(compte, true);
+        // Un autre compte : la clé des copies du précédent ne sert plus (ADR-0404).
+        oublierLaCleDesCopies();
       }
       proprietaire = compte;
     });

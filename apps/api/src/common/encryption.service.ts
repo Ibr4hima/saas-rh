@@ -71,6 +71,24 @@ export class EncryptionService {
     return Buffer.concat([d.update(stocke.subarray(29)), d.final()]);
   }
 
+  /**
+   * La clé des copies que le navigateur garde des saisies d'un compte
+   * (ADR-0404) : dérivée de la clé maîtresse pour ce compte seul, jamais
+   * gardée. Le serveur ne la rend qu'à une session de ce compte ; le
+   * navigateur la tient en mémoire, sans pouvoir l'extraire.
+   */
+  cleDesCopies(tenantId: string, userId: string): Buffer {
+    return Buffer.from(
+      hkdfSync(
+        'sha256',
+        this.key,
+        Buffer.alloc(0),
+        `teranga:copies-du-navigateur:v1:${tenantId}:${userId}`,
+        32,
+      ),
+    );
+  }
+
   /** Un champ texte, chiffré pour sa place : `c1:<base64>`. */
   chiffrerTexte(clair: string, contexte: string, usage: UsageDeCle = 'candidatures'): string {
     return (

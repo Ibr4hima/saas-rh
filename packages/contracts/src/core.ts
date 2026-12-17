@@ -242,6 +242,17 @@ export const registerInputSchema = z
   });
 export type RegisterInput = z.infer<typeof registerInputSchema>;
 
+/**
+ * La clé des copies que le navigateur garde des saisies (ADR-0404), en
+ * base64url : 32 octets, pour AES-GCM. Elle nomme son compte
+ * (`organisation:utilisateur`) : un onglet ouvert par un autre compte du
+ * même navigateur ne la prend pas pour la sienne.
+ */
+export interface CleDesCopies {
+  cle: string;
+  compte: string;
+}
+
 export const loginInputSchema = z.object({
   email: z.email().max(254),
   password: z.string().min(1).max(128),

@@ -11,6 +11,7 @@ import {
   ecrireCopie,
   lireCopie,
   PREFIXE,
+  preparerLesCopies,
   purgerLesCopies,
 } from '../../lib/copies';
 import { useMe } from '../../lib/hooks';
@@ -29,9 +30,10 @@ import { Icon } from '../icons';
      réseau revient ;
    · l'onglet caché ou fermé, ce qui reste part quand même ;
    · chaque frappe garde aussi une copie dans le navigateur, propre au
-     compte et à la page. Au retour, après une coupure (ordinateur éteint,
-     réseau tombé), la saisie reprend cette copie si le serveur n'a pas
-     bougé depuis, et l'enregistre ; enregistrée, la copie s'efface.
+     compte et à la page, chiffrée pour lui (ADR-0404). Au retour, après une
+     coupure (ordinateur éteint, réseau tombé), la saisie reprend cette copie
+     si le serveur n'a pas bougé depuis, et l'enregistre ; enregistrée, la
+     copie s'efface.
    La saisie appartient au compte qui a ouvert la page : un autre compte
    connecté entre-temps dans ce navigateur ne reçoit rien d'elle. Une
    session terminée arrête les envois ; la copie attend la reconnexion. La
@@ -200,8 +202,13 @@ export function useEnregistrementAuto<T>(
 
   const garderLaCopie = useCallback(() => {
     const k = cleCourante.current;
-    if (k && memeCompte()) {
-      ecrireCopie(k, { contenu: dernier.current, base: base.current ?? '', le: Date.now() });
+    const compte = proprietaire.current;
+    if (k && compte && memeCompte()) {
+      void ecrireCopie(compte, k, {
+        contenu: dernier.current,
+        base: base.current ?? '',
+        le: Date.now(),
+      });
     }
   }, [memeCompte]);
 
@@ -321,20 +328,25 @@ export function useEnregistrementAuto<T>(
   // serveur n'a pas bougé depuis ; sinon, le serveur fait foi.
   const reprise = useRef(false);
   useEffect(() => {
-    if (!cle || reprise.current) return;
+    const compte = proprietaire.current;
+    if (!cle || !compte || reprise.current) return;
     reprise.current = true;
     purgerLesCopies();
-    const copie = lireCopie<T>(cle);
-    if (!copie || dernier.current !== enregistre.current) return;
-    const serveur = base.current ?? '';
-    if (empreinte(copie.contenu) === serveur || copie.base !== serveur) {
-      effacerCopie(cle);
-      return;
-    }
-    dernier.current = copie.contenu;
-    setValeur(copie.contenu);
-    setEtat({ etat: 'a_enregistrer' });
-    void viderRef.current().catch(() => undefined);
+    // La clé dès l'ouverture : les frappes d'un réseau tombé ensuite ont leur copie.
+    preparerLesCopies(compte);
+    void lireCopie<T>(compte, cle).then((copie) => {
+      // Une frappe pendant le déchiffrement l'emporte sur la copie.
+      if (!copie || dernier.current !== enregistre.current) return;
+      const serveur = base.current ?? '';
+      if (empreinte(copie.contenu) === serveur || copie.base !== serveur) {
+        effacerCopie(cle);
+        return;
+      }
+      dernier.current = copie.contenu;
+      setValeur(copie.contenu);
+      setEtat({ etat: 'a_enregistrer' });
+      void viderRef.current().catch(() => undefined);
+    });
   }, [cle]);
 
   // Le réseau revenu, ce qui attend repart ; l'onglet caché ou fermé aussi.
@@ -369,6 +381,7 @@ export function useEnregistrementAuto<T>(
       if (dernier.current === enregistre.current || !memeCompte() || conflit.current) return;
       const contenu = dernier.current;
       const k = cleCourante.current;
+      const compte = proprietaire.current;
       // Après l'envoi en cours, s'il y en a un : il donne la version à rappeler.
       void (enVol.current ?? Promise.resolve())
         .then(() => {
@@ -378,8 +391,8 @@ export function useEnregistrementAuto<T>(
             body: corps(contenu),
             keepalive: true,
             entetes: entetes(),
-          }).then(() => {
-            const copie = k ? lireCopie(k) : null;
+          }).then(async () => {
+            const copie = k && compte ? await lireCopie(compte, k) : null;
             if (k && copie && empreinte(copie.contenu) === empreinte(contenu)) effacerCopie(k);
           });
         })
