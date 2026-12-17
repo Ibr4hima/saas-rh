@@ -4,16 +4,15 @@
  *
  * Ce qui compte : la liste ne montre que les clés du compte ; une clé
  * retirée n'ouvre plus rien, et les autres sessions du compte se ferment
- * avec elle ; le retrait demande une connexion récente ; un compte qui ne
- * s'ouvre qu'avec une clé garde la dernière, même sous deux retraits à la
- * fois.
+ * avec elle ; le retrait demande une connexion récente ; la dernière clé
+ * se retire aussi, pour chaque compte, celui d'administration compris : le
+ * mot de passe l'ouvre toujours (ADR-0413).
  */
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { SessionUser } from '@teranga/contracts';
 import { fermeeEnCampagne } from '../src/common/campagne-ouverte';
-import { fermeeSansCle } from '../src/common/cle-exigee';
 import { EncryptionService } from '../src/common/encryption.service';
 import { ProblemException } from '../src/common/problem';
 import { loadEnv } from '../src/config/env';
@@ -196,8 +195,8 @@ describe('la liste des clés du compte', () => {
       res as never,
     );
     expect(entetes['Cache-Control']).toBe('no-store');
+    expect(liste).not.toHaveProperty('obligatoire');
     expect(liste).toMatchObject({
-      obligatoire: false,
       connexionRecente: true,
       rpId: RP_ID,
       poignee: service.poignee(awa.userId),
@@ -266,29 +265,26 @@ describe('le retrait d’une clé', () => {
     expect(rows).toHaveLength(1);
   });
 
-  it('un compte qui ne s’ouvre qu’avec une clé garde la dernière (ADR-0399)', async () => {
+  it('la dernière clé se retire aussi, pour un compte d’administration comme pour un agent (ADR-0413)', async () => {
     const lamine = await creerCompte('Lamine', 'admin');
     const une = await creerUneCle(lamine.user, IPHONE);
-    expect((await service.lister(lamine.user, lamine.jeton)).obligatoire).toBe(true);
-    expect(await refus(service.retirer(lamine.user, une.id, lamine.jeton))).toEqual({
-      status: 409,
-      code: 'auth.derniere_cle',
+    expect(await service.retirer(lamine.user, une.id, lamine.jeton)).toEqual({
+      sessionsFermees: 0,
     });
-    const autre = await creerUneCle(lamine.user, WINDOWS_EDGE);
-    await service.retirer(lamine.user, une.id, lamine.jeton);
-    expect(await refus(service.retirer(lamine.user, autre.id, lamine.jeton))).toEqual({
-      status: 409,
-      code: 'auth.derniere_cle',
-    });
-    // Un agent, qui a son mot de passe, peut retirer la dernière.
     const fatou = await creerCompte('Fatou');
     const sienne = await creerUneCle(fatou.user, IPHONE);
     expect(await service.retirer(fatou.user, sienne.id, fatou.jeton)).toEqual({
       sessionsFermees: 0,
     });
+    const { rows } = await raw(`SELECT 1 FROM cles_d_acces WHERE user_id = ANY($1::uuid[])`, [
+      [lamine.userId, fatou.userId],
+    ]);
+    expect(rows).toHaveLength(0);
+    // Sans clé, la session ouverte reste ouverte : le mot de passe suffit.
+    expect(await auth.resolveSession(lamine.jeton)).not.toBeNull();
   });
 
-  it('deux retraits à la fois laissent au compte sa dernière clé', async () => {
+  it('deux retraits à la fois retirent les deux clés', async () => {
     const lamine = await creerCompte('Lamine', 'admin');
     const une = await creerUneCle(lamine.user, IPHONE);
     const autre = await creerUneCle(lamine.user, WINDOWS_EDGE);
@@ -296,24 +292,17 @@ describe('le retrait d’une clé', () => {
       service.retirer(lamine.user, une.id, lamine.jeton),
       service.retirer(lamine.user, autre.id, lamine.jeton),
     ]);
-    expect(issues.filter((i) => i.status === 'fulfilled')).toHaveLength(1);
-    const refuse = issues.find((i) => i.status === 'rejected') as PromiseRejectedResult;
-    expect((refuse.reason as ProblemException).problem.code).toBe('auth.derniere_cle');
+    expect(issues.filter((i) => i.status === 'fulfilled')).toHaveLength(2);
     const { rows } = await raw(`SELECT 1 FROM cles_d_acces WHERE user_id = $1`, [lamine.userId]);
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(0);
   });
 });
 
 describe('les portes de la liste et du retrait', () => {
-  it('s’ouvrent en campagne, et restent fermées sans la clé d’accès exigée', () => {
+  it('s’ouvrent en campagne', () => {
     const agent = { campagne: 2026, role: 'employee' } as SessionUser;
     const id = randomUUID();
     expect(fermeeEnCampagne(agent, '/v1/auth/cles')).toBe(false);
     expect(fermeeEnCampagne(agent, `/v1/auth/cles/${id}`)).toBe(false);
-    for (const cleDAcces of ['a_presenter', 'a_creer'] as const) {
-      const session = { cleDAcces } as SessionUser;
-      expect(fermeeSansCle(session, '/v1/auth/cles')).toBe(true);
-      expect(fermeeSansCle(session, `/v1/auth/cles/${id}`)).toBe(true);
-    }
   });
 });

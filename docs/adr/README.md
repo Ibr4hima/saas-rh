@@ -404,13 +404,13 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0396](0396-fluidite.md)                              | Une plateforme plus légère : moins de code, rien qui saute, rien qui attend             | acceptée                                    |
 | [0397](0397-accessibilite.md)                         | Une plateforme lisible, au clavier comme au téléphone                                   | acceptée                                    |
 | [0398](0398-administration-sans-lecture.md)           | Le compte d'administration règle la campagne sans en lire le contenu                    | acceptée                                    |
-| [0399](0399-cle-d-acces-obligatoire.md)               | La clé d'accès, obligatoire pour l'administration et la DCH                             | acceptée                                    |
+| [0399](0399-cle-d-acces-obligatoire.md)               | La clé d'accès, obligatoire pour l'administration et la DCH                             | remplacée par 0413                          |
 | [0400](0400-risques-acceptes.md)                      | Deux risques connus, gardés en connaissance de cause                                    | acceptée                                    |
 | [0401](0401-mot-de-passe-sans-le-prenom.md)           | Le mot de passe : dix caractères, différent du prénom, deux règles gardées au serveur   | acceptée                                    |
 | [0402](0402-reponses-d-une-phrase-bornees.md)         | Les réponses d'une phrase tiennent en quatre lignes : 350 caractères, sans l'afficher   | acceptée                                    |
 | [0403](0403-transmissions-sous-la-version-lue.md)     | Les transmissions sous la version lue ; le brouillon des Directeurs versionné           | acceptée                                    |
 | [0404](0404-copies-du-navigateur-chiffrees.md)        | Les copies du navigateur, chiffrées pour leur compte                                    | acceptée                                    |
-| [0405](0405-retrait-des-cles-d-acces.md)              | Les clés d'accès du compte, et le retrait de celle d'un appareil perdu                  | acceptée                                    |
+| [0405](0405-retrait-des-cles-d-acces.md)              | Les clés d'accès du compte, et le retrait de celle d'un appareil perdu                  | acceptée, dernière clé révisée par 0413     |
 | [0406](0406-reporte-au-deploiement-complet.md)        | Reporté au déploiement complet : CNI et RIB liés au dossier, changement de clé          | acceptée                                    |
 | [0407](0407-deploiement-de-la-campagne.md)            | Le déploiement de la campagne : un serveur, Caddy, systemd, versions et sauvegardes     | acceptée                                    |
 | [0408](0408-sharp-en-webassembly.md)                  | Sharp en WebAssembly sur un processeur sans x86-64-v2                                   | remplacée par 0409                          |
@@ -418,3 +418,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0410](0410-courriels-legers-comme-le-vote.md)        | Des courriels légers, comme ceux du vote : ni image, ni police, ni lien suivi           | acceptée                                    |
 | [0411](0411-fond-fafafa-a-nouveau.md)                 | Le fond des pages revient à #FAFAFA                                                     | acceptée                                    |
 | [0412](0412-ecran-du-code-sans-indesirables.md)       | L'écran du code ne renvoie plus aux courriers indésirables                              | acceptée                                    |
+| [0413](0413-cle-d-acces-facultative-a-nouveau.md)     | La clé d'accès redevient un choix pour l'administration et la DCH                       | acceptée                                    |

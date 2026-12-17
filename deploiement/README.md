@@ -255,16 +255,16 @@ afficher l'écran de connexion de l'évaluation annuelle.
    **Raison**) : « Hameçonnage à haute confiance » passe outre toute règle,
    seul un signalement à Microsoft (**Soumissions**) le débloque.
 
-## Étape 8 : la clé d'accès de l'administration
+## Étape 8 : le mot de passe de l'administration
 
 1. Ouvrez `https://app.rh-apix.com/admin/connexion`, cliquez sur
    **« Mot de passe oublié ? »** et donnez l'adresse de l'administration.
 2. Le courriel arrive de « Direction du Capital Humain ». Son lien mène au
-   choix d'un mot de passe, puis à la création de la **clé d'accès**
-   (Touch ID, Face ID, Windows Hello ou le code de l'appareil), obligatoire
-   pour ce compte (ADR-0399).
-3. Créez-en une seconde sur un autre appareil (menu du compte, **Clés
-   d'accès**) : un appareil perdu ne ferme alors pas la porte (ADR-0405).
+   choix d'un mot de passe ; la connexion se fait ensuite avec lui.
+3. La **clé d'accès** (Touch ID, Face ID, Windows Hello ou le code de
+   l'appareil) est un choix, pour ce compte comme pour la DCH (ADR-0413) :
+   menu du compte, **Clés d'accès**, une par appareil. Elle évite de taper
+   le mot de passe et ne se laisse pas hameçonner.
 4. L'inscription est bien fermée :
 
    ```bash

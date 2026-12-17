@@ -5,7 +5,6 @@ import { v7 as uuidv7 } from 'uuid';
 import {
   ALGORITHMES_DES_CLES,
   DELAI_DE_LA_CLE_MS,
-  compteAPrivileges,
   type ClesDuCompte,
   type OptionsDeConnexion,
   type OptionsDeCreation,
@@ -204,8 +203,7 @@ export class ClesDAccesService {
   /**
    * La clé que l'appareil vient de créer, vérifiée, ajoutée au compte de la
    * session. Une session venue du courriel (code ou lien, puis mot de passe)
-   * la porte désormais : la clé tient lieu de preuve, la personne continue
-   * sans se reconnecter (ADR-0399).
+   * la porte désormais pour preuve (ADR-0399).
    */
   async creer(
     jeton: string | undefined,
@@ -368,7 +366,6 @@ export class ClesDAccesService {
         utiliseeLe: c.utiliseeLe?.toISOString() ?? null,
         identifiant: c.identifiant,
       })),
-      obligatoire: compteAPrivileges(user),
       connexionRecente: await this.connexionRecente(jetonDeSession),
       rpId: this.site().rpId,
       poignee: this.poignee(user.userId),
@@ -379,8 +376,8 @@ export class ClesDAccesService {
    * Retirer une clé du compte, celle d'un appareil perdu (ADR-0405) : juste
    * après une connexion, comme pour en créer une. Les autres sessions du
    * compte se ferment avec elle : celle que l'appareil perdu gardait
-   * ouverte aussi. Un compte qui ne s'ouvre qu'avec une clé garde la
-   * dernière ; « Mot de passe oublié ? » les remplace toutes.
+   * ouverte aussi. La dernière se retire aussi : le mot de passe ouvre
+   * toujours le compte, la clé est un choix (ADR-0413).
    */
   async retirer(
     user: SessionUser,
@@ -392,28 +389,14 @@ export class ClesDAccesService {
       'Reconnectez-vous pour retirer une clé d’accès.',
     );
     if (!jetonDeSession) return problem(401, 'auth.session_required', 'Authentification requise');
-    const obligatoire = compteAPrivileges(user);
     return this.db.global.transaction(async (tx) => {
-      // Les clés du compte, verrouillées : deux retraits à la fois ne
-      // laissent pas sans clé un compte qui ne s'ouvre qu'avec elle.
-      const cles = await tx
-        .select({ id: t.clesDAcces.id })
-        .from(t.clesDAcces)
-        .where(eq(t.clesDAcces.userId, user.userId))
-        .for('update');
-      if (!cles.some((c) => c.id === cleId)) {
+      const retiree = await tx
+        .delete(t.clesDAcces)
+        .where(and(eq(t.clesDAcces.id, cleId), eq(t.clesDAcces.userId, user.userId)))
+        .returning({ id: t.clesDAcces.id });
+      if (retiree.length === 0) {
         return problem(404, 'auth.cle_introuvable', 'Cette clé d’accès n’existe plus.');
       }
-      if (obligatoire && cles.length <= 1) {
-        return problem(
-          409,
-          'auth.derniere_cle',
-          'Ajoutez d’abord une autre clé : votre compte ne s’ouvre qu’avec une clé d’accès.',
-        );
-      }
-      await tx
-        .delete(t.clesDAcces)
-        .where(and(eq(t.clesDAcces.id, cleId), eq(t.clesDAcces.userId, user.userId)));
       const fermees = await tx
         .update(t.sessions)
         .set({ revokedAt: new Date() })

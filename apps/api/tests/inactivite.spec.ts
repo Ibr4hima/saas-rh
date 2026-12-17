@@ -2362,9 +2362,9 @@ describe('les invitations partent d’elles-mêmes', () => {
          VALUES ($1,$2,'demandes.conges',$3)`,
         [randomUUID(), tenantId, awa.employeeId],
       );
-      // La session de sa clé d'accès : un membre de la DCH ne s'ouvre
-      // qu'avec elle (ADR-0399).
-      const connexion = async () => (await auth.issueSession(awa.userId, tenantId, {}, 'cle')).user;
+      // Son mot de passe ouvre sa session, habilitation ou non (ADR-0413).
+      const connexion = async () =>
+        (await auth.login({ email: awa.email, password: MOT_DE_PASSE }, {})).user;
       expect((await connexion()).capacites).toContain('demandes.conges');
       await rh.newContract(admin, awa.employeeId, {
         contractType: 'cdd',

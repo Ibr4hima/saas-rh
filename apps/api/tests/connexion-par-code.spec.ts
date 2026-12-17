@@ -1084,20 +1084,14 @@ describe('en campagne, la personne décochée ne se connecte pas (ADR-0365)', ()
       reglages.CAMPAGNE_D_EVALUATION = null;
       expect(await auth.resolveSession(session.token)).not.toBeNull();
 
-      // Un compte d'administration n'est pas fermé par la campagne, qui
-      // s'administre avec lui : il s'ouvre avec sa clé d'accès, et son mot
-      // de passe seul le dit, sans parler de la campagne (ADR-0399).
+      // Un compte d'administration s'ouvre toujours, par son mot de passe :
+      // la campagne s'administre avec ce compte (ADR-0413).
       reglages.CAMPAGNE_D_EVALUATION = ANNEE;
       await raw(`UPDATE user_tenant_memberships SET role = 'admin' WHERE user_id = $1`, [
         awa.userId,
       ]);
-      expect(await refus(auth.login({ email: awa.email, password: MOT_DE_PASSE }, meta))).toEqual({
-        status: 403,
-        code: 'auth.cle_exigee',
-      });
-      const pourLaCle = await auth.sessionPourLaCle(awa.userId, tenantId, meta);
-      expect(pourLaCle?.user.userId).toBe(awa.userId);
-      expect(pourLaCle?.user.cleDAcces).toBe('a_creer');
+      const admin = await auth.login({ email: awa.email, password: MOT_DE_PASSE }, meta);
+      expect(admin.user.userId).toBe(awa.userId);
     } finally {
       reglages.CAMPAGNE_D_EVALUATION = avant;
     }

@@ -1,13 +1,9 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams, useRouter } from 'next/navigation';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useParams } from 'next/navigation';
 import { useState } from 'react';
-import {
-  PASSWORD_MIN_LENGTH,
-  type LienDeReinitialisation,
-  type SessionUser,
-} from '@teranga/contracts';
+import { PASSWORD_MIN_LENGTH, type LienDeReinitialisation } from '@teranga/contracts';
 import { Skeleton } from '@teranga/ui';
 import { BoutonMarque, LienMarque } from '../../../components/bouton-marque';
 import {
@@ -21,12 +17,11 @@ import {
 } from '../../../components/ecran-marque';
 import { Icon } from '../../../components/icons';
 import { api, ApiError } from '../../../lib/api';
-import { ouvrirSession } from '../../../lib/session';
 
 /**
  * Le lien reçu par courriel : on choisit son nouveau mot de passe. Il sert
  * une fois, une heure durant ; ensuite, toutes les sessions du compte sont
- * fermées et l'on se reconnecte.
+ * fermées et l'on se reconnecte, chaque compte de la même façon (ADR-0413).
  */
 export default function ReinitialisationPage() {
   const { token } = useParams<{ token: string }>();
@@ -45,22 +40,9 @@ export default function ReinitialisationPage() {
     refetchOnWindowFocus: false,
   });
 
-  const router = useRouter();
-  const queryClient = useQueryClient();
   const enregistrement = useMutation({
     mutationFn: () =>
-      api<{ user: SessionUser } | undefined>(`/auth/reinitialisation/${token}`, {
-        method: 'POST',
-        body: { password },
-      }),
-    // Un compte d'administration ou de la DCH, dont le mot de passe seul
-    // n'ouvre plus rien, reçoit sa session : il crée sa clé d'accès
-    // aussitôt (ADR-0399). Les autres se connectent ensuite.
-    onSuccess: (reponse) => {
-      if (!reponse?.user) return;
-      ouvrirSession(queryClient, reponse.user);
-      router.replace('/login/cle');
-    },
+      api<void>(`/auth/reinitialisation/${token}`, { method: 'POST', body: { password } }),
     onError: (err) => {
       if (err instanceof ApiError && err.problem.status === 410) return setPerime(true);
       setErreur(err instanceof ApiError ? err.message : 'Enregistrement impossible, réessayez.');
@@ -74,17 +56,6 @@ export default function ReinitialisationPage() {
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-11 w-full" />
           ))}
-        </div>
-      </EcranMarque>
-    );
-  }
-
-  // La session ouverte part vers la création de la clé : rien d'autre à montrer.
-  if (enregistrement.isSuccess && enregistrement.data?.user) {
-    return (
-      <EcranMarque titre="Votre clé d’accès">
-        <div className="mt-6">
-          <Skeleton className="h-11 w-full" />
         </div>
       </EcranMarque>
     );

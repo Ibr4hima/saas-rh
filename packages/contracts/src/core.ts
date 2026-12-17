@@ -317,14 +317,6 @@ export const sessionUserSchema = z.object({
   /** Directeur général : la tête de l'organigramme, que personne n'évalue. */
   estDG: z.boolean().default(false),
   /**
-   * La clé d'accès que la session doit encore apporter (ADR-0399) : un compte
-   * d'administration ou de la DCH n'ouvre ses pages qu'avec elle.
-   * `a_creer` : la session vient du courriel (code ou lien), la clé se crée
-   * maintenant ; `a_presenter` : la session ne vient que du mot de passe,
-   * il faut se reconnecter avec la clé. `null` : rien n'est exigé.
-   */
-  cleDAcces: z.enum(['a_creer', 'a_presenter']).nullable().default(null),
-  /**
    * Il n'est plus en activité : son portail est restreint jusqu'à ce jour
    * (AAAA-MM-JJ), un mois après sa fin d'activité. `null` : en activité.
    */

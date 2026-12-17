@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest';
 import type { SessionUser } from '@teranga/contracts';
 import { EncryptionService } from '../src/common/encryption.service';
 import { AuthController } from '../src/modules/auth/auth.controller';
-import { fermeeSansCle } from '../src/common/cle-exigee';
 import { fermeeEnCampagne } from '../src/common/campagne-ouverte';
 
 const enc = new EncryptionService();
@@ -48,14 +47,6 @@ describe('la clé des copies du navigateur (ADR-0404)', () => {
     expect(
       Buffer.from(reponse.cle, 'base64url').equals(enc.cleDesCopies(user.tenantId, user.userId)),
     ).toBe(true);
-  });
-
-  it('reste fermée à une session qui doit encore présenter sa clé d’accès (ADR-0399)', () => {
-    const privilegiee = { cleDAcces: 'a_presenter' } as SessionUser;
-    expect(fermeeSansCle(privilegiee, '/v1/auth/cle-des-copies')).toBe(true);
-    expect(fermeeSansCle({ cleDAcces: null } as SessionUser, '/v1/auth/cle-des-copies')).toBe(
-      false,
-    );
   });
 
   it('s’ouvre en campagne, où les saisies ont leurs copies (ADR-0211)', () => {

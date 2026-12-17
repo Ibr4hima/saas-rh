@@ -10,8 +10,8 @@
 # Internet.
 #
 # Le mot de passe se tire au hasard et ne s'affiche jamais : la personne qui
-# administre passe ensuite par « Mot de passe oublié ? », dont le lien mène à
-# la clé d'accès obligatoire (ADR-0399).
+# administre passe ensuite par « Mot de passe oublié ? » pour choisir le
+# sien ; la clé d'accès reste un choix (ADR-0413).
 set -euo pipefail
 # shellcheck source=commun.sh
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/commun.sh"
@@ -58,7 +58,7 @@ main() {
   fi
   inscription_fermee || arreter "l'inscription est restée ouverte : vérifiez INSCRIPTION_OUVERTE dans $REGLAGES."
   etape "Compte créé, inscription fermée"
-  info "Suite : sudo saas-rh-publier (README, étape 6), puis la clé d'accès (étape 8)."
+  info "Suite : sudo saas-rh-publier (README, étape 6), puis le mot de passe (étape 8)."
 }
 
 main "$@"; exit $?

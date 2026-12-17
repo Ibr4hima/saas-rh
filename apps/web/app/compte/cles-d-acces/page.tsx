@@ -12,7 +12,6 @@ import {
 } from '@teranga/contracts';
 import { Skeleton } from '@teranga/ui';
 import { BoutonMarque } from '../../../components/bouton-marque';
-import { CleDAccesExigee } from '../../../components/cle-d-acces-exigee';
 import { EcranMarque } from '../../../components/ecran-marque';
 import { Icon } from '../../../components/icons';
 import { api, ApiError, isUnauthorized } from '../../../lib/api';
@@ -29,8 +28,9 @@ import { pageDeRetour, versLaConnexion } from '../../login/connexion';
    gardait ouverte aussi.
 
    Comme pour en créer une, retirer une clé demande une connexion récente
-   (ADR-0288) : sinon, l'écran propose de se reconnecter, et y ramène. Un
-   compte qui ne s'ouvre qu'avec une clé (ADR-0399) garde la dernière.
+   (ADR-0288) : sinon, l'écran propose de se reconnecter, et y ramène. La
+   dernière se retire aussi : le mot de passe ouvre toujours le compte, la
+   clé est un choix (ADR-0413).
 
    L'écran est celui de la connexion et de la clé : il sert la plateforme
    comme la campagne, depuis le menu du compte.
@@ -72,7 +72,7 @@ export default function ClesDuComptePage() {
     setRetour(pageDeRetour());
   }, []);
 
-  const ouverte = Boolean(me.data && !me.data.cleDAcces);
+  const ouverte = me.data !== undefined;
   const liste = useQuery({
     queryKey: ['cles-d-acces'],
     queryFn: () => api<ClesDuCompte>('/auth/cles'),
@@ -143,16 +143,8 @@ export default function ClesDuComptePage() {
     }
   };
 
-  // Un compte d'administration ou de la DCH sans sa clé : il la crée, ou se
-  // reconnecte avec elle (ADR-0399).
-  if (me.data?.cleDAcces) {
-    return <CleDAccesExigee etat={me.data.cleDAcces} administration={me.data.role === 'admin'} />;
-  }
-
   const d = liste.data;
   const recente = Boolean(d?.connexionRecente) && !aReconnecter;
-  /** La seule clé d'un compte qui ne s'ouvre qu'avec elle. */
-  const gardee = Boolean(d?.obligatoire && d.cles.length === 1);
 
   return (
     <EcranMarque
@@ -253,7 +245,7 @@ export default function ClesDuComptePage() {
                           </p>
                         ) : null}
                       </div>
-                      {recente && !gardee && aRetirer !== cle.id ? (
+                      {recente && aRetirer !== cle.id ? (
                         <button
                           type="button"
                           onClick={() => {
@@ -268,13 +260,6 @@ export default function ClesDuComptePage() {
                         </button>
                       ) : null}
                     </div>
-
-                    {recente && gardee ? (
-                      <p className="mt-2 text-[12.5px] leading-snug text-ink-muted">
-                        Votre compte ne s’ouvre qu’avec une clé d’accès : ajoutez-en une autre avant
-                        de retirer celle-ci.
-                      </p>
-                    ) : null}
 
                     {recente && aRetirer === cle.id ? (
                       <div className="mt-3 rounded-lg bg-danger-soft px-3.5 py-3">

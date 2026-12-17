@@ -2,7 +2,6 @@ import { CanActivate, ExecutionContext, Inject, Injectable } from '@nestjs/commo
 import type { Request } from 'express';
 import type { SessionUser } from '@teranga/contracts';
 import { fermeeEnCampagne } from '../../common/campagne-ouverte';
-import { cleExigee, fermeeSansCle } from '../../common/cle-exigee';
 import { problem } from '../../common/problem';
 import { EN_ARRIERE_PLAN, SESSION_COOKIE } from './auth.constants';
 import { AuthService } from './auth.service';
@@ -34,10 +33,6 @@ export class SessionGuard implements CanActivate {
     if (!user) {
       problem(401, 'auth.session_invalid', 'Votre session a expiré : reconnectez-vous');
     }
-    // Un compte d'administration ou de la DCH sans sa clé d'accès : seulement
-    // son compte, la déconnexion, et la création de la clé s'il vient du
-    // courriel (ADR-0399).
-    if (fermeeSansCle(user, req.path)) cleExigee();
     if (fermeeEnCampagne(user, req.path)) {
       problem(
         403,

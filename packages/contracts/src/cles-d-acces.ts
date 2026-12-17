@@ -106,11 +106,6 @@ export interface CleDuCompte {
 /** Les clés d'accès du compte de la session (ADR-0405). */
 export interface ClesDuCompte {
   cles: CleDuCompte[];
-  /**
-   * Le compte ne s'ouvre qu'avec une clé (administration ou DCH, ADR-0399) :
-   * sa dernière clé ne se retire pas.
-   */
-  obligatoire: boolean;
   /** La session a été ouverte il y a moins d'un quart d'heure : une clé s'ajoute ou se retire. */
   connexionRecente: boolean;
   /** Le site des clés et la poignée du compte, pour le dire à l'appareil. */

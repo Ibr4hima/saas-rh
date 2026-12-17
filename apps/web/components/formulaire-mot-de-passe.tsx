@@ -31,7 +31,8 @@ import { BoutonOeil, ChampMarque, SaisieMarque } from './ecran-marque';
  * connexion de l'administration (ADR-0210), où seul un compte
  * d'administration ouvre sa session. Les agents se connectent sur `/login`,
  * à leur adresse professionnelle (ADR-0321). Le compte d'administration
- * s'ouvre avec sa clé d'accès (ADR-0399) : elle se présente sous le bouton.
+ * s'ouvre aussi avec sa clé d'accès, au choix (ADR-0413) : elle se présente
+ * sous le bouton.
  * `destination` : la page où aller une fois la session ouverte.
  */
 export function FormulaireMotDePasse({

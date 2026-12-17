@@ -50,7 +50,6 @@ import { ANCRE_ONGLETS } from '../../components/onglets';
 import { RechercheAcademy } from '../../components/recherche-academy';
 import { api, isUnauthorized } from '../../lib/api';
 import { versLaConnexion } from '../login/connexion';
-import { CleDAccesExigee } from '../../components/cle-d-acces-exigee';
 import {
   ACCUEIL_DE_LA_CAMPAGNE,
   ADMINISTRATION_DE_LA_CAMPAGNE,
@@ -1153,11 +1152,6 @@ function useFonduEnBas() {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const me = useMe();
-  // Un compte d'administration ou de la DCH sans sa clé d'accès n'ouvre
-  // aucune page : il la crée, ou se reconnecte avec elle (ADR-0399).
-  if (me.data?.cleDAcces) {
-    return <CleDAccesExigee etat={me.data.cleDAcces} administration={me.data.role === 'admin'} />;
-  }
   // L'évaluation annuelle garde sa coque, sans menu, en mode campagne
   // (ADR-0211) ; hors campagne, elle prend place dans la plateforme, avec
   // son menu (ADR-0315).
