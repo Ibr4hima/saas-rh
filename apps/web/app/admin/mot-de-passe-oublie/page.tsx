@@ -38,16 +38,12 @@ export default function MotDePasseOublieDeLAdministrationPage() {
       titre="Mot de passe oublié"
       sousTitre="Recevez un lien par email pour choisir un nouveau mot de passe."
       pied={
-        <>
-          Vous l’avez retrouvé ?{' '}
-          <Link
-            href="/admin/connexion"
-            className="font-bold text-primary underline-offset-4 hover:underline"
-          >
-            Connectez-vous
-          </Link>
-          .
-        </>
+        <Link
+          href="/admin/connexion"
+          className="font-bold text-primary underline-offset-4 hover:underline"
+        >
+          Retour à la connexion
+        </Link>
       }
       note={{ icone: 'lock', texte: 'Accès réservé aux comptes d’administration' }}
     >

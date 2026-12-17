@@ -421,3 +421,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0413](0413-cle-d-acces-facultative-a-nouveau.md)     | La clé d'accès redevient un choix pour l'administration et la DCH                       | acceptée                                    |
 | [0414](0414-messages-sans-encadre-teinte.md)          | Des messages sans encadré teinté, comme dans les grands logiciels en ligne              | acceptée                                    |
 | [0415](0415-logo-dans-l-onglet.md)                    | L'onglet du navigateur porte le logo de l'APIX                                          | acceptée                                    |
+| [0416](0416-mot-de-passe-oublie-sans-question.md)     | « Mot de passe oublié » de l'administration, sans « Vous l'avez retrouvé ? »            | acceptée                                    |
