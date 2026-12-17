@@ -21,6 +21,8 @@ export async function api<T>(
      * comme une activité, et ne garde pas la session ouverte.
      */
     arrierePlan?: boolean;
+    /** D'autres en-têtes : `If-Match`, la version d'une saisie (ADR-0395). */
+    entetes?: Record<string, string>;
   } = {},
 ): Promise<T> {
   // Un fichier part TEL QUEL, avec son propre type. L'encoder en base64 dans
@@ -40,6 +42,7 @@ export async function api<T>(
           ? { 'Content-Type': 'application/json' }
           : {}),
       ...(options.arrierePlan ? { 'X-Arriere-Plan': '1' } : {}),
+      ...options.entetes,
     },
     body: binaire
       ? (options.body as Blob)

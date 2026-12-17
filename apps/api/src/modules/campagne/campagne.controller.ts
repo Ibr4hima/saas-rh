@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   Inject,
   Param,
@@ -52,6 +53,7 @@ import { AccesGuard, FermeAuxInactifs } from '../auth/acces.guard';
 import { AuthenticatedRequest, SessionGuard } from '../auth/session.guard';
 import { CampagneService } from './campagne.service';
 import { LimiteDesDocuments } from './limite-des-documents.guard';
+import { versionAttendue } from './versions';
 
 /**
  * La campagne d'évaluation annuelle (ADR-0211, ADR-0215 à ADR-0218,
@@ -91,8 +93,16 @@ export class CampagneController {
     @Req() req: AuthenticatedRequest,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body(new ZodValidationPipe(ecritureDeLEvaluationSchema)) body: EcritureDeLEvaluation,
+    // La version que la page a lue : la fiche refuse le texte si la saisie
+    // a changé ailleurs depuis (ADR-0395).
+    @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.enregistrerEvaluation(req.sessionUser, employeeId, body);
+    return this.campagne.enregistrerEvaluation(
+      req.sessionUser,
+      employeeId,
+      body,
+      versionAttendue(ifMatch),
+    );
   }
 
   /** L'évaluation, complète, transmise à l'agent, et au N+2 si le N+1 le choisit (ADR-0278). */
@@ -115,8 +125,16 @@ export class CampagneController {
     @Req() req: AuthenticatedRequest,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body(new ZodValidationPipe(partieReserveeSchema)) body: PartieReservee,
+    // La version que la page a lue : la fiche refuse le texte si la saisie
+    // a changé ailleurs depuis (ADR-0395).
+    @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.enregistrerPartieReservee(req.sessionUser, employeeId, body);
+    return this.campagne.enregistrerPartieReservee(
+      req.sessionUser,
+      employeeId,
+      body,
+      versionAttendue(ifMatch),
+    );
   }
 
   /**
@@ -196,8 +214,16 @@ export class CampagneController {
     @Req() req: AuthenticatedRequest,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body(new ZodValidationPipe(ecritureDesObjectifsSchema)) body: EcritureDesObjectifs,
+    // La version que la page a lue : la fiche refuse le texte si la saisie
+    // a changé ailleurs depuis (ADR-0395).
+    @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.enregistrerLesObjectifs(req.sessionUser, employeeId, body.objectifs);
+    return this.campagne.enregistrerLesObjectifs(
+      req.sessionUser,
+      employeeId,
+      body.objectifs,
+      versionAttendue(ifMatch),
+    );
   }
 
   /** Ses objectifs, complets, transmis à l'agent. */
@@ -418,8 +444,16 @@ export class CampagneController {
     @Req() req: AuthenticatedRequest,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body(new ZodValidationPipe(ecritureDesCommentairesSchema)) body: EcritureDesCommentaires,
+    // La version que la page a lue : la fiche refuse le texte si la saisie
+    // a changé ailleurs depuis (ADR-0395).
+    @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.enregistrerCommentaires(req.sessionUser, employeeId, body.commentaires);
+    return this.campagne.enregistrerCommentaires(
+      req.sessionUser,
+      employeeId,
+      body.commentaires,
+      versionAttendue(ifMatch),
+    );
   }
 
   /** Ses commentaires de N+2, transmis au N+1, avec ou sans un mot. */
@@ -444,8 +478,15 @@ export class CampagneController {
   enregistrerMesCommentaires(
     @Req() req: AuthenticatedRequest,
     @Body(new ZodValidationPipe(commentairesDeLAgentSchema)) body: CommentairesDeLAgent,
+    // La version que la page a lue : la fiche refuse le texte si la saisie
+    // a changé ailleurs depuis (ADR-0395).
+    @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.enregistrerMesCommentaires(req.sessionUser, body);
+    return this.campagne.enregistrerMesCommentaires(
+      req.sessionUser,
+      body,
+      versionAttendue(ifMatch),
+    );
   }
 
   /**
@@ -496,8 +537,11 @@ export class CampagneController {
   enregistrer(
     @Req() req: AuthenticatedRequest,
     @Body(new ZodValidationPipe(ecritureDeLAutoSchema)) body: EcritureDeLAuto,
+    // La version que la page a lue : la fiche refuse le texte si la saisie
+    // a changé ailleurs depuis (ADR-0395).
+    @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.enregistrerMonAuto(req.sessionUser, body.auto);
+    return this.campagne.enregistrerMonAuto(req.sessionUser, body.auto, versionAttendue(ifMatch));
   }
 
   /**

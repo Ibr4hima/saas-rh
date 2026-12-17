@@ -204,7 +204,7 @@ function AValider({ vue: v, evaluation }: { vue: MonEvaluation; evaluation: Eval
     `${CHEMIN}/commentaires`,
     v.commentaires,
     corpsDesCommentaires,
-    { lire: lireLesCommentaires },
+    { lire: lireLesCommentaires, version: v.version },
   );
   const [aConfirmer, setAConfirmer] = useState(false);
 

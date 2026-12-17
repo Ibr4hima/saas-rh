@@ -210,7 +210,7 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
     chemin,
     { evaluation: v.evaluation, reservee: v.reservee },
     corpsDeLEvaluation,
-    { lire: lireLEvaluation },
+    { lire: lireLEvaluation, version: v.version },
   );
   const [confirmer, setConfirmer] = useState(false);
   // L'envoi au N+2 en même temps qu'à l'agent, au choix du N+1 (ADR-0278).
@@ -405,7 +405,7 @@ function PartieReserveeASaisir({
     `/campagne/equipe/${v.agent.employeeId}/reservee`,
     v.reservee,
     corpsDeLaReservee,
-    { lire: lireLaReservee },
+    { lire: lireLaReservee, version: v.version },
   );
   // Juste transmise, l'évaluation laisse la place à la partie réservée.
   useEffect(() => {

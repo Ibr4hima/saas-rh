@@ -129,6 +129,13 @@ import {
   uniteDuPlan,
 } from './organigramme';
 import { unitesDe } from './unites';
+import {
+  saisieModifieeAilleurs,
+  siLaVersion,
+  versionSql,
+  VERSION_SANS_FICHE,
+  type SaisieVersionnee,
+} from './versions';
 import { annoncerALaDCH, annoncerLEtape, retirerLesAnnonces } from './courriels';
 import { ExpediteurCourriels } from '../courriels/expediteur';
 import { directionDuPersonnel } from '../acces/dch';
@@ -305,9 +312,11 @@ export class CampagneService {
     user: SessionUser,
     employeeId: string,
     ecriture: EcritureDeLEvaluation,
+    /** La version que la page a lue (ADR-0395) ; `null` : sans condition. */
+    attendue: string | null = null,
   ): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await ecrireEvaluation(tx, user, employeeId, ecriture, false);
+      await ecrireEvaluation(tx, user, employeeId, ecriture, false, false, attendue);
       return agentDans(tx, user, employeeId);
     });
   }
@@ -344,9 +353,11 @@ export class CampagneService {
     user: SessionUser,
     employeeId: string,
     reservee: PartieReservee,
+    /** La version que la page a lue (ADR-0395) ; `null` : sans condition. */
+    attendue: string | null = null,
   ): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await ecrirePartieReservee(tx, user, employeeId, reservee);
+      await ecrirePartieReservee(tx, user, employeeId, reservee, attendue);
       return agentDans(tx, user, employeeId);
     });
   }
@@ -363,9 +374,11 @@ export class CampagneService {
     user: SessionUser,
     employeeId: string,
     commentaires: string,
+    /** La version que la page a lue (ADR-0395) ; `null` : sans condition. */
+    attendue: string | null = null,
   ): Promise<FichePourLeN2> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await ecrireCommentaires(tx, user, employeeId, commentaires, false);
+      await ecrireCommentaires(tx, user, employeeId, commentaires, false, attendue);
       return ficheDuN2Dans(tx, user, employeeId);
     });
   }
@@ -665,9 +678,11 @@ export class CampagneService {
   async enregistrerMesCommentaires(
     user: SessionUser,
     commentaires: CommentairesDeLAgent,
+    /** La version que la page a lue (ADR-0395) ; `null` : sans condition. */
+    attendue: string | null = null,
   ): Promise<MonEvaluation> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await ecrireMesCommentaires(tx, user, commentaires, false);
+      await ecrireMesCommentaires(tx, user, commentaires, false, attendue);
       return monEvaluationDans(tx, user);
     });
   }
@@ -733,9 +748,14 @@ export class CampagneService {
   }
 
   /** Le brouillon de son auto-évaluation, gardé tel qu'il est. */
-  async enregistrerMonAuto(user: SessionUser, auto: AutoEvaluation): Promise<MonAutoEvaluation> {
+  async enregistrerMonAuto(
+    user: SessionUser,
+    auto: AutoEvaluation,
+    /** La version que la page a lue (ADR-0395) ; `null` : sans condition. */
+    attendue: string | null = null,
+  ): Promise<MonAutoEvaluation> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await ecrireMonAuto(tx, this.chiffrement, user, auto, false);
+      await ecrireMonAuto(tx, this.chiffrement, user, auto, false, undefined, attendue);
       return monAutoDans(tx, this.chiffrement, user);
     });
   }
@@ -850,9 +870,11 @@ export class CampagneService {
     user: SessionUser,
     employeeId: string,
     objectifs: ObjectifDeLAnneeAVenir[],
+    /** La version que la page a lue (ADR-0395) ; `null` : sans condition. */
+    attendue: string | null = null,
   ): Promise<ObjectifsDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await ecrireLesObjectifs(tx, user, employeeId, objectifs, false);
+      await ecrireLesObjectifs(tx, user, employeeId, objectifs, false, attendue);
       return objectifsDeLAgentDans(tx, user, employeeId);
     });
   }
@@ -943,6 +965,7 @@ async function agentDans(
       etatDeLEvaluation !== 'transmise' &&
       etatDeLEvaluation !== 'validee',
     reserveeModifiable: partieReserveeOuverte(annuelle, phase),
+    version: annuelle.versions.evaluation,
   };
 }
 
@@ -1032,6 +1055,8 @@ async function ecrireEvaluation(
   { evaluation, reservee }: EcritureDeLEvaluation,
   transmettre: boolean,
   envoyerAuN2 = false,
+  /** La version que la page a lue (ADR-0395) ; `null` : sans condition. */
+  attendue: string | null = null,
 ): Promise<string> {
   const { annee, moi, agent, autoTransmiseLe, annuelle } = await evaluationEcrivable(
     tx,
@@ -1088,12 +1113,41 @@ async function ecrireEvaluation(
        AND f.auto_transmise_le IS NOT NULL
        AND f.evaluation_transmise_le IS NULL AND f.validee_le IS NULL
        AND ${EVALUATEUR} = ${moi}
+       AND ${siLaVersion('evaluation', 'f', attendue)}
     RETURNING f.id`);
   if (!rows[0]) {
     await evaluationEcrivable(tx, user, employeeId);
+    await versionDepassee(tx, 'evaluation', employeeId, annee, attendue);
     ficheModifiee();
   }
   return rows[0].id;
+}
+
+/** La saisie est déjà partie : sa date de transmission est écrite sur la fiche. */
+async function dejaPartie(tx: Tx, date: SQL, employeeId: string, annee: number): Promise<boolean> {
+  const { rows } = await tx.execute<{ partie: boolean }>(sql`
+    SELECT ${date} IS NOT NULL AS partie
+      FROM fiches_entretien WHERE employee_id = ${employeeId} AND annee = ${annee}`);
+  return rows[0]?.partie === true;
+}
+
+/**
+ * Après une écriture refusée sous le verrou de la ligne : si la page a
+ * rappelé sa version et que la saisie n'est plus celle qu'elle a lue, un
+ * autre onglet ou un autre appareil l'a écrite entre-temps (ADR-0395).
+ */
+async function versionDepassee(
+  tx: Tx,
+  saisie: SaisieVersionnee,
+  employeeId: string,
+  annee: number,
+  attendue: string | null,
+): Promise<void> {
+  if (attendue === null) return;
+  const { rows } = await tx.execute<{ version: string }>(sql`
+    SELECT ${versionSql(saisie, 'f')} AS version
+      FROM fiches_entretien f WHERE f.employee_id = ${employeeId} AND f.annee = ${annee}`);
+  if (rows[0] && rows[0].version !== attendue) saisieModifieeAilleurs();
 }
 
 /**
@@ -1241,6 +1295,7 @@ async function monAutoDans(
     reprenable:
       phase === 'auto_evaluation' && auto.etat === 'transmise' && !annuelle.evaluationCommencee,
     directeur: await directeurAEvaluer(tx, enc, user.tenantId, annee, id),
+    version: annuelle.versions.auto,
   };
 }
 
@@ -1314,6 +1369,8 @@ async function ecrireMonAuto(
   transmettre: boolean,
   /** Les niveaux de la dernière partie, à la transmission ; sans eux, ceux de son brouillon. */
   niveauxDuDirecteur?: NiveauxDuDirecteur,
+  /** La version que la page a lue (ADR-0395) ; `null` : sans condition. */
+  attendue: string | null = null,
 ): Promise<string> {
   const { annee, id } = await autoEcrivable(tx, user);
   const { objectifs } = await ficheDeLAnnee(tx, id, annee);
@@ -1361,9 +1418,16 @@ async function ecrireMonAuto(
              EXCLUDED.auto_premiere_transmission_le),
            updated_at = now()
      WHERE fiches_entretien.auto_transmise_le IS NULL
+       AND ${siLaVersion('auto', 'fiches_entretien', attendue)}
     RETURNING id`);
   const ligne = rows[0];
-  if (!ligne) return autoDejaTransmise();
+  if (!ligne) {
+    // Transmise entre-temps, ou écrite d'ailleurs depuis la lecture de la page.
+    if (!(await dejaPartie(tx, sql`auto_transmise_le`, id, annee))) {
+      await versionDepassee(tx, 'auto', id, annee, attendue);
+    }
+    return autoDejaTransmise();
+  }
   // La dernière partie part avec la transmission, dans la même transaction :
   // l'une ne va pas sans l'autre (ADR-0344).
   if (envoi) await envoyerLaReponse(tx, enc, { tenantId: user.tenantId, annee, moi: id, ...envoi });
@@ -1488,6 +1552,8 @@ interface FicheDeLAnnee {
   signataireN1: PersonneDeLaCampagne | null;
   /** Le brouillon des commentaires du N+2 ; `null` tant que rien n'est écrit. */
   commentairesN2: string | null;
+  /** La version de chaque saisie, telle que la page la lit avec la fiche (ADR-0395). */
+  versions: Record<Exclude<SaisieVersionnee, 'objectifs'>, string>;
   /** Les commentaires du N+2, une fois transmis au N+1. */
   commentairesDuN2: CommentairesDuN2 | null;
   /** AAAA-MM-JJ : la reprise au N+2, définitive (ADR-0278). */
@@ -1564,8 +1630,16 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     t_nom: string | null;
     t_poste: string | null;
     identite_figee: unknown;
+    v_auto: string;
+    v_evaluation: string;
+    v_n2: string;
+    v_agent: string;
   }>(sql`
     SELECT f.objectifs, f.auto, f.evaluation, f.reservee,
+           ${versionSql('auto', 'f')} AS v_auto,
+           ${versionSql('evaluation', 'f')} AS v_evaluation,
+           ${versionSql('n2', 'f')} AS v_n2,
+           ${versionSql('agent', 'f')} AS v_agent,
            COALESCE(f.auto_premiere_transmission_le, f.auto_transmise_le)::date::text
              AS premiere_transmission,
            f.evaluation IS NOT NULL OR f.reservee IS NOT NULL AS evaluation_commencee,
@@ -1644,6 +1718,12 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     transmiseALaDCHLe: r?.transmise_dch_le ?? null,
     transmisePar: r?.t_nom ? { prenom: r.t_prenom!, nom: r.t_nom, poste: r.t_poste } : null,
     identiteFigee: figee?.success ? figee.data : null,
+    versions: {
+      auto: r?.v_auto ?? VERSION_SANS_FICHE,
+      evaluation: r?.v_evaluation ?? VERSION_SANS_FICHE,
+      n2: r?.v_n2 ?? VERSION_SANS_FICHE,
+      agent: r?.v_agent ?? VERSION_SANS_FICHE,
+    },
   };
 }
 
@@ -1811,6 +1891,7 @@ async function monEvaluationDans(tx: Tx, user: SessionUser): Promise<MonEvaluati
       recue.etat === 'en_attente'
         ? commentairesDeLAgentVides()
         : (annuelle.commentairesAgent ?? commentairesDeLAgentVides()),
+    version: annuelle.versions.agent,
   };
 }
 
@@ -1870,6 +1951,8 @@ async function ecrireMesCommentaires(
   user: SessionUser,
   commentaires: CommentairesDeLAgent,
   valider: boolean,
+  /** La version que la page a lue (ADR-0395) ; `null` : sans condition. */
+  attendue: string | null = null,
 ): Promise<string> {
   const { id, annee } = await aValider(tx, user);
   await ficheNonVerrouillee(tx, annee);
@@ -1879,9 +1962,11 @@ async function ecrireMesCommentaires(
            validee_le = ${valider ? sql`now()` : sql`NULL`}, updated_at = now()
      WHERE employee_id = ${id} AND annee = ${annee}
        AND evaluation_transmise_le IS NOT NULL AND validee_le IS NULL
+       AND ${siLaVersion('agent', 'fiches_entretien', attendue)}
     RETURNING id`);
   if (!rows[0]) {
     await aValider(tx, user);
+    await versionDepassee(tx, 'agent', id, annee, attendue);
     ficheModifiee();
   }
   return rows[0].id;
@@ -2256,6 +2341,7 @@ async function ficheDuN2Dans(
     transmisLe: annuelle.commentairesDuN2?.le ?? null,
     repriseLe: annuelle.repriseAuN2Le,
     modifiable: (etat === 'a_commenter' || etat === 'en_cours') && !evaluationTerminee(phase),
+    version: annuelle.versions.n2,
   };
 }
 
@@ -2271,6 +2357,8 @@ async function ecrireCommentaires(
   employeeId: string,
   commentaires: string,
   transmettre: boolean,
+  /** La version que la page a lue (ADR-0395) ; `null` : sans condition. */
+  attendue: string | null = null,
 ): Promise<string> {
   const { moi, annee, annuelle } = await commentairesEcrivables(tx, user, employeeId);
   // Le N+2 commente la fiche entière : la partie réservée, que le N+1
@@ -2297,9 +2385,11 @@ async function ecrireCommentaires(
        AND envoyee_n2_le IS NOT NULL AND envoyee_n2_a = ${moi}
        AND commentaires_n2_transmis_le IS NULL AND reprise_n2_le IS NULL
        AND transmise_dch_le IS NULL
+       AND ${siLaVersion('n2', 'fiches_entretien', attendue)}
     RETURNING id`);
   if (!rows[0]) {
     await commentairesEcrivables(tx, user, employeeId);
+    await versionDepassee(tx, 'n2', employeeId, annee, attendue);
     ficheModifiee();
   }
   return rows[0].id;
@@ -2435,6 +2525,8 @@ async function ecrirePartieReservee(
   user: SessionUser,
   employeeId: string,
   reservee: PartieReservee,
+  /** La version que la page a lue (ADR-0395) ; `null` : sans condition. */
+  attendue: string | null = null,
 ): Promise<void> {
   const { moi, annee } = await partieReserveeEcrivable(tx, user, employeeId);
   // Revérifié sous le verrou de la ligne, comme l'évaluation (ADR-0289).
@@ -2446,9 +2538,11 @@ async function ecrirePartieReservee(
        AND f.evaluation_transmise_le IS NOT NULL AND f.transmise_dch_le IS NULL
        AND f.commentaires_n2_transmis_le IS NULL
        AND ${EVALUATEUR} = ${moi}
+       AND ${siLaVersion('evaluation', 'f', attendue)}
     RETURNING f.id`);
   if (rows.length === 0) {
     await partieReserveeEcrivable(tx, user, employeeId);
+    await versionDepassee(tx, 'evaluation', employeeId, annee, attendue);
     ficheModifiee();
   }
 }
@@ -3541,6 +3635,8 @@ interface ObjectifsSurLaFiche {
   transmisLe: string | null;
   /** Le N+1 qui les a écrits. */
   par: PersonneDeLaCampagne | null;
+  /** La version de la saisie (ADR-0395). */
+  version: string;
 }
 
 async function objectifsSurLaFiche(
@@ -3555,8 +3651,10 @@ async function objectifsSurLaFiche(
     par_prenom: string | null;
     par_nom: string | null;
     par_poste: string | null;
+    version: string;
   }>(sql`
     SELECT f.objectifs, f.objectifs_brouillon AS brouillon,
+           ${versionSql('objectifs', 'f')} AS version,
            f.objectifs_transmis_le::date::text AS transmis_le,
            pp.given_name AS par_prenom, pp.family_name AS par_nom, ap.position_title AS par_poste
       FROM fiches_entretien f
@@ -3581,6 +3679,7 @@ async function objectifsSurLaFiche(
       etat: 'transmis',
       transmisLe: r.transmis_le,
       par,
+      version: r.version,
     };
   }
   const brouillon = r?.brouillon ? objectifAVenirSchema.array().safeParse(r.brouillon) : null;
@@ -3589,6 +3688,7 @@ async function objectifsSurLaFiche(
     etat: brouillon?.success ? 'en_cours' : 'a_fixer',
     transmisLe: null,
     par,
+    version: r?.version ?? VERSION_SANS_FICHE,
   };
 }
 
@@ -3621,7 +3721,7 @@ async function objectifsDeLAgentDans(
   employeeId: string,
 ): Promise<ObjectifsDeLAgent> {
   const { annee, periode, phase } = await agentAObjectifs(tx, user, employeeId);
-  const { objectifs, etat, transmisLe } = await objectifsSurLaFiche(tx, employeeId, annee);
+  const { objectifs, etat, transmisLe, version } = await objectifsSurLaFiche(tx, employeeId, annee);
   return {
     annee,
     periode,
@@ -3631,6 +3731,7 @@ async function objectifsDeLAgentDans(
     etat,
     transmisLe,
     modifiable: phase === 'ouverte' && etat !== 'transmis',
+    version,
   };
 }
 
@@ -3646,6 +3747,8 @@ async function ecrireLesObjectifs(
   employeeId: string,
   objectifs: ObjectifDeLAnneeAVenir[],
   transmettre: boolean,
+  /** La version que la page a lue (ADR-0395) ; `null` : sans condition. */
+  attendue: string | null = null,
 ): Promise<void> {
   const { annee, phase, moi } = await agentAObjectifs(tx, user, employeeId);
   if (phase !== 'ouverte') {
@@ -3690,9 +3793,16 @@ async function ecrireLesObjectifs(
            ${transmettre ? sql`objectifs = EXCLUDED.objectifs,` : sql``}
            updated_at = now()
      WHERE fiches_entretien.objectifs_transmis_le IS NULL
+       AND ${siLaVersion('objectifs', 'fiches_entretien', attendue)}
     RETURNING id`);
-  // Deux envois qui se croisent : le second trouve les objectifs transmis.
-  if (rows.length === 0) objectifsDejaTransmis();
+  // Deux envois qui se croisent : le second trouve les objectifs transmis,
+  // ou écrits d'ailleurs depuis la lecture de la page.
+  if (rows.length === 0) {
+    if (!(await dejaPartie(tx, sql`objectifs_transmis_le`, employeeId, annee))) {
+      await versionDepassee(tx, 'objectifs', employeeId, annee, attendue);
+    }
+    objectifsDejaTransmis();
+  }
 }
 
 /**

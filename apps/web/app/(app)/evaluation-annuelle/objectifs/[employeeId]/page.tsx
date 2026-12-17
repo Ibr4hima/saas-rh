@@ -123,7 +123,7 @@ function Saisie({ vue: v }: { vue: ObjectifsDeLAgent }) {
     chemin,
     { objectifs: v.objectifs },
     corpsDesObjectifs,
-    { lire: lireLesObjectifs },
+    { lire: lireLesObjectifs, version: v.version },
   );
   const [confirmer, setConfirmer] = useState(false);
   const manque = ceQuiManqueAuxObjectifs(valeur.objectifs, v.annee);

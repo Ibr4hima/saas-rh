@@ -145,6 +145,7 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
   } = useEnregistrementAuto(CHEMIN, vue.auto, corpsDeLAuto, {
     lire: lireLAuto,
     apresEnregistrement: () => qc.setQueryData<AccueilDeLaCampagne>(CLE_CAMPAGNE, commencee),
+    version: vue.version,
   });
   const [confirmer, setConfirmer] = useState(false);
   const [confirmerLaReprise, setConfirmerLaReprise] = useState(false);

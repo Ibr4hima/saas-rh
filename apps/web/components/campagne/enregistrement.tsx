@@ -39,6 +39,10 @@ import { Icon } from '../icons';
    (ADR-0291).
    Une barre, au bas de la page, dit où en est l'enregistrement et porte
    la transmission (ADR-0241, ADR-0254).
+   Chaque envoi rappelle la version de la saisie lue avec la page (ADR-0395) :
+   si un autre onglet ou un autre appareil l'a enregistrée entre-temps, la
+   fiche refuse le texte (412), les envois s'arrêtent, et la barre propose
+   de recharger la dernière version, ou de garder ce qui est écrit ici.
    ──────────────────────────────────────────────────────────────── */
 
 /** Le temps, après la dernière frappe, avant d'enregistrer. */
@@ -53,7 +57,9 @@ export type EtatDeLEnregistrement =
   | { etat: 'a_enregistrer' }
   | { etat: 'en_cours' }
   | { etat: 'enregistre'; heure: string }
-  | { etat: 'erreur'; message: string };
+  | { etat: 'erreur'; message: string }
+  /** La saisie a changé ailleurs : recharger, ou garder ce qui est écrit ici (ADR-0395). */
+  | { etat: 'conflit'; garder: () => void };
 
 /** Une modification de la saisie : à partir du dernier état, une à la fois. */
 export type Changement<T> = (maj: (valeur: T) => T) => void;
@@ -108,6 +114,15 @@ const aRelancer = (e: unknown) => {
   return s >= 500 || s === 408 || s === 429;
 };
 
+/** La fiche a refusé le texte : la saisie a changé ailleurs depuis la lecture de la page. */
+const modifieeAilleurs = (e: unknown) => e instanceof ApiError && e.problem.status === 412;
+
+/** La version d'une saisie, dans la réponse du serveur. */
+const versionDe = (reponse: unknown): string | null => {
+  const v = (reponse as { version?: unknown } | null | undefined)?.version;
+  return typeof v === 'string' ? v : null;
+};
+
 /**
  * L'enregistrement automatique d'une saisie, par `PUT` sur `chemin`, avec
  * le corps que `corps` tire de la saisie ; `lire` retrouve la saisie dans
@@ -126,6 +141,11 @@ export function useEnregistrementAuto<T>(
     lire: (reponse: unknown) => T;
     /** Après chaque enregistrement réussi. */
     apresEnregistrement?: () => void;
+    /**
+     * La version de la saisie lue avec la page (ADR-0395) : chaque envoi la
+     * rappelle ; la réponse donne la suivante. Sans elle, pas de condition.
+     */
+    version?: string;
   },
 ) {
   const [valeur, setValeur] = useState(initial);
@@ -140,6 +160,14 @@ export function useEnregistrementAuto<T>(
   const premiere = useRef<number | null>(null);
   const echecs = useRef(0);
   const enVol = useRef<Promise<unknown> | null>(null);
+  /** La version de la saisie telle que le serveur la garde (ADR-0395). */
+  const version = useRef<string | null>(options.version ?? null);
+  /**
+   * Le refus de la saisie changée ailleurs : plus d'envoi, jusqu'à ce que la
+   * personne choisisse ; une transmission demandée entre-temps le reçoit.
+   */
+  const conflit = useRef<unknown>(null);
+  const entetes = () => (version.current ? { 'If-Match': `"${version.current}"` } : undefined);
   const lire = useRef(options.lire);
   const apres = useRef(options.apresEnregistrement);
   apres.current = options.apresEnregistrement;
@@ -159,7 +187,10 @@ export function useEnregistrementAuto<T>(
   const cleCourante = useRef(cle);
   cleCourante.current = cle;
   useGardeDeSaisie(
-    etat.etat === 'a_enregistrer' || etat.etat === 'en_cours' || etat.etat === 'erreur',
+    etat.etat === 'a_enregistrer' ||
+      etat.etat === 'en_cours' ||
+      etat.etat === 'erreur' ||
+      etat.etat === 'conflit',
   );
 
   const garderLaCopie = useCallback(() => {
@@ -175,16 +206,24 @@ export function useEnregistrementAuto<T>(
       while (enVol.current) await enVol.current;
       const contenu = dernier.current;
       if (contenu === enregistre.current) return;
+      // En conflit, rien ne part tant que la personne n'a pas choisi.
+      if (conflit.current) throw conflit.current;
       // Un autre compte s'est connecté dans ce navigateur : la saisie ne part
       // pas sous son nom.
       if (!memeCompte()) return;
       premiere.current = null;
       setEtat({ etat: 'en_cours' });
-      const envoi = api(chemin, { method: 'PUT', body: corps(contenu), keepalive });
+      const envoi = api(chemin, {
+        method: 'PUT',
+        body: corps(contenu),
+        keepalive,
+        entetes: entetes(),
+      });
       enVol.current = envoi.catch(() => undefined);
       try {
         const reponse = await envoi;
         enregistre.current = contenu;
+        version.current = versionDe(reponse) ?? version.current;
         base.current = empreinte(reponse === undefined ? contenu : lire.current(reponse));
         echecs.current = 0;
         if (dernier.current === contenu) {
@@ -197,6 +236,15 @@ export function useEnregistrementAuto<T>(
         }
         apres.current?.();
       } catch (e) {
+        if (modifieeAilleurs(e)) {
+          // Un autre onglet, un autre appareil : le texte d'ici ne part plus
+          // en silence par-dessus. La copie reste, la personne choisit.
+          conflit.current = e;
+          clearTimeout(minuterie.current);
+          garderLaCopie();
+          setEtat({ etat: 'conflit', garder: garderIci });
+          throw e;
+        }
         if (isUnauthorized(e)) {
           // La session a pris fin : plus d'envoi. La copie reste, et la page
           // la reprendra après la reconnexion, que /me relu va demander.
@@ -227,6 +275,16 @@ export function useEnregistrementAuto<T>(
   );
   const viderRef = useRef(vider);
   viderRef.current = vider;
+
+  /**
+   * Garder ce qui est écrit ici, en connaissance de cause : le prochain envoi
+   * part sans condition, et la version qu'il reçoit reprend la suite.
+   */
+  function garderIci() {
+    conflit.current = null;
+    version.current = null;
+    void viderRef.current().catch(() => undefined);
+  }
 
   // La déconnexion enregistre d'abord ce qui attend ici.
   useEffect(() => {
@@ -303,13 +361,22 @@ export function useEnregistrementAuto<T>(
   useEffect(
     () => () => {
       clearTimeout(minuterie.current);
-      if (dernier.current === enregistre.current || !memeCompte()) return;
+      if (dernier.current === enregistre.current || !memeCompte() || conflit.current) return;
       const contenu = dernier.current;
       const k = cleCourante.current;
-      void api(chemin, { method: 'PUT', body: corps(contenu), keepalive: true })
+      // Après l'envoi en cours, s'il y en a un : il donne la version à rappeler.
+      void (enVol.current ?? Promise.resolve())
         .then(() => {
-          const copie = k ? lireCopie(k) : null;
-          if (k && copie && empreinte(copie.contenu) === empreinte(contenu)) effacerCopie(k);
+          if (contenu === enregistre.current || conflit.current) return;
+          return api(chemin, {
+            method: 'PUT',
+            body: corps(contenu),
+            keepalive: true,
+            entetes: entetes(),
+          }).then(() => {
+            const copie = k ? lireCopie(k) : null;
+            if (k && copie && empreinte(copie.contenu) === empreinte(contenu)) effacerCopie(k);
+          });
         })
         .catch(() => undefined);
     },
@@ -416,6 +483,31 @@ export function EtatEcrit({ etat }: { etat: EtatDeLEnregistrement }) {
         <p role="alert" className="text-danger">
           {etat.message}
         </p>
+      );
+    case 'conflit':
+      return (
+        <div role="alert" className="text-danger">
+          <p>
+            Cette fiche a été modifiée dans un autre onglet ou sur un autre appareil : ce qui est
+            écrit ici n’est plus enregistré.
+          </p>
+          <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-semibold">
+            <button
+              type="button"
+              className="text-primary underline-offset-4 hover:underline"
+              onClick={() => window.location.reload()}
+            >
+              Recharger la dernière version
+            </button>
+            <button
+              type="button"
+              className="text-primary underline-offset-4 hover:underline"
+              onClick={etat.garder}
+            >
+              Garder ce qui est écrit ici
+            </button>
+          </p>
+        </div>
       );
   }
 }

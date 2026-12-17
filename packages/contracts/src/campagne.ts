@@ -304,6 +304,12 @@ export interface EvaluationDeLAgent {
    * transmis ses commentaires, la campagne en cours (ADR-0356).
    */
   reserveeModifiable: boolean;
+  /**
+   * La version de la saisie, lue avec la page : chaque enregistrement la
+   * rappelle (`If-Match`), et la fiche refuse le texte si un autre onglet ou
+   * un autre appareil l'a changée entre-temps (ADR-0395).
+   */
+  version: string;
 }
 
 /** L'écriture de l'évaluation du N+1 : le brouillon, ou la version transmise. */
@@ -360,6 +366,12 @@ export interface MonAutoEvaluation {
    * l'agent la dirige.
    */
   directeur: DirecteurAEvaluer | null;
+  /**
+   * La version de la saisie, lue avec la page : chaque enregistrement la
+   * rappelle (`If-Match`), et la fiche refuse le texte si un autre onglet ou
+   * un autre appareil l'a changée entre-temps (ADR-0395).
+   */
+  version: string;
 }
 
 /** L'écriture de son auto-évaluation : le brouillon, ou la version transmise. */
@@ -393,6 +405,12 @@ export interface MonEvaluation extends EvaluationRecue {
    * qu'elle n'est pas validée, puis la réponse donnée à la validation.
    */
   commentaires: CommentairesDeLAgent;
+  /**
+   * La version de la saisie, lue avec la page : chaque enregistrement la
+   * rappelle (`If-Match`), et la fiche refuse le texte si un autre onglet ou
+   * un autre appareil l'a changée entre-temps (ADR-0395).
+   */
+  version: string;
 }
 
 /** La fiche complète d'un agent : son auto-évaluation, l'évaluation du N+1, la partie réservée. */
@@ -441,6 +459,12 @@ export interface FichePourLeN2 {
    * pas transmis et que la fiche n'est pas reprise.
    */
   modifiable: boolean;
+  /**
+   * La version de la saisie, lue avec la page : chaque enregistrement la
+   * rappelle (`If-Match`), et la fiche refuse le texte si un autre onglet ou
+   * un autre appareil l'a changée entre-temps (ADR-0395).
+   */
+  version: string;
 }
 
 /** L'écriture des commentaires du N+2 : le brouillon, ou la version transmise. */
@@ -786,6 +810,12 @@ export interface ObjectifsDeLAgent {
   transmisLe: string | null;
   /** Ouverts à l'écriture : pendant la période, tant qu'ils ne sont pas transmis. */
   modifiable: boolean;
+  /**
+   * La version de la saisie, lue avec la page : chaque enregistrement la
+   * rappelle (`If-Match`), et la fiche refuse le texte si un autre onglet ou
+   * un autre appareil l'a changée entre-temps (ADR-0395).
+   */
+  version: string;
 }
 
 /** L'écriture des objectifs d'un agent : le brouillon, ou la version transmise. */

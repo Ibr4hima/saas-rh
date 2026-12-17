@@ -200,7 +200,7 @@ function Saisie({ vue: v, fiche }: { vue: FichePourLeN2; fiche: FicheComplete })
     chemin,
     v.commentaires,
     corpsDesCommentaires,
-    { lire: lireLesCommentaires },
+    { lire: lireLesCommentaires, version: v.version },
   );
   const [confirmer, setConfirmer] = useState(false);
   const sansCommentaire = !valeur.trim();
