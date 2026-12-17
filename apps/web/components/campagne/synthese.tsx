@@ -203,7 +203,8 @@ export function Tuile({
         <span
           className={cn(
             'font-titre text-[32px] leading-none tracking-[0.01em] sm:text-[36px]',
-            valeur === null ? 'text-ink-muted/45' : 'text-ink-strong',
+            // En grand, 3:1 suffit ; plus pâle, « Aucune » ne se lisait plus.
+            valeur === null ? 'text-ink-muted/80' : 'text-ink-strong',
           )}
         >
           {valeur ?? 'Aucune'}
@@ -219,7 +220,7 @@ export function Tuile({
 
 /** Un écart, en texte : signé, dans l'encre du texte. */
 export function Ecart({ valeur, className }: { valeur: number | null; className?: string }) {
-  if (valeur === null) return <span className="text-ink-muted/45">Aucun</span>;
+  if (valeur === null) return <span className="text-ink-muted">Aucun</span>;
   return (
     <span className={cn('font-semibold whitespace-nowrap tabular-nums', className)}>
       {ecartEnChiffres(valeur)}

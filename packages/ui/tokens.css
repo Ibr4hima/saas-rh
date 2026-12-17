@@ -43,6 +43,9 @@
   --tg-ink-muted: #5a5f75;
   --tg-line: #ced5dd;
   --tg-line-soft: #e6ebf0;
+  /* Le filet d'un champ de saisie : on doit le voir pour s'en servir, il
+     tient 3:1 sur le blanc (WCAG 1.4.11, ADR-0397). */
+  --tg-line-champ: #8a94a3;
   /* Le bloc d'une donnée en lecture (DataBlock) : le gris des surfaces et
      son filet, à peine bleutés. Le bleu franc reste à l'intitulé, qui
      structure ; le fond, lui, se tait. */
@@ -315,6 +318,7 @@
     --tg-ink-muted: #9ba0b4;
     --tg-line: rgb(122 138 164 / 0.32);
     --tg-line-soft: rgb(122 138 164 / 0.17);
+    --tg-line-champ: rgb(122 138 164 / 0.78);
     --tg-bloc: color-mix(in oklab, var(--tg-primary) 4%, transparent);
     --tg-bloc-line: color-mix(in oklab, var(--tg-primary) 10%, transparent);
     /* Aplat, pas dégradé : entre #16213A et #22406A l'écart est trop faible
@@ -437,6 +441,7 @@
   --tg-ink-muted: #9ba0b4;
   --tg-line: rgb(122 138 164 / 0.32);
   --tg-line-soft: rgb(122 138 164 / 0.17);
+  --tg-line-champ: rgb(122 138 164 / 0.78);
   --tg-bloc: color-mix(in oklab, var(--tg-primary) 4%, transparent);
   --tg-bloc-line: color-mix(in oklab, var(--tg-primary) 10%, transparent);
   --tg-card-line: rgb(237 241 247 / 0.12);

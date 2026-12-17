@@ -602,7 +602,7 @@ export function Reponse({
   } else if (texte.trim()) {
     reponse = <p className={cn(TEXTE_LU, 'whitespace-pre-line')}>{texte.trim()}</p>;
   } else {
-    reponse = <p className="text-[13px] text-ink-muted/70">{vide}</p>;
+    reponse = <p className="text-[13px] text-ink-muted">{vide}</p>;
   }
   return (
     <div>

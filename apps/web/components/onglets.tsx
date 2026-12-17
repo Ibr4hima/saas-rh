@@ -51,23 +51,57 @@ export function Onglets({
    */
   pastilles?: boolean;
 }) {
+  const boutons = React.useRef<(HTMLButtonElement | null)[]>([]);
+  // Au clavier, comme le veut le motif des onglets : un seul arrêt de
+  // tabulation, l'onglet choisi ; les flèches, Début et Fin vont d'un onglet
+  // à l'autre et le choisissent (ADR-0397).
+  const auClavier = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const ici = onglets.findIndex((o) => o.cle === courant);
+    const dernier = onglets.length - 1;
+    const cible =
+      e.key === 'ArrowRight'
+        ? ici >= dernier
+          ? 0
+          : ici + 1
+        : e.key === 'ArrowLeft'
+          ? ici <= 0
+            ? dernier
+            : ici - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? dernier
+              : null;
+    if (cible === null || cible === ici) return;
+    e.preventDefault();
+    onChange(onglets[cible]!.cle);
+    boutons.current[cible]?.focus();
+  };
   return (
     <div
       role="tablist"
       aria-label={label}
+      onKeyDown={auClavier}
       className={cn(
         'flex items-center gap-1 rounded-groupe border border-line-soft bg-bg p-[3px]',
         className,
       )}
     >
-      {onglets.map((o) => {
+      {onglets.map((o, i) => {
         const actif = o.cle === courant;
+        // Sans onglet choisi, le premier garde l'arrêt de tabulation : la
+        // rangée reste joignable au clavier.
+        const arret = actif || (i === 0 && !onglets.some((x) => x.cle === courant));
         return (
           <button
             key={o.cle}
+            ref={(el) => {
+              boutons.current[i] = el;
+            }}
             type="button"
             role="tab"
             aria-selected={actif}
+            tabIndex={arret ? 0 : -1}
             onClick={() => onChange(o.cle)}
             className={cn(
               'flex items-center gap-2 h-7 rounded-controle-sm px-3.5 text-[12.5px] font-bold whitespace-nowrap transition-colors duration-150',

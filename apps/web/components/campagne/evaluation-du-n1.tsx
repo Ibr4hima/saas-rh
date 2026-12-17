@@ -254,7 +254,7 @@ function TexteLu({ texte }: { texte: string }) {
       {texte.trim()}
     </p>
   ) : (
-    <p className="text-[13px] text-ink-muted/70">Non renseigné</p>
+    <p className="text-[13px] text-ink-muted">Non renseigné</p>
   );
 }
 
@@ -726,7 +726,7 @@ function CaseLue({ texte }: { texte: string }) {
       {texte.trim()}
     </p>
   ) : (
-    <p className="text-[13px] text-ink-muted/70 @[46rem]:pt-2">Non renseigné</p>
+    <p className="text-[13px] text-ink-muted @[46rem]:pt-2">Non renseigné</p>
   );
 }
 

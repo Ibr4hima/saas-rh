@@ -43,7 +43,7 @@ function Note({ niveau, libelles }: { niveau: Niveau | null; libelles: Record<Ni
   return niveau ? (
     <>{libelles[niveau].replace(/\.$/, '')}</>
   ) : (
-    <span className="text-[12.5px] text-ink-muted/70">Non renseigné</span>
+    <span className="text-[12.5px] text-ink-muted">Non renseigné</span>
   );
 }
 

@@ -54,7 +54,7 @@ export function Telephone({
   /** Ce qu'on écrit quand il n'y a pas de numéro. */
   vide?: React.ReactNode;
 }) {
-  if (!valeur) return <span className={cn('text-ink-muted/70', className)}>{vide}</span>;
+  if (!valeur) return <span className={cn('text-ink-muted', className)}>{vide}</span>;
 
   const texte = formatTelephone(valeur);
   const href = telHref(valeur);

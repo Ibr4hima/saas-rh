@@ -74,7 +74,10 @@ export const ChoixDeNiveau = memo(function ChoixDeNiveau({
   valeur: Niveau | null;
   libelles: Record<Niveau, string>;
   marques?: Record<Niveau, string>;
-  /** Un nouveau clic sur le niveau coché le retire, mais pas le second d'un double-clic. */
+  /**
+   * Un nouveau clic, à la souris ou au doigt, sur le niveau coché le retire,
+   * mais pas le second d'un double-clic, ni Espace au clavier.
+   */
   onChange: (n: Niveau | null) => void;
   /** Des libellés d'un ou deux mots : les quatre niveaux tiennent sur une ligne. */
   court?: boolean;
@@ -83,6 +86,10 @@ export const ChoixDeNiveau = memo(function ChoixDeNiveau({
   // L'heure du dernier choix : le clic qui le suit de près est celui d'un
   // double-clic, il ne retire rien.
   const choisiA = useRef(0);
+  // Espace au clavier : le clic qui suit ne retire rien, comme toute case
+  // radio (ADR-0397). Un repère plutôt que le compte du clic : celui qu'un
+  // libellé transmet à sa case est à zéro aussi, souris comprise.
+  const parEspace = useRef(false);
   return (
     // `relative` : la légende, cachée, se place dans son cadre ; sans lui,
     // elle débordait de la zone qui défile et faisait défiler la page entière.
@@ -105,6 +112,9 @@ export const ChoixDeNiveau = memo(function ChoixDeNiveau({
           return (
             <label
               key={n}
+              onPointerDown={() => {
+                parEspace.current = false;
+              }}
               // `relative` : la case radio, cachée, se place dans son libellé.
               // Sans parent positionné, la focaliser faisait défiler la
               // coquille entière pour aller la chercher.
@@ -125,8 +135,16 @@ export const ChoixDeNiveau = memo(function ChoixDeNiveau({
                   choisiA.current = Date.now();
                   onChange(n);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === ' ') parEspace.current = true;
+                }}
+                onBlur={() => {
+                  parEspace.current = false;
+                }}
                 onClick={() => {
-                  if (choisi && Date.now() - choisiA.current > 600) onChange(null);
+                  const auClavier = parEspace.current;
+                  parEspace.current = false;
+                  if (choisi && !auClavier && Date.now() - choisiA.current > 600) onChange(null);
                 }}
                 className="sr-only"
               />
@@ -189,7 +207,7 @@ export function NiveauDonne({
 }
 
 function NonRenseigne() {
-  return <span className="text-[12.5px] text-ink-muted/70">Non renseigné</span>;
+  return <span className="text-[12.5px] text-ink-muted">Non renseigné</span>;
 }
 
 /**

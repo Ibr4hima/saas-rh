@@ -331,7 +331,7 @@ export function Select({
         onClick={() => (ouvert ? setOuvert(false) : ouvrir())}
         onKeyDown={auClavier}
         className={cn(
-          'flex h-10 w-full items-center gap-2 rounded-controle border border-line bg-surface px-3 text-left text-sm text-ink',
+          'flex h-10 w-full items-center gap-2 rounded-controle border border-line-champ bg-surface px-3 text-left text-sm text-ink',
           'transition-colors duration-150 ease-out',
           'hover:border-primary/40 focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/40',
           'disabled:cursor-not-allowed disabled:opacity-50',

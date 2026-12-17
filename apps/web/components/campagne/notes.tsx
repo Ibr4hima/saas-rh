@@ -114,7 +114,7 @@ export function ReleveDesNotes({
   if (objectifs.length === 0) return null;
   const { lignes, moyennes, arrondi } = releveDesObjectifs(objectifs, auto, evaluation);
   const serre = 'max-sm:px-2.5';
-  const attente = <span className="text-ink-muted/60">…</span>;
+  const attente = <span className="text-ink-muted">…</span>;
   const note = (n: NoteDObjectif | null) => (n === null ? attente : n);
   const moyenne = (m: number | null) => (
     <>
@@ -252,7 +252,7 @@ export function ReleveDesCompetences({
     : releveDesCompetences(niveaux, null, encadreUneEquipe);
   const deux = agent !== null;
   const serre = 'max-sm:px-2.5';
-  const attente = <span className="text-ink-muted/60">…</span>;
+  const attente = <span className="text-ink-muted">…</span>;
   const points = (p: number | null) => (p === null ? attente : p);
   const note = (n: number | null) => (
     <>
@@ -341,7 +341,7 @@ export function NoteObtenue({
 }) {
   const { parts, note } = noteObtenue(objectifs, evaluation, encadreUneEquipe);
   const serre = 'max-sm:px-2.5';
-  const attente = <span className="text-ink-muted/60">…</span>;
+  const attente = <span className="text-ink-muted">…</span>;
   const surQuatre = (n: number | null) => (
     <>
       {n === null ? attente : moyenneEnChiffres(n)} / {NOTE_SUR}

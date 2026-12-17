@@ -42,7 +42,7 @@ export function ChiffresEnTete({ lignes, fort }: { lignes: ChiffreEnTete[]; fort
                 {l.libelle}
               </span>
               {l.valeur === null ? (
-                <span className="shrink-0 text-[13px] text-ink-muted/70">Non renseignée</span>
+                <span className="shrink-0 text-[13px] text-ink-muted">Non renseignée</span>
               ) : (
                 <span className="shrink-0 whitespace-nowrap text-ink-strong tabular-nums">
                   <span className="text-[17px] leading-none font-extrabold">{l.valeur}</span>

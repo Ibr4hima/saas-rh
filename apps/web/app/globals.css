@@ -30,6 +30,7 @@
   --color-ink-muted: var(--tg-ink-muted);
   --color-line: var(--tg-line);
   --color-line-soft: var(--tg-line-soft);
+  --color-line-champ: var(--tg-line-champ);
   --color-bloc: var(--tg-bloc);
   --color-bloc-line: var(--tg-bloc-line);
   --color-primary: var(--tg-primary);
@@ -488,4 +489,15 @@ body {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+}
+
+/* iOS agrandit la page dès qu'un champ de moins de 16 px prend le focus, et
+   ne la rend pas : sur un écran tactile étroit, les champs écrivent à 16 px
+   (ADR-0397). Hors couche, la règle passe devant les tailles des utilitaires. */
+@media (pointer: coarse) and (max-width: 639px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }

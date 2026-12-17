@@ -206,7 +206,7 @@ function Texte({ valeur }: { valeur: string }) {
   return valeur.trim() ? (
     <p className="text-[13.5px] leading-relaxed whitespace-pre-line text-ink">{valeur.trim()}</p>
   ) : (
-    <p className="text-[13px] text-ink-muted/70">Non renseigné</p>
+    <p className="text-[13px] text-ink-muted">Non renseigné</p>
   );
 }
 

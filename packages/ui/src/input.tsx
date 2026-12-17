@@ -25,8 +25,8 @@ export function Input({
       // demandent les leurs explicitement.
       autoComplete={autoComplete}
       className={cn(
-        'h-10 w-full rounded-controle border border-line bg-surface px-3 text-sm text-ink',
-        'placeholder:text-ink-muted/70',
+        'h-10 w-full rounded-controle border border-line-champ bg-surface px-3 text-sm text-ink',
+        'placeholder:text-ink-muted/90',
         'transition-colors duration-150 ease-out',
         'focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary/40',
         'disabled:cursor-not-allowed disabled:opacity-50',
