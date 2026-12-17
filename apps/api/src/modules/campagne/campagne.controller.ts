@@ -51,6 +51,7 @@ import { ZodValidationPipe } from '../../common/zod.pipe';
 import { AccesGuard, FermeAuxInactifs } from '../auth/acces.guard';
 import { AuthenticatedRequest, SessionGuard } from '../auth/session.guard';
 import { CampagneService } from './campagne.service';
+import { LimiteDesDocuments } from './limite-des-documents.guard';
 
 /**
  * La campagne d'évaluation annuelle (ADR-0211, ADR-0215 à ADR-0218,
@@ -123,6 +124,7 @@ export class CampagneController {
    * ce que « Valider » affiche (ADR-0260). En POST, comme l'aperçu de
    * l'auto-évaluation : les réponses restent hors de l'adresse.
    */
+  @UseGuards(LimiteDesDocuments)
   @Post('equipe/:employeeId/apercu')
   async apercuDeLEvaluation(
     @Req() req: AuthenticatedRequest,
@@ -142,6 +144,7 @@ export class CampagneController {
   }
 
   /** La fiche complète d'un agent de son équipe, en PDF, une fois l'évaluation transmise (ADR-0279). */
+  @UseGuards(LimiteDesDocuments)
   @Get('equipe/:employeeId/pdf')
   async pdfDeLEquipe(
     @Req() req: AuthenticatedRequest,
@@ -330,6 +333,7 @@ export class CampagneController {
    * La synthèse en classeur Excel, à télécharger (ADR-0386) : mêmes
    * droits que la synthèse. Déclarée avant « dch/:employeeId » aussi.
    */
+  @UseGuards(LimiteDesDocuments)
   @Get('dch/synthese/classeur')
   async classeurDeLaSynthese(@Req() req: AuthenticatedRequest, @Res() res: Response) {
     const { filename, xlsx } = await this.campagne.classeurDeLaSynthese(req.sessionUser);
@@ -356,6 +360,7 @@ export class CampagneController {
    * Son PDF, la version complète, à verser au dossier de l'agent ;
    * « inline » l'ouvre dans la visionneuse du navigateur.
    */
+  @UseGuards(LimiteDesDocuments)
   @Get('dch/:employeeId/pdf')
   async pdfDeLaDCH(
     @Req() req: AuthenticatedRequest,
@@ -393,6 +398,7 @@ export class CampagneController {
   }
 
   /** La fiche complète d'un agent dont on est le N+2, en PDF, une fois envoyée par le N+1 (ADR-0279). */
+  @UseGuards(LimiteDesDocuments)
   @Get('n2/:employeeId/pdf')
   async pdfDuN2(
     @Req() req: AuthenticatedRequest,
@@ -461,6 +467,7 @@ export class CampagneController {
    * celle d'une année passée, transmise à la DCH (ADR-0317) ;
    * « disposition=inline » l'affiche dans la page.
    */
+  @UseGuards(LimiteDesDocuments)
   @Get('mon-evaluation/pdf')
   async pdfDeMonEvaluation(
     @Req() req: AuthenticatedRequest,
@@ -498,6 +505,7 @@ export class CampagneController {
    * montre : ce que « Valider » affiche (ADR-0241). En POST, comme la
    * génération d'un document : les réponses restent hors de l'adresse.
    */
+  @UseGuards(LimiteDesDocuments)
   @Post('auto-evaluation/apercu')
   async apercu(
     @Req() req: AuthenticatedRequest,
@@ -515,6 +523,7 @@ export class CampagneController {
    * Son auto-évaluation transmise, en PDF : l'agent la consulte en aperçu,
    * puis l'enregistre au besoin (ADR-0303).
    */
+  @UseGuards(LimiteDesDocuments)
   @Get('auto-evaluation/pdf')
   async pdfDeMonAuto(@Req() req: AuthenticatedRequest, @Res() res: Response) {
     const { filename, pdf } = await this.campagne.pdfDeMonAuto(req.sessionUser);

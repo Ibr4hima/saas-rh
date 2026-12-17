@@ -203,15 +203,34 @@ function ressource(chemin: string): string | null {
   return trouve ? join(dossier, trouve) : null;
 }
 
+/**
+ * Les polices lues une fois pour toutes : chaque PDF relisait la quinzaine de
+ * fichiers du disque, et cherchait chacun dans son dossier (ADR-0393). Une
+ * police absente n'est pas retenue : remise en place, elle sert au PDF
+ * suivant.
+ */
+const POLICES_LUES = new Map<string, Buffer>();
+
+function fichierDePolice(candidats: readonly string[]): Buffer | null {
+  const cle = candidats.join('\u0000');
+  const deja = POLICES_LUES.get(cle);
+  if (deja) return deja;
+  const chemin = candidats.map(ressource).find((c) => c !== null);
+  if (!chemin) return null;
+  const lue = readFileSync(chemin);
+  POLICES_LUES.set(cle, lue);
+  return lue;
+}
+
 /** Les polices des documents, enregistrées sous `famille-coupe` : « raleway-bold ». */
 export function enregistrerPolices(doc: Doc): void {
   for (const [famille, coupes] of Object.entries(FICHIERS)) {
     for (const [coupe, candidats] of Object.entries(coupes)) {
-      const chemin = candidats.map(ressource).find((c) => c !== null);
       // Sans les polices, on retombe sur Helvetica plutôt que d'échouer : c'est
       // laid, ce n'est pas faux. `pnpm --filter @teranga/api fonts:fetch` remet
       // les fichiers en place.
-      if (chemin) doc.registerFont(`${famille}-${coupe}`, readFileSync(chemin));
+      const fichier = fichierDePolice(candidats);
+      if (fichier) doc.registerFont(`${famille}-${coupe}`, fichier);
     }
   }
 }

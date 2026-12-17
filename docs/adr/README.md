@@ -398,3 +398,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0390](0390-dependances-sans-faille-connue.md)        | Des dépendances sans faille connue, et une CI qui y veille                              | acceptée                                    |
 | [0391](0391-classeurs-lus-sans-piege.md)              | Des classeurs lus en un seul passage, et des textes que la base accepte                 | acceptée                                    |
 | [0392](0392-connexion-durcie.md)                      | Une connexion qu'un tiers ne bloque pas, et qui ne mène qu'au site                      | acceptée                                    |
+| [0393](0393-campagne-durcie.md)                       | Une campagne aux transitions sûres, au journal sobre et aux documents bornés            | acceptée                                    |

@@ -522,7 +522,9 @@ export class CampagneService {
     reserveALaDCH(user);
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       const moi = await employeDuCompte(tx, user.userId);
-      if (moi === employeeId && !(await dirigeLaDCH(tx, moi))) return [];
+      if ((await saPropreFiche(tx, user.userId, employeeId)) && !(await dirigeLaDCH(tx, moi))) {
+        return [];
+      }
       const { rows } = await tx.execute<{ annee: number; transmise_le: string; reservee: unknown }>(
         sql`
           SELECT f.annee, f.transmise_dch_le::date::text AS transmise_le, f.reservee
@@ -1503,6 +1505,34 @@ interface FicheDeLAnnee {
  * l'évaluation du N+1 et la partie réservée. Ce que la base garde se relit
  * au contrat ; un champ qui manque reprend sa valeur vide.
  */
+/**
+ * La ligne de la fiche, verrouillée jusqu'à la fin de la transaction : ce qui
+ * se vérifie ensuite (une partie réservée complète) ne change plus avant
+ * l'écriture. Sans lui, le N+1 qui vidait un champ de la partie réservée
+ * pendant que le N+2 transmettait ses commentaires laissait une fiche
+ * commentée à la partie réservée incomplète, que plus personne ne pouvait
+ * transmettre (ADR-0393).
+ */
+async function verrouillerLaFiche(tx: Tx, employeeId: string, annee: number): Promise<void> {
+  await tx.execute(sql`
+    SELECT 1 FROM fiches_entretien
+     WHERE employee_id = ${employeeId} AND annee = ${annee}
+       FOR UPDATE`);
+}
+
+/**
+ * La fiche demandée est-elle celle de la personne connectée ? Par la
+ * personne, pas par le dossier : une personne réembauchée a deux dossiers,
+ * et l'ancien porte aussi sa fiche, partie réservée comprise (ADR-0393).
+ */
+async function saPropreFiche(tx: Tx, userId: string, employeeId: string): Promise<boolean> {
+  const { rows } = await tx.execute<{ sienne: boolean }>(sql`
+    SELECT EXISTS (
+      SELECT 1 FROM employees e JOIN persons p ON p.id = e.person_id
+       WHERE e.id = ${employeeId} AND p.user_id = ${userId}) AS sienne`);
+  return rows[0]?.sienne ?? false;
+}
+
 async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise<FicheDeLAnnee> {
   const { rows } = await tx.execute<{
     objectifs: unknown;
@@ -2287,6 +2317,7 @@ async function commentairesEcrivables(
 ): Promise<{ moi: string; annee: number; annuelle: FicheDeLAnnee }> {
   const { moi, annee } = await monN2(tx, user, employeeId);
   await ficheNonVerrouillee(tx, annee);
+  await verrouillerLaFiche(tx, employeeId, annee);
   const annuelle = await ficheDeLAnnee(tx, employeeId, annee);
   if (!annuelle.envoyeeAuN2Le) {
     problem(409, 'campagne.fiche_non_envoyee', 'La fiche ne vous a pas été envoyée');
@@ -2361,6 +2392,7 @@ async function transmissibleALaDCH(
 ): Promise<{ moi: string; annee: number }> {
   const { moi, annee } = await monAgent(tx, user, employeeId);
   await ficheNonVerrouillee(tx, annee);
+  await verrouillerLaFiche(tx, employeeId, annee);
   const annuelle = await ficheDeLAnnee(tx, employeeId, annee);
   const etat = etatDeLaTransmission(annuelle);
   if (etat === 'transmise') ficheTransmise();
@@ -2947,7 +2979,7 @@ async function ficheDeLaDCHDans(
   reserveALaDCH(user);
   const annee = anneeVoulue ?? (await anneeDeLaCampagne(tx));
   const moi = await employeDuCompte(tx, user.userId);
-  if (moi === employeeId && !(await dirigeLaDCH(tx, moi))) {
+  if ((await saPropreFiche(tx, user.userId, employeeId)) && !(await dirigeLaDCH(tx, moi))) {
     problem(403, 'campagne.sa_propre_fiche', 'Votre propre fiche ne s’ouvre pas depuis le suivi');
   }
   const annuelle = await ficheDeLAnnee(tx, employeeId, annee);

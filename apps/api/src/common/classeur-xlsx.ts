@@ -131,7 +131,8 @@ class Chaines {
   private readonly liste: string[] = [];
   emplois = 0;
 
-  numero(texte: string): number {
+  numero(brut: string): number {
+    const texte = coupeALaCellule(brut);
     this.emplois += 1;
     let n = this.index.get(texte);
     if (n === undefined) {
@@ -159,6 +160,22 @@ const NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const NS_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const NS_PKG_REL = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const TYPE_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+/**
+ * La plus longue cellule qu'Excel lit : au-delà, il déclare le classeur
+ * endommagé. La liste des bénéficiaires d'une formation demandée par toute
+ * une organisation la dépassait (ADR-0393). Le texte se coupe, sans couper un
+ * emoji en deux.
+ */
+export const MAX_CARACTERES_PAR_CELLULE = 32_767;
+
+function coupeALaCellule(texte: string): string {
+  if (texte.length <= MAX_CARACTERES_PAR_CELLULE) return texte;
+  let fin = MAX_CARACTERES_PAR_CELLULE - 1;
+  const c = texte.charCodeAt(fin - 1);
+  if (c >= 0xd800 && c <= 0xdbff) fin -= 1;
+  return `${texte.slice(0, fin)}…`;
+}
 
 /** Le texte tel que le XML l'accepte : échappé, sans caractère de contrôle. */
 function echappe(t: string): string {

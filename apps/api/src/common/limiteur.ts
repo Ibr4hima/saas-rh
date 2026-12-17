@@ -57,6 +57,12 @@ export const ECHECS_PAR_APPAREIL: Regle = {
   fenetreSecondes: 900,
   max: 10,
 };
+/** Les PDF et classeurs d'un compte : cent vingt par dix minutes (ADR-0393). */
+export const DOCUMENTS_PAR_COMPTE: Regle = {
+  bucket: 'documents_compte',
+  fenetreSecondes: 600,
+  max: 120,
+};
 /** Les inscriptions d'une adresse : dix par heure (ADR-0392). */
 export const INSCRIPTIONS_PAR_ADRESSE: Regle = {
   bucket: 'inscription_ip',

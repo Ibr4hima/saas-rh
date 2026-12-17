@@ -2305,6 +2305,33 @@ describe('la partie réservée, après la transmission pour signature (ADR-0356)
     });
   });
 
+  it('le N+2 transmet pendant que le N+1 vide la partie réservée : la transmission attend et voit la fiche incomplète (ADR-0393)', async () => {
+    await surLaFicheDeFatou(transmise({ auN2: true }), async () => {
+      await campagne.enregistrerPartieReservee(session('awa'), agents.fatou, RESERVEE_COMPLETE);
+      // Le N+1 vide la partie réservée, dans une écriture encore en cours.
+      const client = await ownerPool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `UPDATE fiches_entretien SET reservee = NULL WHERE employee_id = $1 AND annee = $2`,
+          [agents.fatou, ANNEE],
+        );
+        const transmission = campagne
+          .transmettreCommentaires(session('dg'), agents.fatou, 'Une année solide.')
+          .then(
+            () => 'transmise',
+            (e: { problem?: { code: string } }) => e.problem?.code ?? String(e),
+          );
+        // La transmission attend le verrou de la ligne, puis relit la fiche.
+        await new Promise((r) => setTimeout(r, 300));
+        await client.query('COMMIT');
+        expect(await transmission).toBe('campagne.partie_reservee_incomplete');
+      } finally {
+        client.release();
+      }
+    });
+  });
+
   it('avant la transmission, elle suit le brouillon de l’évaluation, sans s’écrire à part', async () => {
     await surLaFicheDeFatou(transmise({ signee: false }), async () => {
       expect((await campagne.agentDeLEquipe(session('awa'), agents.fatou)).reserveeModifiable).toBe(
