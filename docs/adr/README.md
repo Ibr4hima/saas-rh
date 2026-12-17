@@ -417,3 +417,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0409](0409-images-des-courriels-sans-sharp.md)       | Les images des courriels sans sharp sur le serveur                                      | remplacée par 0410                          |
 | [0410](0410-courriels-legers-comme-le-vote.md)        | Des courriels légers, comme ceux du vote : ni image, ni police, ni lien suivi           | acceptée                                    |
 | [0411](0411-fond-fafafa-a-nouveau.md)                 | Le fond des pages revient à #FAFAFA                                                     | acceptée                                    |
+| [0412](0412-ecran-du-code-sans-indesirables.md)       | L'écran du code ne renvoie plus aux courriers indésirables                              | acceptée                                    |

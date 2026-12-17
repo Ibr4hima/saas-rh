@@ -157,11 +157,7 @@ export default function CodePage() {
           </Link>
         </span>
       }
-      note={{
-        icone: 'mail',
-        texte:
-          'Le code peut mettre quelques minutes à arriver. Regardez aussi dans vos courriers indésirables.',
-      }}
+      note={{ icone: 'mail', texte: 'Le code peut mettre quelques minutes à arriver.' }}
     >
       <form method="post" onSubmit={valider} className="mt-6 flex flex-col gap-4" noValidate>
         {enTete ? (
