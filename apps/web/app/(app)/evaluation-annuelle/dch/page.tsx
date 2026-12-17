@@ -12,7 +12,8 @@ import {
 } from '@teranga/contracts';
 import { classesDeBouton, cn, EmptyState, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
 import { ActionDeLaBarre, BoutonDeLaBarre } from '../../../../components/campagne/coque';
-import { RetourALAccueil } from '../../../../components/campagne/fiche';
+import { BOUTON_DU_BANDEAU, RetourALAccueil } from '../../../../components/campagne/fiche';
+import { messageDe } from '../../../../components/campagne/saisie';
 import { Repere, RepereEnAttente } from '../../../../components/fiche';
 import {
   BandeauDePage,
@@ -29,6 +30,7 @@ import {
   type ChoixDuFiltre,
 } from '../../../../components/tableau';
 import { api, ApiError } from '../../../../lib/api';
+import { enregistrerFichier, lireFichier } from '../../../../lib/fichiers';
 import {
   BILAN_DES_EVALUATEURS,
   CLE_CAMPAGNE,
@@ -55,7 +57,9 @@ import { LectureImpossible } from '../../../../components/campagne/lecture-impos
    « Synthèse des évaluations » (ADR-0326, ADR-0327).
    À gauche de la recherche, « Bilan des évaluateurs » mène au bilan de
    chaque évaluateur : ses fiches à évaluer, évaluées, et son taux de
-   complétude (ADR-0379).
+   complétude (ADR-0379). Dans le bandeau, « Télécharger les fiches »
+   enregistre toutes les fiches transmises à la DCH, en PDF, dans une
+   archive rangée par direction et par projet (ADR-0419).
    ──────────────────────────────────────────────────────────────── */
 
 /** L'auto-évaluation est faite : transmise au N+1 (ADR-0226). */
@@ -148,6 +152,7 @@ export default function SuiviDeLaDCHPage() {
         // L'année de la campagne, dès la session : le sous-titre ne change
         // pas de longueur quand le suivi arrive (ADR-0396).
         sousTitre={`${TITRE_DE_LA_FICHE} ${v?.annee ?? me.data?.campagne ?? ''}`.trimEnd()}
+        action={v ? <TelechargerLesFiches annee={v.annee} fiches={transmises} /> : undefined}
         reperes={
           v
             ? [
@@ -283,6 +288,86 @@ export default function SuiviDeLaDCHPage() {
  * évaluateur, son auto-évaluation et son évaluation, faites ou non. Toute
  * la ligne ouvre sa fiche de suivi (ADR-0347) ; au clavier, son nom.
  */
+/**
+ * « Télécharger les fiches », dans le bandeau bleu, le bouton blanc de ses
+ * gestes (ADR-0419) : l'archive zip « Évaluation annuelle 2026 » des fiches
+ * transmises à la DCH, un dossier par direction et par projet rattaché à la
+ * Direction générale, lue avec la session puis enregistrée sur le poste.
+ * Elle se prépare à chaque clic, une fiche après l'autre : l'attente se dit
+ * sous le bouton, comme un échec, sur le bleu.
+ */
+/**
+ * L'attente annoncée : un tiers de seconde par fiche environ, pour la
+ * dessiner en PDF. Quelques secondes pour une direction, une ou deux
+ * minutes pour toute l'APIX.
+ */
+function preparation(fiches: number): string {
+  if (fiches === 1) return 'Préparation de la fiche…';
+  const n = fiches.toLocaleString('fr-FR');
+  return fiches <= 40
+    ? `Préparation des ${n} fiches, quelques secondes…`
+    : `Préparation des ${n} fiches, une à deux minutes…`;
+}
+
+function TelechargerLesFiches({ annee, fiches }: { annee: number; fiches: number }) {
+  const [enCours, setEnCours] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const telecharger = async () => {
+    setEnCours(true);
+    setErreur(null);
+    try {
+      const contenu = await lireFichier('/campagne/dch/archive');
+      enregistrerFichier(
+        new Blob([contenu], { type: 'application/zip' }),
+        `Évaluation annuelle ${annee}.zip`,
+      );
+    } catch (e) {
+      setErreur(messageDe(e, 'Impossible de télécharger les fiches, réessayez.'));
+    } finally {
+      setEnCours(false);
+    }
+  };
+  const aucune = fiches === 0;
+  return (
+    <div className="flex flex-col gap-2 sm:items-end">
+      <button
+        type="button"
+        className={cn(
+          BOUTON_DU_BANDEAU,
+          enCours ? 'disabled:cursor-progress' : 'disabled:cursor-not-allowed disabled:opacity-75',
+        )}
+        title={
+          aucune
+            ? 'Aucune fiche transmise à la DCH pour l’instant'
+            : 'Les fiches transmises à la DCH, en PDF, dans une archive zip'
+        }
+        disabled={enCours || aucune}
+        aria-busy={enCours}
+        onClick={() => void telecharger()}
+      >
+        {enCours ? (
+          <span
+            aria-hidden
+            className="size-[17px] animate-spin rounded-full border-2 border-current border-t-transparent"
+          />
+        ) : (
+          <Icon name="download" size={17} />
+        )}
+        Télécharger les fiches
+      </button>
+      {erreur ? (
+        <p role="alert" className="max-w-72 text-[12.5px] leading-snug text-white sm:text-right">
+          {erreur}
+        </p>
+      ) : enCours ? (
+        <p role="status" className="max-w-72 text-[12.5px] leading-snug text-white sm:text-right">
+          {preparation(fiches)}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function Ligne({ fiche: f, onOuvrir }: { fiche: FicheSuivie; onOuvrir: () => void }) {
   const nom = `${f.prenom} ${f.nom}`;
   return (

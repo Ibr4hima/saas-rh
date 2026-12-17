@@ -61,6 +61,7 @@ import {
   placeDeLaReponse,
   placeDesComptes,
 } from '../src/modules/campagne/reponses-anonymes';
+import { lireLeZip } from './lecture-zip';
 
 const env = loadEnv();
 const tenantId = randomUUID();
@@ -2011,6 +2012,82 @@ describe('la transmission à la DCH (ADR-0221, ADR-0417)', () => {
       expect(espion.mock.calls.map((appel) => String(appel[0]))).not.toContain('À fixer');
     } finally {
       espion.mockRestore();
+    }
+  });
+
+  it('l’archive des fiches : un dossier par direction ou projet, « matricule-prenom-nom.pdf » (ADR-0419)', async () => {
+    const dch = { ...session('fatou'), capacites: ['pilotage'] } as SessionUser;
+    // Ni l'agent ni le compte d'administration ne la téléchargent (ADR-0398).
+    for (const qui of [session('awa'), session('admin')]) {
+      await expect(campagne.archiveDesFiches(qui)).rejects.toMatchObject({
+        problem: { status: 403, code: 'auth.forbidden' },
+      });
+    }
+    const lire = async (user: SessionUser) => {
+      const archive = await campagne.archiveDesFiches(user);
+      const morceaux: Buffer[] = [];
+      const complete = await archive.ecrire({
+        ecrire: async (m) => {
+          morceaux.push(m);
+        },
+        abandonnee: () => false,
+      });
+      const entrees = lireLeZip(Buffer.concat(morceaux));
+      return { archive, complete, entrees, noms: entrees.map((e) => e.nom) };
+    };
+    const racine = `Évaluation annuelle ${ANNEE}`;
+    const r = await lire(dch);
+    expect([r.archive.nom, r.archive.fiches, r.complete]).toEqual([`${racine}.zip`, 3, true]);
+    expect(r.noms).toEqual([
+      `${racine}/`,
+      `${racine}/DCH/`,
+      `${racine}/DCH/camp-ibou-ibou-ndiaye.pdf`,
+      `${racine}/DCH/camp-moussa-moussa-sarr.pdf`,
+      `${racine}/DCH/camp-ousmane-ousmane-fall.pdf`,
+    ]);
+    expect(
+      r.entrees.filter((e) => !e.dossier).map((e) => e.octets.subarray(0, 5).toString()),
+    ).toEqual(['%PDF-', '%PDF-', '%PDF-']);
+    // Sa propre fiche n'y est pas, comme au suivi (ADR-0289), sauf pour la
+    // personne qui dirige la DCH (ADR-0311).
+    const ibouDCH = { ...session('ibou'), capacites: ['pilotage'] } as SessionUser;
+    expect((await lire(ibouDCH)).noms).not.toContain(`${racine}/DCH/camp-ibou-ibou-ndiaye.pdf`);
+    // L'agent d'un projet rattaché à la Direction générale, tel que la
+    // transmission l'a figé : le dossier du projet, « / » changé en « - ».
+    const {
+      rows: [avant],
+    } = await raw(
+      `SELECT identite_figee FROM fiches_entretien WHERE employee_id = $1 AND annee = $2`,
+      [agents.moussa, ANNEE],
+    );
+    await raw(
+      `UPDATE fiches_entretien
+          SET identite_figee = jsonb_set(identite_figee, '{agent}', (identite_figee -> 'agent') || $3::jsonb)
+        WHERE employee_id = $1 AND annee = $2`,
+      [
+        agents.moussa,
+        ANNEE,
+        JSON.stringify({
+          direction: 'Direction Générale',
+          directionAbregee: 'DG',
+          projet: { nom: 'Projet de développement', sigle: 'PDT/SL' },
+        }),
+      ],
+    );
+    try {
+      expect((await lire(dch)).noms).toEqual([
+        `${racine}/`,
+        `${racine}/DCH/`,
+        `${racine}/DCH/camp-ibou-ibou-ndiaye.pdf`,
+        `${racine}/DCH/camp-ousmane-ousmane-fall.pdf`,
+        `${racine}/PDT-SL/`,
+        `${racine}/PDT-SL/camp-moussa-moussa-sarr.pdf`,
+      ]);
+    } finally {
+      await raw(
+        `UPDATE fiches_entretien SET identite_figee = $3::jsonb WHERE employee_id = $1 AND annee = $2`,
+        [agents.moussa, ANNEE, JSON.stringify(avant.identite_figee)],
+      );
     }
   });
 

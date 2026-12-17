@@ -146,7 +146,16 @@ import {
 } from './courriels';
 import { ExpediteurCourriels } from '../courriels/expediteur';
 import { directionDuPersonnel } from '../acces/dch';
-import { directionDeLUnite } from '../people/chaine';
+import { directionDeLUnite, SOMMET } from '../people/chaine';
+import {
+  dossierDeLaFiche,
+  ecrireLArchive,
+  nomDuFichier,
+  racineDeLArchive,
+  type FicheDeLArchive,
+  type SortieDeLArchive,
+  type Sommet,
+} from './archive-des-fiches';
 
 /* ────────────────────────────────────────────────────────────────
    La campagne d'évaluation annuelle (ADR-0211, ADR-0215).
@@ -483,6 +492,26 @@ export class CampagneService {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) =>
       classeurDeLaSynthese(tx, await syntheseDans(tx, this.chiffrement, user)),
     );
+  }
+
+  /**
+   * L'archive des fiches transmises à la DCH (ADR-0419) : celles de l'année
+   * de la campagne, en PDF complet, rangées par direction et par projet
+   * rattaché à la Direction générale. Les droits de la lecture d'une fiche :
+   * qui tient le tableau de bord, sans sa propre fiche, sauf la personne qui
+   * dirige la DCH (ADR-0311). Les fiches se lisent d'abord, en une
+   * transaction ; les PDF se dessinent ensuite, hors de la base, un à un.
+   */
+  async archiveDesFiches(user: SessionUser): Promise<ArchiveDesFiches> {
+    const { annee, fiches } = await this.db.withTenant(
+      { tenantId: user.tenantId, userId: user.userId },
+      (tx) => fichesDeLArchiveDans(tx, user),
+    );
+    return {
+      nom: `${racineDeLArchive(annee)}.zip`,
+      fiches: fiches.length,
+      ecrire: (sortie) => ecrireLArchive(annee, fiches, ficheDEntretienPdf, sortie),
+    };
   }
 
   /**
@@ -3376,6 +3405,20 @@ async function ficheDeLaDCHDans(
   if (!annuelle.transmiseALaDCHLe) {
     problem(409, 'campagne.fiche_non_transmise', 'La fiche n’est pas encore transmise à la DCH');
   }
+  return lectureDeLaDCH(tx, employeeId, annee, annuelle, annuelle.transmiseALaDCHLe);
+}
+
+/**
+ * Ce que la DCH lit d'une fiche transmise : la fiche entière, et de quoi la
+ * signer. `transmiseLe` : le jour de sa transmission à la DCH.
+ */
+async function lectureDeLaDCH(
+  tx: Tx,
+  employeeId: string,
+  annee: number,
+  annuelle: FicheDeLAnnee,
+  transmiseLe: string,
+): Promise<FicheLueParLaDCH> {
   const { agent, posteDepuis, aujourdhui } = await identiteDeLaFiche(
     tx,
     employeeId,
@@ -3395,13 +3438,69 @@ async function ficheDeLaDCHDans(
       n2: await n2DeLaFiche(tx, employeeId, annee, annuelle),
       commentairesDuN2: annuelle.commentairesDuN2,
       repriseAuN2Le: annuelle.commentairesDuN2 ? null : annuelle.repriseAuN2Le,
-      transmiseLe: annuelle.transmiseALaDCHLe,
+      transmiseLe,
       transmisePar: annuelle.transmisePar,
     },
     signatureDuN1: signatureDuN1(annuelle),
     posteDepuis,
     aujourdhui,
   };
+}
+
+/** L'archive des fiches, prête à s'écrire (ADR-0419). */
+export interface ArchiveDesFiches {
+  /** « Évaluation annuelle 2026.zip ». */
+  nom: string;
+  /** Le nombre de fiches qu'elle porte. */
+  fiches: number;
+  /** Écrit l'archive ; faux si le demandeur est parti en route. */
+  ecrire(sortie: SortieDeLArchive): Promise<boolean>;
+}
+
+/**
+ * Les fiches de l'année transmises à la DCH, lues pour l'archive (ADR-0419) :
+ * chacune avec son dossier et son nom de fichier, tirés de l'identité figée
+ * à sa transmission (ADR-0314). Sa propre fiche n'y est pas, par la
+ * personne et non par le dossier (ADR-0393), sauf pour la personne qui
+ * dirige la DCH (ADR-0311).
+ */
+async function fichesDeLArchiveDans(
+  tx: Tx,
+  user: SessionUser,
+): Promise<{ annee: number; fiches: FicheDeLArchive<DonneesDeLaFiche>[] }> {
+  reserveALaDCH(user);
+  const annee = await anneeDeLaCampagne(tx);
+  const moi = await employeDuCompte(tx, user.userId);
+  const soi = (await dirigeLaDCH(tx, moi))
+    ? new Set<string>()
+    : await dossiersDuCompte(tx, user.userId);
+  const { rows } = await tx.execute<{ employee_id: string }>(sql`
+    SELECT employee_id FROM fiches_entretien
+     WHERE annee = ${annee} AND transmise_dch_le IS NOT NULL`);
+  const sommet = await sommetDeLOrganigramme(tx);
+  const fiches: FicheDeLArchive<DonneesDeLaFiche>[] = [];
+  for (const { employee_id: id } of rows) {
+    if (soi.has(id)) continue;
+    const annuelle = await ficheDeLAnnee(tx, id, annee);
+    // Remise à zéro entre-temps, la fiche n'est plus à la DCH.
+    if (!annuelle.transmiseALaDCHLe) continue;
+    const lue = await lectureDeLaDCH(tx, id, annee, annuelle, annuelle.transmiseALaDCHLe);
+    const a = lue.fiche.agent;
+    fiches.push({
+      dossier: dossierDeLaFiche(a, sommet),
+      fichier: nomDuFichier(a),
+      donnees: donneesDuPdf(lue),
+    });
+  }
+  return { annee, fiches };
+}
+
+/** Le sommet de l'organigramme, la Direction générale : son nom et son sigle. */
+async function sommetDeLOrganigramme(tx: Tx): Promise<Sommet | null> {
+  const { rows } = await tx.execute<{ name: string; short_name: string | null }>(sql`
+    SELECT name, short_name FROM org_units WHERE id = ${SOMMET}`);
+  const r = rows[0];
+  return r ? { nom: r.name, sigle: r.short_name } : null;
 }
 
 /** Le jour où l'agent a pris son poste actuel, et celui d'aujourd'hui : son ancienneté. */

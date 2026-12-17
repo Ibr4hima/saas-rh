@@ -1,6 +1,11 @@
 import { CanActivate, ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import type { Response } from 'express';
-import { DOCUMENTS_PAR_COMPTE, Limiteur } from '../../common/limiteur';
+import {
+  ARCHIVES_PAR_COMPTE,
+  DOCUMENTS_PAR_COMPTE,
+  Limiteur,
+  type Regle,
+} from '../../common/limiteur';
 import { problem } from '../../common/problem';
 import type { AuthenticatedRequest } from '../auth/session.guard';
 
@@ -14,19 +19,49 @@ import type { AuthenticatedRequest } from '../auth/session.guard';
 export class LimiteDesDocuments implements CanActivate {
   constructor(@Inject(Limiteur) private readonly limiteur: Limiteur) {}
 
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const http = context.switchToHttp();
-    const req = http.getRequest<AuthenticatedRequest>();
-    const verdict = await this.limiteur.compter(DOCUMENTS_PAR_COMPTE, req.sessionUser.userId);
-    if (verdict.bloque) {
-      http.getResponse<Response>().setHeader('Retry-After', String(verdict.reessayerDans));
-      problem(
-        429,
-        'campagne.trop_de_documents',
-        'Trop de documents demandés',
-        `Réessayez dans ${Math.ceil(verdict.reessayerDans / 60)} min.`,
-      );
-    }
-    return true;
+  canActivate(context: ExecutionContext): Promise<boolean> {
+    return compterOuRefuser(
+      this.limiteur,
+      DOCUMENTS_PAR_COMPTE,
+      context,
+      'Trop de documents demandés',
+    );
   }
+}
+
+/** Les archives des fiches d'un compte : cinq par heure (ADR-0419). */
+@Injectable()
+export class LimiteDesArchives implements CanActivate {
+  constructor(@Inject(Limiteur) private readonly limiteur: Limiteur) {}
+
+  canActivate(context: ExecutionContext): Promise<boolean> {
+    return compterOuRefuser(
+      this.limiteur,
+      ARCHIVES_PAR_COMPTE,
+      context,
+      'Trop d’archives demandées',
+    );
+  }
+}
+
+/** Compte la demande du compte ; au-delà de la règle, 429 et le délai d'attente. */
+async function compterOuRefuser(
+  limiteur: Limiteur,
+  regle: Regle,
+  context: ExecutionContext,
+  titre: string,
+): Promise<boolean> {
+  const http = context.switchToHttp();
+  const req = http.getRequest<AuthenticatedRequest>();
+  const verdict = await limiteur.compter(regle, req.sessionUser.userId);
+  if (verdict.bloque) {
+    http.getResponse<Response>().setHeader('Retry-After', String(verdict.reessayerDans));
+    problem(
+      429,
+      'campagne.trop_de_documents',
+      titre,
+      `Réessayez dans ${Math.ceil(verdict.reessayerDans / 60)} min.`,
+    );
+  }
+  return true;
 }

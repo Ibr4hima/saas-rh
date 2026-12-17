@@ -226,7 +226,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0218](0218-commentaires-du-n2.md)                    | Les commentaires du N+2, sur la fiche validée par l'agent, transmis au N+1              | compl. 0221, révisée 9 fois, de 0226 à 0417 |
 | [0219](0219-date-dans-la-barre-de-la-campagne.md)     | La date du jour dans la barre de la campagne, sans le calendrier des jours fériés       | acceptée, révisée par 0243                  |
 | [0220](0220-periode-d-evaluation-sur-l-accueil.md)    | La période d'évaluation annuelle sur l'accueil, ses deux temps expliqués                | acceptée, révisée par 0223, 0227 et 0258    |
-| [0221](0221-transmission-a-la-dch.md)                 | La transmission de la fiche à la DCH par le N+1, et le suivi de la DCH                  | rév. 13 fois (0226-0417), compl. 3 fois     |
+| [0221](0221-transmission-a-la-dch.md)                 | La transmission de la fiche à la DCH par le N+1, et le suivi de la DCH                  | rév. 13 fois (0226-0417), compl. 4 fois     |
 | [0222](0222-administration-de-la-campagne.md)         | L'administration de la campagne : les dates, qui évalue qui, l'import du personnel      | compl. 0271/0274, rév. 0227/0233/0289/0310  |
 | [0223](0223-statut-et-puces-de-la-periode.md)         | Le statut en toutes lettres, et les puces de la période aux textes de l'APIX            | acceptée, rév. par 0236, 0237, 0245, 0298   |
 | [0224](0224-en-tete-de-l-agent.md)                    | L'en-tête de l'agent : direction en entier, email pro, supérieur hiérarchique accordé   | acceptée, complétée par 0248, 0264 et 0366  |
@@ -391,7 +391,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0383](0383-image-postgres-de-la-ci.md)               | CI : l'image Postgres prise sur le miroir public d'Amazon                               | acceptée                                    |
 | [0384](0384-interim-evalue-par-sa-direction.md)       | L'intérim d'une direction, évalué par les agents de cette direction                     | acceptée                                    |
 | [0385](0385-catalogue-des-formations.md)              | Les besoins en formation, choisis dans un catalogue                                     | acceptée                                    |
-| [0386](0386-classeur-de-la-synthese.md)               | La synthèse des évaluations, téléchargée en classeur Excel                              | acceptée                                    |
+| [0386](0386-classeur-de-la-synthese.md)               | La synthèse des évaluations, téléchargée en classeur Excel                              | acceptée, complétée par 0419                |
 | [0387](0387-contrats-compiles-au-demarrage.md)        | pnpm dev:complet recompile les contrats à chaque démarrage                              | acceptée                                    |
 | [0388](0388-a-evaluer-et-ses-onglets.md)              | Accueil : « À évaluer », et des onglets par étape avec leur nombre                      | acceptée, révisée par 0418                  |
 | [0389](0389-import-des-objectifs.md)                  | Importer les objectifs de l'année depuis le classeur de la DCH                          | acceptée                                    |
@@ -424,3 +424,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0416](0416-mot-de-passe-oublie-sans-question.md)     | « Mot de passe oublié » de l'administration, sans « Vous l'avez retrouvé ? »            | acceptée                                    |
 | [0417](0417-parcours-de-signature.md)                 | Le parcours de signature : l'agent et le N+1 valident, puis la fiche part seule         | acceptée                                    |
 | [0418](0418-onglets-a-evaluer-et-a-valider.md)        | « À évaluer » sans « Tout », et « À valider » détaché pour le N+2                       | acceptée                                    |
+| [0419](0419-archive-des-fiches.md)                    | « Télécharger les fiches », l'archive des fiches transmises à la DCH                    | acceptée                                    |

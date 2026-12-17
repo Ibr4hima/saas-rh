@@ -5,6 +5,7 @@ import {
   Headers,
   HttpCode,
   Inject,
+  Logger,
   Param,
   ParseUUIDPipe,
   Post,
@@ -52,7 +53,8 @@ import { ZodValidationPipe } from '../../common/zod.pipe';
 import { AccesGuard, FermeAuxInactifs } from '../auth/acces.guard';
 import { AuthenticatedRequest, SessionGuard } from '../auth/session.guard';
 import { CampagneService } from './campagne.service';
-import { LimiteDesDocuments } from './limite-des-documents.guard';
+import { prendreLeTourDeLArchive } from './archive-des-fiches';
+import { LimiteDesArchives, LimiteDesDocuments } from './limite-des-documents.guard';
 import { versionAttendue } from './versions';
 
 /**
@@ -73,6 +75,8 @@ import { versionAttendue } from './versions';
 @UseGuards(SessionGuard, AccesGuard)
 @FermeAuxInactifs()
 export class CampagneController {
+  private readonly journal = new Logger('Campagne');
+
   constructor(@Inject(CampagneService) private readonly campagne: CampagneService) {}
 
   /** L'accueil : la fiche de la personne connectée, son auto-évaluation, son équipe. */
@@ -399,6 +403,50 @@ export class CampagneController {
   }
 
   /**
+   * L'archive zip des fiches transmises à la DCH (ADR-0419), écrite au fil
+   * de l'eau : chaque PDF part dès qu'il est dessiné, et le serveur répond
+   * aux autres entre deux PDF. Une archive à la fois sur le serveur ; un
+   * départ en route l'arrête. Déclarée avant « dch/:employeeId ».
+   */
+  @UseGuards(LimiteDesArchives)
+  @Get('dch/archive')
+  async archiveDesFiches(@Req() req: AuthenticatedRequest, @Res() res: Response) {
+    const liberer = prendreLeTourDeLArchive();
+    if (!liberer) {
+      res.setHeader('Retry-After', '60');
+      problem(
+        429,
+        'campagne.archive_en_preparation',
+        'Une archive des fiches est déjà en préparation',
+        'Réessayez dans une minute.',
+      );
+    }
+    try {
+      const archive = await this.campagne.archiveDesFiches(req.sessionUser);
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', contentDisposition('attachment', archive.nom));
+      res.setHeader('Cache-Control', 'no-store');
+      let partie = false;
+      res.on('close', () => {
+        partie = true;
+      });
+      const complete = await archive.ecrire({
+        ecrire: (morceau) => ecrireDansLaReponse(res, morceau),
+        abandonnee: () => partie || res.destroyed,
+      });
+      if (complete) res.end();
+    } catch (e) {
+      // Commencée, l'archive ne se change plus en message : la coupure dit
+      // au navigateur que le téléchargement a échoué.
+      if (!res.headersSent) throw e;
+      this.journal.error(`Archive des fiches interrompue : ${e instanceof Error ? e.message : e}`);
+      res.destroy();
+    } finally {
+      liberer();
+    }
+  }
+
+  /**
    * La fiche d'un agent, une fois transmise à la DCH, en entier ; « ?annee=2026 »
    * pour une autre année que celle de la campagne (ADR-0313).
    */
@@ -664,4 +712,22 @@ export class CampagneController {
   reprendre(@Req() req: AuthenticatedRequest) {
     return this.campagne.reprendreMonAuto(req.sessionUser);
   }
+}
+
+/**
+ * Écrit dans la réponse, en attendant qu'elle se vide quand elle est
+ * pleine : l'archive n'avance pas plus vite que le réseau du demandeur.
+ * Un départ en route ne fait pas attendre.
+ */
+function ecrireDansLaReponse(res: Response, morceau: Buffer): Promise<void> {
+  if (res.destroyed || res.write(morceau)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const suite = () => {
+      res.off('drain', suite);
+      res.off('close', suite);
+      resolve();
+    };
+    res.on('drain', suite);
+    res.on('close', suite);
+  });
 }

@@ -63,6 +63,16 @@ export const DOCUMENTS_PAR_COMPTE: Regle = {
   fenetreSecondes: 600,
   max: 120,
 };
+/**
+ * Les archives des fiches d'un compte : cinq par heure (ADR-0419). Une
+ * archive dessine toutes les fiches transmises à la DCH, des centaines de
+ * PDF : de quoi en refaire une après de nouvelles fiches, pas plus.
+ */
+export const ARCHIVES_PAR_COMPTE: Regle = {
+  bucket: 'archives_compte',
+  fenetreSecondes: 3600,
+  max: 5,
+};
 /** Les inscriptions d'une adresse : dix par heure (ADR-0392). */
 export const INSCRIPTIONS_PAR_ADRESSE: Regle = {
   bucket: 'inscription_ip',
