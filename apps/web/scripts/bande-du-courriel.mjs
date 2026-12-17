@@ -1,17 +1,31 @@
+/*
+ * La bande du bas des courriels (ADR-0186, ADR-0409) : la courbe bleue de la
+ * charte, soulignée d'orange, avec les ondulations du dos de la charte, comme
+ * au bas du certificat d'APIX Academy.
+ *
+ * Rendue d'avance dans public/courriel/bande.png, que le site sert tel quel :
+ * le serveur de production n'a pas de processeur où sharp tourne. Après tout
+ * changement du dessin ci-dessous :
+ *
+ *   pnpm --filter @teranga/web courriel:bande
+ *
+ * En PNG, deux fois plus fin que sa taille d'affichage : les messageries ne
+ * lisent pas le SVG. Le haut est transparent : la carte du courriel passe
+ * dessous, blanche, ou assombrie par une messagerie en thème sombre. Les
+ * coins du bas sont arrondis comme ceux de la carte.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
-/* ────────────────────────────────────────────────────────────────
-   La bande du bas des courriels (ADR-0186) : la courbe bleue de la charte,
-   soulignée d'orange, avec les ondulations du dos de la charte, comme au bas
-   du certificat d'APIX Academy.
-
-   En PNG, deux fois plus fin que sa taille d'affichage : les messageries ne
-   lisent pas le SVG. Le haut est transparent : la carte du courriel passe
-   dessous, blanche, ou assombrie par une messagerie en thème sombre. Les
-   coins du bas sont arrondis comme ceux de la carte.
-   ──────────────────────────────────────────────────────────────── */
-
-export const runtime = 'nodejs';
+const SORTIE = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'public',
+  'courriel',
+  'bande.png',
+);
 
 /** La taille d'affichage, en pixels CSS, et l'arrondi des coins de la carte. */
 const LARGEUR = 600;
@@ -45,17 +59,17 @@ const ARCS = [
     [571.01, 712.15],
     [595.28, 705.59],
   ],
-] as const;
+];
 
 /**
  * Ramenée à la bande : la largeur de la feuille sur celle du courriel ; en
  * hauteur, la courbe part à 30 px du haut, à gauche, et monte à 4 px, à droite.
  */
-const enX = (x: number) => (x * LARGEUR) / 595.28;
-const enY = (y: number) => 4 + ((y - 705.59) * 26) / (769.7 - 705.59);
-const ARCS_BANDE = ARCS.map((arc) => arc.map(([x, y]) => [enX(x), enY(y)] as const));
+const enX = (x) => (x * LARGEUR) / 595.28;
+const enY = (y) => 4 + ((y - 705.59) * 26) / (769.7 - 705.59);
+const ARCS_BANDE = ARCS.map((arc) => arc.map(([x, y]) => [enX(x), enY(y)]));
 
-const n = (v: number) => Number(v.toFixed(2));
+const n = (v) => Number(v.toFixed(2));
 
 /** Le bord de la courbe, échantillonné de gauche à droite. */
 const BORD = ARCS_BANDE.flatMap((arc, i) =>
@@ -63,37 +77,36 @@ const BORD = ARCS_BANDE.flatMap((arc, i) =>
     .slice(i === 0 ? 0 : 1)
     .map((t) => {
       const u = 1 - t;
-      const c = (k: 0 | 1) =>
-        u * u * u * arc[0]![k] +
-        3 * u * u * t * arc[1]![k] +
-        3 * u * t * t * arc[2]![k] +
-        t * t * t * arc[3]![k];
-      return [c(0), c(1)] as const;
+      const c = (k) =>
+        u * u * u * arc[0][k] +
+        3 * u * u * t * arc[1][k] +
+        3 * u * t * t * arc[2][k] +
+        t * t * t * arc[3][k];
+      return [c(0), c(1)];
     }),
 );
 
-function bordA(x: number): number {
+function bordA(x) {
   for (let i = 1; i < BORD.length; i += 1) {
-    const [x1, y1] = BORD[i]!;
-    const [x0, y0] = BORD[i - 1]!;
+    const [x1, y1] = BORD[i];
+    const [x0, y0] = BORD[i - 1];
     if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0 || 1);
   }
-  return BORD.at(-1)![1];
+  return BORD.at(-1)[1];
 }
 
 /** La bande : le bord de la courbe, puis le bas de l'image, aux coins arrondis. */
 const BANDE =
-  `M${n(ARCS_BANDE[0]![0]![0])} ${n(ARCS_BANDE[0]![0]![1])}` +
+  `M${n(ARCS_BANDE[0][0][0])} ${n(ARCS_BANDE[0][0][1])}` +
   ARCS_BANDE.map(
-    ([, p1, p2, p3]) =>
-      `C${n(p1![0])} ${n(p1![1])} ${n(p2![0])} ${n(p2![1])} ${n(p3![0])} ${n(p3![1])}`,
+    ([, p1, p2, p3]) => `C${n(p1[0])} ${n(p1[1])} ${n(p2[0])} ${n(p2[1])} ${n(p3[0])} ${n(p3[1])}`,
   ).join('') +
   `L${LARGEUR} ${HAUTEUR - RAYON}A${RAYON} ${RAYON} 0 0 1 ${LARGEUR - RAYON} ${HAUTEUR}` +
   `L${RAYON} ${HAUTEUR}A${RAYON} ${RAYON} 0 0 1 0 ${HAUTEUR - RAYON}Z`;
 
 /** Les ondulations : des lignes qui suivent la courbe, à peine plus claires que le bleu. */
 const ONDULATIONS = Array.from({ length: 12 }, (_, i) => {
-  const points: string[] = [];
+  const points = [];
   for (let x = -4; x <= LARGEUR + 4; x += 4) {
     const y =
       bordA(Math.min(Math.max(x, 0), LARGEUR)) +
@@ -117,12 +130,6 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="${LARGEUR * 2}" heig
 <g clip-path="url(#bande)" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="0.55">${ONDULATIONS}</g>
 </svg>`;
 
-let prepare: Promise<Buffer> | null = null;
-
-export async function GET(): Promise<Response> {
-  prepare ??= sharp(Buffer.from(SVG)).png({ compressionLevel: 9 }).toBuffer();
-  const png = await prepare;
-  return new Response(new Uint8Array(png), {
-    headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' },
-  });
-}
+mkdirSync(dirname(SORTIE), { recursive: true });
+writeFileSync(SORTIE, await sharp(Buffer.from(SVG)).png({ compressionLevel: 9 }).toBuffer());
+console.log(`Bande écrite : ${SORTIE}`);

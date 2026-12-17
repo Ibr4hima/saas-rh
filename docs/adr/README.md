@@ -413,4 +413,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0405](0405-retrait-des-cles-d-acces.md)              | Les clés d'accès du compte, et le retrait de celle d'un appareil perdu                  | acceptée                                    |
 | [0406](0406-reporte-au-deploiement-complet.md)        | Reporté au déploiement complet : CNI et RIB liés au dossier, changement de clé          | acceptée                                    |
 | [0407](0407-deploiement-de-la-campagne.md)            | Le déploiement de la campagne : un serveur, Caddy, systemd, versions et sauvegardes     | acceptée                                    |
-| [0408](0408-sharp-en-webassembly.md)                  | Sharp en WebAssembly sur un processeur sans x86-64-v2                                   | acceptée                                    |
+| [0408](0408-sharp-en-webassembly.md)                  | Sharp en WebAssembly sur un processeur sans x86-64-v2                                   | remplacée par 0409                          |
+| [0409](0409-images-des-courriels-sans-sharp.md)       | Les images des courriels sans sharp sur le serveur                                      | acceptée                                    |

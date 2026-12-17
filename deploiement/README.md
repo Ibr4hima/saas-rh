@@ -127,6 +127,20 @@ sudo install -o root -g saas-rh -m 0640 ~/logo-apix.* /srv/saas-rh/ressources/ &
 Le SVG sert au site, le PNG aux documents PDF ; l'un des deux suffit pour
 démarrer. Chaque déploiement les recopie dans la version qu'il prépare.
 
+**Le logo des courriels.** Le processeur du serveur actuel ne fait pas
+tourner sharp (ADR-0409) : le logo des courriels, posé sur sa plaque
+blanche, se rend donc d'avance, sur un poste de développement où sharp
+tourne, puis se dépose avec les autres :
+
+```bash
+pnpm --filter @teranga/web courriel:logo /chemin/vers/logo-apix.png
+scp /chemin/vers/logo-apix.courriel.png ADMIN@ADRESSE_IP:
+```
+
+Puis, sur le serveur, la même commande `sudo install` que ci-dessus. Sans
+ce fichier, les courriels portent le nom de l'organisation au lieu du logo.
+À refaire si le logo change.
+
 **5.2 La base et les réglages :**
 
 ```bash
