@@ -8,7 +8,6 @@ import * as t from '../../db/schema';
 import { TenantDb, type Tx } from '../../db/tenant-db';
 import { adresseDuCandidat } from '../recruitment/chiffrement';
 import { composer, objetDe, type ContenuCourriel, type Gabarit } from './gabarits';
-import { sonderLogo, type LogoCourriel } from './logo';
 import type { Transport } from './transports';
 
 /* ────────────────────────────────────────────────────────────────
@@ -26,7 +25,7 @@ import type { Transport } from './transports';
    alors arriver deux fois, jamais se perdre.
 
    Un courriel se compose au moment de partir : il prend la dernière mise en
-   forme et le logo du jour. L'invitation et le lien « mot de passe oublié »
+   forme. L'invitation et le lien « mot de passe oublié »
    gardent, chiffré, ce qu'ils disent (un lien à usage unique qu'on ne
    retrouverait nulle part ailleurs). La
    notification ne garde rien : elle se compose de la notification elle-même,
@@ -55,7 +54,6 @@ type APrendre = {
   body_encrypted: string | null;
   attempts: number;
   titre: string | null;
-  lien: string | null;
   prenom: string | null;
   organisation: string | null;
   candidat_email: string | null;
@@ -214,12 +212,8 @@ export class ExpediteurCourriels implements OnModuleInit, OnModuleDestroy {
     private readonly transport: Transport | null,
     private readonly expediteur: string,
     private readonly portail = loadEnv().PUBLIC_WEB_URL.replace(/\/$/, ''),
-    private readonly sonde: (portail: string) => Promise<LogoCourriel | null> = sonderLogo,
     private readonly cadence = INTERVALLE_MS,
   ) {}
-
-  /** Le logo que le site sert, revu toutes les dix minutes : un logo déposé entre-temps est pris. */
-  private logo: { valeur: Promise<LogoCourriel | null>; jusqua: number } | null = null;
 
   /** Un serveur de courrier est configuré : les invitations partent seules. */
   get actif(): boolean {
@@ -329,7 +323,7 @@ export class ExpediteurCourriels implements OnModuleInit, OnModuleDestroy {
                            FOR UPDATE SKIP LOCKED)
          RETURNING id, kind, subject_id, recipient, subject, body_encrypted, attempts, created_at)
           SELECT p.id, p.kind, p.subject_id, p.recipient, p.subject, p.body_encrypted, p.attempts,
-                 n.title AS titre, n.link AS lien, u.given_name AS prenom, o.name AS organisation,
+                 n.title AS titre, u.given_name AS prenom, o.name AS organisation,
                  a.email AS candidat_email, a.cle_version AS candidat_cle
             FROM pris p
             LEFT JOIN notifications n ON p.kind = 'notification' AND n.id = p.subject_id
@@ -341,12 +335,8 @@ export class ExpediteurCourriels implements OnModuleInit, OnModuleDestroy {
       });
       if (lot.length === 0) continue;
       if (lot.length >= PAR_PASSAGE) plein = true;
-      if (!this.logo || this.logo.jusqua < Date.now()) {
-        this.logo = { valeur: this.sonde(this.portail), jusqua: Date.now() + 10 * 60_000 };
-      }
-      const logo = await this.logo.valeur;
       for (const courriel of lot) {
-        const issue = await this.envoyerUn(transport, tenantId, courriel, logo);
+        const issue = await this.envoyerUn(transport, tenantId, courriel);
         await this.db.withTenant({ tenantId }, (tx) => this.consigner(tx, courriel, issue));
       }
     }
@@ -354,12 +344,8 @@ export class ExpediteurCourriels implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Ce que dit le courriel : ce qu'il garde, chiffré, ou la notification qu'il double. */
-  private contenu(
-    tenantId: string,
-    c: APrendre,
-    logo: LogoCourriel | null,
-  ): ContenuCourriel | null {
-    const rendu = { logo, portail: this.portail };
+  private contenu(tenantId: string, c: APrendre): ContenuCourriel | null {
+    const rendu = { portail: this.portail };
     if (c.kind === 'notification') {
       if (c.titre === null) return null;
       return composer(
@@ -368,7 +354,6 @@ export class ExpediteurCourriels implements OnModuleInit, OnModuleDestroy {
           prenom: c.prenom ?? '',
           organisation: c.organisation ?? '',
           titre: c.titre,
-          lien: `${this.portail}${c.lien?.startsWith('/') ? c.lien : '/'}`,
         },
         rendu,
       );
@@ -390,9 +375,8 @@ export class ExpediteurCourriels implements OnModuleInit, OnModuleDestroy {
     transport: Transport,
     tenantId: string,
     c: APrendre,
-    logo: LogoCourriel | null,
   ): Promise<{ ok: true } | { ok: false; erreur: string; definitif: boolean }> {
-    const corps = this.contenu(tenantId, c, logo);
+    const corps = this.contenu(tenantId, c);
     // Clé changée, ligne recopiée, notification disparue : aucun essai ne le
     // rendra lisible.
     if (!corps) return { ok: false, erreur: 'Corps illisible', definitif: true };

@@ -61,8 +61,6 @@ const nextConfig: NextConfig = {
   // Next compile la page, et laisse croire que l'application rame. Il n'existe
   // qu'en développement (ADR-0167).
   devIndicators: false,
-  // Les courriels chargent Google Sans depuis le site. Une police venue d'un
-  // autre domaine ne s'applique qu'avec la permission du site qui la sert.
   async headers() {
     return [
       {
@@ -96,7 +94,6 @@ const nextConfig: NextConfig = {
         // l'attend jamais (ADR-0282).
         source: '/fonts/:fichier*',
         headers: [
-          { key: 'Access-Control-Allow-Origin', value: '*' },
           { key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' },
         ],
       },

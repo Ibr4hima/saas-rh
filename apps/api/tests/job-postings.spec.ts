@@ -539,7 +539,6 @@ describe('une candidature déposée', () => {
       transport,
       'Capital Humain <rh@apix.test>',
       'http://localhost:3002',
-      async () => null,
     );
     try {
       const { id: offreId } = await service.create(rh, offre('Analyste Marketing'));
@@ -651,7 +650,6 @@ describe('une candidature rejetée', () => {
       transport,
       'Capital Humain <rh@apix.test>',
       'http://localhost:3002',
-      async () => null,
     );
   const courriels = async (applicationId: string) =>
     (
@@ -670,7 +668,6 @@ describe('une candidature rejetée', () => {
       transport,
       'Capital Humain <rh@apix.test>',
       'http://localhost:3002',
-      async () => null,
     );
     const jobs = new JobsService(db, enc, expediteur);
     try {
@@ -855,7 +852,6 @@ describe('une candidature rejetée', () => {
       transport,
       'Capital Humain <rh@apix.test>',
       'http://localhost:3002',
-      async () => null,
     );
     const jobs = new JobsService(db, enc, expediteur);
     try {

@@ -1935,7 +1935,6 @@ describe('les invitations partent d’elles-mêmes', () => {
       new Boite(),
       'rh@apix.test',
       'http://localhost:3002',
-      async () => null,
     );
     rh = new PeopleService(db, new EncryptionService(), expediteur);
     portail = new InvitationsService(db, auth, expediteur);

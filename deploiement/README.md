@@ -127,19 +127,8 @@ sudo install -o root -g saas-rh -m 0640 ~/logo-apix.* /srv/saas-rh/ressources/ &
 Le SVG sert au site, le PNG aux documents PDF ; l'un des deux suffit pour
 démarrer. Chaque déploiement les recopie dans la version qu'il prépare.
 
-**Le logo des courriels.** Le processeur du serveur actuel ne fait pas
-tourner sharp (ADR-0409) : le logo des courriels, posé sur sa plaque
-blanche, se rend donc d'avance, sur un poste de développement où sharp
-tourne, puis se dépose avec les autres :
-
-```bash
-pnpm --filter @teranga/web courriel:logo /chemin/vers/logo-apix.png
-scp /chemin/vers/logo-apix.courriel.png ADMIN@ADRESSE_IP:
-```
-
-Puis, sur le serveur, la même commande `sudo install` que ci-dessus. Sans
-ce fichier, les courriels portent le nom de l'organisation au lieu du logo.
-À refaire si le logo change.
+Les courriels, eux, ne portent aucune image (ADR-0410) : le logo ne sert
+qu'aux pages du site et aux documents.
 
 **5.2 La base et les réglages :**
 
@@ -216,10 +205,11 @@ afficher l'écran de connexion de l'évaluation annuelle.
    Brevo et cliquez sur **Authentifier**.
 2. **L'expéditeur** : « Direction du Capital Humain »,
    `evaluation@rh-apix.com`, celui que prend `MAIL_FROM` par défaut.
-3. **Les réponses des agents** : sans boîte `evaluation@rh-apix.com`, elles
-   se perdent. Chez Namecheap, **Domain List**, **Manage**, **Redirect
-   Email** les renvoie vers une boîte de la DCH (gratuit). Ce renvoi sert
-   aussi si Brevo demande de confirmer l'adresse de l'expéditeur.
+3. **Les réponses** : `evaluation@rh-apix.com` n'a pas de boîte, et chaque
+   courriel le dit (« Message automatique, merci de ne pas y répondre. ») ;
+   ses en-têtes coupent les réponses automatiques d'Outlook. Une réponse
+   écrite malgré tout ne se lit nulle part. Pour la lire, Namecheap la
+   renvoie vers une boîte (**Domain List**, **Manage**, **Redirect Email**).
 4. **La clé SMTP** : Brevo, **SMTP & API**, onglet **SMTP**, **Générer une
    nouvelle clé SMTP**. Notez l'identifiant affiché sur la même page.
 5. **Sur le serveur** :
@@ -231,6 +221,39 @@ afficher l'écran de connexion de l'évaluation annuelle.
    L'identifiant, puis la clé, qui ne s'affiche pas. L'API redémarre avec
    ses courriels. Le premier part à l'étape 8 ; pour le suivre :
    `sudo journalctl -u saas-rh-api -f`.
+6. **Chez Microsoft 365, la règle de la DSI** (ADR-0410). Sans elle, un
+   domaine d'envoi tout neuf finit en courrier indésirable, voire en
+   quarantaine, et arrive tard. Centre d'administration Exchange, **Flux de
+   courrier**, **Règles**, **Ajouter une règle**, **Créer une règle** :
+   - **Appliquer cette règle si** : l'expéditeur, son domaine est
+     `rh-apix.com` ; **et** l'en-tête `Authentication-Results` correspond au
+     modèle `dmarc=pass.*header\.from=rh-apix\.com` (une adresse imitée
+     n'en profite pas) ;
+   - **Procéder comme suit** : modifier les propriétés du message, le
+     niveau de confiance du courrier indésirable (SCL) à **Ignorer le
+     filtrage du courrier indésirable** (-1) ; **et** définir l'en-tête
+     `X-MS-Exchange-Organization-BypassFocusedInbox` à la valeur `true`,
+     majuscules comprises : la boîte Prioritaire.
+
+   Ou, en PowerShell (Exchange Online) :
+
+   ```powershell
+   New-TransportRule -Name "Plateforme d'évaluation (rh-apix.com)" `
+     -SenderDomainIs "rh-apix.com" `
+     -HeaderMatchesMessageHeader "Authentication-Results" `
+     -HeaderMatchesPatterns "dmarc=pass.*header\.from=rh-apix\.com" `
+     -SetSCL -1 `
+     -SetHeaderName "X-MS-Exchange-Organization-BypassFocusedInbox" `
+     -SetHeaderValue "true"
+   ```
+
+   Pour vérifier : **Flux de courrier**, **Suivi des messages** dit quand le
+   courriel est arrivé et ce qu'Exchange en a fait (`Delivered` : la boîte
+   de réception). Le message reçu porte alors l'en-tête
+   `X-MS-Exchange-Organization-BypassFocusedInbox: true`. Une quarantaine
+   se lit dans le portail Microsoft Defender (**Quarantaine**, colonne
+   **Raison**) : « Hameçonnage à haute confiance » passe outre toute règle,
+   seul un signalement à Microsoft (**Soumissions**) le débloque.
 
 ## Étape 8 : la clé d'accès de l'administration
 

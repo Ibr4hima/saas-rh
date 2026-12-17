@@ -186,7 +186,6 @@ beforeEach(async () => {
     transport,
     'Capital Humain <rh@apix.test>',
     'http://localhost:3002',
-    async () => null,
   );
   service = new ReinitialisationService(db, expediteur);
 });

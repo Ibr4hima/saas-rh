@@ -1,31 +1,32 @@
 import { deElide, premierDuMois } from '@teranga/contracts';
-import { MARGE_DU_LOGO, type LogoCourriel } from './logo';
 
 /* ────────────────────────────────────────────────────────────────
    Ce que disent les courriels, et à quoi ils ressemblent.
 
    Court, et rien de plus que ce que la plateforme montre déjà à la même
    personne : un courriel se transfère, se lit par-dessus l'épaule, dort dans
-   une boîte des années. Le lien mène au portail, où le reste se lit derrière
-   un mot de passe.
+   une boîte des années. Le reste se lit sur la plateforme, derrière un mot
+   de passe.
 
    L'habit suit la charte de l'APIX de 2026, comme le certificat d'APIX
    Academy (ADR-0186) : une feuille blanche sur le fond #F5F7F9 ; en tête,
-   le logo et « Direction du Capital Humain » au-dessus d'un filet ; un
-   surtitre, le titre souligné d'un filet orange, le bouton bleu ; en bas, la
-   courbe bleue de la charte, soulignée d'orange. Raleway pour le texte, Exo
-   pour les mentions, Anton pour l'en-tête, servies par le site.
+   le nom de l'organisation et « Direction du Capital Humain » au-dessus
+   d'un filet ; un surtitre, le titre souligné d'un filet orange. Rien en
+   bas de la feuille : ni bande ni courbe.
 
-   Les messageries n'en rendent pas toutes autant. La mise en page tient dans
-   des tableaux et des styles en ligne, et chaque effet a son repli :
-   - les polices : sans elles (Gmail, Outlook), Segoe UI, Roboto, Helvetica
-     ou Arial ;
-   - Outlook sur Windows : des angles droits, mais le bouton reste arrondi
-     (VML) ;
-   - le thème sombre : le fond s'assombrit, la feuille reste blanche ; une
-     messagerie qui assombrit tout garde le logo lisible sur son fond blanc ;
-   - les images bloquées : le texte du logo dit l'organisation, et rien
-     d'autre ne manque à la lecture.
+   Léger, pour arriver vite et dans la boîte de réception, comme les
+   courriels du vote (ADR-0410) : aucune image, aucune police à télécharger,
+   aucune pièce jointe. Et aucun lien, sauf ceux qui portent un jeton
+   (l'invitation, le mot de passe oublié) : le service d'envoi réécrit
+   chaque lien pour compter les clics, et pour Microsoft 365 un lien qui
+   mène ailleurs que là où il le dit ressemble à de l'hameçonnage. Les
+   autres courriels écrivent l'adresse du site en toutes lettres, sans
+   « https:// ».
+
+   La mise en page tient dans des tableaux et des styles en ligne, et chaque
+   effet a son repli : Outlook sur Windows dessine des angles droits, mais le
+   bouton reste arrondi (VML) ; le thème sombre assombrit le fond, la feuille
+   reste blanche.
    ──────────────────────────────────────────────────────────────── */
 
 export interface ContenuCourriel {
@@ -46,7 +47,7 @@ export type Gabarit =
       /** Absent : un nouveau compte (cf. AccueilInvitation). */
       accueil?: 'retour' | 'compte';
     }
-  | { nom: 'notification'; prenom: string; organisation: string; titre: string; lien: string }
+  | { nom: 'notification'; prenom: string; organisation: string; titre: string }
   | { nom: 'reinitialisation'; prenom: string; organisation: string; lien: string }
   | { nom: 'code_connexion'; prenom: string; organisation: string; code: string }
   | ({ nom: 'accuse_candidature' } & AuCandidat)
@@ -84,9 +85,8 @@ interface AuCandidat {
   reference: string | null;
 }
 
-/** Ce qui ne se décide qu'au départ : le logo, l'adresse du site (polices), l'année. */
+/** Ce qui ne se décide qu'au départ : l'adresse du site, l'année. */
 export interface Rendu {
-  logo: LogoCourriel | null;
   portail: string;
   annee?: number;
 }
@@ -101,39 +101,14 @@ const ARDOISE = '#546775';
 const FILET = '#dfe6ee';
 const FOND = '#f5f7f9';
 
-/** Les polices de la charte, puis celles du système, pour les messageries qui ne les chargent pas. */
-const SYSTEME = "'Segoe UI',Roboto,'Helvetica Neue',Helvetica,Arial,sans-serif";
-const RALEWAY = `Raleway,${SYSTEME}`;
-const EXO = `Exo,${SYSTEME}`;
-const ANTON = "Anton,'Arial Narrow','Helvetica Neue',Arial,sans-serif";
+/** Les polices du système : rien à télécharger (ADR-0410). */
+const TEXTE = "'Segoe UI',Roboto,'Helvetica Neue',Helvetica,Arial,sans-serif";
+/** L'en-tête, en capitales serrées, à défaut d'Anton. */
+const ETROITE = "'Arial Narrow','Helvetica Neue',Arial,sans-serif";
 
-/** Les plages des sous-ensembles servis par le site (apps/web/scripts/fetch-mail-fonts.mjs). */
-const LATIN =
-  'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
-const LATIN_ETENDU =
-  'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF';
-
-/** Les polices du courriel, prises sur le site. */
-function polices(portail: string): string {
-  const familles = [
-    ['Raleway', 'raleway', '400 700'],
-    ['Exo', 'exo', '400 700'],
-    ['Anton', 'anton', '400'],
-  ] as const;
-  return familles
-    .flatMap(([famille, fichier, graisses]) =>
-      (
-        [
-          ['latin-ext', LATIN_ETENDU],
-          ['latin', LATIN],
-        ] as const
-      ).map(
-        ([sousEnsemble, plage]) =>
-          `@font-face{font-family:'${famille}';font-style:normal;font-weight:${graisses};font-display:swap;src:url('${portail}/fonts/${fichier}-${sousEnsemble}.woff2') format('woff2');unicode-range:${plage};}`,
-      ),
-    )
-    .join('\n');
-}
+/** L'adresse du site, en toutes lettres : « app.rh-apix.com », sans « https:// ». */
+const enToutesLettres = (portail: string) =>
+  portail.replace(/^https?:\/\//, '').replace(/\/+$/, '');
 
 /** Le surtitre de chaque courriel : ce dont il parle, d'un mot. */
 const SURTITRES: Record<Gabarit['nom'], string> = {
@@ -199,15 +174,15 @@ const CAMPAGNE = '/evaluation-annuelle';
 const VERS_LA_DCH = 'Vous pouvez maintenant transmettre la fiche à la DCH.';
 
 /**
- * Ce que dit le courriel d'une étape de la campagne : l'objet, la phrase,
- * le bouton et la page où il mène. Rien de l'évaluation elle-même : elle se
- * lit sur la plateforme.
+ * Ce que dit le courriel d'une étape de la campagne : l'objet, la phrase, et
+ * la page de la plateforme où se fait le geste, vers laquelle mène la cloche
+ * (le courriel, lui, n'a pas de lien : ADR-0410). Rien de l'évaluation
+ * elle-même : elle se lit sur la plateforme.
  */
 function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
   objet: string;
   titre: string;
   texte: string;
-  bouton: string;
   chemin: string;
   apres: string[];
 } {
@@ -221,7 +196,6 @@ function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
         texte: g.aNouveau
           ? `${g.agent} a modifié son auto-évaluation et vous l’a transmise à nouveau.`
           : `${g.agent} vous a transmis son auto-évaluation. Vous pouvez la consulter dès maintenant, avant l’entretien d’évaluation.`,
-        bouton: 'Consulter l’auto-évaluation',
         chemin: `${CAMPAGNE}/equipe/${g.agentId}`,
         apres: [],
       };
@@ -230,7 +204,6 @@ function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
         objet: 'Votre évaluation est à valider',
         titre: 'Évaluation à valider',
         texte: `${g.n1} vous a transmis votre évaluation. Prenez-en connaissance, puis validez-la.`,
-        bouton: 'Voir mon évaluation',
         chemin: `${CAMPAGNE}/mon-evaluation`,
         apres: [`Vous pouvez la valider jusqu’au ${dateLongue(g.jusquau)}.`],
       };
@@ -239,7 +212,6 @@ function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
         objet: `Fiche d’évaluation de ${g.agent} à commenter`,
         titre: 'Fiche transmise pour commentaire',
         texte: `${g.n1} vous a transmis la fiche d’évaluation de ${g.agent} pour commentaire.`,
-        bouton: 'Voir la fiche',
         chemin: `${CAMPAGNE}/n2/${g.agentId}`,
         apres: [],
       };
@@ -252,7 +224,6 @@ function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
             ? VERS_LA_DCH
             : 'Vous pourrez transmettre la fiche à la DCH après les commentaires du N+2.'
         }`,
-        bouton: 'Voir la fiche',
         chemin: `${CAMPAGNE}/equipe/${g.agentId}`,
         apres: [],
       };
@@ -265,7 +236,6 @@ function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
             ? VERS_LA_DCH
             : 'Vous pourrez transmettre la fiche à la DCH une fois l’évaluation validée par l’agent.'
         }`,
-        bouton: 'Voir la fiche',
         chemin: `${CAMPAGNE}/equipe/${g.agentId}`,
         apres: [],
       };
@@ -273,17 +243,20 @@ function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
 }
 
 /**
- * La page où mène le bouton du courriel d'une étape : la notification de la
- * cloche, qui reprend son objet, y mène aussi (ADR-0373).
+ * La page d'une étape sur la plateforme : la notification de la cloche, qui
+ * reprend l'objet du courriel, y mène (ADR-0373).
  */
 export function pageDeLEtape(g: EtapeDeLaCampagne): string {
   return etapeDeLaCampagne(g).chemin;
 }
 
-/** Le courriel d'une étape de la campagne : la phrase, puis le bouton qui mène à la page. */
+/** Avant l'adresse du site, dans les courriels de la campagne. */
+const SUR_LA_PLATEFORME = 'Rendez-vous sur la plateforme :';
+
+/** Le courriel d'une étape de la campagne : la phrase, puis l'adresse du site en toutes lettres. */
 function courrielDeLEtape(g: EtapeDeLaCampagne, rendu: Rendu): ContenuCourriel {
   const e = etapeDeLaCampagne(g);
-  const lien = `${rendu.portail.replace(/\/$/, '')}${e.chemin}`;
+  const hote = enToutesLettres(rendu.portail);
   const bonjour = `Bonjour ${g.prenom},`;
   return {
     subject: e.objet,
@@ -292,7 +265,7 @@ function courrielDeLEtape(g: EtapeDeLaCampagne, rendu: Rendu): ContenuCourriel {
       '',
       e.texte,
       '',
-      `${e.bouton} : ${lien}`,
+      `${SUR_LA_PLATEFORME} ${hote}`,
       ...e.apres.flatMap((l) => ['', l]),
     ].join('\n'),
     html: page(rendu, {
@@ -302,7 +275,7 @@ function courrielDeLEtape(g: EtapeDeLaCampagne, rendu: Rendu): ContenuCourriel {
       salutation: bonjour,
       titre: e.titre,
       texte: e.texte,
-      bouton: { libelle: e.bouton, lien },
+      adresse: { avant: SUR_LA_PLATEFORME, hote },
       apres: e.apres,
     }),
   };
@@ -501,6 +474,7 @@ function corps(g: Gabarit, rendu: Rendu): ContenuCourriel {
       }),
     };
   }
+  const hote = enToutesLettres(rendu.portail);
   return {
     subject,
     text: [
@@ -508,10 +482,9 @@ function corps(g: Gabarit, rendu: Rendu): ContenuCourriel {
       '',
       g.titre,
       '',
-      'Pour la voir sur le portail RH :',
-      g.lien,
+      `${SUR_LE_PORTAIL} ${hote}`,
       '',
-      `Gérer mes notifications : ${rendu.portail.replace(/\/$/, '')}/notifications`,
+      `${REGLAGES_DES_NOTIFICATIONS} ${hote}/notifications`,
     ].join('\n'),
     html: page(rendu, {
       organisation: g.organisation,
@@ -519,12 +492,17 @@ function corps(g: Gabarit, rendu: Rendu): ContenuCourriel {
       surtitre: SURTITRES.notification,
       salutation: `Bonjour ${g.prenom},`,
       titre: g.titre,
-      bouton: { libelle: 'Voir sur le portail', lien: g.lien },
+      adresse: { avant: SUR_LE_PORTAIL, hote },
       apres: [],
       reglages: true,
     }),
   };
 }
+
+/** Avant l'adresse du site, dans une notification de la plateforme complète. */
+const SUR_LE_PORTAIL = 'Rendez-vous sur le portail RH :';
+/** Dans le pied d'une notification : où elle se règle, en toutes lettres. */
+const REGLAGES_DES_NOTIFICATIONS = 'Vos notifications se règlent sur';
 
 /** Ce que la page d'un courriel porte. Tout ce qui vient de dehors y est échappé. */
 interface Page {
@@ -541,20 +519,26 @@ interface Page {
   reference?: string;
   /** Sous le filet orange : la phrase qui dit la chose. */
   texte?: string;
-  /** Absent : un courriel qui n'appelle aucun geste (un refus). */
+  /**
+   * Le seul lien du courriel, en bouton : celui qui porte un jeton
+   * (l'invitation, le mot de passe oublié). Ailleurs, l'adresse en toutes
+   * lettres (ADR-0410).
+   */
   bouton?: { libelle: string; lien: string };
+  /** L'adresse du site, en toutes lettres, qu'un clic sélectionne en entier. */
+  adresse?: { avant: string; hote: string };
   /** Un courrier en toutes lettres, sous le filet orange. */
   lettre?: { paragraphes: string[]; signature: string[] };
   /** Un code à recopier, en grand, qu'un clic sélectionne en entier. */
   code?: string;
   apres: string[];
-  /** Le lien vers ses réglages, dans le pied : une notification se règle. */
+  /** Où se règlent les notifications, dans le pied, en toutes lettres. */
   reglages?: boolean;
 }
 
-/** Le style d'un texte en Raleway, aux chiffres alignés (Raleway les dessine à l'ancienne). */
-const enRaleway = (taille: number, couleur: string, interligne: string, extra = '') =>
-  `font-family:${RALEWAY};font-size:${taille}px;line-height:${interligne};color:${couleur};font-variant-numeric:lining-nums;font-feature-settings:'lnum' 1;mso-line-height-rule:exactly;${extra}`;
+/** Le style d'un texte, dans les polices du système. */
+const enTexte = (taille: number, couleur: string, interligne: string, extra = '') =>
+  `font-family:${TEXTE};font-size:${taille}px;line-height:${interligne};color:${couleur};mso-line-height-rule:exactly;${extra}`;
 
 /**
  * Une rangée vide de `hauteur` pixels : Outlook ignore les marges d'un
@@ -568,35 +552,31 @@ const trait = (largeur: string, hauteur: number, couleur: string, espaceAvant = 
   `<table role="presentation" width="${largeur}" cellpadding="0" cellspacing="0" border="0" style="width:${largeur === '100%' ? '100%' : `${largeur}px`}">${espaceAvant ? espace(espaceAvant) : ''}<tr><td height="${hauteur}" bgcolor="${couleur}" style="height:${hauteur}px;line-height:${hauteur}px;font-size:0;background-color:${couleur};border-radius:${hauteur > 1 ? 2 : 0}px">&nbsp;</td></tr></table>`;
 
 /**
- * La page : la feuille blanche, son en-tête, le message, la bande de la
- * charte, puis le pied. Les classes ne servent qu'aux messageries qui lisent
- * les styles de l'en-tête : le petit écran, le thème sombre.
+ * La page : la feuille blanche, son en-tête, le message, puis le pied. Les
+ * classes ne servent qu'aux messageries qui lisent les styles de l'en-tête :
+ * le petit écran, le thème sombre.
  */
 function page(rendu: Rendu, o: Page): string {
-  const portail = echapper(rendu.portail.replace(/\/$/, ''));
   const annee = rendu.annee ?? new Date().getFullYear();
   const lien = o.bouton ? echapper(o.bouton.lien) : '';
   const libelle = o.bouton ? enClair(o.bouton.libelle) : '';
 
-  // Le logo porte sa marge blanche (apps/web/app/courriel/logo.png) : la
-  // cellule la retranche, pour que le logo s'aligne sur le texte.
-  const logo = rendu.logo
-    ? `<img src="${echapper(rendu.logo.src)}" width="${rendu.logo.largeur}" height="${rendu.logo.hauteur}" alt="${echapper(o.organisation)}" style="display:block;width:${rendu.logo.largeur}px;height:${rendu.logo.hauteur}px;border:0;outline:none;font-family:${ANTON};font-size:22px;line-height:${rendu.logo.hauteur}px;color:${BLEU}">`
-    : `<div style="padding:${MARGE_DU_LOGO}px;font-family:${ANTON};font-size:26px;line-height:44px;color:${BLEU};letter-spacing:0.02em">${echapper(o.organisation.toUpperCase())}</div>`;
+  // Le nom de l'organisation tient lieu de logo : aucune image (ADR-0410).
+  const nom = `<div style="font-family:${ETROITE};font-size:26px;line-height:44px;font-weight:700;color:${BLEU};letter-spacing:0.02em;mso-line-height-rule:exactly">${echapper(o.organisation.toUpperCase())}</div>`;
 
-  const titre = `<h1 class="titre" style="margin:0;${enRaleway(26, ANTHRACITE, '33px', 'font-weight:700;letter-spacing:-0.01em;text-wrap:balance')}">${enClair(o.titre)}</h1>`;
+  const titre = `<h1 class="titre" style="margin:0;${enTexte(26, ANTHRACITE, '33px', 'font-weight:700;letter-spacing:-0.01em;text-wrap:balance')}">${enClair(o.titre)}</h1>`;
 
   const sousTitre = o.sousTitre
-    ? `<p style="margin:8px 0 0;${enRaleway(15, ARDOISE, '24px', 'font-weight:600')}">${enClair(o.sousTitre)}${o.reference ? ` · <span style="white-space:nowrap">${echapper(o.reference)}</span>` : ''}</p>`
+    ? `<p style="margin:8px 0 0;${enTexte(15, ARDOISE, '24px', 'font-weight:600')}">${enClair(o.sousTitre)}${o.reference ? ` · <span style="white-space:nowrap">${echapper(o.reference)}</span>` : ''}</p>`
     : '';
 
   const paragraphe = (texte: string, marge: number) =>
-    `<p style="margin:${marge}px 0 0;${enRaleway(15, ARDOISE, '25px')}">${enClair(texte)}</p>`;
+    `<p style="margin:${marge}px 0 0;${enTexte(15, ARDOISE, '25px')}">${enClair(texte)}</p>`;
 
   const lettre = o.lettre
     ? [
         ...o.lettre.paragraphes.map((p, i) => paragraphe(p, i === 0 ? 24 : 14)),
-        `<p style="margin:24px 0 0;${enRaleway(15, ARDOISE, '25px')}">${o.lettre.signature
+        `<p style="margin:24px 0 0;${enTexte(15, ARDOISE, '25px')}">${o.lettre.signature
           .map((ligne, i, tout) =>
             i === tout.length - 1
               ? `<span style="font-weight:700;color:${ANTHRACITE}">${enClair(ligne)}</span>`
@@ -616,28 +596,49 @@ function page(rendu: Rendu, o: Page): string {
 <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${lien}" style="height:48px;v-text-anchor:middle;width:${largeurVml}px;" arcsize="17%" stroke="f" fillcolor="${BLEU}"><w:anchorlock/><center style="color:#ffffff;font-family:'Segoe UI',Arial,sans-serif;font-size:15px;font-weight:bold;">${libelle}</center></v:roundrect>
 <![endif]--><!--[if !mso]><!-->
 <table role="presentation" class="bouton" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${BLEU}" style="background-color:${BLEU};border-radius:8px">
-<a href="${lien}" target="_blank" style="display:inline-block;padding:14px 28px;border-radius:8px;${enRaleway(15, '#ffffff', '20px', 'font-weight:700;text-decoration:none;text-align:center')}">${libelle}</a>
+<a href="${lien}" target="_blank" style="display:inline-block;padding:14px 28px;border-radius:8px;${enTexte(15, '#ffffff', '20px', 'font-weight:700;text-decoration:none;text-align:center')}">${libelle}</a>
 </td></tr></table>
 <!--<![endif]-->
 </td></tr></table>`;
 
   // Un courriel n'exécute aucun script : pas de bouton « Copier ». Un clic
   // sélectionne le code entier, là où la messagerie le permet.
+  const encadre = (contenu: string, avant: number, marges: string) =>
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate">${espace(avant)}<tr><td align="center" bgcolor="${FOND}" style="background-color:${FOND};border:1px solid ${FILET};border-radius:8px;padding:${marges}">
+${contenu}
+</td></tr></table>`;
+
   const code = o.code
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate">${espace(26)}<tr><td align="center" bgcolor="${FOND}" style="background-color:${FOND};border:1px solid ${FILET};border-radius:8px;padding:22px 12px">
-<span style="${enRaleway(34, BLEU, '42px', "font-weight:700;letter-spacing:10px;margin-right:-10px;font-variant-numeric:lining-nums tabular-nums;font-feature-settings:'lnum' 1,'tnum' 1;-webkit-user-select:all;user-select:all")}">${echapper(o.code)}</span>
-</td></tr></table>`
+    ? encadre(
+        `<span style="${enTexte(34, BLEU, '42px', 'font-weight:700;letter-spacing:10px;margin-right:-10px;font-variant-numeric:tabular-nums;-webkit-user-select:all;user-select:all')}">${echapper(o.code)}</span>`,
+        26,
+        '22px 12px',
+      )
+    : '';
+
+  // L'adresse du site, sans lien : le service d'envoi n'a rien à réécrire.
+  const adresse = o.adresse
+    ? `${paragraphe(o.adresse.avant, 26)}
+${encadre(
+  `<span style="${enTexte(20, BLEU, '26px', 'font-weight:700;letter-spacing:0.01em;-webkit-user-select:all;user-select:all')}">${echapper(o.adresse.hote)}</span>`,
+  12,
+  '16px 12px',
+)}`
     : '';
 
   const apres = o.apres.length
-    ? `<p style="margin:22px 0 0;${enRaleway(13, ARDOISE, '21px')}">${o.apres.map(enClair).join('<br>')}</p>`
+    ? `<p style="margin:22px 0 0;${enTexte(13, ARDOISE, '21px')}">${o.apres.map(enClair).join('<br>')}</p>`
     : '';
 
   // Pour qui ne peut pas cliquer sur le bouton : le même lien, à copier.
   const secours = o.bouton
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${espace(30)}<tr><td style="border-top:1px solid ${FILET};padding-top:18px;${enRaleway(12.5, ARDOISE, '20px')}">
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${espace(30)}<tr><td style="border-top:1px solid ${FILET};padding-top:18px;${enTexte(12.5, ARDOISE, '20px')}">
 ${enClair('Le bouton ne fonctionne pas ? Copiez ce')} <a href="${lien}" target="_blank" style="color:${BLEU};font-weight:700;text-decoration:none">lien</a>.
 </td></tr></table>`
+    : '';
+
+  const reglages = o.reglages
+    ? `<br>${enClair(REGLAGES_DES_NOTIFICATIONS)} ${echapper(enToutesLettres(rendu.portail))}/notifications.`
     : '';
 
   const html = `<!doctype html>
@@ -650,27 +651,24 @@ ${enClair('Le bouton ne fonctionne pas ? Copiez ce')} <a href="${lien}" target="
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
 <title>${echapper(o.titre)}</title>
-<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
+<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
 <style>
-${polices(portail)}
 :root{color-scheme:light dark;supported-color-schemes:light dark}
 body{margin:0;padding:0;width:100%;word-spacing:normal;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}
 table,td{border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt}
-img{border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic}
 a{text-decoration:none}
 @media (max-width:620px){
 .cadre{padding:12px 10px 28px !important}
 .marge{padding-left:24px !important;padding-right:24px !important}
-.marge-logo{padding-left:16px !important;padding-right:24px !important}
 .colonne{display:block !important;width:100% !important;text-align:left !important}
-.service{padding:10px 0 0 ${MARGE_DU_LOGO}px !important}
+.service{padding:4px 0 0 !important}
 .titre{font-size:23px !important;line-height:30px !important}
 .bouton{width:100% !important}
 .bouton a{display:block !important}
 }
 @media (prefers-color-scheme:dark){
 .fond{background-color:#0f1722 !important}
-.pied,.pied a{color:#93a3b4 !important}
+.pied{color:#93a3b4 !important}
 }
 </style>
 <!--[if mso]><style>body,table,td,p,a,h1,span,div{font-family:'Segoe UI',Arial,sans-serif !important}</style><![endif]-->
@@ -682,32 +680,32 @@ a{text-decoration:none}
 <tr><td align="center" class="cadre" style="padding:40px 16px 32px">
 <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table role="presentation" class="feuille" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff;border-radius:8px;box-shadow:0 1px 2px rgba(16,40,72,0.05),0 18px 40px -22px rgba(16,40,72,0.3)">
-<tr><td class="marge-logo" style="padding:${28 - MARGE_DU_LOGO}px 48px 0 ${48 - MARGE_DU_LOGO}px">
+<tr><td class="marge" style="padding:28px 48px 0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-<td class="colonne" valign="middle" align="left">${logo}</td>
-<td class="colonne service" valign="middle" align="right" style="padding-left:16px;font-family:${ANTON};font-size:13px;line-height:18px;letter-spacing:0.1em;text-transform:uppercase;color:${BLEU};white-space:nowrap;mso-line-height-rule:exactly">Direction du Capital Humain</td>
+<td class="colonne" valign="middle" align="left">${nom}</td>
+<td class="colonne service" valign="middle" align="right" style="padding-left:16px;font-family:${ETROITE};font-size:13px;line-height:18px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:${BLEU};white-space:nowrap;mso-line-height-rule:exactly">Direction du Capital Humain</td>
 </tr></table>
 </td></tr>
-<tr><td class="marge" style="padding:${20 - MARGE_DU_LOGO}px 48px 0">${trait('100%', 1, FILET)}</td></tr>
-<tr><td class="marge" align="left" style="padding:36px 48px 0;text-align:left">
-<p style="margin:0 0 14px;font-family:${EXO};font-size:12px;line-height:16px;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;color:${ORANGE_TEXTE};mso-line-height-rule:exactly">${enClair(o.surtitre)}</p>
-${o.salutation ? `<p style="margin:0 0 6px;${enRaleway(15, ARDOISE, '24px')}">${enClair(o.salutation)}</p>` : ''}
+<tr><td class="marge" style="padding:20px 48px 0">${trait('100%', 1, FILET)}</td></tr>
+<tr><td class="marge" align="left" style="padding:36px 48px 40px;text-align:left">
+<p style="margin:0 0 14px;${enTexte(12, ORANGE_TEXTE, '16px', 'font-weight:600;letter-spacing:0.16em;text-transform:uppercase')}">${enClair(o.surtitre)}</p>
+${o.salutation ? `<p style="margin:0 0 6px;${enTexte(15, ARDOISE, '24px')}">${enClair(o.salutation)}</p>` : ''}
 ${titre}
 ${sousTitre}
 ${trait('40', 3, ORANGE, 20)}
 ${o.texte ? paragraphe(o.texte, 22) : ''}
 ${lettre}
 ${code}
+${adresse}
 ${bouton}
 ${apres}
 ${secours}
 </td></tr>
-<tr><td style="padding:32px 0 0;font-size:0;line-height:0"><img src="${portail}/courriel/bande.png" width="600" height="64" alt="" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none"></td></tr>
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">
-<tr><td class="marge pied" align="center" style="padding:22px 48px 0;font-family:${EXO};font-size:12px;line-height:20px;color:${ARDOISE};text-align:center;mso-line-height-rule:exactly">
+<tr><td class="marge pied" align="center" style="padding:22px 48px 0;${enTexte(12, ARDOISE, '20px', 'text-align:center')}">
 © ${annee} APIX S.A · DCH. Tous droits réservés.<br>
-${enClair(SANS_REPONSE)}${o.reglages ? `<br><a href="${portail}/notifications" target="_blank" style="color:${ARDOISE};text-decoration:underline">Gérer mes notifications</a>` : ''}
+${enClair(SANS_REPONSE)}${reglages}
 </td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->

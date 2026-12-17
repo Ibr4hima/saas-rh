@@ -148,7 +148,6 @@ beforeEach(async () => {
     courriels,
     'Capital Humain <rh@apix.test>',
     'http://localhost:3002',
-    async () => null,
   );
   expediteurCourriels.brancher();
   reglages = new NotificationsReglagesService(db);

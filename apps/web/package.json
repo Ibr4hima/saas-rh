@@ -4,8 +4,6 @@
   "private": true,
   "scripts": {
     "build": "next build",
-    "courriel:bande": "node scripts/bande-du-courriel.mjs",
-    "courriel:logo": "node scripts/logo-du-courriel.mjs",
     "dev": "next dev --turbopack --port ${WEB_PORT:-3000}",
     "icons:fetch": "node scripts/fetch-icon-font.mjs",
     "start": "next start --port ${WEB_PORT:-3000}",

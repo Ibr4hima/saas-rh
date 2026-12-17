@@ -191,7 +191,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0183](0183-badges-aux-coins-de-8-px.md)              | Les badges aux coins de 8 px                                                            | acceptée                                    |
 | [0184](0184-niveaux-de-langue-facultatifs.md)         | Les niveaux de langue d'une offre : sans « Notions », et facultatifs                    | acceptée                                    |
 | [0185](0185-certificat-a-la-charte.md)                | Le certificat d'APIX Academy à la charte de l'APIX                                      | acceptée                                    |
-| [0186](0186-courriels-a-la-charte.md)                 | Les courriels à la charte de l'APIX                                                     | acceptée                                    |
+| [0186](0186-courriels-a-la-charte.md)                 | Les courriels à la charte de l'APIX                                                     | acceptée, révisée par 0410                  |
 | [0187](0187-connexion-a-la-charte.md)                 | Les écrans de connexion à la charte de l'APIX, toujours en clair                        | acceptée, rév. 0229, compl. 0282            |
 | [0188](0188-verification-a-la-charte.md)              | La vérification d'un certificat à la charte de l'APIX                                   | acceptée, révisée par 0229                  |
 | [0189](0189-lettre-de-demande.md)                     | La lettre de demande, jointe par l'agent, lue et reprise par qui traite la demande      | acceptée, précisée par 0190, 0191, 0193     |
@@ -414,4 +414,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0406](0406-reporte-au-deploiement-complet.md)        | Reporté au déploiement complet : CNI et RIB liés au dossier, changement de clé          | acceptée                                    |
 | [0407](0407-deploiement-de-la-campagne.md)            | Le déploiement de la campagne : un serveur, Caddy, systemd, versions et sauvegardes     | acceptée                                    |
 | [0408](0408-sharp-en-webassembly.md)                  | Sharp en WebAssembly sur un processeur sans x86-64-v2                                   | remplacée par 0409                          |
-| [0409](0409-images-des-courriels-sans-sharp.md)       | Les images des courriels sans sharp sur le serveur                                      | acceptée                                    |
+| [0409](0409-images-des-courriels-sans-sharp.md)       | Les images des courriels sans sharp sur le serveur                                      | remplacée par 0410                          |
+| [0410](0410-courriels-legers-comme-le-vote.md)        | Des courriels légers, comme ceux du vote : ni image, ni police, ni lien suivi           | acceptée                                    |

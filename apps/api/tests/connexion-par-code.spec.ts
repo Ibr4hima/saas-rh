@@ -266,7 +266,6 @@ beforeEach(async () => {
     transport,
     'Capital Humain <rh@apix.test>',
     'http://localhost:3002',
-    async () => null,
   );
   // Les envois partent quand le test le dit, pas d'eux-mêmes.
   expediteur.bientot = () => undefined;

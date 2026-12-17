@@ -3,11 +3,12 @@
  * cloche (ADR-0373).
  *
  * Ce qui compte : à chaque étape, la personne qui doit agir ensuite reçoit
- * un courriel, une fois, à son adresse professionnelle, avec le lien de la
- * page où agir ; un courriel dont l'étape ne tient plus (une auto-évaluation
+ * un courriel, une fois, à son adresse professionnelle, avec l'adresse du
+ * site en toutes lettres, sans lien (ADR-0410) ; un courriel dont l'étape ne
+ * tient plus (une auto-évaluation
  * reprise, une fiche remise à zéro) ne part pas ; une personne sans adresse
  * professionnelle ne reçoit pas de courriel, et l'étape passe quand même.
- * Dans sa cloche, la même annonce : l'objet du courriel, la page du bouton,
+ * Dans sa cloche, la même annonce : l'objet du courriel, la page où agir,
  * sans second courriel. La fiche transmise à la DCH s'annonce dans la seule
  * cloche de qui la dirige.
  */
@@ -45,6 +46,8 @@ const jour = (decalage: number) =>
 const AUJOURD_HUI = jour(0);
 const ANNEE = Number(AUJOURD_HUI.slice(0, 4));
 const PORTAIL = 'http://localhost:3002';
+/** L'adresse du site telle que les courriels l'écrivent : sans « http:// » (ADR-0410). */
+const SUR_LA_PLATEFORME = 'Rendez-vous sur la plateforme : localhost:3002';
 
 type Nom = 'dg' | 'awa' | 'moussa' | 'fatou';
 const NOMS: Nom[] = ['dg', 'awa', 'moussa', 'fatou'];
@@ -228,7 +231,6 @@ beforeEach(() => {
     transport,
     'Capital Humain <rh@apix.test>',
     PORTAIL,
-    async () => null,
   );
   campagne = new CampagneService(db, expediteur);
 });
@@ -251,7 +253,7 @@ afterAll(async () => {
 });
 
 describe('les courriels d’étape (ADR-0299)', () => {
-  it('l’auto-évaluation transmise : le N+1 est prévenu, avec le lien de la fiche', async () => {
+  it('l’auto-évaluation transmise : le N+1 est prévenu, l’adresse du site en toutes lettres', async () => {
     await campagne.transmettreMonAuto(session('moussa'), AUTO, DIRECTEUR);
     const [c, ...autres] = await envoyer();
     expect(autres).toEqual([]);
@@ -260,13 +262,16 @@ describe('les courriels d’étape (ADR-0299)', () => {
       subject: 'Moussa SARR vous a transmis son auto-évaluation',
     });
     expect(c!.text).toContain('Bonjour Awa,');
-    expect(c!.text).toContain(
-      `Consulter l’auto-évaluation : ${PORTAIL}/evaluation-annuelle/equipe/${agents.moussa}`,
-    );
+    expect(c!.text).toContain(SUR_LA_PLATEFORME);
+    // Ni lien ni image : le service d'envoi n'a rien à réécrire (ADR-0410).
+    expect(c!.text).not.toContain('http');
+    expect(c!.html).not.toContain('href=');
+    expect(c!.html).not.toContain('<img');
+    expect(c!.html).toContain('>localhost:3002</span>');
     expect(c!.html).toContain(`Évaluation annuelle ${ANNEE}`);
     // Rien de l'auto-évaluation elle-même.
     expect(c!.text).not.toContain('Une année bien remplie');
-    // Son double dans la cloche : l'objet pour titre, la page du bouton pour
+    // Son double dans la cloche : l'objet pour titre, la page où agir pour
     // lien (ADR-0373) ; et pas de second courriel.
     expect(await cloche('awa')).toEqual([
       {
@@ -312,17 +317,13 @@ describe('les courriels d’étape (ADR-0299)', () => {
     expect(aLAgent!.text).toContain(
       'Awa DIOP vous a transmis votre évaluation. Prenez-en connaissance, puis validez-la.',
     );
-    expect(aLAgent!.text).toContain(
-      `Voir mon évaluation : ${PORTAIL}/evaluation-annuelle/mon-evaluation`,
-    );
+    expect(aLAgent!.text).toContain(SUR_LA_PLATEFORME);
     expect(aLAgent!.text).toContain(`Vous pouvez la valider jusqu’au ${dateEnLettres(jour(10))}.`);
     expect(auN2!.text).toContain('Bonjour Cheikh,');
     expect(auN2!.text).toContain(
       'Awa DIOP vous a transmis la fiche d’évaluation de Moussa SARR pour commentaire.',
     );
-    expect(auN2!.text).toContain(
-      `Voir la fiche : ${PORTAIL}/evaluation-annuelle/n2/${agents.moussa}`,
-    );
+    expect(auN2!.text).toContain(SUR_LA_PLATEFORME);
     expect(await cloche('moussa')).toEqual([
       {
         type: 'campagne.evaluation_a_valider',
@@ -362,9 +363,7 @@ describe('les courriels d’étape (ADR-0299)', () => {
     expect(validee!.text).toContain(
       'Moussa SARR a validé son évaluation. Vous pouvez maintenant transmettre la fiche à la DCH.',
     );
-    expect(validee!.text).toContain(
-      `Voir la fiche : ${PORTAIL}/evaluation-annuelle/equipe/${agents.moussa}`,
-    );
+    expect(validee!.text).toContain(SUR_LA_PLATEFORME);
     expect((await cloche('awa')).slice(0, 2)).toEqual([
       {
         type: 'campagne.evaluation_validee',

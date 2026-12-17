@@ -52,7 +52,7 @@ describe('premierDuMois', () => {
         lien: 'https://rh.apix.sn/invitation/x',
         expireLe: '2026-06-01T10:00:00.000Z',
       },
-      { logo: null, portail: 'https://rh.apix.sn/', annee: 2026 },
+      { portail: 'https://rh.apix.sn/', annee: 2026 },
     );
     expect(c.text).toContain('valable jusqu’au 1er juin 2026.');
     // Dans le courriel, la date ne se coupe pas : des espaces insécables.

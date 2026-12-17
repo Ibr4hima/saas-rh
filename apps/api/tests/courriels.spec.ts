@@ -22,7 +22,6 @@ import { TenantDb } from '../src/db/tenant-db';
 import { AuthService } from '../src/modules/auth/auth.service';
 import { ESSAIS_MAX, ExpediteurCourriels } from '../src/modules/courriels/expediteur';
 import { composer } from '../src/modules/courriels/gabarits';
-import { sonderLogo } from '../src/modules/courriels/logo';
 import {
   type Courriel,
   type Transport,
@@ -158,14 +157,12 @@ beforeAll(async () => {
 beforeEach(async () => {
   await vider();
   transport = new TransportDeTest();
-  // Sans logo par défaut : le test ne dépend pas du site qui tourne à côté.
   expediteur = new ExpediteurCourriels(
     db,
     enc,
     transport,
     'Capital Humain <rh@apix.test>',
     'http://localhost:3002',
-    async () => null,
   );
   invitations = new InvitationsService(db, new AuthService(db), expediteur);
   people = new PeopleService(db, enc, expediteur);
@@ -407,7 +404,10 @@ describe('notifications par courriel', () => {
     expect(parti.to).toBe('awa.compte@courriel.test.local');
     expect(parti.subject).toBe('Votre congé annuel du 2 au 6 mars est approuvé');
     expect(parti.text).toContain('Bonjour Awa,');
-    expect(parti.text).toContain(`${env.PUBLIC_WEB_URL.replace(/\/$/, '')}/moi/conges`);
+    // Ni lien ni bouton : l'adresse du site en toutes lettres (ADR-0410).
+    expect(parti.text).toContain('Rendez-vous sur le portail RH : localhost:3002');
+    expect(parti.text).not.toContain('/moi/conges');
+    expect(parti.html).not.toContain('href=');
     expect(parti.html).toContain('>APIX TEST</div>');
     expect((await courriels())[0]).toMatchObject({ status: 'sent', body_encrypted: null });
   });
@@ -533,7 +533,7 @@ describe('notifications par courriel', () => {
 });
 
 describe('le gabarit', () => {
-  const rendu = { logo: null, portail: 'https://rh.apix.sn/', annee: 2026 };
+  const rendu = { portail: 'https://rh.apix.sn/', annee: 2026 };
 
   it('échappe ce qui vient de la fiche', () => {
     const c = composer(
@@ -599,14 +599,13 @@ describe('le gabarit', () => {
     expect(invitation('compte').html).not.toContain('Choisir mon mot de passe');
   });
 
-  it('porte la charte de l’APIX : ses polices prises sur le site, la courbe du bas, le nom à défaut de logo', () => {
+  it('porte la charte de l’APIX, légère : ni image ni police à télécharger (ADR-0410)', () => {
     const c = composer(
       {
         nom: 'notification',
         prenom: 'Mariama',
         organisation: 'APIX',
         titre: 'Hawa Ba demande son contrat de travail',
-        lien: 'https://rh.apix.sn/documents',
       },
       rendu,
     );
@@ -614,32 +613,30 @@ describe('le gabarit', () => {
     expect(c.html).toContain(
       '<body class="fond" style="margin:0;padding:0;background-color:#f5f7f9;word-spacing:normal">',
     );
-    // Raleway, Exo et Anton, servies par le site ; plus de Google Sans.
-    for (const police of ['raleway', 'exo', 'anton']) {
-      expect(c.html).toContain(`url('https://rh.apix.sn/fonts/${police}-latin.woff2')`);
-    }
-    expect(c.html).not.toContain('google-sans');
+    // Les polices du système : rien à télécharger, ni police ni image.
+    expect(c.html).not.toContain('@font-face');
+    expect(c.html).not.toContain('url(');
+    expect(c.html).not.toContain('<img');
+    expect(c.html).toContain("font-family:'Segoe UI',Roboto,");
+    // L'en-tête : le nom de l'organisation tient lieu de logo.
+    expect(c.html).toContain('>APIX</div>');
     expect(c.html).toContain('>Direction du Capital Humain</td>');
     expect(c.html).toContain('>Notification</p>');
-    // La courbe bleue de la charte, en image servie par le site.
-    expect(c.html).toContain(
-      '<img src="https://rh.apix.sn/courriel/bande.png" width="600" height="64" alt=""',
-    );
-    // Le bouton, arrondi jusque dans Outlook, et le même lien à copier dessous.
-    expect(c.html).toContain('arcsize="17%"');
-    // Le libellé seul, sans flèche.
-    expect(c.html).toContain('>Voir sur le portail</a>');
-    expect(c.html).not.toMatch(/&rarr;|\u2192/);
-    expect(c.html).toContain(
-      'Copiez ce <a href="https://rh.apix.sn/documents" target="_blank" style="color:#004f91;font-weight:700;text-decoration:none">lien</a>.',
-    );
-    // Pas d'adresse en clair sous le bouton.
-    expect(c.html).not.toContain('>https://rh.apix.sn/documents<');
-    expect(c.html).toContain('>APIX</div>');
+    // Rien en bas de la feuille : ni bande ni courbe, à la demande de la DCH.
+    expect(c.html).not.toContain('bgcolor="#004f91"');
+    expect(c.html).not.toContain('<td height="4"');
+    // Ni bouton ni lien : l'adresse du site en toutes lettres, sans « https:// ».
+    expect(c.html).not.toContain('href=');
+    expect(c.html).not.toContain('arcsize');
+    expect(c.html).toContain('Rendez-vous sur le portail RH\u00a0:</p>');
+    expect(c.html).toContain('>rh.apix.sn</span>');
+    expect(c.text).toContain('Rendez-vous sur le portail RH : rh.apix.sn');
+    expect(c.text).not.toContain('http');
+    // Les réglages des notifications, en toutes lettres dans le pied.
+    expect(c.html).toContain('Vos notifications se règlent sur rh.apix.sn/notifications.');
+    expect(c.text).toContain('Vos notifications se règlent sur rh.apix.sn/notifications');
     expect(c.html).not.toContain('cid:');
-    expect(c.html).toContain('Voir sur le portail');
     expect(c.html).toContain('© 2026 APIX S.A · DCH. Tous droits réservés.');
-    expect(c.html).toContain('<a href="https://rh.apix.sn/notifications"');
     // Le thème sombre assombrit le fond, la feuille reste blanche.
     expect(c.html).toContain('@media (prefers-color-scheme:dark)');
     expect(c.html).not.toContain('\u2014');
@@ -664,72 +661,104 @@ describe('le gabarit', () => {
   });
 });
 
-describe('le logo', () => {
-  /** L'en-tête d'un PNG de 264 × 88 : le logo, deux fois plus fin que son affichage. */
-  const png = () => {
-    const b = Buffer.alloc(33);
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
-    b.writeUInt32BE(13, 8);
-    b.write('IHDR', 12, 'ascii');
-    b.writeUInt32BE(264, 16);
-    b.writeUInt32BE(88, 20);
-    return b;
+describe('léger, comme les courriels du vote (ADR-0410)', () => {
+  const rendu = { portail: 'https://rh.apix.sn/', annee: 2026 };
+  const lienDeJeton = 'https://rh.apix.sn/reinitialisation/abc';
+  const tous = {
+    invitation: composer(
+      {
+        nom: 'invitation',
+        prenom: 'Awa',
+        organisation: 'APIX',
+        lien: 'https://rh.apix.sn/invitation/abc',
+        expireLe: '2026-10-13T10:00:00Z',
+      },
+      rendu,
+    ),
+    reinitialisation: composer(
+      { nom: 'reinitialisation', prenom: 'Awa', organisation: 'APIX', lien: lienDeJeton },
+      rendu,
+    ),
+    code: composer(
+      { nom: 'code_connexion', prenom: 'Awa', organisation: 'APIX', code: '482913' },
+      rendu,
+    ),
+    notification: composer(
+      {
+        nom: 'notification',
+        prenom: 'Awa',
+        organisation: 'APIX',
+        titre: 'Un document vous attend',
+      },
+      rendu,
+    ),
+    accuse: composer(
+      {
+        nom: 'accuse_candidature',
+        prenom: 'Awa',
+        organisation: 'APIX',
+        poste: 'Analyste',
+        reference: null,
+      },
+      rendu,
+    ),
+    etape: composer(
+      {
+        nom: 'evaluation_a_valider',
+        prenom: 'Awa',
+        organisation: 'APIX',
+        annee: 2026,
+        n1: 'Fatou SOW',
+        jusquau: '2026-12-31',
+      },
+      rendu,
+    ),
   };
 
-  it('se charge du site : son adresse et ses dimensions d’affichage', async () => {
-    const appels: string[] = [];
-    const faux = (async (url: string) => {
-      appels.push(url);
-      return new Response(png(), { status: 200, headers: { 'content-type': 'image/png' } });
-    }) as unknown as typeof fetch;
-    expect(await sonderLogo('https://rh.apix.sn/', faux)).toEqual({
-      src: 'https://rh.apix.sn/courriel/logo.png',
-      largeur: 132,
-      hauteur: 44,
-    });
-    expect(appels).toEqual(['https://rh.apix.sn/courriel/logo.png']);
-  });
-
-  it('absent, ou le site injoignable : le nom de l’organisation', async () => {
-    const absent = (async () => new Response(null, { status: 404 })) as unknown as typeof fetch;
-    const panne = (async () => {
-      throw new Error('ECONNREFUSED');
-    }) as unknown as typeof fetch;
-    expect(await sonderLogo('https://rh.apix.sn', absent)).toBeNull();
-    expect(await sonderLogo('https://rh.apix.sn', panne)).toBeNull();
-  });
-
-  it('s’affiche depuis le site, sans aucune pièce jointe', async () => {
-    let sondes = 0;
-    const avecLogo = new ExpediteurCourriels(
-      db,
-      enc,
-      transport,
-      'Capital Humain <rh@apix.test>',
-      'http://localhost:3002',
-      async () => {
-        sondes += 1;
-        return { src: 'http://localhost:3002/courriel/logo.png', largeur: 132, hauteur: 44 };
-      },
-    );
-    const service = new InvitationsService(db, new AuthService(db), avecLogo);
-    const awa = await creerAgent('Awa');
-    const fatou = await creerAgent('Fatou');
-    await service.invite(admin, awa.employeeId, 'employee');
-    await avecLogo.envoyerCeQuiAttend();
-    await service.invite(admin, fatou.employeeId, 'employee');
-    await avecLogo.envoyerCeQuiAttend();
-    expect(transport.envoyes).toHaveLength(2);
-    for (const parti of transport.envoyes) {
-      expect(Object.keys(parti).sort()).toEqual(['from', 'html', 'subject', 'text', 'to']);
-      expect(parti.html).toContain(
-        '<img src="http://localhost:3002/courriel/logo.png" width="132" height="44" alt="APIX Test"',
-      );
-      expect(parti.html).not.toContain('cid:');
+  it('aucune image, aucune police à télécharger, aucune pièce jointe, dans aucun courriel', () => {
+    for (const c of Object.values(tous)) {
+      expect(c.html).not.toContain('<img');
+      expect(c.html).not.toContain('url(');
+      expect(c.html).not.toContain('@font-face');
+      expect(c.html).not.toContain('cid:');
+      expect(c.html).not.toContain('/courriel/');
     }
-    // Le site n'est interrogé qu'une fois pour les deux.
-    expect(sondes).toBe(1);
-    await avecLogo.onModuleDestroy();
+  });
+
+  it('un lien seulement là où voyage un jeton : l’invitation, le mot de passe oublié', () => {
+    // Le bouton (VML et HTML) et le lien à copier dessous : trois fois le même lien.
+    expect(tous.reinitialisation.html.match(/href="([^"]+)"/g)).toEqual([
+      `href="${lienDeJeton}"`,
+      `href="${lienDeJeton}"`,
+      `href="${lienDeJeton}"`,
+    ]);
+    expect(tous.invitation.html).toContain('href="https://rh.apix.sn/invitation/abc"');
+    for (const c of [tous.code, tous.notification, tous.accuse, tous.etape]) {
+      expect(c.html).not.toContain('href=');
+      expect(c.text).not.toContain('http');
+    }
+  });
+
+  it('l’étape de la campagne écrit l’adresse du site en toutes lettres', () => {
+    expect(tous.etape.subject).toBe('Votre évaluation est à valider');
+    expect(tous.etape.text).toContain(
+      'Fatou SOW vous a transmis votre évaluation. Prenez-en connaissance, puis validez-la.',
+    );
+    expect(tous.etape.text).toContain('Rendez-vous sur la plateforme : rh.apix.sn');
+    expect(tous.etape.html).toContain('Rendez-vous sur la plateforme\u00a0:</p>');
+    // Un clic sélectionne l'adresse entière, à coller dans le navigateur.
+    expect(tous.etape.html).toMatch(/user-select:all">rh\.apix\.sn<\/span>/);
+  });
+
+  it('part par la file sans pièce jointe ni image', async () => {
+    const awa = await creerAgent('Awa');
+    await invitations.invite(admin, awa.employeeId, 'employee');
+    await expediteur.envoyerCeQuiAttend();
+    expect(transport.envoyes).toHaveLength(1);
+    const [parti] = transport.envoyes;
+    expect(Object.keys(parti!).sort()).toEqual(['from', 'html', 'subject', 'text', 'to']);
+    expect(parti!.html).not.toContain('<img');
+    expect(parti!.html).toContain('>APIX TEST</div>');
   });
 });
 

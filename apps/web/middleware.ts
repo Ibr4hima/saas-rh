@@ -54,7 +54,7 @@ export const config = {
     {
       // Les fichiers servis tels quels n'exécutent rien : ni police, ni image.
       source:
-        '/((?!_next/static|_next/image|fonts/|courriel/|favicon|.*\\.(?:png|jpg|jpeg|svg|ico|webp|woff2?|webmanifest)$).*)',
+        '/((?!_next/static|_next/image|fonts/|favicon|.*\\.(?:png|jpg|jpeg|svg|ico|webp|woff2?|webmanifest)$).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },
