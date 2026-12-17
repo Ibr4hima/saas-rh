@@ -1,9 +1,10 @@
 /**
  * La fiche de suivi de la DCH (ADR-0347) : où en est l'évaluation d'un
  * agent, dans les mots de la DCH, depuis quand, qui la fiche attend, et le
- * parcours en quatre étapes. La validation se dit de l'agent et du N+2
- * ensemble, d'ordinaire ; de l'un des deux seulement quand l'autre a déjà
- * validé ou n'y prend pas part (sans N+2, ou sans envoi au N+2).
+ * parcours. Transmise pour signature, la fiche attend la validation de
+ * l'agent et celle de la partie réservée par le N+1, dans l'ordre que
+ * chacun veut ; validée des deux, elle part au N+2 quand le N+1 l'a choisi,
+ * sinon à la DCH (ADR-0417).
  */
 import { describe, expect, it } from 'vitest';
 import { parcoursDeLaFiche, STATUTS_DE_LA_FICHE, type FaitsDuParcours } from '@teranga/contracts';
@@ -12,36 +13,44 @@ const RIEN: FaitsDuParcours = {
   autoTransmiseLe: null,
   evaluationCommencee: false,
   evaluationTransmiseLe: null,
-  envoyeeAuN2Le: null,
   valideeLe: null,
+  reserveeValideeLe: null,
+  n2ApresSignature: false,
+  envoyeeAuN2Le: null,
   commentairesDuN2Le: null,
   repriseAuN2Le: null,
   transmiseALaDCHLe: null,
 };
-/** L'évaluation transmise le 5 décembre, à l'agent et au N+2. */
-const CHEZ_L_AGENT_ET_LE_N2: FaitsDuParcours = {
+/** L'évaluation transmise le 5 décembre à l'agent, pour signature. */
+const EN_SIGNATURE: FaitsDuParcours = {
   ...RIEN,
   autoTransmiseLe: '2026-11-20',
   evaluationCommencee: true,
   evaluationTransmiseLe: '2026-12-05',
-  envoyeeAuN2Le: '2026-12-05',
+};
+/** La même, que le N+1 enverra au N+2 une fois validée des deux. */
+const PROMISE_AU_N2: FaitsDuParcours = { ...EN_SIGNATURE, n2ApresSignature: true };
+/** Validée de l'agent et du N+1, arrivée chez le N+2 le 9 décembre. */
+const CHEZ_LE_N2: FaitsDuParcours = {
+  ...PROMISE_AU_N2,
+  valideeLe: '2026-12-07',
+  reserveeValideeLe: '2026-12-09',
+  envoyeeAuN2Le: '2026-12-09',
 };
 
-const lu = (f: Partial<FaitsDuParcours>, avecN2 = true) =>
-  parcoursDeLaFiche({ ...RIEN, ...f }, { avecN2 });
-const etats = (f: Partial<FaitsDuParcours>, avecN2 = true) =>
-  lu(f, avecN2).etapes.map((e) => [e.cle, e.etat]);
+const lu = (f: Partial<FaitsDuParcours>) => parcoursDeLaFiche({ ...RIEN, ...f });
+const etats = (f: Partial<FaitsDuParcours>) => lu(f).etapes.map((e) => [e.cle, e.etat]);
 
-describe('la fiche de suivi de la DCH (ADR-0347)', () => {
+describe('la fiche de suivi de la DCH (ADR-0347, ADR-0417)', () => {
   it('dit chaque statut dans les mots de la DCH', () => {
     expect(STATUTS_DE_LA_FICHE).toEqual({
       auto_en_cours: 'Auto-évaluation en cours',
       chez_le_n1: 'Chez le N+1 pour évaluation',
       evaluation_en_cours: 'Évaluation en cours',
-      validation_par_l_agent_et_le_n2: 'En attente de l’agent et du N+2 pour validation',
+      validation_par_l_agent_et_le_n1: 'En attente de l’agent et du N+1 pour validation',
       validation_par_l_agent: 'En attente de l’agent pour validation',
-      validation_par_le_n2: 'En attente du N+2 pour validation',
-      transmission: 'En attente du N+1 pour transmission à la DCH',
+      validation_par_le_n1: 'En attente du N+1 pour validation',
+      chez_le_n2: 'Chez le N+2 pour commentaires',
       transmise: 'Transmis à la DCH',
     });
   });
@@ -87,116 +96,97 @@ describe('la fiche de suivi de la DCH (ADR-0347)', () => {
     ]);
   });
 
-  it('transmise à l’agent et au N+2 : les deux attendus ensemble, d’ordinaire', () => {
-    const p = lu(CHEZ_L_AGENT_ET_LE_N2);
+  it('transmise pour signature : l’agent et le N+1 attendus ensemble', () => {
+    const p = lu(EN_SIGNATURE);
     expect([p.libelle, p.depuis, p.attend]).toEqual([
-      'En attente de l’agent et du N+2 pour validation',
+      'En attente de l’agent et du N+1 pour validation',
       '2026-12-05',
-      ['agent', 'n2'],
+      ['agent', 'n1'],
     ]);
     expect(p.etapes[1]!.faits).toEqual([
-      { texte: 'Transmise à l’agent et au N+2', le: '2026-12-05' },
+      { texte: 'Transmise à l’agent pour signature', le: '2026-12-05' },
     ]);
     expect(p.etapes[2]).toEqual({
       cle: 'validation',
-      titre: 'Validation par l’agent et le N+2',
+      titre: 'Validation par l’agent et le N+1',
       etat: 'en_cours',
       faits: [
         { texte: 'Validation de l’agent', le: null },
-        { texte: 'Validation du N+2', le: null },
+        { texte: 'Validation de la partie réservée par le N+1', le: null },
       ],
     });
+    // Sans envoi au N+2, pas d'étape du N+2.
+    expect(p.etapes.map((e) => e.cle)).toEqual([
+      'auto',
+      'evaluation',
+      'validation',
+      'transmission',
+    ]);
   });
 
   it('l’un des deux a validé : la validation n’attend plus que l’autre', () => {
-    const parLAgent = lu({ ...CHEZ_L_AGENT_ET_LE_N2, valideeLe: '2026-12-07' });
-    // Le N+2 a la fiche depuis l'envoi.
+    const parLAgent = lu({ ...EN_SIGNATURE, valideeLe: '2026-12-07' });
     expect([parLAgent.libelle, parLAgent.depuis, parLAgent.attend]).toEqual([
-      'En attente du N+2 pour validation',
-      '2026-12-05',
-      ['n2'],
+      'En attente du N+1 pour validation',
+      '2026-12-07',
+      ['n1'],
     ]);
     expect(parLAgent.etapes[2]!.faits).toEqual([
       { texte: 'Validée par l’agent', le: '2026-12-07' },
-      { texte: 'Validation du N+2', le: null },
+      { texte: 'Validation de la partie réservée par le N+1', le: null },
     ]);
 
-    const parLeN2 = lu({ ...CHEZ_L_AGENT_ET_LE_N2, commentairesDuN2Le: '2026-12-06' });
-    expect([parLeN2.libelle, parLeN2.depuis, parLeN2.attend]).toEqual([
+    const parLeN1 = lu({ ...EN_SIGNATURE, reserveeValideeLe: '2026-12-06' });
+    expect([parLeN1.libelle, parLeN1.depuis, parLeN1.attend]).toEqual([
       'En attente de l’agent pour validation',
       '2026-12-05',
       ['agent'],
     ]);
-    expect(parLeN2.etapes[2]!.faits).toEqual([
+    expect(parLeN1.etapes[2]!.faits).toEqual([
       { texte: 'Validation de l’agent', le: null },
-      { texte: 'Validée par le N+2', le: '2026-12-06' },
+      { texte: 'Partie réservée validée par le N+1', le: '2026-12-06' },
     ]);
   });
 
-  it('les deux ont validé : chez le N+1, depuis le dernier des deux', () => {
-    const p = lu({
-      ...CHEZ_L_AGENT_ET_LE_N2,
-      valideeLe: '2026-12-07',
-      commentairesDuN2Le: '2026-12-09',
-    });
-    expect([p.libelle, p.depuis, p.attend]).toEqual([
-      'En attente du N+1 pour transmission à la DCH',
-      '2026-12-09',
-      ['n1'],
+  it('promise au N+2 : son étape attend la fiche validée, puis l’attend, lui', () => {
+    expect(etats(PROMISE_AU_N2)).toEqual([
+      ['auto', 'faite'],
+      ['evaluation', 'faite'],
+      ['validation', 'en_cours'],
+      ['n2', 'a_venir'],
+      ['transmission', 'a_venir'],
     ]);
-    expect(p.etapes.map((e) => [e.cle, e.etat])).toEqual([
+    expect(lu(PROMISE_AU_N2).etapes[3]).toEqual({
+      cle: 'n2',
+      titre: 'Commentaires du N+2',
+      etat: 'a_venir',
+      faits: [],
+    });
+
+    const p = lu(CHEZ_LE_N2);
+    expect([p.statut, p.libelle, p.depuis, p.attend]).toEqual([
+      'chez_le_n2',
+      'Chez le N+2 pour commentaires',
+      '2026-12-09',
+      ['n2'],
+    ]);
+    expect(etats(CHEZ_LE_N2)).toEqual([
       ['auto', 'faite'],
       ['evaluation', 'faite'],
       ['validation', 'faite'],
-      ['transmission', 'en_cours'],
+      ['n2', 'en_cours'],
+      ['transmission', 'a_venir'],
+    ]);
+    expect(p.etapes[3]!.faits).toEqual([
+      { texte: 'Reçue par le N+2', le: '2026-12-09' },
+      { texte: 'Commentaires du N+2', le: null },
     ]);
   });
 
-  it('reprise au N+2 par le N+1 : le N+2 n’est plus attendu', () => {
-    const agentEnAttente = lu({ ...CHEZ_L_AGENT_ET_LE_N2, repriseAuN2Le: '2026-12-08' });
-    expect(agentEnAttente.libelle).toBe('En attente de l’agent pour validation');
-    expect(agentEnAttente.etapes[2]!.faits).toEqual([
-      { texte: 'Validation de l’agent', le: null },
-      { texte: 'Reprise au N+2 par le N+1', le: '2026-12-08' },
-    ]);
-    const validee = lu({
-      ...CHEZ_L_AGENT_ET_LE_N2,
-      valideeLe: '2026-12-07',
-      repriseAuN2Le: '2026-12-08',
-    });
-    expect([validee.libelle, validee.depuis]).toEqual([
-      'En attente du N+1 pour transmission à la DCH',
-      '2026-12-08',
-    ]);
-  });
-
-  it('sans envoi au N+2, ou sans N+2 (les personnes qui dirigent une direction) : l’agent, sans N+2', () => {
-    const sansN2 = { ...CHEZ_L_AGENT_ET_LE_N2, envoyeeAuN2Le: null };
-    for (const avecN2 of [true, false]) {
-      const p = lu(sansN2, avecN2);
-      expect([p.libelle, p.attend]).toEqual(['En attente de l’agent pour validation', ['agent']]);
-      expect(p.etapes[1]!.faits).toEqual([{ texte: 'Transmise à l’agent', le: '2026-12-05' }]);
-      expect(p.etapes[2]!.titre).toBe('Validation par l’agent');
-      expect(p.etapes[2]!.faits).toEqual([{ texte: 'Validation de l’agent', le: null }]);
-      // Validée, la fiche revient au N+1 : le N+2 n'est pas attendu.
-      expect(lu({ ...sansN2, valideeLe: '2026-12-07' }, avecN2).libelle).toBe(
-        'En attente du N+1 pour transmission à la DCH',
-      );
-    }
-    // Avant la transmission, la validation annoncée suit le N+2 qui recevrait la fiche.
-    expect(lu({ autoTransmiseLe: '2026-11-20' }, true).etapes[2]!.titre).toBe(
-      'Validation par l’agent et le N+2',
-    );
-    expect(lu({ autoTransmiseLe: '2026-11-20' }, false).etapes[2]!.titre).toBe(
-      'Validation par l’agent',
-    );
-  });
-
-  it('transmise à la DCH : toutes les étapes faites, plus personne d’attendu', () => {
+  it('transmise par le N+2 : toutes les étapes faites, plus personne d’attendu', () => {
     const p = lu({
-      ...CHEZ_L_AGENT_ET_LE_N2,
-      valideeLe: '2026-12-07',
-      commentairesDuN2Le: '2026-12-09',
+      ...CHEZ_LE_N2,
+      commentairesDuN2Le: '2026-12-12',
       transmiseALaDCHLe: '2026-12-12',
     });
     expect([p.statut, p.libelle, p.depuis, p.attend]).toEqual([
@@ -206,6 +196,58 @@ describe('la fiche de suivi de la DCH (ADR-0347)', () => {
       [],
     ]);
     expect(p.etapes.every((e) => e.etat === 'faite')).toBe(true);
-    expect(p.etapes[3]!.faits).toEqual([{ texte: 'Transmise à la DCH', le: '2026-12-12' }]);
+    expect(p.etapes[3]!.faits).toEqual([
+      { texte: 'Reçue par le N+2', le: '2026-12-09' },
+      { texte: 'Transmise par le N+2', le: '2026-12-12' },
+    ]);
+    expect(p.etapes[4]!.faits).toEqual([{ texte: 'Transmise à la DCH', le: '2026-12-12' }]);
+  });
+
+  it('reprise au N+2 par le N+1, avant ou après son arrivée : le N+2 n’est plus attendu', () => {
+    const avant = lu({ ...PROMISE_AU_N2, repriseAuN2Le: '2026-12-06' });
+    expect(avant.libelle).toBe('En attente de l’agent et du N+1 pour validation');
+    expect(avant.etapes[3]).toMatchObject({
+      cle: 'n2',
+      etat: 'faite',
+      faits: [{ texte: 'Reprise au N+2 par le N+1', le: '2026-12-06' }],
+    });
+    const apres = lu({
+      ...CHEZ_LE_N2,
+      repriseAuN2Le: '2026-12-10',
+      transmiseALaDCHLe: '2026-12-10',
+    });
+    expect(apres.libelle).toBe('Transmis à la DCH');
+    expect(apres.etapes[3]!.faits).toEqual([
+      { texte: 'Reçue par le N+2', le: '2026-12-09' },
+      { texte: 'Reprise au N+2 par le N+1', le: '2026-12-10' },
+    ]);
+  });
+
+  it('sans envoi au N+2, validée des deux, elle est à la DCH', () => {
+    const p = lu({
+      ...EN_SIGNATURE,
+      valideeLe: '2026-12-07',
+      reserveeValideeLe: '2026-12-08',
+      transmiseALaDCHLe: '2026-12-08',
+    });
+    expect([p.statut, p.depuis]).toEqual(['transmise', '2026-12-08']);
+    expect(p.etapes.map((e) => e.cle)).toEqual([
+      'auto',
+      'evaluation',
+      'validation',
+      'transmission',
+    ]);
+  });
+
+  it('partie à la DCH avant l’ADR-0417 : sans validation de la partie réservée, rien d’attendu', () => {
+    const p = lu({
+      ...EN_SIGNATURE,
+      valideeLe: '2026-12-07',
+      transmiseALaDCHLe: '2026-12-08',
+    });
+    expect(p.etapes[2]).toMatchObject({
+      etat: 'faite',
+      faits: [{ texte: 'Validée par l’agent', le: '2026-12-07' }],
+    });
   });
 });

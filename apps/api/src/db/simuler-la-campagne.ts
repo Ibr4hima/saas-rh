@@ -463,6 +463,8 @@ async function simulerDans(
              encadre_une_equipe = ${evaluationLe ? encadre : null},
              validee_le = ${valideeLe},
              commentaires_agent = ${valeurs.commentaires}::jsonb,
+             -- Partie à la DCH, la fiche est validée de l'agent et du N+1 (ADR-0417).
+             reservee_validee_le = ${dchLe},
              transmise_dch_le = ${dchLe},
              transmise_dch_par = ${dchLe ? a.evaluateur : null},
              updated_at = now()

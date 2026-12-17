@@ -1139,6 +1139,12 @@ export const fichesEntretien = pgTable('fiches_entretien', {
   /** L'envoi au N+2 avec l'évaluation (0147, ADR-0278), et à qui, gardé à l'envoi (0149, ADR-0289). */
   envoyeeN2Le: timestamp('envoyee_n2_le', { withTimezone: true }),
   envoyeeN2A: uuid('envoyee_n2_a'),
+  /**
+   * Le parcours de signature (0172, ADR-0417) : la fiche passe ensuite par le
+   * N+2, au choix du N+1 ; la signature du N+1, la partie réservée validée.
+   */
+  n2ApresSignature: boolean('n2_apres_signature').notNull().default(false),
+  reserveeValideeLe: timestamp('reservee_validee_le', { withTimezone: true }),
   /** Les objectifs de l'année fixés par le N+1 : son brouillon, puis leur transmission (0145, ADR-0274). */
   objectifsBrouillon: jsonb('objectifs_brouillon'),
   objectifsParEmployeeId: uuid('objectifs_par_employee_id'),

@@ -37,21 +37,20 @@ import { Icon } from '../../../../../components/icons';
 import { api, ApiError } from '../../../../../lib/api';
 import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';
 import { LectureImpossible } from '../../../../../components/campagne/lecture-impossible';
+import { MessageEnLigne } from '../../../../../components/message';
 
 /* ────────────────────────────────────────────────────────────────
    La fiche d'un agent, ouverte par son N+2 depuis l'accueil (ADR-0218) :
-   l'en-tête de l'agent, ses trois étapes, puis, une fois la fiche envoyée
-   par le N+1 avec l'évaluation, la fiche S1/EN05 entière, en lecture,
-   partie réservée comprise, sans attendre la validation de l'agent
-   (ADR-0278). Les commentaires du N+2 ferment la partie réservée : ils
-   s'enregistrent seuls, et la barre au bas de la page porte
-   « Transmettre au N+1 », avec ou sans un mot (ADR-0241), une fois la
-   partie réservée complète : le N+1 la remplit après la transmission pour
-   signature (ADR-0356). Transmis, ils se lisent et ne changent plus, la
-   partie réservée non plus. Reprise par le N+1, la fiche reste en
-   lecture, sans les commentaires. Envoyée, reprise ou non, la fiche
-   complète se télécharge en PDF depuis le bandeau (ADR-0279). Cette page
-   ne s'ouvre qu'au N+2 de l'agent.
+   l'en-tête de l'agent, ses trois étapes, puis, une fois la fiche arrivée
+   chez le N+2, validée par l'agent et par le N+1, la fiche S1/EN05 entière,
+   en lecture, partie réservée comprise (ADR-0417). Les commentaires du N+2
+   s'enregistrent seuls, et la barre au bas de la page porte « Valider et
+   transmettre à la DCH », avec ou sans un mot (ADR-0241) : la fiche part
+   alors à la DCH, et ne change plus. Reprise par le N+1, la fiche reste en
+   lecture, sans les commentaires. Transmise à la DCH, passée par le N+2 ou
+   non, elle se lit en copie finale (ADR-0417). La fiche complète se
+   télécharge en PDF depuis le bandeau (ADR-0279). Cette page ne s'ouvre
+   qu'au N+2 de l'agent.
    ──────────────────────────────────────────────────────────────── */
 
 const cleDe = (employeeId: string) => [...CLE_CAMPAGNE, 'n2', employeeId];
@@ -95,7 +94,7 @@ export default function FicheDuN2Page() {
         </>
       ) : (
         // Transmis, les commentaires repartent de zéro, en lecture.
-        <Fiche key={v.etat === 'transmis' ? 'transmis' : 'saisie'} vue={v} />
+        <Fiche key={v.modifiable ? 'saisie' : 'lecture'} vue={v} />
       )}
     </div>
   );
@@ -121,7 +120,8 @@ function Fiche({ vue: v }: { vue: FichePourLeN2 }) {
       <BandeauDeLAgent
         agent={v.agent}
         action={
-          // La copie du N+2 : la fiche complète, dès l'envoi, même reprise (ADR-0279).
+          // La copie du N+2 : la fiche complète, dès son arrivée, même reprise,
+          // puis sa copie finale (ADR-0279, ADR-0417).
           v.fiche ? (
             <TelechargerApresApercu
               chemin={`/campagne/n2/${v.agent.employeeId}/pdf`}
@@ -158,32 +158,60 @@ function Fiche({ vue: v }: { vue: FichePourLeN2 }) {
           <EmptyState
             className="py-12"
             icon={<Icon name="how_to_reg" size={22} />}
-            title="La fiche ne vous a pas été envoyée"
+            {...enAttente(v)}
           />
         </Card>
       ) : v.modifiable ? (
         <Saisie vue={v} fiche={v.fiche} />
       ) : (
-        <FicheDuN1
-          annee={v.annee}
-          objectifs={v.objectifs}
-          encadreUneEquipe={v.fiche.encadreUneEquipe}
-          auto={v.fiche.auto}
-          evaluation={v.fiche.evaluation}
-          reservee={v.fiche.reservee}
-          // Reprise par le N+1, la fiche reste une copie, sans les commentaires.
-          commentairesDuN2={
-            v.etat === 'reprise' ? undefined : <CommentairesDuN2Lus texte={v.commentaires} />
-          }
-          commentairesDeLAgent={
-            v.fiche.commentairesDeLAgent ? (
-              <CommentairesLus commentaires={v.fiche.commentairesDeLAgent} />
-            ) : undefined
-          }
-        />
+        <>
+          {v.transmiseALaDCHLe ? (
+            <MessageEnLigne ton="succes" icone="task_alt" role="status">
+              Copie finale : fiche transmise à la DCH le {dateEnLettres(v.transmiseALaDCHLe)}.
+            </MessageEnLigne>
+          ) : null}
+          <FicheDuN1
+            annee={v.annee}
+            objectifs={v.objectifs}
+            encadreUneEquipe={v.fiche.encadreUneEquipe}
+            auto={v.fiche.auto}
+            evaluation={v.fiche.evaluation}
+            reservee={v.fiche.reservee}
+            // Reprise par le N+1, ou jamais arrivée chez le N+2, la fiche est
+            // une copie, sans commentaires du N+2.
+            commentairesDuN2={
+              v.etat === 'transmis' ? <CommentairesDuN2Lus texte={v.commentaires} /> : undefined
+            }
+            commentairesDeLAgent={
+              v.fiche.commentairesDeLAgent ? (
+                <CommentairesLus commentaires={v.fiche.commentairesDeLAgent} />
+              ) : undefined
+            }
+          />
+        </>
       )}
     </>
   );
+}
+
+/**
+ * Avant que la fiche n'arrive chez le N+2, pourquoi : elle lui parviendra
+ * une fois validée par l'agent et par le N+1 ; le N+1 l'a reprise, ou ne la
+ * lui envoie pas. Dans les deux derniers cas, la copie finale suivra
+ * (ADR-0417).
+ */
+function enAttente(v: FichePourLeN2): { title: string; description: string } {
+  if (v.envoiPrevu && v.etat !== 'reprise') {
+    return {
+      title: 'La fiche vous sera transmise une fois validée',
+      description:
+        'Elle vous parviendra dès que l’agent et le N+1 l’auront validée, pour vos commentaires.',
+    };
+  }
+  return {
+    title: 'La fiche ne vous est pas envoyée pour commentaires',
+    description: 'Vous en recevrez la copie finale une fois transmise à la DCH.',
+  };
 }
 
 /** Le corps d'un envoi : les commentaires, tels qu'ils sont écrits. */
@@ -192,7 +220,7 @@ const corpsDesCommentaires = (commentaires: string) => ({ commentaires });
 /** Les commentaires, tels que le serveur les rend après un enregistrement. */
 const lireLesCommentaires = (r: unknown) => (r as FichePourLeN2).commentaires;
 
-/** Les commentaires à écrire, qui s'enregistrent seuls, puis se transmettent au N+1. */
+/** Les commentaires à écrire, qui s'enregistrent seuls, puis partent avec la fiche à la DCH. */
 function Saisie({ vue: v, fiche }: { vue: FichePourLeN2; fiche: FicheComplete }) {
   const qc = useQueryClient();
   const chemin = `/campagne/n2/${v.agent.employeeId}/commentaires`;
@@ -204,8 +232,7 @@ function Saisie({ vue: v, fiche }: { vue: FichePourLeN2; fiche: FicheComplete })
   );
   const [confirmer, setConfirmer] = useState(false);
   const sansCommentaire = !valeur.trim();
-  // Le N+1 remplit la partie réservée après la transmission pour signature :
-  // les commentaires attendent qu'elle soit complète (ADR-0356).
+  // La fiche arrive validée, sa partie réservée complète (ADR-0417) : revérifié.
   const reserveeIncomplete = ceQuiManqueALaPartieReservee(fiche.reservee).length > 0;
 
   const transmettre = useMutation({
@@ -253,23 +280,14 @@ function Saisie({ vue: v, fiche }: { vue: FichePourLeN2; fiche: FicheComplete })
       <BarreDeTransmission
         etat={etat}
         manque={reserveeIncomplete ? ['la partie réservée'] : []}
-        libelle="Transmettre au N+1"
+        libelle="Valider et transmettre à la DCH"
         enCours={transmettre.isPending}
         onTransmettre={() => setConfirmer(true)}
-        indication={
-          reserveeIncomplete ? (
-            <p className="text-ink-muted">
-              Le N+1 remplit encore la partie réservée : vos commentaires se transmettront ensuite.
-            </p>
-          ) : undefined
-        }
       />
       {confirmer ? (
         <Confirmation
-          titre={
-            sansCommentaire ? 'Transmettre sans commentaire ?' : 'Transmettre vos commentaires ?'
-          }
-          libelle="Transmettre"
+          titre={sansCommentaire ? 'Valider sans commentaire ?' : 'Valider avec vos commentaires ?'}
+          libelle="Valider et transmettre"
           enCours={transmettre.isPending}
           erreur={transmettre.error ? messageDe(transmettre.error) : null}
           onConfirmer={() => transmettre.mutate()}
@@ -278,10 +296,10 @@ function Saisie({ vue: v, fiche }: { vue: FichePourLeN2; fiche: FicheComplete })
             transmettre.reset();
           }}
         >
-          {/* Les textes de la plateforme de base (ADR-0154). */}
           {sansCommentaire
-            ? 'La fiche sera renvoyée au N+1 sans commentaire de votre part. Vous ne pourrez plus la commenter.'
-            : 'Vos commentaires seront transmis au N+1. Vous ne pourrez plus les modifier.'}
+            ? 'La fiche sera transmise à la DCH sans commentaire de votre part. Elle ne pourra plus être modifiée.'
+            : 'La fiche sera transmise à la DCH avec vos commentaires. Ils ne pourront plus être modifiés.'}{' '}
+          Le N+1 en sera informé.
         </Confirmation>
       ) : null}
     </>

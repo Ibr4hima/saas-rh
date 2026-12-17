@@ -48,6 +48,7 @@ import {
   type CleDeCompetence,
   type CommentairesDeLAgent,
   type CommentairesDuN2,
+  type CopieFinale,
   type DatesDeLaCampagne,
   type DirecteurAEvaluer,
   type DirecteurPercu,
@@ -137,7 +138,12 @@ import {
   VERSION_SANS_FICHE,
   type SaisieVersionnee,
 } from './versions';
-import { annoncerALaDCH, annoncerLEtape, retirerLesAnnonces } from './courriels';
+import {
+  annoncerALaDCH,
+  annoncerLaCopieFinale,
+  annoncerLEtape,
+  retirerLesAnnonces,
+} from './courriels';
 import { ExpediteurCourriels } from '../courriels/expediteur';
 import { directionDuPersonnel } from '../acces/dch';
 import { directionDeLUnite } from '../people/chaine';
@@ -223,6 +229,7 @@ export class CampagneService {
           equipe: [],
           monEvaluation: null,
           aCommenter: [],
+          copiesFinales: [],
           dch,
           administration: user.role === 'admin',
           objectifs: await objectifsDeLAccueil(tx, null),
@@ -239,6 +246,7 @@ export class CampagneService {
         equipe: await equipeDe(tx, moi, annee),
         monEvaluation: annuelle ? evaluationRecue(annuelle) : null,
         aCommenter: await aCommenterDe(tx, moi, annee),
+        copiesFinales: await copiesFinalesDe(tx, moi, annee),
         dch,
         administration: user.role === 'admin',
         objectifs: await objectifsDeLAccueil(tx, moi),
@@ -323,10 +331,12 @@ export class CampagneService {
   }
 
   /**
-   * L'évaluation, complète, transmise à l'agent : elle ne change plus.
-   * Incomplète, elle reste en brouillon et la réponse dit ce qui manque. La
-   * partie réservée n'en est pas : le N+1 la remplit aussitôt après, hors de
-   * la présence de l'agent (ADR-0356).
+   * L'évaluation, complète, transmise à l'agent pour signature : elle ne
+   * change plus. Incomplète, elle reste en brouillon et la réponse dit ce
+   * qui manque. La partie réservée n'en est pas : le N+1 la remplit aussitôt
+   * après, hors de la présence de l'agent (ADR-0356), puis la valide. Avec
+   * `envoyerAuN2`, la fiche part au N+2 une fois validée de l'agent et du
+   * N+1, pas avant (ADR-0417).
    */
   async transmettreEvaluation(
     user: SessionUser,
@@ -346,11 +356,9 @@ export class CampagneService {
         envoyerAuN2,
         attendue,
       );
-      // L'agent valide ; le N+2 commente, quand la fiche part aussi au N+2 (ADR-0299).
+      // L'agent valide (ADR-0299) ; le N+2 l'apprendra à l'arrivée de la
+      // fiche, une fois validée de l'agent et du N+1 (ADR-0417).
       await annoncerLEtape(tx, this.expediteur, user.tenantId, 'evaluation_a_valider', ficheId);
-      if (envoyerAuN2) {
-        await annoncerLEtape(tx, this.expediteur, user.tenantId, 'fiche_au_n2', ficheId);
-      }
       return agentDans(tx, user, employeeId);
     });
   }
@@ -373,7 +381,29 @@ export class CampagneService {
     });
   }
 
-  /** La fiche d'un agent dont la personne connectée est le N+2, pour la commenter (ADR-0218). */
+  /**
+   * Le N+1 valide la partie réservée, complète, telle que la page l'affiche :
+   * sa signature de la fiche, avant ou après celle de l'agent. Elle ne
+   * change plus ; validée des deux, la fiche part au N+2 ou à la DCH
+   * (ADR-0417).
+   */
+  async validerPartieReservee(
+    user: SessionUser,
+    employeeId: string,
+    /** La version que la page a lue (ADR-0403) ; `null` : sans condition. */
+    attendue: string | null = null,
+  ): Promise<EvaluationDeLAgent> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      const { annee } = await validerPartieReserveeDans(tx, user, employeeId, attendue);
+      await faireAvancer(tx, this.expediteur, user, employeeId, annee);
+      return agentDans(tx, user, employeeId);
+    });
+  }
+
+  /**
+   * La fiche d'un agent dont la personne connectée est le N+2 : à commenter,
+   * une fois arrivée chez le N+2, puis sa copie finale (ADR-0218, ADR-0417).
+   */
   async ficheDuN2(user: SessionUser, employeeId: string): Promise<FichePourLeN2> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
       ficheDuN2Dans(tx, user, employeeId),
@@ -394,7 +424,10 @@ export class CampagneService {
     });
   }
 
-  /** Les commentaires du N+2, transmis au N+1, avec ou sans un mot : ils ne changent plus. */
+  /**
+   * Le N+2 transmet la fiche à la DCH, avec ses commentaires ou sans un mot :
+   * elle ne change plus, et le N+1 l'apprend (ADR-0417).
+   */
   async transmettreCommentaires(
     user: SessionUser,
     employeeId: string,
@@ -409,23 +442,15 @@ export class CampagneService {
     });
   }
 
-  /** Le N+1 transmet la fiche à la DCH : elle ne change plus (ADR-0221). */
-  async transmettreALaDCH(
-    user: SessionUser,
-    employeeId: string,
-    /** La version que la page a lue (ADR-0403) ; `null` : sans condition. */
-    attendue: string | null = null,
-  ): Promise<EvaluationDeLAgent> {
-    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await transmettreALaDCHDans(tx, user, employeeId, attendue);
-      return agentDans(tx, user, employeeId);
-    });
-  }
-
-  /** Le N+1 reprend la fiche au N+2 qui ne l'a pas encore commentée : c'est définitif. */
+  /**
+   * Le N+1 reprend la fiche au N+2 qui ne l'a pas encore transmise, ou
+   * renonce à la lui envoyer : c'est définitif. Validée de l'agent et du
+   * N+1, elle part aussitôt à la DCH ; sinon, dès qu'elle l'est (ADR-0417).
+   */
   async reprendreAuN2(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await reprendreAuN2Dans(tx, user, employeeId);
+      const { annee } = await reprendreAuN2Dans(tx, user, employeeId);
+      await faireAvancer(tx, this.expediteur, user, employeeId, annee);
       return agentDans(tx, user, employeeId);
     });
   }
@@ -507,8 +532,8 @@ export class CampagneService {
 
   /**
    * La fiche complète d'un agent dont la personne connectée est le N+2, en
-   * PDF, dès que le N+1 l'envoie au N+2, et même reprise : la copie du N+2
-   * (ADR-0278, ADR-0279).
+   * PDF, dès son arrivée chez le N+2, et même reprise ; puis sa copie
+   * finale, une fois transmise à la DCH (ADR-0279, ADR-0417).
    */
   async pdfDuN2(user: SessionUser, employeeId: string): Promise<{ filename: string; pdf: Buffer }> {
     const d = await this.db.withTenant(
@@ -516,7 +541,7 @@ export class CampagneService {
       async (tx) => {
         const { annee } = await monN2(tx, user, employeeId);
         const annuelle = await ficheDeLAnnee(tx, employeeId, annee);
-        if (!annuelle.envoyeeAuN2Le) {
+        if (!annuelle.envoyeeAuN2Le && !annuelle.transmiseALaDCHLe) {
           problem(409, 'campagne.fiche_non_envoyee', 'La fiche ne vous a pas été envoyée');
         }
         return pdfCompletDe(tx, employeeId, annee, annuelle);
@@ -710,7 +735,11 @@ export class CampagneService {
     });
   }
 
-  /** L'agent valide son évaluation, avec sa réponse sur les commentaires : elle ne change plus. */
+  /**
+   * L'agent valide son évaluation, avec sa réponse sur les commentaires :
+   * elle ne change plus. Validée aussi du N+1, la fiche part au N+2 ou à la
+   * DCH, et le N+1 l'apprend (ADR-0417).
+   */
   async validerMonEvaluation(
     user: SessionUser,
     commentaires: CommentairesDeLAgent,
@@ -718,7 +747,14 @@ export class CampagneService {
     attendue: string | null = null,
   ): Promise<MonEvaluation> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      const ficheId = await validerMonEvaluationDans(tx, user, commentaires, attendue);
+      const { ficheId, employeeId, annee } = await validerMonEvaluationDans(
+        tx,
+        user,
+        commentaires,
+        attendue,
+      );
+      // La fiche avance d'abord : le courriel du N+1 dit où elle est partie.
+      await faireAvancer(tx, this.expediteur, user, employeeId, annee);
       await annoncerLEtape(tx, this.expediteur, user.tenantId, 'evaluation_validee', ficheId);
       return monEvaluationDans(tx, user);
     });
@@ -756,7 +792,7 @@ export class CampagneService {
           auto: annuelle.auto ?? autoEvaluationVide(),
           evaluation: annuelle.evaluation,
           reservee: null,
-          validations: { n1: annuelle.evaluationTransmiseLe, agent: annuelle.valideeLe },
+          validations: { n1: signatureDuN1(annuelle), agent: annuelle.valideeLe },
           commentairesDeLAgent: annuelle.commentairesAgent,
           n2: null,
         };
@@ -986,9 +1022,11 @@ async function agentDans(
     evaluationTransmiseLe: annuelle.evaluationTransmiseLe,
     valideeLe: annuelle.valideeLe,
     n2: await n2DeLaFiche(tx, employeeId, annee, annuelle),
+    n2ApresSignature: annuelle.n2ApresSignature,
+    reserveeValideeLe: annuelle.reserveeValideeLe,
     envoyeeAuN2Le: annuelle.envoyeeAuN2Le,
     // Sans envoi au N+2, la fiche n'a pas de commentaires du N+2 (ADR-0278).
-    etatDesCommentaires: annuelle.envoyeeAuN2Le ? etatDesCommentaires(annuelle) : null,
+    etatDesCommentaires: annuelle.n2ApresSignature ? etatDesCommentaires(annuelle) : null,
     // Le brouillon du N+2 reste au N+2 : le N+1 ne lit que ce qui est transmis.
     commentairesDuN2: annuelle.commentairesDuN2,
     repriseAuN2Le: annuelle.repriseAuN2Le,
@@ -1006,11 +1044,13 @@ async function agentDans(
 
 /**
  * La partie réservée s'écrit après la transmission pour signature, hors de
- * la présence de l'agent, tant que la fiche n'est ni partie à la DCH ni
- * commentée par le N+2, la campagne en cours (ADR-0356).
+ * la présence de l'agent, jusqu'à sa validation par le N+1 (ADR-0417), la
+ * campagne en cours (ADR-0356). Commentée par le N+2 avant l'ADR-0417, elle
+ * ne change plus non plus.
  */
 const partieReserveeOuverte = (annuelle: FicheDeLAnnee, phase: PhaseDeLaCampagne) =>
   annuelle.evaluationTransmiseLe !== null &&
+  annuelle.reserveeValideeLe === null &&
   annuelle.transmiseALaDCHLe === null &&
   annuelle.commentairesDuN2 === null &&
   !evaluationTerminee(phase);
@@ -1079,9 +1119,10 @@ function formationsDuCatalogue(
 
 /**
  * Écrit l'évaluation d'un agent de son équipe : le brouillon, ou la version
- * transmise, une fois complète. Transmise, elle part à l'agent, et au N+2
- * avec `envoyerAuN2` : c'est le seul moment de cet envoi (ADR-0278), et le
- * N+2 de ce jour-là la garde (ADR-0289).
+ * transmise, une fois complète. Transmise, elle part à l'agent pour
+ * signature ; avec `envoyerAuN2`, la fiche partira au N+2 une fois validée
+ * de l'agent et du N+1 (ADR-0417). C'est le seul moment de ce choix
+ * (ADR-0278), et le N+2 de ce jour-là la recevra (ADR-0289).
  */
 async function ecrireEvaluation(
   tx: Tx,
@@ -1140,7 +1181,8 @@ async function ecrireEvaluation(
            evaluation_par_employee_id = ${moi},
            evaluation_transmise_le = ${transmettre ? sql`now()` : sql`NULL`},
            encadre_une_equipe = ${transmettre ? encadre : null},
-           envoyee_n2_le = ${n2 ? sql`now()` : sql`NULL`},
+           n2_apres_signature = ${n2 !== null},
+           envoyee_n2_le = NULL,
            envoyee_n2_a = ${n2?.id ?? null},
            updated_at = now()
       FROM employees e
@@ -1199,8 +1241,10 @@ function ficheModifiee(): never {
 }
 
 /**
- * Le N+2 de la fiche : le destinataire de l'envoi, gardé avec la fiche ;
- * sans envoi, le N+2 d'aujourd'hui, qui la recevrait (ADR-0289).
+ * Le N+2 de la fiche : la personne gardée avec la fiche, à qui le N+1
+ * l'envoie (ADR-0289), ou qui en reçoit la copie finale (ADR-0417) ;
+ * sinon, le N+2 d'aujourd'hui. Partie à la DCH sans N+2, la fiche n'en a
+ * pas.
  */
 async function n2DeLaFiche(
   tx: Tx,
@@ -1208,7 +1252,8 @@ async function n2DeLaFiche(
   annee: number,
   annuelle: FicheDeLAnnee,
 ): Promise<PersonneDeLaCampagne | null> {
-  if (annuelle.envoyeeAuN2Le) return annuelle.destinataireN2?.personne ?? null;
+  if (annuelle.destinataireN2) return annuelle.destinataireN2.personne;
+  if (annuelle.n2ApresSignature || annuelle.transmiseALaDCHLe) return null;
   return (await n2De(tx, employeeId, annee))?.personne ?? null;
 }
 
@@ -1591,11 +1636,23 @@ interface FicheDeLAnnee {
    * validation (ADR-0294) ; `null` tant que rien n'est écrit.
    */
   commentairesAgent: CommentairesDeLAgent | null;
-  /** AAAA-MM-JJ : l'envoi au N+2, avec l'évaluation ; `null` sans envoi (ADR-0278). */
+  /**
+   * Le N+1 envoie la fiche au N+2 une fois validée de l'agent et du N+1 :
+   * son choix, à la transmission pour signature (ADR-0417).
+   */
+  n2ApresSignature: boolean;
+  /** AAAA-MM-JJ : la validation de la partie réservée par le N+1, sa signature (ADR-0417). */
+  reserveeValideeLe: string | null;
+  /**
+   * AAAA-MM-JJ : l'arrivée de la fiche chez le N+2, validée de l'agent et du
+   * N+1 (ADR-0417) ; `null` tant qu'elle n'y est pas arrivée.
+   */
   envoyeeAuN2Le: string | null;
   /**
-   * Le N+2 à qui la fiche a été envoyée, gardé à l'envoi (ADR-0289) ; `null`
-   * sans envoi, ou si son dossier n'existe plus.
+   * Le N+2 gardé avec la fiche : la personne à qui le N+1 l'envoie, fixée à
+   * la transmission pour signature (ADR-0289), ou qui en reçoit la copie
+   * finale, fixée au départ à la DCH (ADR-0417) ; `null` avant, sans N+2,
+   * ou si son dossier n'existe plus.
    */
   destinataireN2: { id: string; personne: PersonneDeLaCampagne } | null;
   /** Le N+1 qui a transmis l'évaluation à l'agent, et qui la signe (ADR-0289). */
@@ -1610,7 +1667,10 @@ interface FicheDeLAnnee {
   repriseAuN2Le: string | null;
   /** AAAA-MM-JJ : la transmission à la DCH. */
   transmiseALaDCHLe: string | null;
-  /** Le N+1 qui l'a transmise. */
+  /**
+   * Qui l'a transmise : le N+2, avec ses commentaires (ADR-0417) ; sinon le
+   * N+1, en son nom, même partie d'elle-même une fois validée des deux.
+   */
   transmisePar: PersonneDeLaCampagne | null;
   /** L'identité de l'agent, figée à la transmission à la DCH (ADR-0314) ; `null` avant. */
   identiteFigee: IdentiteFigee | null;
@@ -1661,6 +1721,8 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     encadre_une_equipe: boolean | null;
     validee_le: string | null;
     commentaires_agent: unknown;
+    n2_apres_signature: boolean;
+    reservee_validee_le: string | null;
     envoyee_n2_le: string | null;
     d_id: string | null;
     d_prenom: string | null;
@@ -1696,6 +1758,8 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
            f.evaluation_transmise_le::date::text AS evaluation_transmise_le,
            f.encadre_une_equipe,
            f.validee_le::date::text AS validee_le, f.commentaires_agent,
+           f.n2_apres_signature,
+           f.reservee_validee_le::date::text AS reservee_validee_le,
            f.envoyee_n2_le::date::text AS envoyee_n2_le,
            d.id AS d_id, pd.given_name AS d_prenom, pd.family_name AS d_nom,
            ad.position_title AS d_poste,
@@ -1710,10 +1774,11 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
       FROM fiches_entretien f
       -- Chaque signature avec le poste du jour de son geste : elle ne
       -- change plus quand la personne change de poste ou part.
-      LEFT JOIN employees d ON d.id = f.envoyee_n2_a AND f.envoyee_n2_le IS NOT NULL
+      LEFT JOIN employees d ON d.id = f.envoyee_n2_a
       LEFT JOIN persons pd ON pd.id = d.person_id
       LEFT JOIN assignments ad ON ad.employee_id = d.id
-                               AND ad.validity @> f.envoyee_n2_le::date
+                               AND ad.validity @> COALESCE(f.envoyee_n2_le::date,
+                                                           f.transmise_dch_le::date, CURRENT_DATE)
       LEFT JOIN employees sg ON sg.id = f.evaluation_par_employee_id
                              AND f.evaluation_transmise_le IS NOT NULL
       LEFT JOIN persons ps ON ps.id = sg.person_id
@@ -1724,7 +1789,11 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
       LEFT JOIN assignments ac ON ac.employee_id = c.id
                                AND ac.validity @> COALESCE(f.commentaires_n2_transmis_le::date,
                                                            CURRENT_DATE)
-      LEFT JOIN employees t ON t.id = f.transmise_dch_par
+      -- Transmise par le N+2, la fiche l'est dans le même geste que ses
+      -- commentaires, au même instant (ADR-0417).
+      LEFT JOIN employees t
+             ON t.id = CASE WHEN f.commentaires_n2_transmis_le = f.transmise_dch_le
+                            THEN f.commentaires_n2_par ELSE f.transmise_dch_par END
       LEFT JOIN persons pt ON pt.id = t.person_id
       LEFT JOIN assignments atr ON atr.employee_id = t.id
                                 AND atr.validity @> COALESCE(f.transmise_dch_le::date, CURRENT_DATE)
@@ -1750,6 +1819,8 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     encadreUneEquipe: r?.encadre_une_equipe ?? null,
     valideeLe: r?.validee_le ?? null,
     commentairesAgent: commentairesAgent?.success ? commentairesAgent.data : null,
+    n2ApresSignature: r?.n2_apres_signature === true,
+    reserveeValideeLe: r?.reservee_validee_le ?? null,
     envoyeeAuN2Le: r?.envoyee_n2_le ?? null,
     destinataireN2:
       r?.d_id && r.d_nom
@@ -1845,32 +1916,13 @@ function etatDesCommentaires(f: FicheDeLAnnee): EtatDesCommentaires {
 }
 
 /**
- * Où en est la transmission de la fiche à la DCH : transmise, prête, ou en
- * attente de la validation de l'agent, puis des commentaires du N+2 quand
- * la fiche a été envoyée au N+2 (ADR-0278). Reprise au N+2, la fiche est
- * prête (ADR-0221).
+ * Où en est la transmission de la fiche à la DCH : transmise, ou en
+ * attente. Elle part d'elle-même, une fois validée de l'agent et du N+1, ou
+ * par le N+2 quand le N+1 la lui envoie (ADR-0417) : le N+1 n'a plus de
+ * geste pour cela.
  */
-const etatDeLaTransmissionDe = (f: {
-  validee: boolean;
-  envoyeeAuN2: boolean;
-  commentairesTransmis: boolean;
-  reprise: boolean;
-  transmise: boolean;
-}): EtatDeLaTransmission =>
-  f.transmise
-    ? 'transmise'
-    : f.validee && (!f.envoyeeAuN2 || f.commentairesTransmis || f.reprise)
-      ? 'a_transmettre'
-      : 'en_attente';
-
-const etatDeLaTransmission = (f: FicheDeLAnnee) =>
-  etatDeLaTransmissionDe({
-    validee: f.valideeLe !== null,
-    envoyeeAuN2: f.envoyeeAuN2Le !== null,
-    commentairesTransmis: f.commentairesDuN2 !== null,
-    reprise: f.repriseAuN2Le !== null,
-    transmise: f.transmiseALaDCHLe !== null,
-  });
+const etatDeLaTransmission = (f: FicheDeLAnnee): EtatDeLaTransmission =>
+  f.transmiseALaDCHLe ? 'transmise' : 'en_attente';
 
 /**
  * L'état de l'évaluation, sur ce que garde la fiche de l'année : validée,
@@ -1977,9 +2029,9 @@ async function validerMonEvaluationDans(
   commentaires: CommentairesDeLAgent,
   /** La version que la page a lue (ADR-0403) ; `null` : sans condition. */
   attendue: string | null = null,
-): Promise<string> {
+): Promise<{ ficheId: string; employeeId: string; annee: number }> {
   // L'état d'abord : déjà validée ou hors période, la réponse ne change rien.
-  const { annee } = await aValider(tx, user);
+  const { id, annee } = await aValider(tx, user);
   await ficheNonVerrouillee(tx, annee);
   const manque = ceQuiManqueALaValidation(commentaires);
   if (manque.length > 0) {
@@ -1990,7 +2042,14 @@ async function validerMonEvaluationDans(
       `À compléter : ${manque.join(', ')}.`,
     );
   }
-  return ecrireMesCommentaires(tx, user, commentairesValides(commentaires), true, attendue);
+  const ficheId = await ecrireMesCommentaires(
+    tx,
+    user,
+    commentairesValides(commentaires),
+    true,
+    attendue,
+  );
+  return { ficheId, employeeId: id, annee };
 }
 
 /**
@@ -2154,6 +2213,7 @@ async function equipeDe(tx: Tx, id: string, annee: number): Promise<AgentDeLEqui
     evaluation_commencee: boolean;
     evaluation_transmise: boolean;
     evaluation_validee: boolean;
+    n2_apres_signature: boolean;
     envoyee_n2: boolean;
     commentaires_commences: boolean;
     commentaires_transmis: boolean;
@@ -2162,6 +2222,7 @@ async function equipeDe(tx: Tx, id: string, annee: number): Promise<AgentDeLEqui
   }>(sql`
     SELECT e.id, p.given_name AS prenom, p.family_name AS nom, e.employee_number AS matricule,
            a.position_title AS poste, e.work_email AS email, e.personnel,
+           f.n2_apres_signature IS TRUE AS n2_apres_signature,
            f.envoyee_n2_le IS NOT NULL AS envoyee_n2,
            f.commentaires_n2 IS NOT NULL AS commentaires_commences,
            f.commentaires_n2_transmis_le IS NOT NULL AS commentaires_transmis,
@@ -2192,37 +2253,35 @@ async function equipeDe(tx: Tx, id: string, annee: number): Promise<AgentDeLEqui
       validee: r.evaluation_validee,
     }),
     // Sans envoi au N+2, la fiche n'a pas de commentaires du N+2 (ADR-0278).
-    commentaires: r.envoyee_n2
+    commentaires: r.n2_apres_signature
       ? etatDesCommentairesDe({
-          envoyee: true,
+          envoyee: r.envoyee_n2,
           commences: r.commentaires_commences,
           transmis: r.commentaires_transmis,
           reprise: r.reprise,
         })
       : null,
-    dch: etatDeLaTransmissionDe({
-      validee: r.evaluation_validee,
-      envoyeeAuN2: r.envoyee_n2,
-      commentairesTransmis: r.commentaires_transmis,
-      reprise: r.reprise,
-      transmise: r.transmise_dch,
-    }),
+    dch: r.transmise_dch ? 'transmise' : 'en_attente',
   }));
 }
 
-/** Où en sont les commentaires du N+2 : rien sans l'envoi de la fiche au N+2 (ADR-0278). */
+/**
+ * Où en sont les commentaires du N+2 : rien avant l'arrivée de la fiche
+ * chez le N+2 (ADR-0417), sauf la reprise, qui la retient avant comme
+ * après.
+ */
 const etatDesCommentairesDe = (f: {
   envoyee: boolean;
   commences: boolean;
   transmis: boolean;
   reprise: boolean;
 }): EtatDesCommentaires =>
-  !f.envoyee
-    ? 'en_attente'
-    : f.transmis
-      ? 'transmis'
-      : f.reprise
-        ? 'reprise'
+  f.transmis
+    ? 'transmis'
+    : f.reprise
+      ? 'reprise'
+      : !f.envoyee
+        ? 'en_attente'
         : f.commences
           ? 'en_cours'
           : 'a_commenter';
@@ -2262,11 +2321,13 @@ async function n2De(
 }
 
 /**
- * Les fiches arrivées chez le N+2 qu'est la personne connectée : celles que
- * le N+1 a envoyées à cette personne avec l'évaluation, rangées par N+1, puis par ordre
- * alphabétique. Une fiche reprise par le N+1 y reste, en lecture (ADR-0255,
- * ADR-0278). Le destinataire se fixe le jour de l'envoi : un changement
- * d'organigramme ne la fait ni partir ni arriver ailleurs (ADR-0289).
+ * Les fiches arrivées chez le N+2 qu'est la personne connectée, pas encore
+ * transmises à la DCH : celles que le N+1 a choisi de lui envoyer, arrivées
+ * une fois validées de l'agent et du N+1 (ADR-0417), rangées par N+1, puis
+ * par ordre alphabétique (ADR-0255). Le destinataire se fixe le jour de la
+ * transmission pour signature : un changement d'organigramme ne la fait ni
+ * partir ni arriver ailleurs (ADR-0289). Transmise à la DCH, la fiche passe
+ * aux copies finales.
  */
 async function aCommenterDe(tx: Tx, id: string, annee: number): Promise<AgentACommenter[]> {
   const { rows } = await tx.execute<{
@@ -2307,6 +2368,7 @@ async function aCommenterDe(tx: Tx, id: string, annee: number): Promise<AgentACo
       LEFT JOIN assignments a1 ON a1.employee_id = n1.id AND a1.validity @> CURRENT_DATE
      WHERE ${evaluable(sql`e`, annee)} AND e.id <> ${id}
        AND f.envoyee_n2_le IS NOT NULL AND f.envoyee_n2_a = ${id}
+       AND f.transmise_dch_le IS NULL
      ORDER BY p1.family_name, p1.given_name, p.family_name, p.given_name`);
   return rows.map((r) => ({
     employeeId: r.id,
@@ -2332,9 +2394,53 @@ async function aCommenterDe(tx: Tx, id: string, annee: number): Promise<AgentACo
 }
 
 /**
+ * Les copies finales du N+2 qu'est la personne connectée : les fiches de
+ * ses agents transmises à la DCH, passées par le N+2 ou non (ADR-0417),
+ * rangées par N+1, puis par ordre alphabétique.
+ */
+async function copiesFinalesDe(tx: Tx, id: string, annee: number): Promise<CopieFinale[]> {
+  const { rows } = await tx.execute<{
+    id: string;
+    prenom: string;
+    nom: string;
+    matricule: string;
+    poste: string | null;
+    transmise_le: string;
+    n1_prenom: string;
+    n1_nom: string;
+    n1_poste: string | null;
+  }>(sql`
+    SELECT e.id, p.given_name AS prenom, p.family_name AS nom, e.employee_number AS matricule,
+           a.position_title AS poste, f.transmise_dch_le::date::text AS transmise_le,
+           p1.given_name AS n1_prenom, p1.family_name AS n1_nom, a1.position_title AS n1_poste
+      FROM employees e
+      JOIN persons p ON p.id = e.person_id
+      LEFT JOIN assignments a ON a.employee_id = e.id AND a.validity @> CURRENT_DATE
+      JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
+      JOIN employees n1 ON n1.id = ${EVALUATEUR}
+      JOIN persons p1 ON p1.id = n1.person_id
+      LEFT JOIN assignments a1 ON a1.employee_id = n1.id AND a1.validity @> CURRENT_DATE
+     WHERE ${evaluable(sql`e`, annee)} AND e.id <> ${id}
+       AND f.transmise_dch_le IS NOT NULL AND f.envoyee_n2_a = ${id}
+     ORDER BY p1.family_name, p1.given_name, p.family_name, p.given_name`);
+  return rows.map((r) => ({
+    employeeId: r.id,
+    prenom: r.prenom,
+    nom: r.nom,
+    matricule: r.matricule,
+    poste: r.poste,
+    n1: { prenom: r.n1_prenom, nom: r.n1_nom, poste: r.n1_poste },
+    transmiseLe: r.transmise_le,
+  }));
+}
+
+/**
  * Un agent dont la personne connectée est le N+2 ; sinon, introuvable. La
- * fiche envoyée est à son destinataire, gardé à l'envoi ; avant l'envoi, le
- * N+2 d'aujourd'hui voit seulement où elle en est (ADR-0289).
+ * fiche est à la personne gardée avec elle : son destinataire, fixé à la
+ * transmission pour signature, ou qui en reçoit la copie finale, fixée au
+ * départ à la DCH (ADR-0289, ADR-0417). Sans personne gardée, le N+2
+ * d'aujourd'hui voit seulement où elle en est ; partie à la DCH sans N+2,
+ * la fiche n'en a pas.
  */
 async function monN2(
   tx: Tx,
@@ -2344,13 +2450,16 @@ async function monN2(
   const annee = await anneeDeLaCampagne(tx);
   const moi = await employeDuCompte(tx, user.userId);
   if (moi) {
-    const { rows } = await tx.execute<{ envoyee: boolean; a: string | null }>(sql`
-      SELECT f.envoyee_n2_le IS NOT NULL AS envoyee, f.envoyee_n2_a AS a
+    const { rows } = await tx.execute<{ a: string | null; transmise: boolean }>(sql`
+      SELECT f.envoyee_n2_a AS a, f.transmise_dch_le IS NOT NULL AS transmise
         FROM employees e
         LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
        WHERE e.id = ${employeeId} AND ${evaluable(sql`e`, annee)} AND e.id <> ${moi}`);
     const r = rows[0];
-    if (r && (r.envoyee ? r.a === moi : (await n2De(tx, employeeId, annee))?.id === moi)) {
+    if (
+      r &&
+      (r.a ? r.a === moi : !r.transmise && (await n2De(tx, employeeId, annee))?.id === moi)
+    ) {
       return { moi, annee };
     }
   }
@@ -2363,9 +2472,10 @@ async function monN2(
 
 /**
  * La fiche d'un agent, telle que son N+2 l'ouvre : en entier, partie
- * réservée comprise, une fois envoyée par le N+1, sans attendre la
- * validation de l'agent ; sans envoi, seulement où elle en est. Reprise par
- * le N+1, le N+2 la lit toujours, sans plus la commenter (ADR-0278).
+ * réservée comprise, une fois arrivée chez le N+2, validée de l'agent et du
+ * N+1 ; puis sa copie finale, une fois transmise à la DCH, passée par le
+ * N+2 ou non (ADR-0417). Avant, seulement où elle en est. Reprise par le
+ * N+1, le N+2 la lit toujours, sans plus la commenter (ADR-0278).
  */
 async function ficheDuN2Dans(
   tx: Tx,
@@ -2383,25 +2493,35 @@ async function ficheDuN2Dans(
     phase,
     agent,
     objectifs: annuelle.objectifs,
-    fiche: annuelle.envoyeeAuN2Le ? await ficheCompleteDe(tx, employeeId, annee, annuelle) : null,
+    fiche:
+      annuelle.envoyeeAuN2Le || annuelle.transmiseALaDCHLe
+        ? await ficheCompleteDe(tx, employeeId, annee, annuelle)
+        : null,
     autoTransmiseLe: agent.auto?.transmiseLe ?? null,
     evaluationTransmiseLe: annuelle.evaluationTransmiseLe,
     valideeLe: annuelle.valideeLe,
     commentaires: annuelle.commentairesDuN2?.texte ?? annuelle.commentairesN2 ?? '',
     etat,
+    envoiPrevu: annuelle.n2ApresSignature,
     envoyeeLe: annuelle.envoyeeAuN2Le,
     transmisLe: annuelle.commentairesDuN2?.le ?? null,
     repriseLe: annuelle.repriseAuN2Le,
-    modifiable: (etat === 'a_commenter' || etat === 'en_cours') && !evaluationTerminee(phase),
+    transmiseALaDCHLe: annuelle.transmiseALaDCHLe,
+    modifiable:
+      (etat === 'a_commenter' || etat === 'en_cours') &&
+      !annuelle.transmiseALaDCHLe &&
+      !evaluationTerminee(phase),
     version: annuelle.versions.n2,
   };
 }
 
 /**
- * Écrit les commentaires du N+2 : le brouillon, ou la version transmise au
- * N+1, avec ou sans un mot. Seulement la fiche envoyée par le N+1, validée
- * par l'agent ou pas encore (ADR-0278), tant qu'ils ne sont pas transmis et
- * que la fiche n'est pas reprise ; transmis, ils ne se réécrivent plus.
+ * Écrit les commentaires du N+2 : le brouillon, ou la version transmise
+ * avec la fiche à la DCH, avec ou sans un mot (ADR-0417). Seulement la
+ * fiche arrivée chez le N+2, validée de l'agent et du N+1, tant qu'elle
+ * n'est ni transmise ni reprise ; transmis, ils ne se réécrivent plus.
+ * Transmise, la fiche l'est au nom du N+1, qui en reste l'évaluateur
+ * (ADR-0289) : le N+2 n'en fait que le geste.
  */
 async function ecrireCommentaires(
   tx: Tx,
@@ -2413,44 +2533,52 @@ async function ecrireCommentaires(
   attendue: string | null = null,
 ): Promise<string> {
   const { moi, annee, annuelle } = await commentairesEcrivables(tx, user, employeeId);
-  // Le N+2 commente la fiche entière : la partie réservée, que le N+1
-  // remplit après la transmission pour signature, d'abord complète (ADR-0356).
+  // La fiche arrive chez le N+2 validée des deux, la partie réservée
+  // complète (ADR-0356, ADR-0417) : revérifié sous le verrou de la ligne,
+  // contre toute écriture qui se serait glissée entre-temps.
+  if (transmettre && (!annuelle.valideeLe || !annuelle.reserveeValideeLe)) {
+    problem(
+      409,
+      'campagne.fiche_non_validee',
+      'La fiche n’est pas encore validée par l’agent et par le N+1',
+    );
+  }
   if (
     transmettre &&
     ceQuiManqueALaPartieReservee(annuelle.reservee ?? partieReserveeVide()).length > 0
   ) {
-    problem(
-      409,
-      'campagne.partie_reservee_incomplete',
-      'La partie réservée n’est pas encore complète',
-      'Le N+1 la remplit après la transmission pour signature ; vos commentaires se transmettent ensuite.',
-    );
+    problem(409, 'campagne.partie_reservee_incomplete', 'La partie réservée n’est pas complète');
   }
   // Revérifié sous le verrou de la ligne : reprise ou transmise entre-temps,
   // la fiche ne prend pas ces commentaires, et la réponse dit pourquoi.
   const { rows } = await tx.execute<{ id: string }>(sql`
-    UPDATE fiches_entretien
+    UPDATE fiches_entretien f
        SET commentaires_n2 = ${commentaires}, commentaires_n2_par = ${moi},
            commentaires_n2_transmis_le = ${transmettre ? sql`now()` : sql`NULL`},
+           transmise_dch_le = ${transmettre ? sql`now()` : sql`NULL`},
+           transmise_dch_par = ${transmettre ? EVALUATEUR : sql`NULL`},
            updated_at = now()
-     WHERE employee_id = ${employeeId} AND annee = ${annee}
-       AND envoyee_n2_le IS NOT NULL AND envoyee_n2_a = ${moi}
-       AND commentaires_n2_transmis_le IS NULL AND reprise_n2_le IS NULL
-       AND transmise_dch_le IS NULL
-       AND ${siLaVersion('n2', 'fiches_entretien', attendue)}
-    RETURNING id`);
+      FROM employees e
+     WHERE f.employee_id = ${employeeId} AND f.annee = ${annee} AND e.id = f.employee_id
+       AND f.envoyee_n2_le IS NOT NULL AND f.envoyee_n2_a = ${moi}
+       AND f.commentaires_n2_transmis_le IS NULL AND f.reprise_n2_le IS NULL
+       AND f.transmise_dch_le IS NULL
+       AND (${!transmettre} OR (f.validee_le IS NOT NULL AND f.reservee_validee_le IS NOT NULL))
+       AND ${siLaVersion('n2', 'f', attendue)}
+    RETURNING f.id`);
   if (!rows[0]) {
     await commentairesEcrivables(tx, user, employeeId);
     await versionDepassee(tx, 'n2', employeeId, annee, attendue);
     ficheModifiee();
   }
+  if (transmettre) await partieALaDCH(tx, user, employeeId, annee, rows[0].id);
   return rows[0].id;
 }
 
 /**
- * Les commentaires du N+2, encore à écrire : la fiche envoyée à la personne
- * connectée, ni commentée, ni reprise, ni transmise à la DCH, la campagne
- * en cours. Sinon, le refus qui dit pourquoi.
+ * Les commentaires du N+2, encore à écrire : la fiche arrivée chez la
+ * personne connectée, ni commentée, ni reprise, ni transmise à la DCH, la
+ * campagne en cours. Sinon, le refus qui dit pourquoi.
  */
 async function commentairesEcrivables(
   tx: Tx,
@@ -2497,91 +2625,84 @@ const ficheTransmise = () =>
   problem(409, 'campagne.fiche_transmise', 'Fiche déjà transmise à la DCH');
 
 /**
- * Le N+1 transmet la fiche à la DCH : validée par l'agent, et, quand elle a
- * été envoyée au N+2, une fois ses commentaires reçus ou la fiche reprise ;
- * sans envoi au N+2, dès la validation (ADR-0278). Transmise, elle ne
- * change plus.
+ * La fiche avance d'elle-même une fois validée de l'agent et du N+1
+ * (ADR-0417) : au N+2, quand le N+1 l'a choisi à la transmission pour
+ * signature et ne l'a pas reprise ; sinon, à la DCH. Rien avant les deux
+ * validations, rien une fois à la DCH. Après chaque geste qui peut la
+ * compléter : la validation de l'agent, celle de la partie réservée, la
+ * reprise au N+2.
  */
-async function transmettreALaDCHDans(
+async function faireAvancer(
   tx: Tx,
+  expediteur: ExpediteurCourriels | null | undefined,
   user: SessionUser,
   employeeId: string,
-  /**
-   * La version de l'évaluation et de la partie réservée que la page a lue
-   * (ADR-0403) : la fiche part telle qu'elle est affichée, ou pas du tout.
-   */
-  attendue: string | null = null,
+  annee: number,
 ): Promise<void> {
-  const { moi, annee } = await transmissibleALaDCH(tx, user, employeeId);
-  // Revérifié sous le verrou de la ligne, comme l'évaluation (ADR-0289).
-  const { rows } = await tx.execute<{ id: string }>(sql`
-    UPDATE fiches_entretien f
-       SET transmise_dch_le = now(), transmise_dch_par = ${moi}, updated_at = now()
-      FROM employees e
-     WHERE f.employee_id = ${employeeId} AND f.annee = ${annee} AND e.id = f.employee_id
-       AND f.validee_le IS NOT NULL AND f.transmise_dch_le IS NULL
-       AND (f.envoyee_n2_le IS NULL OR f.commentaires_n2_transmis_le IS NOT NULL
-            OR f.reprise_n2_le IS NOT NULL)
-       AND ${EVALUATEUR} = ${moi}
-       AND ${siLaVersion('evaluation', 'f', attendue)}
-    RETURNING f.id`);
-  if (rows.length === 0) {
-    await transmissibleALaDCH(tx, user, employeeId);
-    await versionDepassee(tx, 'evaluation', employeeId, annee, attendue);
-    ficheModifiee();
+  const { rows } = await tx.execute<{ id: string; vers: 'n2' | 'dch' | null; arrivee: boolean }>(
+    sql`
+    SELECT f.id, f.envoyee_n2_le IS NOT NULL AS arrivee,
+           CASE WHEN f.transmise_dch_le IS NOT NULL OR f.validee_le IS NULL
+                     OR f.reservee_validee_le IS NULL THEN NULL
+                WHEN f.n2_apres_signature AND f.envoyee_n2_a IS NOT NULL
+                     AND f.reprise_n2_le IS NULL AND f.commentaires_n2_transmis_le IS NULL
+                  THEN 'n2'
+                ELSE 'dch' END AS vers
+      FROM fiches_entretien f
+     WHERE f.employee_id = ${employeeId} AND f.annee = ${annee}
+       FOR UPDATE`,
+  );
+  const f = rows[0];
+  if (!f?.vers) return;
+  if (f.vers === 'n2') {
+    // Arrivée une fois pour toutes : le N+2 l'apprend.
+    if (f.arrivee) return;
+    await tx.execute(sql`
+      UPDATE fiches_entretien SET envoyee_n2_le = now(), updated_at = now()
+       WHERE id = ${f.id} AND envoyee_n2_le IS NULL`);
+    await annoncerLEtape(tx, expediteur, user.tenantId, 'fiche_au_n2', f.id);
+    return;
   }
-  // Partie à la DCH, la fiche fige l'identité de l'agent de ce jour (ADR-0314).
-  await figerLIdentite(tx, employeeId, annee);
-  // La personne qui dirige la DCH l'apprend dans sa cloche (ADR-0373).
-  const fiche = rows[0];
-  if (fiche) await annoncerALaDCH(tx, user.tenantId, fiche.id, user.userId);
+  // Le N+2 d'aujourd'hui en garde la copie finale, quand le N+1 ne la lui
+  // envoyait pas (ADR-0417).
+  const n2 = await n2De(tx, employeeId, annee);
+  const { rows: parties } = await tx.execute<{ id: string }>(sql`
+    UPDATE fiches_entretien f
+       SET transmise_dch_le = now(), transmise_dch_par = ${EVALUATEUR},
+           envoyee_n2_a = COALESCE(f.envoyee_n2_a, ${n2?.id ?? null}::uuid), updated_at = now()
+      FROM employees e
+     WHERE f.id = ${f.id} AND e.id = f.employee_id AND f.transmise_dch_le IS NULL
+    RETURNING f.id`);
+  if (parties[0]) await partieALaDCH(tx, user, employeeId, annee, f.id);
 }
 
-/** La fiche, prête à partir à la DCH par la personne connectée ; sinon, le refus qui dit pourquoi. */
-async function transmissibleALaDCH(
+/**
+ * La fiche vient de partir à la DCH, d'elle-même ou par le N+2 : elle fige
+ * l'identité de l'agent de ce jour (ADR-0314) ; la personne qui dirige la
+ * DCH l'apprend dans sa cloche (ADR-0373), le N+2 aussi, qui en garde la
+ * copie finale (ADR-0417), sauf de leur propre geste. L'annonce de la fiche
+ * à commenter quitte la cloche du N+2 : elle ne se commente plus.
+ */
+async function partieALaDCH(
   tx: Tx,
   user: SessionUser,
   employeeId: string,
-): Promise<{ moi: string; annee: number }> {
-  const { moi, annee } = await monAgent(tx, user, employeeId);
-  await ficheNonVerrouillee(tx, annee);
-  await verrouillerLaFiche(tx, employeeId, annee);
-  const annuelle = await ficheDeLAnnee(tx, employeeId, annee);
-  const etat = etatDeLaTransmission(annuelle);
-  if (etat === 'transmise') ficheTransmise();
-  if (!annuelle.valideeLe) {
-    problem(409, 'campagne.fiche_non_validee', 'La fiche n’est pas encore validée par l’agent');
-  }
-  if (etat !== 'a_transmettre') {
-    problem(
-      409,
-      'campagne.fiche_chez_le_n2',
-      'La fiche est chez le N+2',
-      'Attendez ses commentaires, ou reprenez la fiche au N+2.',
-    );
-  }
-  // La partie réservée, remplie après la transmission pour signature, part
-  // complète (ADR-0356).
-  const manque = ceQuiManqueALaPartieReservee(annuelle.reservee ?? partieReserveeVide());
-  if (manque.length > 0) {
-    problem(
-      422,
-      'campagne.partie_reservee_incomplete',
-      'Partie réservée à la hiérarchie incomplète',
-      `À compléter : ${manque.join(', ')}.`,
-    );
-  }
-  return { moi, annee };
+  annee: number,
+  ficheId: string,
+): Promise<void> {
+  await figerLIdentite(tx, employeeId, annee);
+  await retirerLesAnnonces(tx, [ficheId], 'fiche_au_n2');
+  await annoncerALaDCH(tx, user.tenantId, ficheId, user.userId);
+  await annoncerLaCopieFinale(tx, user.tenantId, ficheId, user.userId);
 }
 
 // ──────────────────────────────────────────────── la partie réservée (ADR-0356)
 
 /**
  * Écrit la partie réservée d'une évaluation transmise pour signature : par
- * son évaluateur seulement, hors de la présence de l'agent, tant que la
- * fiche n'est ni partie à la DCH ni commentée par le N+2, la campagne en
- * cours. Avant la transmission, elle s'écrit avec le brouillon de
- * l'évaluation.
+ * son évaluateur seulement, hors de la présence de l'agent, jusqu'à sa
+ * validation par le N+1 (ADR-0417), la campagne en cours. Avant la
+ * transmission, elle s'écrit avec le brouillon de l'évaluation.
  */
 async function ecrirePartieReservee(
   tx: Tx,
@@ -2599,7 +2720,7 @@ async function ecrirePartieReservee(
       FROM employees e
      WHERE f.employee_id = ${employeeId} AND f.annee = ${annee} AND e.id = f.employee_id
        AND f.evaluation_transmise_le IS NOT NULL AND f.transmise_dch_le IS NULL
-       AND f.commentaires_n2_transmis_le IS NULL
+       AND f.commentaires_n2_transmis_le IS NULL AND f.reservee_validee_le IS NULL
        AND ${EVALUATEUR} = ${moi}
        AND ${siLaVersion('evaluation', 'f', attendue)}
     RETURNING f.id`);
@@ -2608,6 +2729,75 @@ async function ecrirePartieReservee(
     await versionDepassee(tx, 'evaluation', employeeId, annee, attendue);
     ficheModifiee();
   }
+}
+
+/**
+ * Le N+1 valide la partie réservée, complète, telle que la page l'affiche
+ * (ADR-0403) : sa signature de la fiche, avant ou après celle de l'agent
+ * (ADR-0417). Commentée par le N+2 avant l'ADR-0417, elle se valide telle
+ * qu'elle est. Validée, elle ne change plus.
+ */
+async function validerPartieReserveeDans(
+  tx: Tx,
+  user: SessionUser,
+  employeeId: string,
+  /** La version que la page a lue (ADR-0403) ; `null` : sans condition. */
+  attendue: string | null = null,
+): Promise<{ annee: number }> {
+  const { moi, annee } = await partieReserveeValidable(tx, user, employeeId);
+  // Revérifié sous le verrou de la ligne, comme l'évaluation (ADR-0289).
+  const { rows } = await tx.execute(sql`
+    UPDATE fiches_entretien f SET reservee_validee_le = now(), updated_at = now()
+      FROM employees e
+     WHERE f.employee_id = ${employeeId} AND f.annee = ${annee} AND e.id = f.employee_id
+       AND f.evaluation_transmise_le IS NOT NULL AND f.transmise_dch_le IS NULL
+       AND f.reservee_validee_le IS NULL
+       AND ${EVALUATEUR} = ${moi}
+       AND ${siLaVersion('evaluation', 'f', attendue)}
+    RETURNING f.id`);
+  if (rows.length === 0) {
+    await partieReserveeValidable(tx, user, employeeId);
+    await versionDepassee(tx, 'evaluation', employeeId, annee, attendue);
+    ficheModifiee();
+  }
+  return { annee };
+}
+
+/** La partie réservée, à valider par la personne connectée ; sinon, le refus qui dit pourquoi. */
+async function partieReserveeValidable(
+  tx: Tx,
+  user: SessionUser,
+  employeeId: string,
+): Promise<{ moi: string; annee: number }> {
+  const { moi, annee } = await monAgent(tx, user, employeeId);
+  await ficheNonVerrouillee(tx, annee);
+  await verrouillerLaFiche(tx, employeeId, annee);
+  const annuelle = await ficheDeLAnnee(tx, employeeId, annee);
+  if (!annuelle.evaluationTransmiseLe) {
+    problem(
+      409,
+      'campagne.evaluation_non_transmise',
+      'L’évaluation n’est pas encore transmise',
+      'La partie réservée se valide une fois l’évaluation transmise pour signature.',
+    );
+  }
+  if (annuelle.transmiseALaDCHLe) ficheTransmise();
+  if (annuelle.reserveeValideeLe) partieReserveeValidee();
+  const manque = ceQuiManqueALaPartieReservee(annuelle.reservee ?? partieReserveeVide());
+  if (manque.length > 0) {
+    problem(
+      422,
+      'campagne.partie_reservee_incomplete',
+      'Partie réservée à la hiérarchie incomplète',
+      `À compléter : ${manque.join(', ')}.`,
+    );
+  }
+  return { moi, annee };
+}
+
+/** La partie réservée, validée par le N+1 : elle ne change plus (ADR-0417). */
+function partieReserveeValidee(): never {
+  problem(409, 'campagne.reservee_validee', 'Partie réservée déjà validée', 'Elle ne change plus.');
 }
 
 /** La partie réservée, à écrire par la personne connectée ; sinon, le refus qui dit pourquoi. */
@@ -2628,6 +2818,7 @@ async function partieReserveeEcrivable(
     );
   }
   if (annuelle.transmiseALaDCHLe) ficheTransmise();
+  if (annuelle.reserveeValideeLe) partieReserveeValidee();
   if (annuelle.commentairesDuN2) {
     problem(
       409,
@@ -2640,18 +2831,23 @@ async function partieReserveeEcrivable(
 }
 
 /**
- * Le N+1 reprend la fiche au N+2 qui ne l'a pas encore commentée, validée
- * par l'agent ou pas encore : le N+2 la lit toujours, sans plus la
- * commenter, et le N+1 pourra la transmettre à la DCH. La reprise est
- * définitive : la fiche ne repart plus au N+2 (ADR-0278).
+ * Le N+1 reprend la fiche au N+2 qui ne l'a pas encore transmise, arrivée
+ * chez lui ou pas encore : le N+1 renonce alors à la lui envoyer. Arrivée,
+ * le N+2 la lit toujours, sans plus la commenter. La reprise est
+ * définitive : la fiche ne repart plus au N+2 (ADR-0278), et part à la DCH
+ * une fois validée de l'agent et du N+1 (ADR-0417).
  */
-async function reprendreAuN2Dans(tx: Tx, user: SessionUser, employeeId: string): Promise<void> {
+async function reprendreAuN2Dans(
+  tx: Tx,
+  user: SessionUser,
+  employeeId: string,
+): Promise<{ annee: number }> {
   const { moi, annee } = await reprenableAuN2(tx, user, employeeId);
   const { rows } = await tx.execute(sql`
     UPDATE fiches_entretien f SET reprise_n2_le = now(), updated_at = now()
       FROM employees e
      WHERE f.employee_id = ${employeeId} AND f.annee = ${annee} AND e.id = f.employee_id
-       AND f.envoyee_n2_le IS NOT NULL AND f.commentaires_n2_transmis_le IS NULL
+       AND f.n2_apres_signature AND f.commentaires_n2_transmis_le IS NULL
        AND f.reprise_n2_le IS NULL AND f.transmise_dch_le IS NULL
        AND ${EVALUATEUR} = ${moi}
     RETURNING f.id`);
@@ -2659,9 +2855,10 @@ async function reprendreAuN2Dans(tx: Tx, user: SessionUser, employeeId: string):
     await reprenableAuN2(tx, user, employeeId);
     ficheModifiee();
   }
+  return { annee };
 }
 
-/** La fiche chez le N+2, pas encore commentée, que la personne connectée peut reprendre. */
+/** La fiche promise au N+2, qui ne l'a pas encore transmise, que la personne connectée peut reprendre. */
 async function reprenableAuN2(
   tx: Tx,
   user: SessionUser,
@@ -2669,10 +2866,11 @@ async function reprenableAuN2(
 ): Promise<{ moi: string; annee: number }> {
   const { moi, annee } = await monAgent(tx, user, employeeId);
   await ficheNonVerrouillee(tx, annee);
+  await verrouillerLaFiche(tx, employeeId, annee);
   const annuelle = await ficheDeLAnnee(tx, employeeId, annee);
   if (annuelle.transmiseALaDCHLe) ficheTransmise();
-  if (!annuelle.envoyeeAuN2Le || annuelle.repriseAuN2Le) {
-    problem(409, 'campagne.fiche_pas_chez_le_n2', 'La fiche n’est pas chez le N+2');
+  if (!annuelle.n2ApresSignature || annuelle.repriseAuN2Le) {
+    problem(409, 'campagne.fiche_pas_chez_le_n2', 'La fiche ne part pas au N+2');
   }
   if (annuelle.commentairesDuN2) {
     problem(409, 'campagne.commentaires_transmis', 'Commentaires déjà transmis');
@@ -2721,6 +2919,8 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
     evaluation_transmise_le: string | null;
     envoyee_n2_le: string | null;
     validee_le: string | null;
+    reservee_validee_le: string | null;
+    n2_apres_signature: boolean;
     commentaires_n2_le: string | null;
     reprise_n2_le: string | null;
     transmise_le: string | null;
@@ -2744,6 +2944,8 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
            f.evaluation_transmise_le::date::text AS evaluation_transmise_le,
            f.envoyee_n2_le::date::text AS envoyee_n2_le,
            f.validee_le::date::text AS validee_le,
+           f.reservee_validee_le::date::text AS reservee_validee_le,
+           f.n2_apres_signature IS TRUE AS n2_apres_signature,
            f.commentaires_n2_transmis_le::date::text AS commentaires_n2_le,
            f.reprise_n2_le::date::text AS reprise_n2_le,
            f.transmise_dch_le::date::text AS transmise_le,
@@ -2761,17 +2963,21 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
       LEFT JOIN employees n1 ON n1.id = ${EVALUATEUR}
       LEFT JOIN persons p1 ON p1.id = n1.person_id
       LEFT JOIN assignments a1 ON a1.employee_id = n1.id AND a1.validity @> CURRENT_DATE
-      -- Le N+2 : la personne qui a reçu la fiche, au poste du jour de
-      -- l'envoi ; sans envoi, le N+2 d'aujourd'hui, en activité (ADR-0347).
+      -- Le N+2 : la personne gardée avec la fiche, à qui le N+1 l'envoie,
+      -- ou qui en a la copie finale, au poste du jour de son arrivée ou de
+      -- la transmission à la DCH ; sinon le N+2 d'aujourd'hui, en activité
+      -- (ADR-0347, ADR-0417). Partie à la DCH sans N+2, la fiche n'en a pas.
       LEFT JOIN fiches_entretien f1 ON f1.employee_id = n1.id AND f1.annee = ${annee}
       LEFT JOIN employees n2
-             ON n2.id = CASE WHEN f.envoyee_n2_le IS NOT NULL THEN f.envoyee_n2_a ELSE ${N2} END
+             ON n2.id = CASE WHEN f.envoyee_n2_a IS NOT NULL THEN f.envoyee_n2_a
+                             WHEN f.transmise_dch_le IS NULL THEN ${N2} END
             AND n2.id <> e.id
-            AND (f.envoyee_n2_le IS NOT NULL
+            AND (f.envoyee_n2_a IS NOT NULL
                  OR (n2.status = 'active' AND NOT ${nonEvalue(sql`n2`, annee)}))
       LEFT JOIN persons p2 ON p2.id = n2.person_id
       LEFT JOIN assignments a2 ON a2.employee_id = n2.id
-                              AND a2.validity @> COALESCE(f.envoyee_n2_le::date, CURRENT_DATE)
+                              AND a2.validity @> COALESCE(f.envoyee_n2_le::date,
+                                                          f.transmise_dch_le::date, CURRENT_DATE)
      WHERE ${evaluable(sql`e`, annee)}
      ORDER BY p.family_name, p.given_name`);
   return {
@@ -2801,8 +3007,10 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
         autoTransmiseLe: r.auto_transmise_le,
         evaluationCommencee: r.evaluation_commencee,
         evaluationTransmiseLe: r.evaluation_transmise_le,
-        envoyeeAuN2Le: r.envoyee_n2_le,
         valideeLe: r.validee_le,
+        reserveeValideeLe: r.reservee_validee_le,
+        n2ApresSignature: r.n2_apres_signature,
+        envoyeeAuN2Le: r.envoyee_n2_le,
         commentairesDuN2Le: r.commentaires_n2_le,
         repriseAuN2Le: r.reprise_n2_le,
         transmiseALaDCHLe: r.transmise_le,
@@ -3073,23 +3281,22 @@ async function directeursPercus(
 function etapeDe(f: FaitsDuParcours): EtapeDeLaFiche {
   if (f.transmiseALaDCHLe) return 'transmise';
   if (!f.autoTransmiseLe) return 'auto_non_faite';
-  const evaluation = etatDeLEvaluation({
-    commencee: f.evaluationCommencee,
-    transmise: f.evaluationTransmiseLe !== null,
-    validee: f.valideeLe !== null,
-  });
-  if (evaluation === 'transmise') return 'chez_l_agent';
-  if (evaluation !== 'validee') return 'chez_le_n1';
-  // Chez l'agent d'abord : sa validation compte, même quand le N+2 a la
-  // fiche en même temps (ADR-0278).
+  if (!f.evaluationTransmiseLe) return 'chez_le_n1';
+  // Validée des deux, la fiche arrive chez le N+2 quand le N+1 le lui
+  // envoie ; sinon, elle part à la DCH (ADR-0417).
   return f.envoyeeAuN2Le && !f.commentairesDuN2Le && !f.repriseAuN2Le
     ? 'chez_le_n2'
-    : 'a_transmettre';
+    : 'en_signature';
 }
 
-/** Une fiche transmise, et ce que le PDF imprime en plus : la prise du poste, le jour. */
+/**
+ * Une fiche transmise, et ce que le PDF imprime en plus : le jour de la
+ * signature du N+1, la prise du poste, le jour.
+ */
 interface FicheLueParLaDCH {
   fiche: FichePourLaDCH;
+  /** AAAA-MM-JJ : cf. signatureDuN1. */
+  signatureDuN1: string | null;
   /** AAAA-MM-JJ. */
   posteDepuis: string | null;
   aujourdhui: string;
@@ -3109,9 +3316,31 @@ interface FicheDuPdfComplet {
     | 'n2'
     | 'commentairesDuN2'
   >;
+  /** AAAA-MM-JJ : cf. signatureDuN1. */
+  signatureDuN1: string | null;
   /** AAAA-MM-JJ. */
   posteDepuis: string | null;
   aujourdhui: string;
+}
+
+/**
+ * Le jour de la signature du N+1 sur la fiche (ADR-0417) : sa validation de
+ * la partie réservée, qui vient clore la fiche validée par l'agent ;
+ * donnée avant celle de l'agent, la signature prend le jour de l'agent.
+ * Partie à la DCH avant l'ADR-0417, la fiche était signée du N+1 à la
+ * transmission de l'évaluation (ADR-0289). `null` : pas encore.
+ */
+function signatureDuN1(
+  f: Pick<
+    FicheDeLAnnee,
+    'evaluationTransmiseLe' | 'valideeLe' | 'reserveeValideeLe' | 'transmiseALaDCHLe'
+  >,
+): string | null {
+  if (f.reserveeValideeLe) {
+    if (!f.valideeLe) return null;
+    return f.valideeLe > f.reserveeValideeLe ? f.valideeLe : f.reserveeValideeLe;
+  }
+  return f.transmiseALaDCHLe ? f.evaluationTransmiseLe : null;
 }
 
 /**
@@ -3169,6 +3398,7 @@ async function ficheDeLaDCHDans(
       transmiseLe: annuelle.transmiseALaDCHLe,
       transmisePar: annuelle.transmisePar,
     },
+    signatureDuN1: signatureDuN1(annuelle),
     posteDepuis,
     aujourdhui,
   };
@@ -3293,7 +3523,12 @@ function agentDuPdf(
  * est celle que le N+1 a confirmée (ADR-0265) ; sur une fiche transmise
  * avant, le PDF la laisse à fixer.
  */
-function donneesDuPdf({ fiche: f, posteDepuis, aujourdhui }: FicheDuPdfComplet): DonneesDeLaFiche {
+function donneesDuPdf({
+  fiche: f,
+  signatureDuN1: n1Le,
+  posteDepuis,
+  aujourdhui,
+}: FicheDuPdfComplet): DonneesDeLaFiche {
   const a = f.agent;
   // La personne qui a transmis l'évaluation la signe, même après un
   // changement de poste ou un départ de l'APIX (ADR-0289).
@@ -3311,7 +3546,7 @@ function donneesDuPdf({ fiche: f, posteDepuis, aujourdhui }: FicheDuPdfComplet):
     auto: f.fiche.auto,
     evaluation: f.fiche.evaluation,
     reservee: f.fiche.reservee,
-    validations: { n1: f.evaluationTransmiseLe, agent: f.valideeLe },
+    validations: { n1: n1Le, agent: f.valideeLe },
     commentairesDeLAgent: f.fiche.commentairesDeLAgent,
     n2:
       c && n2
@@ -3351,6 +3586,7 @@ async function pdfCompletDe(
       n2,
       commentairesDuN2: annuelle.commentairesDuN2,
     },
+    signatureDuN1: signatureDuN1(annuelle),
     posteDepuis,
     aujourdhui,
   });

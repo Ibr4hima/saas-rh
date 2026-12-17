@@ -740,9 +740,9 @@ export const ANCRE_DE_LA_PARTIE_RESERVEE = 'partie-reservee';
  * le bilan général du N+1, puis les commentaires du N+2. Chaque partie dit
  * qui l'écrit, comme sur la fiche. Le bilan tient en une phrase au moins
  * (ADR-0320) : ce qu'il lui manque s'affiche à droite de son titre (ADR-0342).
- * Le N+1 la remplit après la transmission pour signature (ADR-0356) : tant
- * qu'elle n'est pas complète, la carte le dit en tête, à l'écriture comme à
- * la lecture du N+2.
+ * Le N+1 la remplit après la transmission pour signature (ADR-0356), puis
+ * la valide (ADR-0417) : tant qu'elle n'est pas complète, la carte le dit en
+ * tête, à l'écriture comme à la lecture.
  */
 function Reservee({
   reservee: r,
@@ -769,9 +769,10 @@ function Reservee({
       {complete ? null : onChange ? (
         <p className="flex gap-2.5 border-b border-line-soft px-5 py-3.5 text-[13px] leading-relaxed text-ink-strong">
           <Icon name="visibility_off" size={18} className="mt-px shrink-0 text-primary" />
-          {/* Le texte de l'APIX (ADR-0357). */}
+          {/* Le texte de l'APIX (ADR-0357), et la validation qui suit (ADR-0417). */}
           <span>
-            Évaluation transmise pour signature. Remplissez cette partie réservée à la hiérarchie.
+            Évaluation transmise pour signature. Remplissez cette partie réservée à la hiérarchie,
+            puis validez-la au bas de la page.
           </span>
         </p>
       ) : (

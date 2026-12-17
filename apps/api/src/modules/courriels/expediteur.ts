@@ -139,14 +139,15 @@ async function annulerCeQuiNaPlusLieu(tx: Tx): Promise<void> {
                 WHERE f.id = o.subject_id AND f.envoyee_n2_le IS NOT NULL
                   AND f.commentaires_n2_transmis_le IS NULL AND f.reprise_n2_le IS NULL
                   AND f.transmise_dch_le IS NULL)
+             -- La validation de l'agent, puis la fiche transmise par le N+2 :
+             -- elles disent aussi où la fiche est partie, à la DCH comprise
+             -- (ADR-0417). Elles tiennent tant que le fait tient.
              WHEN 'evaluation_validee' THEN NOT EXISTS (
                SELECT 1 FROM fiches_entretien f
-                WHERE f.id = o.subject_id AND f.validee_le IS NOT NULL
-                  AND f.transmise_dch_le IS NULL)
+                WHERE f.id = o.subject_id AND f.validee_le IS NOT NULL)
              WHEN 'commentaires_du_n2' THEN NOT EXISTS (
                SELECT 1 FROM fiches_entretien f
-                WHERE f.id = o.subject_id AND f.commentaires_n2_transmis_le IS NOT NULL
-                  AND f.transmise_dch_le IS NULL)
+                WHERE f.id = o.subject_id AND f.commentaires_n2_transmis_le IS NOT NULL)
              -- L'entretien ne se fixe plus sur la plateforme (ADR-0348) : ce
              -- qui en restait en file ne part pas.
              WHEN 'entretien_fixe' THEN TRUE

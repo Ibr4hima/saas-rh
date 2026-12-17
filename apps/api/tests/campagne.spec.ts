@@ -1058,8 +1058,9 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
         observations: 'Un agent fiable, à faire progresser sur les dossiers.',
       },
     };
-    // Envoyée en même temps au N+2, Cheikh Mbaye (ADR-0278). Deux envois qui
-    // se croisent : un seul part, l'autre reçoit le refus (ADR-0289).
+    // Promise au N+2, Cheikh Mbaye, une fois validée de l'agent et du N+1
+    // (ADR-0417). Deux envois qui se croisent : un seul part, l'autre reçoit
+    // le refus (ADR-0289).
     const envois = await Promise.allSettled([
       campagne.transmettreEvaluation(session('awa'), agents.ibou, {
         ...complete,
@@ -1076,20 +1077,22 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     });
     const t = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
     expect([t.evaluation.arrondi, t.evaluation.justificationDeLArrondi]).toEqual([false, '']);
-    expect([t.envoyeeAuN2Le, t.etatDesCommentaires, t.dch]).toEqual([
-      AUJOURD_HUI,
-      'a_commenter',
+    expect([t.n2ApresSignature, t.envoyeeAuN2Le, t.etatDesCommentaires, t.dch]).toEqual([
+      true,
+      null,
+      'en_attente',
       'en_attente',
     ]);
-    // Le N+2 la lit et la commente sans attendre la validation de l'agent.
+    // Le N+2 ne la reçoit qu'une fois validée de l'agent et du N+1 (ADR-0417).
     const n2 = await campagne.ficheDuN2(session('dg'), agents.ibou);
-    expect([n2.etat, n2.envoyeeLe, n2.valideeLe, n2.modifiable]).toEqual([
-      'a_commenter',
-      AUJOURD_HUI,
-      null,
+    expect([n2.etat, n2.envoiPrevu, n2.envoyeeLe, n2.fiche, n2.modifiable]).toEqual([
+      'en_attente',
       true,
+      null,
+      null,
+      false,
     ]);
-    expect(n2.fiche?.reservee.comprehension).toBe('B');
+    expect((await campagne.accueil(session('dg'))).aCommenter).toEqual([]);
     expect([t.etatDeLEvaluation, t.modifiable, t.evaluationTransmiseLe]).toEqual([
       'transmise',
       false,
@@ -1347,9 +1350,8 @@ describe('la validation par l’agent (ADR-0217)', () => {
     expect((await campagne.agentDeLEquipe(session('awa'), agents.ibou)).commentairesDeLAgent).toBe(
       null,
     );
-    expect((await campagne.ficheDuN2(session('dg'), agents.ibou)).fiche?.commentairesDeLAgent).toBe(
-      null,
-    );
+    // Le N+2 n'a pas encore la fiche : elle lui arrive validée (ADR-0417).
+    expect((await campagne.ficheDuN2(session('dg'), agents.ibou)).fiche).toBeNull();
     expect((await campagne.monEvaluation(session('ibou'))).etat).toBe('a_valider');
     // Sans évaluation transmise, rien ne s'écrit.
     await expect(
@@ -1368,15 +1370,15 @@ describe('la validation par l’agent (ADR-0217)', () => {
     expect(v.evaluation?.formations).toEqual([
       { intitule: 'Gestion de projet : les fondamentaux' },
     ]);
-    // La réponse part avec la validation ; le N+1 et le N+2 la lisent (ADR-0294).
+    // La réponse part avec la validation ; le N+1 la lit, le N+2 une fois la
+    // fiche arrivée (ADR-0294, ADR-0417).
     const reponse = avecCommentaires('Le troisième objectif dépendait d’un tiers.');
     expect(v.commentaires).toEqual(reponse);
     expect(
       (await campagne.agentDeLEquipe(session('awa'), agents.ibou)).commentairesDeLAgent,
     ).toEqual(reponse);
-    expect(
-      (await campagne.ficheDuN2(session('dg'), agents.ibou)).fiche?.commentairesDeLAgent,
-    ).toEqual(reponse);
+    // Validée de l'agent seulement, elle attend la partie réservée du N+1.
+    expect((await campagne.ficheDuN2(session('dg'), agents.ibou)).fiche).toBeNull();
     await expect(
       campagne.validerMonEvaluation(session('ibou'), SANS_COMMENTAIRE),
     ).rejects.toMatchObject({
@@ -1427,6 +1429,51 @@ describe('la validation par l’agent (ADR-0217)', () => {
     expect([validee.etat, validee.commentaires]).toEqual(['validee', SANS_COMMENTAIRE]);
   });
 
+  it('validée de l’agent et du N+1, la fiche arrive chez le N+2 ; la partie réservée ne change plus (ADR-0417)', async () => {
+    const avant = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
+    expect([
+      avant.valideeLe,
+      avant.reserveeValideeLe,
+      avant.reserveeModifiable,
+      avant.etatDesCommentaires,
+    ]).toEqual([AUJOURD_HUI, null, true, 'en_attente']);
+    // Le N+2 ne valide pas la partie réservée : son évaluateur seulement.
+    await expect(campagne.validerPartieReservee(session('dg'), agents.ibou)).rejects.toMatchObject({
+      problem: { status: 404, code: 'campagne.agent_hors_equipe' },
+    });
+
+    const v = await campagne.validerPartieReservee(session('awa'), agents.ibou);
+    expect([
+      v.reserveeValideeLe,
+      v.reserveeModifiable,
+      v.envoyeeAuN2Le,
+      v.etatDesCommentaires,
+      v.dch,
+    ]).toEqual([AUJOURD_HUI, false, AUJOURD_HUI, 'a_commenter', 'en_attente']);
+    await expect(campagne.validerPartieReservee(session('awa'), agents.ibou)).rejects.toMatchObject(
+      {
+        problem: { status: 409, code: 'campagne.reservee_validee' },
+      },
+    );
+    await expect(
+      campagne.enregistrerPartieReservee(session('awa'), agents.ibou, RESERVEE_COMPLETE),
+    ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.reservee_validee' } });
+    // Le N+2 la lit en entier, avec la réponse de l'agent.
+    const n2 = await campagne.ficheDuN2(session('dg'), agents.ibou);
+    expect([n2.etat, n2.envoyeeLe, n2.modifiable]).toEqual(['a_commenter', AUJOURD_HUI, true]);
+    expect(n2.fiche?.commentairesDeLAgent).toEqual(
+      avecCommentaires('Le troisième objectif dépendait d’un tiers.'),
+    );
+
+    // Moussa Sarr, validée de l'agent : la partie réservée validée, sa fiche
+    // part aussi chez le N+2.
+    const moussa = await campagne.validerPartieReservee(session('awa'), agents.moussa);
+    expect([moussa.envoyeeAuN2Le, moussa.etatDesCommentaires]).toEqual([
+      AUJOURD_HUI,
+      'a_commenter',
+    ]);
+  });
+
   it('n’existe pas sans évaluation : au sommet, en stage, sans dossier', async () => {
     for (const qui of ['dg', 'lamine', 'admin'] as const) {
       await expect(campagne.monEvaluation(session(qui))).rejects.toMatchObject({
@@ -1446,8 +1493,9 @@ describe('le verrouillage à la fin de la campagne (ADR-0273)', () => {
     expect((await campagne.ficheDuN2(session('dg'), agents.ibou)).modifiable).toBe(false);
     for (const geste of [
       () => campagne.enregistrerCommentaires(session('dg'), agents.ibou, 'Trop tard.'),
+      () => campagne.transmettreCommentaires(session('dg'), agents.ibou, 'Trop tard.'),
       () => campagne.reprendreAuN2(session('awa'), agents.ibou),
-      () => campagne.transmettreALaDCH(session('awa'), agents.ibou),
+      () => campagne.validerPartieReservee(session('awa'), agents.fatou),
     ]) {
       await expect(geste()).rejects.toMatchObject({
         problem: { status: 409, code: 'campagne.evaluation_terminee' },
@@ -1465,7 +1513,7 @@ describe('le verrouillage à la fin de la campagne (ADR-0273)', () => {
 });
 
 describe('les commentaires du N+2 (ADR-0218)', () => {
-  it('le N+2 ne voit que les fiches que le N+1 a envoyées au N+2 (ADR-0255, ADR-0278)', async () => {
+  it('le N+2 ne voit que les fiches que le N+1 lui envoie, une fois arrivées (ADR-0255, ADR-0417)', async () => {
     // Cheikh Mbaye évalue Awa Diop, qui évalue Ibou Ndiaye, Fatou Sall et Moussa Sarr.
     // L'évaluation de Fatou Sall n'est pas transmise : sa fiche n'est pas chez le N+2.
     const { aCommenter, equipe } = await campagne.accueil(session('dg'));
@@ -1482,7 +1530,7 @@ describe('les commentaires du N+2 (ADR-0218)', () => {
     expect(awa.equipe.find((a) => a.employeeId === agents.ibou)?.commentaires).toBe('a_commenter');
   });
 
-  it('s’ouvre au N+2 en entier, partie réservée comprise, dès l’envoi du N+1', async () => {
+  it('s’ouvre au N+2 en entier, partie réservée comprise, dès son arrivée', async () => {
     const v = await campagne.ficheDuN2(session('dg'), agents.ibou);
     expect([v.etat, v.modifiable, v.valideeLe]).toEqual(['a_commenter', true, AUJOURD_HUI]);
     expect(v.fiche?.reservee.comprehension).toBe('B');
@@ -1576,20 +1624,27 @@ describe('les commentaires du N+2 (ADR-0218)', () => {
     }
   });
 
-  it('transmis au N+1, ils ne changent plus ; l’agent ne les lit jamais', async () => {
+  it('le N+2 transmet la fiche à la DCH avec ses commentaires : elle ne change plus ; l’agent ne les lit jamais (ADR-0417)', async () => {
     const texte = 'Un agent fiable, à préparer à plus de responsabilités.';
     const v = await campagne.transmettreCommentaires(session('dg'), agents.ibou, texte);
-    expect([v.etat, v.transmisLe, v.modifiable, v.commentaires]).toEqual([
+    expect([v.etat, v.transmisLe, v.transmiseALaDCHLe, v.modifiable, v.commentaires]).toEqual([
       'transmis',
+      AUJOURD_HUI,
       AUJOURD_HUI,
       false,
       texte,
     ]);
+    // La copie finale du N+2 : la fiche entière, transmise.
+    expect(v.fiche?.reservee.comprehension).toBe('B');
     await expect(
       campagne.transmettreCommentaires(session('dg'), agents.ibou, 'Encore.'),
     ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.commentaires_transmis' } });
     const n1 = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
-    expect(n1.etatDesCommentaires).toBe('transmis');
+    expect([n1.etatDesCommentaires, n1.dch, n1.transmiseALaDCHLe]).toEqual([
+      'transmis',
+      'transmise',
+      AUJOURD_HUI,
+    ]);
     expect(n1.commentairesDuN2).toEqual({
       texte,
       le: AUJOURD_HUI,
@@ -1597,40 +1652,53 @@ describe('les commentaires du N+2 (ADR-0218)', () => {
     });
     expect(JSON.stringify(await campagne.monEvaluation(session('ibou')))).not.toContain('fiable');
     const { equipe } = await campagne.accueil(session('awa'));
-    expect(equipe.find((a) => a.employeeId === agents.ibou)?.commentaires).toBe('transmis');
+    expect(equipe.find((a) => a.employeeId === agents.ibou)).toMatchObject({
+      commentaires: 'transmis',
+      dch: 'transmise',
+    });
+    // Transmise, elle quitte les fiches à valider du N+2 pour ses copies finales.
+    const cheikh = await campagne.accueil(session('dg'));
+    expect(cheikh.aCommenter.map((a) => a.employeeId)).toEqual([agents.moussa]);
+    expect(cheikh.copiesFinales).toEqual([
+      expect.objectContaining({
+        employeeId: agents.ibou,
+        transmiseLe: AUJOURD_HUI,
+        n1: expect.objectContaining({ prenom: 'Awa', nom: 'DIOP' }),
+      }),
+    ]);
   });
 
-  it('sans un mot, la fiche revient au N+1 sans commentaire', async () => {
+  it('sans un mot, la fiche part à la DCH sans commentaire', async () => {
     const v = await campagne.transmettreCommentaires(session('dg'), agents.moussa, '');
-    expect([v.etat, v.commentaires]).toEqual(['transmis', '']);
+    expect([v.etat, v.commentaires, v.transmiseALaDCHLe]).toEqual(['transmis', '', AUJOURD_HUI]);
     expect(
       (await campagne.agentDeLEquipe(session('awa'), agents.moussa)).commentairesDuN2?.texte,
     ).toBe('');
   });
 });
 
-describe('la transmission à la DCH (ADR-0221)', () => {
-  it('le N+1 transmet la fiche une fois les commentaires du N+2 reçus ; elle ne change plus', async () => {
+describe('la transmission à la DCH (ADR-0221, ADR-0417)', () => {
+  it('transmise par le N+2, la fiche reste au N+1 qui l’évalue, et ne change plus', async () => {
     const avant = await campagne.accueil(session('awa'));
-    expect(avant.equipe.find((a) => a.employeeId === agents.ibou)?.dch).toBe('a_transmettre');
+    expect(avant.equipe.find((a) => a.employeeId === agents.ibou)?.dch).toBe('transmise');
     expect(avant.equipe.find((a) => a.employeeId === agents.fatou)?.dch).toBe('en_attente');
-
-    const v = await campagne.transmettreALaDCH(session('awa'), agents.ibou);
-    expect([v.dch, v.transmiseALaDCHLe, v.modifiable]).toEqual(['transmise', AUJOURD_HUI, false]);
-    const { equipe } = await campagne.accueil(session('awa'));
-    expect(equipe.find((a) => a.employeeId === agents.ibou)?.dch).toBe('transmise');
-
-    await expect(campagne.transmettreALaDCH(session('awa'), agents.ibou)).rejects.toMatchObject({
-      problem: { status: 409, code: 'campagne.fiche_transmise' },
-    });
-    await expect(campagne.transmettreALaDCH(session('awa'), agents.fatou)).rejects.toMatchObject({
-      problem: { status: 409, code: 'campagne.fiche_non_validee' },
-    });
-    // Le N+2 ne la transmet pas : la transmission revient à l'évaluateur de l'agent.
-    await expect(campagne.transmettreALaDCH(session('dg'), agents.ibou)).rejects.toMatchObject({
-      problem: { status: 404, code: 'campagne.agent_hors_equipe' },
-    });
-    // Transmise, elle reste au N+1 qui l'a transmise, même si l'organigramme
+    const v = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
+    expect([v.dch, v.transmiseALaDCHLe, v.modifiable, v.reserveeModifiable]).toEqual([
+      'transmise',
+      AUJOURD_HUI,
+      false,
+      false,
+    ]);
+    // Plus de geste du N+1 sur une fiche partie.
+    for (const geste of [
+      () => campagne.validerPartieReservee(session('awa'), agents.ibou),
+      () => campagne.reprendreAuN2(session('awa'), agents.ibou),
+    ]) {
+      await expect(geste()).rejects.toMatchObject({
+        problem: { status: 409, code: 'campagne.fiche_transmise' },
+      });
+    }
+    // Transmise, elle reste au N+1 qui l'évaluait, même si l'organigramme
     // change ensuite (ADR-0222, ADR-0289).
     await raw(
       `UPDATE fiches_entretien SET evaluateur_employee_id = $3 WHERE employee_id = $1 AND annee = $2`,
@@ -1652,51 +1720,46 @@ describe('la transmission à la DCH (ADR-0221)', () => {
     }
   });
 
-  it('chez le N+2, elle attend ; le N+1 la reprend pour de bon, puis la transmet (ADR-0278)', async () => {
-    // Le N+2 de Moussa Sarr n'a pas encore transmis ses commentaires.
+  it('chez le N+2, elle attend ; le N+1 la reprend pour de bon, et elle part aussitôt à la DCH', async () => {
+    // La fiche de Moussa Sarr, de retour chez le N+2, qui n'a pas encore transmis.
     await raw(
       `UPDATE fiches_entretien SET commentaires_n2 = 'Brouillon du N+2.',
-              commentaires_n2_transmis_le = NULL
+              commentaires_n2_transmis_le = NULL, transmise_dch_le = NULL,
+              transmise_dch_par = NULL, identite_figee = NULL
         WHERE employee_id = $1 AND annee = $2`,
       [agents.moussa, ANNEE],
     );
     const attente = await campagne.agentDeLEquipe(session('awa'), agents.moussa);
     expect([attente.etatDesCommentaires, attente.dch]).toEqual(['en_cours', 'en_attente']);
-    await expect(campagne.transmettreALaDCH(session('awa'), agents.moussa)).rejects.toMatchObject({
-      problem: { status: 409, code: 'campagne.fiche_chez_le_n2' },
-    });
 
     const reprise = await campagne.reprendreAuN2(session('awa'), agents.moussa);
-    expect([reprise.etatDesCommentaires, reprise.dch, reprise.repriseAuN2Le]).toEqual([
-      'reprise',
-      'a_transmettre',
-      AUJOURD_HUI,
-    ]);
-    // Le N+2 garde la fiche en lecture, sans plus la commenter.
+    expect([
+      reprise.etatDesCommentaires,
+      reprise.dch,
+      reprise.repriseAuN2Le,
+      reprise.transmiseALaDCHLe,
+    ]).toEqual(['reprise', 'transmise', AUJOURD_HUI, AUJOURD_HUI]);
+    // Le N+2 en garde la copie finale, sans plus la commenter.
     const copie = await campagne.ficheDuN2(session('dg'), agents.moussa);
-    expect([copie.etat, copie.modifiable, copie.repriseLe]).toEqual([
+    expect([copie.etat, copie.modifiable, copie.repriseLe, copie.transmiseALaDCHLe]).toEqual([
       'reprise',
       false,
+      AUJOURD_HUI,
       AUJOURD_HUI,
     ]);
     expect(copie.fiche?.evaluation.competences.qualite).toBe('B');
     await expect(
       campagne.enregistrerCommentaires(session('dg'), agents.moussa, 'Encore.'),
     ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.fiche_reprise' } });
-    const { aCommenter } = await campagne.accueil(session('dg'));
-    expect(aCommenter.find((a) => a.employeeId === agents.moussa)?.commentaires).toBe('reprise');
-    await expect(campagne.reprendreAuN2(session('awa'), agents.moussa)).rejects.toMatchObject({
-      problem: { status: 409, code: 'campagne.fiche_pas_chez_le_n2' },
-    });
-
-    const transmise = await campagne.transmettreALaDCH(session('awa'), agents.moussa);
-    expect([transmise.dch, transmise.etatDesCommentaires]).toEqual(['transmise', 'reprise']);
+    const { aCommenter, copiesFinales } = await campagne.accueil(session('dg'));
+    expect(aCommenter.map((a) => a.employeeId)).not.toContain(agents.moussa);
+    expect(copiesFinales.map((a) => a.employeeId)).toContain(agents.moussa);
     await expect(campagne.reprendreAuN2(session('awa'), agents.moussa)).rejects.toMatchObject({
       problem: { status: 409, code: 'campagne.fiche_transmise' },
     });
   });
 
-  it('sans N+2, elle part dès la validation de l’agent', async () => {
+  it('sans N+2, elle part à la DCH dès qu’elle est validée de l’agent et du N+1', async () => {
     // Cheikh Mbaye, au sommet de l'organigramme, évalue Ousmane Fall : la
     // fiche ne peut pas être envoyée à un N+2 (ADR-0278).
     await expect(
@@ -1715,14 +1778,15 @@ describe('la transmission à la DCH (ADR-0221)', () => {
     );
     const { equipe } = await campagne.accueil(session('dg'));
     const ousmane = equipe.find((a) => a.employeeId === agents.ousmane);
-    expect([ousmane?.commentaires, ousmane?.dch]).toEqual([null, 'a_transmettre']);
+    expect([ousmane?.commentaires, ousmane?.dch]).toEqual([null, 'en_attente']);
     await expect(campagne.reprendreAuN2(session('dg'), agents.ousmane)).rejects.toMatchObject({
       problem: { status: 409, code: 'campagne.fiche_pas_chez_le_n2' },
     });
-    expect((await campagne.transmettreALaDCH(session('dg'), agents.ousmane)).dch).toBe('transmise');
+    const v = await campagne.validerPartieReservee(session('dg'), agents.ousmane);
+    expect([v.dch, v.reserveeValideeLe, v.n2]).toEqual(['transmise', AUJOURD_HUI, null]);
   });
 
-  it('sans envoi au N+2, elle n’y passe jamais, et part dès la validation de l’agent (ADR-0278)', async () => {
+  it('sans envoi au N+2, elle n’y passe jamais : validée de l’agent, elle attend le N+1 (ADR-0417)', async () => {
     // La fiche de Fatou Sall, de l'équipe de Awa Diop : l'évaluation part
     // sans envoi au N+2, puis l'agent la valide ; la fiche reprend ensuite
     // son état.
@@ -1742,16 +1806,18 @@ describe('la transmission à la DCH (ADR-0221)', () => {
     try {
       const n1 = await campagne.agentDeLEquipe(session('awa'), agents.fatou);
       expect(n1.n2).toMatchObject({ prenom: 'Cheikh', nom: 'MBAYE' });
-      expect([n1.envoyeeAuN2Le, n1.etatDesCommentaires, n1.dch]).toEqual([
+      expect([n1.n2ApresSignature, n1.envoyeeAuN2Le, n1.etatDesCommentaires, n1.dch]).toEqual([
+        false,
         null,
         null,
-        'a_transmettre',
+        'en_attente',
       ]);
       const { aCommenter } = await campagne.accueil(session('dg'));
       expect(aCommenter.map((a) => a.employeeId)).not.toContain(agents.fatou);
       const n2 = await campagne.ficheDuN2(session('dg'), agents.fatou);
-      expect([n2.etat, n2.fiche, n2.envoyeeLe, n2.modifiable]).toEqual([
+      expect([n2.etat, n2.envoiPrevu, n2.fiche, n2.envoyeeLe, n2.modifiable]).toEqual([
         'en_attente',
+        false,
         null,
         null,
         false,
@@ -1761,7 +1827,9 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       });
       const dch = { ...session('awa'), capacites: ['pilotage'] } as SessionUser;
       const suivi = await campagne.suiviDeLaDCH(dch);
-      expect(suivi.fiches.find((f) => f.employeeId === agents.fatou)?.etape).toBe('a_transmettre');
+      const ligne = suivi.fiches.find((f) => f.employeeId === agents.fatou)!;
+      expect(ligne.etape).toBe('en_signature');
+      expect(parcoursDeLaFiche(ligne.parcours).statut).toBe('validation_par_le_n1');
     } finally {
       await raw(
         `UPDATE fiches_entretien
@@ -1826,14 +1894,13 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       ndiaye.evaluationTransmiseLe,
       ndiaye.envoyeeAuN2Le,
       ndiaye.valideeLe,
+      ndiaye.reserveeValideeLe,
       ndiaye.commentairesDuN2Le,
     ]) {
       expect(fait).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
-    expect(parcoursDeLaFiche(ndiaye, { avecN2: true }).libelle).toBe('Transmis à la DCH');
-    expect(parcoursDeLaFiche(ligne('SALL').parcours, { avecN2: true }).libelle).toBe(
-      'Auto-évaluation en cours',
-    );
+    expect(parcoursDeLaFiche(ndiaye).libelle).toBe('Transmis à la DCH');
+    expect(parcoursDeLaFiche(ligne('SALL').parcours).libelle).toBe('Auto-évaluation en cours');
     // Le bilan des évaluateurs (ADR-0379) : chaque fiche nomme son
     // évaluateur de la campagne ou, transmise, la personne qui l'a
     // transmise ; le suivi présente les évaluateurs sans doublon, avec leur
@@ -1930,7 +1997,8 @@ describe('la transmission à la DCH (ADR-0221)', () => {
       'Un agent fiable, à préparer à plus de responsabilités.',
     );
     expect([f.transmiseLe, f.valideeLe, f.repriseAuN2Le]).toEqual([AUJOURD_HUI, AUJOURD_HUI, null]);
-    expect(f.transmisePar).toMatchObject({ prenom: 'Awa', nom: 'DIOP' });
+    // Transmise par le N+2, après ses commentaires (ADR-0417).
+    expect(f.transmisePar).toMatchObject({ prenom: 'Cheikh', nom: 'MBAYE' });
     expect(f.evaluePar).toMatchObject({ prenom: 'Awa', nom: 'DIOP' });
     expect(f.n2).toMatchObject({ prenom: 'Cheikh', nom: 'MBAYE' });
 
@@ -2225,6 +2293,9 @@ describe('la partie réservée, après la transmission pour signature (ADR-0356)
     'reservee',
     'evaluation_transmise_le',
     'validee_le',
+    'commentaires_agent',
+    'reservee_validee_le',
+    'n2_apres_signature',
     'envoyee_n2_le',
     'envoyee_n2_a',
     'commentaires_n2',
@@ -2236,12 +2307,15 @@ describe('la partie réservée, après la transmission pour signature (ADR-0356)
     'identite_figee',
   ] as const;
 
-  /** La fiche de Fatou Sall : transmise pour signature, sa partie réservée vide. */
+  /**
+   * La fiche de Fatou Sall : transmise pour signature, sa partie réservée
+   * vide ; promise au N+2 avec `auN2` (ADR-0417).
+   */
   const transmise = (o: { validee?: boolean; auN2?: boolean; signee?: boolean } = {}) =>
     `auto_transmise_le = now(), evaluation = '{}'::jsonb, reservee = NULL,
      evaluation_transmise_le = ${o.signee === false ? 'NULL' : 'now()'},
-     validee_le = ${o.validee ? 'now()' : 'NULL'},
-     envoyee_n2_le = ${o.auN2 ? 'now()' : 'NULL'},
+     validee_le = ${o.validee ? 'now()' : 'NULL'}, reservee_validee_le = NULL,
+     n2_apres_signature = ${o.auN2 ? 'true' : 'false'}, envoyee_n2_le = NULL,
      envoyee_n2_a = ${o.auN2 ? `'${agents.dg}'` : 'NULL'},
      commentaires_n2 = NULL, commentaires_n2_par = NULL, commentaires_n2_transmis_le = NULL,
      reprise_n2_le = NULL, transmise_dch_le = NULL, transmise_dch_par = NULL,
@@ -2264,17 +2338,23 @@ describe('la partie réservée, après la transmission pour signature (ADR-0356)
       await raw(
         `UPDATE fiches_entretien SET ${COLONNES.map((c, i) => `${c} = $${i + 3}`).join(', ')}
           WHERE employee_id = $1 AND annee = $2`,
-        [agents.fatou, ANNEE, ...COLONNES.map((c) => avant?.[c] ?? null)],
+        [
+          agents.fatou,
+          ANNEE,
+          ...COLONNES.map((c) => avant?.[c] ?? (c === 'n2_apres_signature' ? false : null)),
+        ],
       );
     }
   }
 
-  it('s’écrit après la transmission, par le N+1 et personne d’autre ; la fiche part à la DCH complète', async () => {
+  it('s’écrit après la transmission, par le N+1 et personne d’autre ; validée, elle part complète à la DCH (ADR-0417)', async () => {
     await surLaFicheDeFatou(transmise({ validee: true }), async () => {
       const v = await campagne.agentDeLEquipe(session('awa'), agents.fatou);
-      expect([v.modifiable, v.reserveeModifiable, v.dch]).toEqual([false, true, 'a_transmettre']);
-      // Vide, elle retient la fiche : la DCH la reçoit complète.
-      await expect(campagne.transmettreALaDCH(session('awa'), agents.fatou)).rejects.toMatchObject({
+      expect([v.modifiable, v.reserveeModifiable, v.dch]).toEqual([false, true, 'en_attente']);
+      // Vide, elle ne se valide pas : la DCH la reçoit complète.
+      await expect(
+        campagne.validerPartieReservee(session('awa'), agents.fatou),
+      ).rejects.toMatchObject({
         problem: {
           status: 422,
           code: 'campagne.partie_reservee_incomplete',
@@ -2287,7 +2367,9 @@ describe('la partie réservée, après la transmission pour signature (ADR-0356)
         observations: 'RAS',
       });
       expect(brouillon.reservee).toEqual({ ...RESERVEE_COMPLETE, observations: 'RAS' });
-      await expect(campagne.transmettreALaDCH(session('awa'), agents.fatou)).rejects.toMatchObject({
+      await expect(
+        campagne.validerPartieReservee(session('awa'), agents.fatou),
+      ).rejects.toMatchObject({
         problem: { status: 422, detail: 'À compléter : le bilan général.' },
       });
       // Ni l'agent, ni le N+2 : son évaluateur seulement. L'agent ne la lit jamais.
@@ -2301,22 +2383,58 @@ describe('la partie réservée, après la transmission pour signature (ADR-0356)
       );
 
       await campagne.enregistrerPartieReservee(session('awa'), agents.fatou, RESERVEE_COMPLETE);
-      const partie = await campagne.transmettreALaDCH(session('awa'), agents.fatou);
-      expect([partie.dch, partie.reserveeModifiable, partie.reservee]).toEqual([
-        'transmise',
-        false,
-        RESERVEE_COMPLETE,
-      ]);
+      // Validée de l'agent et du N+1, sans envoi au N+2 : elle part à la DCH.
+      const partie = await campagne.validerPartieReservee(session('awa'), agents.fatou);
+      expect([
+        partie.dch,
+        partie.reserveeValideeLe,
+        partie.reserveeModifiable,
+        partie.reservee,
+      ]).toEqual(['transmise', AUJOURD_HUI, false, RESERVEE_COMPLETE]);
       await expect(
         campagne.enregistrerPartieReservee(session('awa'), agents.fatou, RESERVEE_COMPLETE),
       ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.fiche_transmise' } });
+      // Le N+2 d'aujourd'hui en garde la copie finale, sans l'avoir eue à commenter.
+      const copie = await campagne.ficheDuN2(session('dg'), agents.fatou);
+      expect([copie.etat, copie.envoiPrevu, copie.modifiable, copie.transmiseALaDCHLe]).toEqual([
+        'en_attente',
+        false,
+        false,
+        AUJOURD_HUI,
+      ]);
+      expect(copie.fiche?.reservee).toEqual(RESERVEE_COMPLETE);
+      expect(
+        (await campagne.accueil(session('dg'))).copiesFinales.map((c) => c.employeeId),
+      ).toContain(agents.fatou);
+      expect((await campagne.pdfDuN2(session('dg'), agents.fatou)).pdf.length).toBeGreaterThan(0);
     });
   });
 
-  it('le N+2 transmet pendant que le N+1 vide la partie réservée : la transmission attend et voit la fiche incomplète (ADR-0393)', async () => {
+  it('validée par le N+1 avant l’agent : la fiche attend l’agent, puis part d’elle-même (ADR-0417)', async () => {
     await surLaFicheDeFatou(transmise({ auN2: true }), async () => {
       await campagne.enregistrerPartieReservee(session('awa'), agents.fatou, RESERVEE_COMPLETE);
-      // Le N+1 vide la partie réservée, dans une écriture encore en cours.
+      const n1 = await campagne.validerPartieReservee(session('awa'), agents.fatou);
+      expect([n1.reserveeValideeLe, n1.envoyeeAuN2Le, n1.etatDesCommentaires]).toEqual([
+        AUJOURD_HUI,
+        null,
+        'en_attente',
+      ]);
+      // Rien chez le N+2 avant la validation de l'agent.
+      expect((await campagne.ficheDuN2(session('dg'), agents.fatou)).fiche).toBeNull();
+      // L'agent valide : la fiche arrive chez le N+2, promis à la transmission.
+      const agent = await campagne.validerMonEvaluation(session('fatou'), SANS_COMMENTAIRE);
+      expect(agent.etat).toBe('validee');
+      const n2 = await campagne.ficheDuN2(session('dg'), agents.fatou);
+      expect([n2.etat, n2.envoyeeLe, n2.modifiable]).toEqual(['a_commenter', AUJOURD_HUI, true]);
+      expect(n2.fiche?.reservee).toEqual(RESERVEE_COMPLETE);
+    });
+  });
+
+  it('le N+2 transmet pendant qu’une écriture vide la partie réservée : la transmission attend et voit la fiche incomplète (ADR-0393)', async () => {
+    await surLaFicheDeFatou(transmise({ validee: true, auN2: true }), async () => {
+      await campagne.enregistrerPartieReservee(session('awa'), agents.fatou, RESERVEE_COMPLETE);
+      await campagne.validerPartieReservee(session('awa'), agents.fatou);
+      // Une écriture vide la partie réservée, encore en cours.
       const client = await ownerPool.connect();
       try {
         await client.query('BEGIN');
@@ -2345,43 +2463,50 @@ describe('la partie réservée, après la transmission pour signature (ADR-0356)
       expect((await campagne.agentDeLEquipe(session('awa'), agents.fatou)).reserveeModifiable).toBe(
         false,
       );
-      await expect(
-        campagne.enregistrerPartieReservee(session('awa'), agents.fatou, RESERVEE_COMPLETE),
-      ).rejects.toMatchObject({
-        problem: { status: 409, code: 'campagne.evaluation_non_transmise' },
-      });
+      for (const geste of [
+        () => campagne.enregistrerPartieReservee(session('awa'), agents.fatou, RESERVEE_COMPLETE),
+        () => campagne.validerPartieReservee(session('awa'), agents.fatou),
+      ]) {
+        await expect(geste()).rejects.toMatchObject({
+          problem: { status: 409, code: 'campagne.evaluation_non_transmise' },
+        });
+      }
     });
   });
 
-  it('le N+2 commente une fiche complète ; ses commentaires transmis, elle ne change plus', async () => {
-    await surLaFicheDeFatou(transmise({ auN2: true }), async () => {
-      // Elle s'ouvre au N+2 dès l'envoi ; ses commentaires attendent qu'elle soit complète.
-      expect((await campagne.ficheDuN2(session('dg'), agents.fatou)).fiche?.reservee).toEqual(
-        partieReserveeVide(),
-      );
-      await campagne.enregistrerCommentaires(session('dg'), agents.fatou, 'Une année solide.');
+  it('le N+2 reçoit la fiche complète, validée des deux ; transmise, elle ne change plus (ADR-0417)', async () => {
+    await surLaFicheDeFatou(transmise({ validee: true, auN2: true }), async () => {
+      // Promise au N+2, elle ne lui arrive qu'une fois validée du N+1.
+      const avant = await campagne.ficheDuN2(session('dg'), agents.fatou);
+      expect([avant.etat, avant.envoiPrevu, avant.fiche]).toEqual(['en_attente', true, null]);
       await expect(
-        campagne.transmettreCommentaires(session('dg'), agents.fatou, 'Une année solide.'),
-      ).rejects.toMatchObject({
-        problem: { status: 409, code: 'campagne.partie_reservee_incomplete' },
-      });
+        campagne.enregistrerCommentaires(session('dg'), agents.fatou, 'Trop tôt.'),
+      ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.fiche_non_envoyee' } });
 
       await campagne.enregistrerPartieReservee(session('awa'), agents.fatou, RESERVEE_COMPLETE);
+      await campagne.validerPartieReservee(session('awa'), agents.fatou);
       expect((await campagne.ficheDuN2(session('dg'), agents.fatou)).fiche?.reservee).toEqual(
         RESERVEE_COMPLETE,
       );
-      await campagne.transmettreCommentaires(session('dg'), agents.fatou, 'Une année solide.');
-      expect((await campagne.agentDeLEquipe(session('awa'), agents.fatou)).reserveeModifiable).toBe(
-        false,
-      );
+      await campagne.enregistrerCommentaires(session('dg'), agents.fatou, 'Une année solide.');
       await expect(
         campagne.enregistrerPartieReservee(session('awa'), agents.fatou, {
           ...RESERVEE_COMPLETE,
           tenue: 'C',
         }),
-      ).rejects.toMatchObject({
-        problem: { status: 409, code: 'campagne.partie_reservee_commentee' },
-      });
+      ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.reservee_validee' } });
+      const transmise = await campagne.transmettreCommentaires(
+        session('dg'),
+        agents.fatou,
+        'Une année solide.',
+      );
+      expect([transmise.etat, transmise.transmiseALaDCHLe]).toEqual(['transmis', AUJOURD_HUI]);
+      const n1 = await campagne.agentDeLEquipe(session('awa'), agents.fatou);
+      expect([n1.dch, n1.reserveeModifiable, n1.commentairesDuN2?.texte]).toEqual([
+        'transmise',
+        false,
+        'Une année solide.',
+      ]);
     });
   });
 });

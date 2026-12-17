@@ -275,7 +275,8 @@ describe('l’évaluation du N+1, la validation de l’agent, la fiche à la DCH
     await campagne.validerMonEvaluation(lamine, merci, ecrits.version);
     expect((await campagne.monEvaluation(lamine)).validable).toBe(false);
 
-    // La partie réservée écrite d'un onglet ; la DCH demandée d'un autre, en retard.
+    // La partie réservée écrite d'un onglet ; validée d'un autre, en retard
+    // (ADR-0417).
     const avant = await campagne.agentDeLEquipe(ibou, agents.lamine);
     const reservee = await campagne.enregistrerPartieReservee(
       ibou,
@@ -283,16 +284,19 @@ describe('l’évaluation du N+1, la validation de l’agent, la fiche à la DCH
       reserveeComplete(),
       avant.version,
     );
-    expect(await codeDe(() => campagne.transmettreALaDCH(ibou, agents.lamine, avant.version))).toBe(
-      '412 campagne.saisie_modifiee_ailleurs',
-    );
-    expect((await campagne.agentDeLEquipe(ibou, agents.lamine)).dch).not.toBe('transmise');
-    const dch = await campagne.transmettreALaDCH(ibou, agents.lamine, reservee.version);
-    expect(dch.dch).toBe('transmise');
+    expect(
+      await codeDe(() => campagne.validerPartieReservee(ibou, agents.lamine, avant.version)),
+    ).toBe('412 campagne.saisie_modifiee_ailleurs');
+    expect((await campagne.agentDeLEquipe(ibou, agents.lamine)).reserveeValideeLe).toBeNull();
+    // Validée de l'agent et du N+1, sans envoi au N+2 : la fiche part à la DCH.
+    const dch = await campagne.validerPartieReservee(ibou, agents.lamine, reservee.version);
+    expect([dch.reserveeValideeLe, dch.dch]).toEqual([expect.any(String), 'transmise']);
   });
 
   it('les commentaires du N+2 transmis en retard sont refusés', async () => {
-    // L'évaluation de Fatou transmise à l'agent et au N+2, la partie réservée remplie.
+    // L'évaluation de Fatou transmise à l'agent, promise au N+2 ; la partie
+    // réservée remplie, puis la fiche validée des deux : elle arrive chez le
+    // N+2 (ADR-0417).
     const ibou = session('ibou');
     const lue = await campagne.agentDeLEquipe(ibou, agents.fatou);
     await campagne.transmettreEvaluation(
@@ -302,12 +306,17 @@ describe('l’évaluation du N+1, la validation de l’agent, la fiche à la DCH
       lue.version,
     );
     const pourSignature = await campagne.agentDeLEquipe(ibou, agents.fatou);
-    await campagne.enregistrerPartieReservee(
+    const remplie = await campagne.enregistrerPartieReservee(
       ibou,
       agents.fatou,
       reserveeComplete(),
       pourSignature.version,
     );
+    await campagne.validerMonEvaluation(session('fatou'), {
+      aDesCommentaires: false,
+      commentaires: '',
+    });
+    await campagne.validerPartieReservee(ibou, agents.fatou, remplie.version);
 
     const awa = session('awa');
     const fiche = await campagne.ficheDuN2(awa, agents.fatou);

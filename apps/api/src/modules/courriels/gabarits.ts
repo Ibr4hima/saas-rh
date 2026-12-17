@@ -67,15 +67,28 @@ export type EtapeDeLaCampagne = { prenom: string; organisation: string; annee: n
       /** AAAA-MM-JJ : la fin de la période. */ jusquau: string;
     }
   | { nom: 'fiche_au_n2'; n1: string; agent: string; agentId: string }
-  | { nom: 'evaluation_validee'; agent: string; agentId: string; transmissible: boolean }
+  | {
+      nom: 'evaluation_validee';
+      agent: string;
+      agentId: string;
+      /**
+       * Où en est la fiche (ADR-0417) : en attente de la partie réservée,
+       * puis au N+2 ou à la DCH ; arrivée chez le N+2 ; partie à la DCH.
+       */
+      suite: SuiteDeLaValidation;
+    }
   | {
       nom: 'commentaires_du_n2';
       n2: string;
       agent: string;
       agentId: string;
-      transmissible: boolean;
+      /** Le N+2 a écrit un mot ; sinon, la fiche est partie sans commentaire. */
+      avecCommentaires: boolean;
     }
 );
+
+/** La suite de la fiche, une fois validée par l'agent (ADR-0417). */
+export type SuiteDeLaValidation = 'reservee_puis_n2' | 'reservee_puis_dch' | 'n2' | 'dch';
 
 /** Ce que disent les courriels au candidat : l'accusé de réception, le refus. */
 interface AuCandidat {
@@ -170,8 +183,14 @@ export function objetDe(g: Gabarit): string {
 /** Les pages de la campagne sur le site (apps/web/lib/campagne.ts). */
 const CAMPAGNE = '/evaluation-annuelle';
 
-/** La DCH, une fois la fiche validée par l'agent et commentée par le N+2 s'il y a lieu. */
-const VERS_LA_DCH = 'Vous pouvez maintenant transmettre la fiche à la DCH.';
+/** Ce que la validation de l'agent laisse au N+1, ou ce qu'elle a fait de la fiche (ADR-0417). */
+const APRES_LA_VALIDATION: Record<SuiteDeLaValidation, string> = {
+  reservee_puis_n2:
+    'Validez maintenant la partie réservée : la fiche partira ensuite au N+2 pour ses commentaires.',
+  reservee_puis_dch: 'Validez maintenant la partie réservée : la fiche partira ensuite à la DCH.',
+  n2: 'La partie réservée déjà validée, la fiche est partie au N+2 pour ses commentaires.',
+  dch: 'La partie réservée déjà validée, la fiche a été transmise à la DCH.',
+};
 
 /**
  * Ce que dit le courriel d'une étape de la campagne : l'objet, la phrase, et
@@ -211,7 +230,7 @@ function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
       return {
         objet: `Fiche d’évaluation de ${g.agent} à commenter`,
         titre: 'Fiche transmise pour commentaire',
-        texte: `${g.n1} vous a transmis la fiche d’évaluation de ${g.agent} pour commentaire.`,
+        texte: `${g.n1} vous a transmis la fiche d’évaluation de ${g.agent}, validée par l’agent et par le N+1. Ajoutez vos commentaires si vous le souhaitez, puis transmettez-la à la DCH.`,
         chemin: `${CAMPAGNE}/n2/${g.agentId}`,
         apres: [],
       };
@@ -219,23 +238,17 @@ function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
       return {
         objet: `${g.agent} a validé son évaluation`,
         titre: 'Évaluation validée',
-        texte: `${g.agent} a validé son évaluation. ${
-          g.transmissible
-            ? VERS_LA_DCH
-            : 'Vous pourrez transmettre la fiche à la DCH après les commentaires du N+2.'
-        }`,
+        texte: `${g.agent} a validé son évaluation. ${APRES_LA_VALIDATION[g.suite]}`,
         chemin: `${CAMPAGNE}/equipe/${g.agentId}`,
         apres: [],
       };
     case 'commentaires_du_n2':
       return {
-        objet: `Commentaires de ${g.n2} sur la fiche de ${g.agent}`,
-        titre: 'Commentaires du N+2',
-        texte: `${g.n2} a transmis ses commentaires sur la fiche d’évaluation de ${g.agent}. ${
-          g.transmissible
-            ? VERS_LA_DCH
-            : 'Vous pourrez transmettre la fiche à la DCH une fois l’évaluation validée par l’agent.'
-        }`,
+        objet: `${g.n2} a transmis la fiche de ${g.agent} à la DCH`,
+        titre: 'Fiche transmise à la DCH',
+        texte: `${g.n2} a transmis la fiche d’évaluation de ${g.agent} à la DCH, ${
+          g.avecCommentaires ? 'avec ses commentaires' : 'sans commentaire'
+        }. Sa version finale se consulte sur la plateforme.`,
         chemin: `${CAMPAGNE}/equipe/${g.agentId}`,
         apres: [],
       };

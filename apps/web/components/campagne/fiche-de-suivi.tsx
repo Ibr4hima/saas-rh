@@ -17,17 +17,17 @@ import { Encart } from '../message';
 
 /* ────────────────────────────────────────────────────────────────
    La fiche de suivi d'un agent, ouverte d'un clic sur sa ligne du suivi
-   des évaluations (ADR-0347) : son N+1 et son N+2, puis le workflow en
-   quatre étapes, daté (ADR-0352). L'étape en cours dit où en est
-   l'évaluation, dans les mots de la DCH, et depuis quand. Sans N+2 (les
-   personnes qui dirigent une direction), la validation revient à l'agent
-   uniquement ; sans N+1, la fiche le dit : elle ne peut pas avancer. Une
-   fiche transmise s'ouvre de là en entier, avec celles des années passées
-   (ADR-0319).
+   des évaluations (ADR-0347) : son N+1 et son N+2, puis le workflow, daté
+   (ADR-0352) : l'auto-évaluation, l'évaluation par le N+1, la validation
+   par l'agent et le N+1, les commentaires du N+2 quand le N+1 lui envoie la
+   fiche, la transmission à la DCH (ADR-0417). L'étape en cours dit où en
+   est l'évaluation, dans les mots de la DCH, et depuis quand. Sans N+1, la
+   fiche le dit : elle ne peut pas avancer. Une fiche transmise s'ouvre de
+   là en entier, avec celles des années passées (ADR-0319).
    ──────────────────────────────────────────────────────────────── */
 
 export function FicheDeSuivi({ fiche: f, onClose }: { fiche: FicheSuivie; onClose: () => void }) {
-  const p = parcoursDeLaFiche(f.parcours, { avecN2: f.n2 !== null });
+  const p = parcoursDeLaFiche(f.parcours);
   const transmise = p.statut === 'transmise';
   const nom = `${f.prenom} ${f.nom}`;
   return (
@@ -95,21 +95,26 @@ export function WorkflowDeLaFiche({ parcours: p }: { parcours: ParcoursDeLaFiche
 }
 
 /**
- * Le N+2 à montrer : la personne qui a reçu la fiche ; avant la
- * transmission, la personne qui la recevrait. Transmise à l'agent sans le
- * N+2, la fiche n'a pas de N+2 à montrer.
+ * Le N+2 à montrer : la personne à qui le N+1 envoie la fiche ; avant la
+ * transmission pour signature, la personne qui la recevrait. Transmise à
+ * l'agent sans envoi au N+2, la fiche n'a pas de N+2 à montrer (ADR-0417).
  */
 const n2Lu = (f: FicheSuivie): PersonneDeLaCampagne | null =>
-  f.parcours.envoyeeAuN2Le || !f.parcours.evaluationTransmiseLe ? f.n2 : null;
+  f.parcours.n2ApresSignature || !f.parcours.evaluationTransmiseLe ? f.n2 : null;
 
 /**
- * Sans N+2 à montrer, pourquoi : il n'y en a pas, ou la fiche n'a pas été
- * envoyée au N+2. « Aucun N+2 » se suffit : l'étape « Validation par
- * l'agent » du workflow dit la suite (ADR-0353).
+ * Sans N+2 à montrer, pourquoi : il n'y en a pas, ou la fiche ne passe pas
+ * par le N+2, qui en a ou en aura la copie finale (ADR-0417). « Aucun N+2 »
+ * se suffit (ADR-0353).
  */
 function absenceDuN2(f: FicheSuivie): { libelle: string; precision?: string } {
-  if (f.n2 && f.parcours.evaluationTransmiseLe && !f.parcours.envoyeeAuN2Le) {
-    return { libelle: 'Non sollicité', precision: 'La fiche n’a pas été envoyée au N+2.' };
+  if (f.n2 && f.parcours.evaluationTransmiseLe && !f.parcours.n2ApresSignature) {
+    return {
+      libelle: 'Non sollicité',
+      precision: f.parcours.transmiseALaDCHLe
+        ? 'La fiche n’est pas passée par le N+2, qui en a reçu la copie finale.'
+        : 'La fiche ne passe pas par le N+2, qui en recevra la copie finale.',
+    };
   }
   return { libelle: 'Aucun N+2' };
 }

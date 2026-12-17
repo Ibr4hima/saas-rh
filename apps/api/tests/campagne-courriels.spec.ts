@@ -142,7 +142,7 @@ const AUTO: AutoEvaluation = {
   competences: competencesB(),
 };
 
-/** L'évaluation complète du N+1, envoyée aussi au N+2. */
+/** L'évaluation complète du N+1, que le N+2 recevra une fois validée (ADR-0417). */
 const EVALUATION: EcritureDeLEvaluation & { envoyerAuN2: boolean } = {
   evaluation: {
     ...evaluationDuN1Vide(),
@@ -306,24 +306,18 @@ describe('les courriels d’étape (ADR-0299)', () => {
     ]);
   });
 
-  it('l’évaluation transmise : l’agent la valide, le N+2 la commente', async () => {
+  it('l’évaluation transmise pour signature : l’agent la valide ; le N+2 attend la fiche validée (ADR-0417)', async () => {
     await campagne.transmettreEvaluation(session('awa'), agents.moussa, EVALUATION);
     const envoyes = await envoyer();
     expect(envoyes.map((c) => [c.to, c.subject])).toEqual([
       [ADRESSES.moussa, 'Votre évaluation est à valider'],
-      [ADRESSES.dg, 'Fiche d’évaluation de Moussa SARR à commenter'],
     ]);
-    const [aLAgent, auN2] = envoyes;
+    const [aLAgent] = envoyes;
     expect(aLAgent!.text).toContain(
       'Awa DIOP vous a transmis votre évaluation. Prenez-en connaissance, puis validez-la.',
     );
     expect(aLAgent!.text).toContain(SUR_LA_PLATEFORME);
     expect(aLAgent!.text).toContain(`Vous pouvez la valider jusqu’au ${dateEnLettres(jour(10))}.`);
-    expect(auN2!.text).toContain('Bonjour Cheikh,');
-    expect(auN2!.text).toContain(
-      'Awa DIOP vous a transmis la fiche d’évaluation de Moussa SARR pour commentaire.',
-    );
-    expect(auN2!.text).toContain(SUR_LA_PLATEFORME);
     expect(await cloche('moussa')).toEqual([
       {
         type: 'campagne.evaluation_a_valider',
@@ -331,26 +325,10 @@ describe('les courriels d’étape (ADR-0299)', () => {
         link: '/evaluation-annuelle/mon-evaluation',
       },
     ]);
-    expect(await cloche('dg')).toEqual([
-      {
-        type: 'campagne.fiche_au_n2',
-        title: 'Fiche d’évaluation de Moussa SARR à commenter',
-        link: `/evaluation-annuelle/n2/${agents.moussa}`,
-      },
-    ]);
+    expect(await cloche('dg')).toEqual([]);
   });
 
-  it('les commentaires du N+2, puis la validation : le N+1 apprend chacune, et quand la fiche peut partir', async () => {
-    await campagne.transmettreCommentaires(session('dg'), agents.moussa, 'Un bon travail.');
-    const [commentaires] = await envoyer();
-    expect(commentaires).toMatchObject({
-      to: ADRESSES.awa,
-      subject: 'Commentaires de Cheikh MBAYE sur la fiche de Moussa SARR',
-    });
-    expect(commentaires!.text).toContain(
-      'Cheikh MBAYE a transmis ses commentaires sur la fiche d’évaluation de Moussa SARR. Vous pourrez transmettre la fiche à la DCH une fois l’évaluation validée par l’agent.',
-    );
-
+  it('validée de l’agent, puis du N+1 : la fiche arrive chez le N+2, qui la transmet à la DCH ; le N+1 apprend chaque étape', async () => {
     await campagne.validerMonEvaluation(session('moussa'), {
       aDesCommentaires: false,
       commentaires: '',
@@ -361,21 +339,51 @@ describe('les courriels d’étape (ADR-0299)', () => {
       subject: 'Moussa SARR a validé son évaluation',
     });
     expect(validee!.text).toContain(
-      'Moussa SARR a validé son évaluation. Vous pouvez maintenant transmettre la fiche à la DCH.',
+      'Moussa SARR a validé son évaluation. Validez maintenant la partie réservée : la fiche partira ensuite au N+2 pour ses commentaires.',
     );
     expect(validee!.text).toContain(SUR_LA_PLATEFORME);
+
+    await campagne.validerPartieReservee(session('awa'), agents.moussa);
+    const [auN2] = await envoyer();
+    expect(auN2).toMatchObject({
+      to: ADRESSES.dg,
+      subject: 'Fiche d’évaluation de Moussa SARR à commenter',
+    });
+    expect(auN2!.text).toContain('Bonjour Cheikh,');
+    expect(auN2!.text).toContain(
+      'Awa DIOP vous a transmis la fiche d’évaluation de Moussa SARR, validée par l’agent et par le N+1. Ajoutez vos commentaires si vous le souhaitez, puis transmettez-la à la DCH.',
+    );
+    expect(await cloche('dg')).toEqual([
+      {
+        type: 'campagne.fiche_au_n2',
+        title: 'Fiche d’évaluation de Moussa SARR à commenter',
+        link: `/evaluation-annuelle/n2/${agents.moussa}`,
+      },
+    ]);
+
+    await campagne.transmettreCommentaires(session('dg'), agents.moussa, 'Un bon travail.');
+    const [transmise] = await envoyer();
+    expect(transmise).toMatchObject({
+      to: ADRESSES.awa,
+      subject: 'Cheikh MBAYE a transmis la fiche de Moussa SARR à la DCH',
+    });
+    expect(transmise!.text).toContain(
+      'Cheikh MBAYE a transmis la fiche d’évaluation de Moussa SARR à la DCH, avec ses commentaires. Sa version finale se consulte sur la plateforme.',
+    );
     expect((await cloche('awa')).slice(0, 2)).toEqual([
+      {
+        type: 'campagne.commentaires_du_n2',
+        title: 'Cheikh MBAYE a transmis la fiche de Moussa SARR à la DCH',
+        link: `/evaluation-annuelle/equipe/${agents.moussa}`,
+      },
       {
         type: 'campagne.evaluation_validee',
         title: 'Moussa SARR a validé son évaluation',
         link: `/evaluation-annuelle/equipe/${agents.moussa}`,
       },
-      {
-        type: 'campagne.commentaires_du_n2',
-        title: 'Commentaires de Cheikh MBAYE sur la fiche de Moussa SARR',
-        link: `/evaluation-annuelle/equipe/${agents.moussa}`,
-      },
     ]);
+    // La fiche partie, elle ne se commente plus : son annonce quitte la cloche du N+2.
+    expect(await cloche('dg')).toEqual([]);
   });
 
   it('une fiche remise à zéro avant le départ : rien ne part, et son annonce quitte la cloche', async () => {
@@ -484,15 +492,29 @@ describe('la cloche de la campagne (ADR-0373)', () => {
     }
   }
 
-  it('la fiche transmise à la DCH : qui la dirige l’apprend dans sa cloche, sans courriel', async () => {
+  it('la fiche transmise à la DCH : qui la dirige l’apprend dans sa cloche, le N+2 a sa copie finale, sans courriel (ADR-0417)', async () => {
     await dchALaDG(async () => {
+      // La fiche de Moussa Sarr, de retour chez le N+2, qui ne l'a pas encore
+      // transmise : le N+1 la reprend, et elle part à la DCH.
+      await raw(
+        `UPDATE fiches_entretien SET commentaires_n2_transmis_le = NULL, transmise_dch_le = NULL,
+                transmise_dch_par = NULL, identite_figee = NULL
+          WHERE employee_id = $1 AND annee = $2`,
+        [agents.moussa, ANNEE],
+      );
       const avant = (await enFile()).length;
-      await campagne.transmettreALaDCH(session('awa'), agents.moussa);
+      await campagne.reprendreAuN2(session('awa'), agents.moussa);
       expect(await enFile()).toHaveLength(avant);
-      expect((await cloche('dg'))[0]).toEqual({
+      const dg = await cloche('dg');
+      expect(dg).toContainEqual({
         type: 'campagne.transmise_dch',
         title: 'L’évaluation de Moussa SARR a été transmise à la DCH',
         link: `/evaluation-annuelle/dch/${agents.moussa}`,
+      });
+      expect(dg).toContainEqual({
+        type: 'campagne.copie_finale',
+        title: 'Copie finale de la fiche d’évaluation de Moussa SARR',
+        link: `/evaluation-annuelle/n2/${agents.moussa}`,
       });
       expect(await envoyer()).toEqual([]);
     });

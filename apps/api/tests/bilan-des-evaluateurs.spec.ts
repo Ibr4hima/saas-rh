@@ -38,8 +38,10 @@ const fiche = (nom: string, evaluateurId: string | null, etape: EtapeDeLaFiche):
     autoTransmiseLe: null,
     evaluationCommencee: false,
     evaluationTransmiseLe: null,
-    envoyeeAuN2Le: null,
     valideeLe: null,
+    reserveeValideeLe: null,
+    n2ApresSignature: false,
+    envoyeeAuN2Le: null,
     commentairesDuN2Le: null,
     repriseAuN2Le: null,
     transmiseALaDCHLe: etape === 'transmise' ? '2026-12-10' : null,
@@ -77,21 +79,15 @@ describe('le bilan des évaluateurs', () => {
     expect(bilan.sansEvaluateur).toEqual([]);
   });
 
-  it('seule la transmission à la DCH compte : une fiche à transmettre reste non évaluée', () => {
-    const etapes: EtapeDeLaFiche[] = [
-      'auto_non_faite',
-      'chez_le_n1',
-      'chez_l_agent',
-      'chez_le_n2',
-      'a_transmettre',
-    ];
+  it('seule la transmission à la DCH compte : une fiche en validation reste non évaluée', () => {
+    const etapes: EtapeDeLaFiche[] = ['auto_non_faite', 'chez_le_n1', 'en_signature', 'chez_le_n2'];
     const bilan = bilanDesEvaluateurs({
       evaluateurs: EVALUATEURS.slice(0, 1),
       fiches: etapes.map((etape, i) => fiche(`F${i}`, 'a', etape)),
     });
     expect(bilan.evaluateurs[0]).toMatchObject({ taux: 0 });
     expect(bilan.evaluateurs[0]?.transmises).toEqual([]);
-    expect(bilan.evaluateurs[0]?.nonTransmises).toHaveLength(5);
+    expect(bilan.evaluateurs[0]?.nonTransmises).toHaveLength(4);
   });
 
   it('met de côté les fiches sans évaluateur, ou dont l’évaluateur manque au suivi', () => {

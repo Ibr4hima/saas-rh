@@ -119,7 +119,7 @@ export default function SuiviDeLaDCHPage() {
   // évaluation ni partie réservée : « Chez le N+1 pour évaluation », comme le
   // dit la fiche de suivi (ADR-0347).
   const enAttente = fiches.filter(
-    (f) => parcoursDeLaFiche(f.parcours, { avecN2: f.n2 !== null }).statut === 'chez_le_n1',
+    (f) => parcoursDeLaFiche(f.parcours).statut === 'chez_le_n1',
   ).length;
   const sur = (n: number) => `${n.toLocaleString('fr-FR')} sur ${total.toLocaleString('fr-FR')}`;
   const cherche = plat(recherche.trim());

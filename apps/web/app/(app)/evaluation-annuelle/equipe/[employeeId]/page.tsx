@@ -13,7 +13,7 @@ import {
   type EvaluationDeLAgent,
   type PartieReservee,
 } from '@teranga/contracts';
-import { Button, Card, Checkbox, Skeleton } from '@teranga/ui';
+import { Button, Card, Checkbox, cn, Skeleton } from '@teranga/ui';
 import {
   BarreDeTransmission,
   EtatEcrit,
@@ -62,21 +62,21 @@ import { LectureImpossible } from '../../../../../components/campagne/lecture-im
    préoccupations et ses souhaits, puis à la confirmation de l'entretien.
    La partie réservée n'y paraît pas ; transmise l'évaluation, la page y
    descend aussitôt, et le N+1 la remplit hors de la présence de l'agent.
-   Elle s'enregistre seule, jusqu'à la transmission à la DCH, qui l'attend
-   complète, ou jusqu'aux commentaires du N+2 (ADR-0356).
-   En la transmettant à l'agent, le N+1 peut envoyer la fiche au N+2 en
-   même temps, d'une case de la confirmation ; plus tard, ce n'est plus
-   possible (ADR-0278). Transmise, l'évaluation se lit ; l'agent la valide
-   (ADR-0217), sans pouvoir la renvoyer (ADR-0267), pendant que le N+2 la
-   commente : ses commentaires ferment la partie réservée une fois transmis
-   (ADR-0218), sans étape propre dans la bande (ADR-0252). La barre du bas
-   suit l'agent et le N+2, porte « Reprendre au N+2 » tant que le N+2 garde
-   la fiche, puis « Transmettre à la DCH » une fois la fiche validée et
-   revenue du N+2, ou dès la validation sans envoi au N+2 (ADR-0221). Dès
-   la transmission à l'agent, le bandeau porte « Télécharger » : l'aperçu
-   de la fiche complète, partie réservée comprise, puis son enregistrement
-   au besoin (ADR-0279, ADR-0370). Cette page ne s'ouvre qu'à l'évaluateur
-   de l'agent.
+   Elle s'enregistre seule, jusqu'à ce que le N+1 la valide : sa signature
+   de la fiche, avant ou après celle de l'agent (ADR-0356, ADR-0417).
+   En la transmettant à l'agent, le N+1 peut choisir, d'une case de la
+   confirmation, que la fiche parte ensuite au N+2 ; plus tard, ce n'est
+   plus possible (ADR-0278). Transmise, l'évaluation se lit ; l'agent la
+   valide (ADR-0217), sans pouvoir la renvoyer (ADR-0267). Validée de
+   l'agent et du N+1, la fiche part d'elle-même au N+2, qui la transmet à la
+   DCH, ou directement à la DCH (ADR-0417). La barre du bas suit l'agent, la
+   partie réservée et le N+2 ; elle porte « Valider la partie réservée »,
+   puis « Reprendre au N+2 » tant que le N+2 n'a pas transmis la fiche, ou
+   « Ne pas envoyer au N+2 » avant qu'elle ne lui parvienne. Dès la
+   transmission à l'agent, le bandeau porte « Télécharger » : l'aperçu de
+   la fiche complète, partie réservée comprise, puis son enregistrement au
+   besoin (ADR-0279, ADR-0370). Cette page ne s'ouvre qu'à l'évaluateur de
+   l'agent.
    ──────────────────────────────────────────────────────────────── */
 
 export default function AgentDeLEquipePage() {
@@ -184,7 +184,7 @@ function Agent({ vue: v }: { vue: EvaluationDeLAgent }) {
           ) : (
             <>
               <FicheTransmise vue={v} auto={v.autoEvaluation} reservee={v.reservee} />
-              <VersLaDCH vue={v} reservee={v.reservee} />
+              <Signatures vue={v} reservee={v.reservee} />
             </>
           )}
         </>
@@ -213,7 +213,8 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
     { lire: lireLEvaluation, version: v.version },
   );
   const [confirmer, setConfirmer] = useState(false);
-  // L'envoi au N+2 en même temps qu'à l'agent, au choix du N+1 (ADR-0278).
+  // La fiche part ensuite au N+2, une fois validée de l'agent et du N+1, au
+  // choix du N+1 (ADR-0417).
   const [auN2, setAuN2] = useState(false);
   // Validée, la saisie se replie : la fiche s'affiche en PDF (ADR-0260).
   const [validee, setValidee] = useState(false);
@@ -326,15 +327,22 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
           <strong className="font-semibold text-ink-strong">pour&nbsp;signature</strong>. Elle ne
           pourra plus être modifiée.
           {v.n2 ? (
-            // Le N+2 la reçoit en même temps, ou jamais (ADR-0278).
+            // Le choix se fait là, ou jamais (ADR-0278) ; la fiche part au N+2
+            // une fois validée de l'agent et du N+1 (ADR-0417).
             <label className="mt-4 flex cursor-pointer items-start gap-3">
               <Checkbox
                 className="mt-[3px]"
                 checked={auN2}
                 onChange={(ev) => setAuN2(ev.target.checked)}
               />
-              <span className="font-medium text-ink-strong">
-                Envoyer aussi la fiche au N+2, {v.n2.prenom} {v.n2.nom} pour&nbsp;signature
+              <span>
+                <span className="block font-medium text-ink-strong">
+                  Transmettre ensuite au N+2, {v.n2.prenom} {v.n2.nom}
+                </span>
+                <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-muted">
+                  Une fois la fiche validée par l’agent et par vous. Sinon, elle part directement à
+                  la DCH.
+                </span>
               </span>
             </label>
           ) : null}
@@ -419,12 +427,15 @@ function PartieReserveeASaisir({
   return (
     <>
       <FicheTransmise vue={v} auto={auto} reservee={valeur} onChangeDeLaReservee={changer} />
-      <VersLaDCH vue={v} reservee={valeur} enregistrement={etat} sousSaVersion={sousSaVersion} />
+      <Signatures vue={v} reservee={valeur} enregistrement={etat} sousSaVersion={sousSaVersion} />
     </>
   );
 }
 
-/** La transmission à la DCH, sur sa carte : à faire en orange, faite en vert ; rien avant. */
+/**
+ * La transmission à la DCH, sur sa carte : faite, en vert ; chez le N+2, qui
+ * la transmettra, en bleu-vert ; rien avant (ADR-0417).
+ */
 function statutDeLaTransmission(v: EvaluationDeLAgent): Statut | null {
   if (v.dch === 'transmise') {
     return {
@@ -432,21 +443,27 @@ function statutDeLaTransmission(v: EvaluationDeLAgent): Statut | null {
       ton: 'vert',
     };
   }
-  return v.dch === 'a_transmettre' ? { libelle: 'À transmettre', ton: 'orange' } : null;
+  return chezLeN2(v) ? { libelle: 'Chez le N+2', ton: 'teal' } : null;
 }
 
-type GesteVersLaDCH = 'dch' | 'reprise-n2';
+/** Arrivée chez le N+2, qui ne l'a ni transmise ni rendue au N+1 (ADR-0417). */
+const chezLeN2 = (v: EvaluationDeLAgent) =>
+  v.envoyeeAuN2Le !== null &&
+  (v.etatDesCommentaires === 'a_commenter' || v.etatDesCommentaires === 'en_cours');
+
+type GesteDuN1 = 'validation' | 'reprise-n2';
 
 /**
- * Le suivi de la fiche transmise, au bas de la page (ADR-0278) : une ligne
- * pour l'agent, qui la valide, et une pour le N+2 quand le N+1 a envoyé la
- * fiche au N+2, chaque ligne avec son jour. Tant que le N+2 garde la fiche,
- * le N+1 peut la reprendre, pour de bon. Validée par l'agent, revenue du
- * N+2 ou reprise, ou sans envoi au N+2, le N+1 la transmet à la DCH
- * (ADR-0221), la partie réservée complète ; pendant qu'elle s'écrit, la
- * barre dit aussi où en est son enregistrement (ADR-0356).
+ * Le suivi des signatures, au bas de la page (ADR-0417) : une ligne pour la
+ * partie réservée, que le N+1 valide, une pour l'agent, une pour la suite,
+ * le N+2 ou la DCH, chacune avec son jour. « Valider la partie réservée »
+ * signe la fiche : avant l'agent, elle attend sa validation ; après, elle
+ * part aussitôt. Tant que le N+2 n'a pas transmis la fiche, le N+1 peut la
+ * reprendre, ou renoncer à la lui envoyer avant qu'elle ne lui parvienne,
+ * pour de bon. Pendant que la partie réservée s'écrit, la barre dit aussi
+ * où en est son enregistrement (ADR-0356).
  */
-function VersLaDCH({
+function Signatures({
   vue: v,
   reservee,
   enregistrement,
@@ -456,24 +473,25 @@ function VersLaDCH({
   reservee: PartieReservee;
   enregistrement?: EtatDeLEnregistrement;
   /**
-   * Enregistrer la partie réservée sans attendre, puis transmettre à la DCH
-   * sous la version que la page a lue (ADR-0403).
+   * Enregistrer la partie réservée sans attendre, puis la valider sous la
+   * version que la page a lue (ADR-0403).
    */
   sousSaVersion?: <R>(
     envoi: (entetes: Record<string, string> | undefined) => Promise<R>,
   ) => Promise<R>;
 }) {
   const qc = useQueryClient();
-  const [confirmer, setConfirmer] = useState<GesteVersLaDCH | null>(null);
+  const [confirmer, setConfirmer] = useState<GesteDuN1 | null>(null);
   const geste = useMutation({
-    mutationFn: (route: GesteVersLaDCH) => {
+    mutationFn: (g: GesteDuN1) => {
+      const route = g === 'validation' ? 'reservee/validation' : 'reprise-n2';
       const envoi = (entetes?: Record<string, string>) =>
         api<EvaluationDeLAgent>(`/campagne/equipe/${v.agent.employeeId}/${route}`, {
           method: 'POST',
           entetes,
         });
-      // La fiche part à la DCH telle qu'elle est affichée, ou pas du tout.
-      return route === 'dch' && sousSaVersion ? sousSaVersion(envoi) : envoi();
+      // La partie réservée se valide telle qu'elle est affichée, ou pas du tout.
+      return g === 'validation' && sousSaVersion ? sousSaVersion(envoi) : envoi();
     },
     onSuccess: async (vue) => {
       setConfirmer(null);
@@ -482,33 +500,57 @@ function VersLaDCH({
     },
   });
   const transmiseLe = v.evaluationTransmiseLe;
-  const chezLeN2 =
-    v.envoyeeAuN2Le !== null &&
-    (v.etatDesCommentaires === 'a_commenter' || v.etatDesCommentaires === 'en_cours');
   // La campagne terminée, la fiche est verrouillée : plus de geste (ADR-0273).
   if (v.phase === 'terminee' || !transmiseLe || v.dch === 'transmise') return null;
 
   const agent = `${v.agent.prenom} ${v.agent.nom}`;
   const n2 = v.n2 ? `${v.n2.prenom} ${v.n2.nom}` : null;
-  const recus = v.commentairesDuN2;
-  const chezLAgent = v.valideeLe
-    ? `Validée par ${agent} le ${dateEnLettres(v.valideeLe)}`
-    : `Chez l’agent, ${agent}, depuis le ${dateEnLettres(transmiseLe)}`;
-  const auN2 = !v.envoyeeAuN2Le
-    ? null
-    : chezLeN2
-      ? `Chez le N+2${n2 ? `, ${n2},` : ''} depuis le ${dateEnLettres(v.envoyeeAuN2Le)}`
-      : recus
-        ? `Commentaires du N+2 reçus le ${dateEnLettres(recus.le)}`
-        : v.repriseAuN2Le
-          ? `Reprise au N+2 le ${dateEnLettres(v.repriseAuN2Le)}`
-          : null;
-  const enCours = (route: GesteVersLaDCH) => geste.isPending && geste.variables === route;
   const reserveeComplete = ceQuiManqueALaPartieReservee(reservee).length === 0;
+  // La fiche passe encore par le N+2 : choisie à la transmission, ni reprise,
+  // ni déjà commentée.
+  const parLeN2 =
+    v.n2ApresSignature && v.etatDesCommentaires !== 'reprise' && v.commentairesDuN2 === null;
+  const arrivee = chezLeN2(v);
+  const versLeN2 = `au N+2${n2 ? `, ${n2},` : ''}`;
+  const ensuite = parLeN2 ? `${versLeN2} pour ses commentaires` : 'à la DCH';
+
+  const lignes: { texte: string; ton: 'fait' | 'attente' | 'a_faire' }[] = [
+    v.reserveeValideeLe
+      ? { texte: `Partie réservée validée le ${dateEnLettres(v.reserveeValideeLe)}`, ton: 'fait' }
+      : {
+          texte: reserveeComplete ? 'Partie réservée à valider' : 'Partie réservée à compléter',
+          ton: 'a_faire',
+        },
+    v.valideeLe
+      ? { texte: `Validée par ${agent} le ${dateEnLettres(v.valideeLe)}`, ton: 'fait' }
+      : {
+          texte: `Chez l’agent, ${agent}, depuis le ${dateEnLettres(transmiseLe)}`,
+          ton: 'attente',
+        },
+    arrivee
+      ? {
+          texte: `Chez le N+2${n2 ? `, ${n2},` : ''} depuis le ${dateEnLettres(v.envoyeeAuN2Le!)}`,
+          ton: 'attente',
+        }
+      : v.commentairesDuN2
+        ? {
+            texte: `Commentaires du N+2 reçus le ${dateEnLettres(v.commentairesDuN2.le)}`,
+            ton: 'fait',
+          }
+        : v.repriseAuN2Le
+          ? { texte: `Reprise au N+2 le ${dateEnLettres(v.repriseAuN2Le)}`, ton: 'fait' }
+          : { texte: `Partira ensuite ${ensuite}`, ton: 'attente' },
+  ];
+  const enCours = (g: GesteDuN1) => geste.isPending && geste.variables === g;
   const fermer = () => {
     setConfirmer(null);
     geste.reset();
   };
+  // Après la validation, la suite : aussitôt si l'agent a validé, sinon dès
+  // qu'il l'aura fait.
+  const suiteDeLaValidation = v.valideeLe
+    ? `La fiche partira aussitôt ${ensuite}.`
+    : `La fiche partira ${ensuite} dès que ${agent} aura validé son évaluation.`;
 
   return (
     <>
@@ -516,68 +558,100 @@ function VersLaDCH({
         <Card className="flex flex-col gap-3 px-5 py-3.5 shadow-[0_10px_30px_-12px_rgb(0_40_90/0.3)] sm:flex-row sm:items-center sm:gap-5">
           <div className="min-w-0 flex-1 text-[12px] leading-relaxed text-ink-muted">
             {enregistrement ? <EtatEcrit etat={enregistrement} /> : null}
-            {reserveeComplete ? null : (
-              <p className="font-semibold text-warning">Partie réservée à compléter</p>
-            )}
-            <p>{chezLAgent}</p>
-            {auN2 ? <p>{auN2}</p> : null}
+            {lignes.map((l) => (
+              <p
+                key={l.texte}
+                className={cn(
+                  'flex items-center gap-1.5',
+                  l.ton === 'a_faire' && 'font-semibold text-warning',
+                )}
+              >
+                <Icon
+                  name={
+                    l.ton === 'fait' ? 'check_circle' : l.ton === 'a_faire' ? 'warning' : 'schedule'
+                  }
+                  size={14}
+                  className={cn('shrink-0', l.ton === 'fait' && 'text-success')}
+                />
+                {l.texte}
+              </p>
+            ))}
             {geste.error && !confirmer ? (
               <p role="alert" className="mt-1 text-danger">
                 {messageDe(geste.error)}
               </p>
             ) : null}
           </div>
-          {chezLeN2 || v.dch === 'a_transmettre' ? (
-            <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row">
-              {chezLeN2 ? (
-                <Button
-                  variant="secondary"
-                  className="h-9 px-4"
-                  onClick={() => setConfirmer('reprise-n2')}
-                >
-                  <Icon name="replay" size={15} />
-                  Reprendre au N+2
-                </Button>
-              ) : null}
-              {v.dch === 'a_transmettre' ? (
-                <Button
-                  className="h-9 px-5"
-                  disabled={!reserveeComplete}
-                  onClick={() => setConfirmer('dch')}
-                >
-                  <Icon name="task_alt" size={15} />
-                  Transmettre à la DCH
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
+          <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row">
+            {arrivee ? (
+              <Button
+                variant="secondary"
+                className="h-9 px-4"
+                onClick={() => setConfirmer('reprise-n2')}
+              >
+                <Icon name="replay" size={15} />
+                Reprendre au N+2
+              </Button>
+            ) : parLeN2 ? (
+              <Button
+                variant="secondary"
+                className="h-9 px-4"
+                onClick={() => setConfirmer('reprise-n2')}
+              >
+                <Icon name="arrow_split" size={15} />
+                Ne pas envoyer au N+2
+              </Button>
+            ) : null}
+            {v.reserveeValideeLe ? null : (
+              <Button
+                className="h-9 px-5"
+                disabled={!reserveeComplete}
+                onClick={() => setConfirmer('validation')}
+              >
+                <Icon name="task_alt" size={15} />
+                Valider la partie réservée
+              </Button>
+            )}
+          </div>
         </Card>
       </div>
-      {confirmer === 'dch' ? (
+      {confirmer === 'validation' ? (
         <Confirmation
-          titre="Transmettre la fiche à la DCH ?"
-          libelle="Transmettre"
-          enCours={enCours('dch')}
+          titre="Valider la partie réservée ?"
+          libelle="Valider"
+          enCours={enCours('validation')}
           erreur={geste.error ? messageDe(geste.error) : null}
-          onConfirmer={() => geste.mutate('dch')}
+          onConfirmer={() => geste.mutate('validation')}
           onClose={fermer}
         >
-          La fiche d’évaluation {v.annee} de{' '}
-          <span className="font-semibold text-ink-strong">{agent}</span> sera transmise à la DCH.
-          Elle ne pourra plus être modifiée.
+          Votre validation signe la fiche d’évaluation {v.annee} de{' '}
+          <span className="font-semibold text-ink-strong">{agent}</span>. La partie réservée ne
+          pourra plus être modifiée. {suiteDeLaValidation}
         </Confirmation>
       ) : null}
       {confirmer === 'reprise-n2' ? (
         <Confirmation
-          titre="Reprendre la fiche au N+2 ?"
-          libelle="Reprendre"
+          titre={arrivee ? 'Reprendre la fiche au N+2 ?' : 'Ne pas envoyer la fiche au N+2 ?'}
+          libelle={arrivee ? 'Reprendre' : 'Confirmer'}
           enCours={enCours('reprise-n2')}
           erreur={geste.error ? messageDe(geste.error) : null}
           onConfirmer={() => geste.mutate('reprise-n2')}
           onClose={fermer}
         >
-          {n2 ? <span className="font-semibold text-ink-strong">{n2}</span> : 'Le N+2'} ne pourra
-          plus la commenter, mais en gardera une copie. La reprise est définitive.
+          {arrivee ? (
+            <>
+              {n2 ? <span className="font-semibold text-ink-strong">{n2}</span> : 'Le N+2'} ne
+              pourra plus la commenter, mais en gardera une copie. La fiche partira aussitôt à la
+              DCH. La reprise est définitive.
+            </>
+          ) : (
+            <>
+              La fiche ne passera pas par{' '}
+              {n2 ? <span className="font-semibold text-ink-strong">{n2}</span> : 'le N+2'} : elle
+              partira à la DCH dès qu’elle sera validée par l’agent et par vous, et le N+2 en
+              recevra la copie finale. Ce choix est définitif.
+            </>
+          )}
         </Confirmation>
       ) : null}
     </>

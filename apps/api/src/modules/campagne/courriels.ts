@@ -14,10 +14,11 @@ import { nonEvalue } from './evaluable';
    personne qui doit agir ensuite l'apprend par courriel, à son adresse
    professionnelle :
    - l'auto-évaluation transmise : le N+1 ;
-   - l'évaluation transmise pour signature : l'agent, et le N+2 quand la
-     fiche part aussi au N+2 ;
-   - l'évaluation validée par l'agent : le N+1 ;
-   - les commentaires du N+2 transmis : le N+1.
+   - l'évaluation transmise pour signature : l'agent ;
+   - l'évaluation validée par l'agent : le N+1, avec la suite de la fiche ;
+   - la fiche arrivée chez le N+2, validée de l'agent et du N+1 : le N+2,
+     quand le N+1 la lui envoie (ADR-0417) ;
+   - la fiche transmise à la DCH par le N+2 : le N+1.
 
    Le courriel se met en file dans la transaction de l'étape : l'étape
    refusée, rien ne part. Il remplace celui de la même étape qui attend
@@ -32,7 +33,8 @@ import { nonEvalue } from './evaluable';
    lien, sans second courriel. Il naît avec l'étape, serveur de courrier ou
    non, et remplace celui de la même étape sur la même fiche. La fiche
    transmise à la DCH, elle, ne part pas par courriel : la personne qui
-   dirige la DCH l'apprend dans sa cloche.
+   dirige la DCH l'apprend dans sa cloche, et le N+2 aussi, qui en garde la
+   copie finale (ADR-0417).
    ──────────────────────────────────────────────────────────────── */
 
 export type EtapeAnnoncee = EtapeDeLaCampagne['nom'];
@@ -58,8 +60,9 @@ type Fiche = {
   n2_compte: string | null;
   n2_actif: boolean;
   a_nouveau: boolean;
-  validee: boolean;
-  sans_attente_du_n2: boolean;
+  suite: 'reservee' | 'n2' | 'dch';
+  ensuite: 'n2' | 'dch';
+  avec_commentaires: boolean;
   au: string | null;
 };
 
@@ -104,9 +107,16 @@ export async function annoncerLEtape(
            (n2.id IS NOT NULL AND COALESCE(${enActivite(sql`n2.id`)}, false)
             AND NOT ${nonEvalue(sql`n2`, sql`f.annee`)}) AS n2_actif,
            COALESCE(f.auto_premiere_transmission_le < f.auto_transmise_le, false) AS a_nouveau,
-           f.validee_le IS NOT NULL AS validee,
-           (f.envoyee_n2_le IS NULL OR f.commentaires_n2_transmis_le IS NOT NULL
-            OR f.reprise_n2_le IS NOT NULL) AS sans_attente_du_n2,
+           -- Où en est la fiche, validée par l'agent (ADR-0417) : partie à la
+           -- DCH, arrivée chez le N+2, ou en attente de la partie réservée.
+           CASE WHEN f.transmise_dch_le IS NOT NULL THEN 'dch'
+                WHEN f.envoyee_n2_le IS NOT NULL AND f.commentaires_n2_transmis_le IS NULL
+                     AND f.reprise_n2_le IS NULL THEN 'n2'
+                ELSE 'reservee' END AS suite,
+           CASE WHEN f.n2_apres_signature AND f.envoyee_n2_a IS NOT NULL
+                     AND f.reprise_n2_le IS NULL AND f.commentaires_n2_transmis_le IS NULL
+                THEN 'n2' ELSE 'dch' END AS ensuite,
+           btrim(COALESCE(f.commentaires_n2, '')) <> '' AS avec_commentaires,
            per.au::text AS au
       FROM fiches_entretien f
       JOIN employees e ON e.id = f.employee_id
@@ -153,7 +163,7 @@ export async function annoncerLEtape(
         prenom: a.prenom,
         agent,
         agentId: f.agent_id,
-        transmissible: f.sans_attente_du_n2,
+        suite: f.suite === 'reservee' ? `reservee_puis_${f.ensuite}` : f.suite,
       };
     }
   } else {
@@ -166,7 +176,7 @@ export async function annoncerLEtape(
         n2: nomDe(f.n2_prenom, f.n2_nom),
         agent,
         agentId: f.agent_id,
-        transmissible: f.validee,
+        avecCommentaires: f.avec_commentaires,
       };
     }
   }
@@ -228,6 +238,49 @@ export async function annoncerALaDCH(
     sujet: 'campagne',
     title: `L’évaluation de ${nomDe(f.prenom, f.nom)} a été transmise à la DCH`,
     link: `/evaluation-annuelle/dch/${f.agent_id}`,
+    dedupeKey: `${cle}${uuidv7()}`,
+    remplace: cle,
+    sansCourriel: true,
+  });
+}
+
+/**
+ * La fiche `ficheId` vient de partir à la DCH : le N+2 gardé avec elle en
+ * reçoit la copie finale, dans sa cloche, sans courriel, qu'il l'ait
+ * commentée ou non (ADR-0417). Rien de son propre geste, ni pour une
+ * personne qui n'est plus en activité.
+ */
+export async function annoncerLaCopieFinale(
+  tx: Tx,
+  tenantId: string,
+  ficheId: string,
+  parUserId: string,
+): Promise<void> {
+  const { rows } = await tx.execute<{
+    agent_id: string;
+    prenom: string;
+    nom: string;
+    compte: string | null;
+    actif: boolean;
+  }>(sql`
+    SELECT e.id AS agent_id, pa.given_name AS prenom, pa.family_name AS nom,
+           p2.user_id AS compte,
+           (COALESCE(${enActivite(sql`n2.id`)}, false)
+            AND NOT ${nonEvalue(sql`n2`, sql`f.annee`)}) AS actif
+      FROM fiches_entretien f
+      JOIN employees e ON e.id = f.employee_id
+      JOIN persons pa ON pa.id = e.person_id
+      JOIN employees n2 ON n2.id = f.envoyee_n2_a
+      JOIN persons p2 ON p2.id = n2.person_id
+     WHERE f.id = ${ficheId}`);
+  const f = rows[0];
+  if (!f?.compte || !f.actif || f.compte === parUserId) return;
+  const cle = cleDeLAnnonce(ficheId, 'copie_finale');
+  await notifier(tx, tenantId, f.compte, {
+    type: 'campagne.copie_finale',
+    sujet: 'campagne',
+    title: `Copie finale de la fiche d’évaluation de ${nomDe(f.prenom, f.nom)}`,
+    link: `/evaluation-annuelle/n2/${f.agent_id}`,
     dedupeKey: `${cle}${uuidv7()}`,
     remplace: cle,
     sansCourriel: true,

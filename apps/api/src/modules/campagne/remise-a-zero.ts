@@ -21,6 +21,7 @@ export const COLONNES_DE_LA_CAMPAGNE = [
   'encadre_une_equipe',
   'envoyee_n2_le',
   'envoyee_n2_a',
+  'reservee_validee_le',
   'validee_le',
   'commentaires_agent',
   'renvoyee_le',
@@ -52,5 +53,11 @@ export const avancementDeLaFiche = (f: string): string => `CASE
     ELSE 'auto_commencee'
   END`;
 
-/** Ce qu'un UPDATE remet à zéro. */
-export const REMISE_A_ZERO = COLONNES_DE_LA_CAMPAGNE.map((c) => `${c} = NULL`).join(', ');
+/**
+ * Ce qu'un UPDATE remet à zéro : les colonnes de la campagne, et le choix
+ * d'envoyer la fiche au N+2, qui n'est jamais nul (ADR-0417).
+ */
+export const REMISE_A_ZERO = [
+  ...COLONNES_DE_LA_CAMPAGNE.map((c) => `${c} = NULL`),
+  'n2_apres_signature = false',
+].join(', ');

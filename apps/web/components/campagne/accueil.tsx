@@ -9,6 +9,7 @@ import {
   type AgentACommenter,
   type AgentAObjectifs,
   type AgentDeLEquipe,
+  type CopieFinale,
   type ObjectifsDeLAccueil,
   type ObjectifsTransmis,
   type PeriodeDeLaCampagne,
@@ -51,16 +52,15 @@ import { LectureImpossible } from './lecture-impossible';
    la coche bleue une fois fait (ADR-0220) ; si la personne évalue des
    agents, « À évaluer », une carte par agent, comme celles des événements
    de la plateforme de l'APIX (ADR-0234), et à côté du titre des onglets
-   qui disent où en est chaque agent, avec leur nombre (ADR-0388). Chaque
+   qui disent où en est chaque agent, avec leur nombre (ADR-0388, ADR-0418) ;
+   pour le N+2, à droite sur la même ligne, l'onglet « À valider » et son
+   drapeau, ses fiches et ses copies finales (ADR-0418). Chaque
    carte ouvre la page de l'agent : son évaluation par le N+1 une fois
    l'auto-évaluation faite (ADR-0216), son en-tête et ses étapes seulement
    avant (ADR-0257). Ni point ni fiche sur ces cartes : l'onglet, ou le
    groupe sous « Tout », dit où en est l'agent (ADR-0250), et la carte, la
-   date de l'auto-évaluation, à la place du statut (ADR-0257). Enfin, pour le
-   N+2 d'agents, « Fiches transmises pour commentaire » (ADR-0286, ADR-0287) :
-   les fiches que le N+1 a envoyées au N+2 avec l'évaluation, qui s'ouvrent
-   pour les commentaires du N+2 (ADR-0218, ADR-0278). Tant qu'aucune n'est
-   arrivée chez le N+2, pas de section (ADR-0255).
+   date de l'auto-évaluation, à la place du statut (ADR-0257). Sans équipe à
+   évaluer, le N+2 trouve « À valider » en section à part.
    Une fois la fixation des objectifs ouverte (ADR-0274), ses sections
    passent devant celles de l'évaluation : « Mes objectifs », ceux que le
    N+1 a transmis, en lecture ; puis, pour qui a une équipe dans
@@ -100,10 +100,19 @@ export function AccueilDeLaCampagne({ vue = 'accueil' }: { vue?: 'accueil' | 'eq
       v.objectifs && v.objectifs.equipe.length > 0 ? (
         <ObjectifsDeLEquipe key="objectifs" objectifs={v.objectifs} />
       ) : null,
-      v.equipe.length > 0 ? <Equipe key="equipe" equipe={v.equipe} /> : null,
-      v.aCommenter.length > 0 ? <ACommenter key="n2" agents={v.aCommenter} /> : null,
+      <EvaluationsDeLEquipe
+        key="equipe"
+        equipe={v.equipe}
+        aValider={v.aCommenter}
+        copiesFinales={v.copiesFinales}
+      />,
     ].filter((x) => x !== null);
-    if (sections.length === 0) {
+    const vide =
+      sections.length === 1 &&
+      v.equipe.length === 0 &&
+      v.aCommenter.length === 0 &&
+      v.copiesFinales.length === 0;
+    if (vide) {
       return (
         <Card>
           <EmptyState
@@ -196,14 +205,13 @@ export function AccueilDeLaCampagne({ vue = 'accueil' }: { vue?: 'accueil' | 'eq
           <MesEvaluationsPassees fiches={v.mesFichesPassees} matricule={v.moi.matricule} />
         </Bloc>
       ) : null}
-      {v.equipe.length > 0 ? (
+      {v.equipe.length > 0 || v.aCommenter.length > 0 || v.copiesFinales.length > 0 ? (
         <Bloc rang={rang++}>
-          <Equipe equipe={v.equipe} />
-        </Bloc>
-      ) : null}
-      {v.aCommenter.length > 0 ? (
-        <Bloc rang={rang++}>
-          <ACommenter agents={v.aCommenter} />
+          <EvaluationsDeLEquipe
+            equipe={v.equipe}
+            aValider={v.aCommenter}
+            copiesFinales={v.copiesFinales}
+          />
         </Bloc>
       ) : null}
     </div>
@@ -241,37 +249,30 @@ function Administration({ periode }: { periode: PeriodeDeLaCampagne | null }) {
 type EtapeDeLAgent = 'auto' | 'evaluation' | 'evalue';
 
 /**
- * Les étapes, dans l'ordre de la campagne : chacune son onglet, son groupe
- * sous « Tout », son point de couleur (rouge, orange, vert) et ce que dit
- * l'onglet resté vide.
+ * Les étapes, dans l'ordre de la campagne : chacune son onglet et ce que
+ * dit l'onglet resté vide (ADR-0418).
  */
-const ETAPES: readonly {
-  cle: EtapeDeLAgent;
-  libelle: string;
-  point: PointDUnGroupe;
-  vide: string;
-}[] = [
+const ETAPES: readonly { cle: EtapeDeLAgent; libelle: string; vide: string }[] = [
   {
     cle: 'auto',
     libelle: 'Auto-évaluation en cours',
-    point: 'non_faite',
     vide: 'Aucune auto-évaluation en cours.',
   },
   {
     cle: 'evaluation',
-    libelle: 'Évaluation en cours',
-    point: 'en_cours',
-    vide: 'Aucune évaluation en cours.',
+    libelle: 'À évaluer',
+    vide: 'Aucun agent à évaluer pour l’instant.',
   },
   {
     cle: 'evalue',
     libelle: 'Évalué',
-    point: 'faite',
     vide: 'Aucune fiche transmise à la DCH pour l’instant.',
   },
 ];
 
-type OngletDeLEquipe = 'tout' | EtapeDeLAgent;
+/** L'onglet des fiches que le N+2 valide, à part des étapes (ADR-0418). */
+const A_VALIDER = 'a_valider';
+type OngletDeLEquipe = EtapeDeLAgent | typeof A_VALIDER;
 
 /**
  * L'étape d'un agent : son auto-évaluation pas encore transmise au N+1 ;
@@ -289,29 +290,60 @@ function etapeDe(a: AgentDeLEquipe): EtapeDeLAgent {
  */
 const CLE_DE_L_ONGLET = 'campagne.a-evaluer.onglet';
 
-function ongletGarde(): OngletDeLEquipe {
+function ongletGarde(): OngletDeLEquipe | null {
   try {
     const o = typeof window === 'undefined' ? null : sessionStorage.getItem(CLE_DE_L_ONGLET);
-    return o === 'auto' || o === 'evaluation' || o === 'evalue' ? o : 'tout';
+    return o === 'auto' || o === 'evaluation' || o === 'evalue' || o === A_VALIDER ? o : null;
   } catch {
-    return 'tout';
+    return null;
   }
 }
 
+/** Une fiche que le N+2 a encore à valider : arrivée, ni transmise ni reprise (ADR-0417). */
+const aValiderParLeN2 = (a: AgentACommenter) =>
+  a.commentaires === 'a_commenter' || a.commentaires === 'en_cours';
+
 /**
- * Les agents qu'évalue la personne, sous « À évaluer » (ADR-0388). À côté
- * du titre, un onglet par étape, avec son nombre : « Tout », puis
- * « Auto-évaluation en cours », « Évaluation en cours » et « Évalué ».
- * « Tout » range les agents en trois groupes, dans l'ordre des onglets ; un
- * autre onglet ne montre que les cartes de son étape. Trois cartes par ligne
- * sur un grand écran.
+ * Les agents qu'évalue la personne, sous « À évaluer » (ADR-0388), et les
+ * fiches qu'elle valide en N+2 (ADR-0418). À côté du titre, un onglet par
+ * étape, avec son nombre : « Auto-évaluation en cours », tant qu'il en
+ * reste une, « À évaluer » et « Évalué ». À droite, sur la même ligne,
+ * détaché des autres, l'onglet « À valider » du N+2, son drapeau et le
+ * nombre de fiches qui l'attendent : sans défiler, la personne voit ce qui
+ * réclame sa validation. Il range les fiches arrivées chez le N+2, puis
+ * ses copies finales (ADR-0417). Trois cartes par ligne sur un grand
+ * écran. Sans équipe, « À valider » est la section elle-même.
  */
-function Equipe({ equipe }: { equipe: AgentDeLEquipe[] }) {
-  const [onglet, setOnglet] = useState<OngletDeLEquipe>(ongletGarde);
+function EvaluationsDeLEquipe({
+  equipe,
+  aValider,
+  copiesFinales,
+}: {
+  equipe: AgentDeLEquipe[];
+  aValider: AgentACommenter[];
+  copiesFinales: CopieFinale[];
+}) {
+  const parEtape = (cle: EtapeDeLAgent) => equipe.filter((a) => etapeDe(a) === cle);
+  // « Auto-évaluation en cours » s'efface une fois toutes les auto-évaluations faites.
+  const etapes = ETAPES.filter((e) => e.cle !== 'auto' || parEtape('auto').length > 0);
+  const n2 = aValider.length > 0 || copiesFinales.length > 0;
+  const enAttente = aValider.filter(aValiderParLeN2).length;
+  const visibles: OngletDeLEquipe[] = [
+    ...etapes.map((e) => e.cle),
+    ...(n2 ? [A_VALIDER as OngletDeLEquipe] : []),
+  ];
+  // Sans onglet gardé, celui qui demande un geste : les agents à évaluer,
+  // sinon le premier qui a des cartes.
+  const parDefaut = (): OngletDeLEquipe =>
+    parEtape('evaluation').length > 0
+      ? 'evaluation'
+      : (etapes.find((e) => parEtape(e.cle).length > 0)?.cle ?? etapes[0]?.cle ?? A_VALIDER);
+  const [choisi, setChoisi] = useState<OngletDeLEquipe | null>(ongletGarde);
+  const onglet = choisi && visibles.includes(choisi) ? choisi : parDefaut();
   const choisir = (cle: string) => {
-    const o: OngletDeLEquipe =
-      cle === 'auto' || cle === 'evaluation' || cle === 'evalue' ? cle : 'tout';
-    setOnglet(o);
+    const o = visibles.find((x) => x === cle);
+    if (!o) return;
+    setChoisi(o);
     try {
       sessionStorage.setItem(CLE_DE_L_ONGLET, o);
     } catch {
@@ -319,12 +351,13 @@ function Equipe({ equipe }: { equipe: AgentDeLEquipe[] }) {
     }
   };
   // Chaque carte ouvre la page de l'agent, l'auto-évaluation faite ou non
-  // (ADR-0257). Ni point ni fiche sur la carte (ADR-0250) : l'onglet, ou le
-  // titre du groupe et son point (ADR-0253), dit où en est l'agent. Faite,
-  // l'auto-évaluation donne sa date sur la carte, à la place du statut.
+  // (ADR-0257). Ni point ni fiche sur la carte (ADR-0250) : l'onglet dit où
+  // en est l'agent. Faite, l'auto-évaluation donne sa date sur la carte, à
+  // la place du statut.
   const carte = (a: AgentDeLEquipe): CarteDUnAgent => ({
     agent: a,
     reperes: [
+      emailDe(a),
       a.auto.etat === 'transmise'
         ? { libelle: 'Auto-évaluation', valeur: statutDeLAgent(a.auto).libelle }
         : {
@@ -334,7 +367,37 @@ function Equipe({ equipe }: { equipe: AgentDeLEquipe[] }) {
     ],
     href: `${ACCUEIL_DE_LA_CAMPAGNE}/equipe/${a.employeeId}`,
   });
-  const parEtape = (cle: EtapeDeLAgent) => equipe.filter((a) => etapeDe(a) === cle);
+  // Les fiches du N+2 : chaque carte dit le N+1 de l'agent (ADR-0218) ; une
+  // copie finale, sans l'adresse, le jour de sa transmission à la DCH
+  // (ADR-0417, ADR-0418).
+  const carteAValider = (a: AgentACommenter): CarteDUnAgent => ({
+    agent: a,
+    reperes: [emailDe(a), { libelle: 'N+1', valeur: `${a.n1.prenom} ${a.n1.nom}` }],
+    href: ficheDuN2(a.employeeId),
+  });
+  const carteFinale = (c: CopieFinale): CarteDUnAgent => ({
+    agent: c,
+    reperes: [
+      { libelle: 'N+1', valeur: `${c.n1.prenom} ${c.n1.nom}` },
+      { libelle: 'Transmise à la DCH', valeur: `Le ${jourCourt(c.transmiseLe)}` },
+    ],
+    href: ficheDuN2(c.employeeId),
+  });
+  const groupesDuN2 = [
+    { titre: 'À valider', point: 'en_cours' as const, cartes: aValider.map(carteAValider) },
+    { titre: 'Copies finales', point: 'faite' as const, cartes: copiesFinales.map(carteFinale) },
+  ];
+
+  if (equipe.length === 0) {
+    return (
+      <SectionDAgents
+        id="a-valider"
+        titre="À valider"
+        groupes={groupesDuN2}
+        vide="Aucune fiche à valider pour l’instant."
+      />
+    );
+  }
   const etape = ETAPES.find((e) => e.cle === onglet);
   return (
     <SectionDAgents
@@ -347,55 +410,75 @@ function Equipe({ equipe }: { equipe: AgentDeLEquipe[] }) {
           className="flex-wrap max-sm:w-full"
           courant={onglet}
           onChange={choisir}
-          onglets={[
-            { cle: 'tout', label: 'Tout', compte: equipe.length },
-            ...ETAPES.map((e) => ({
-              cle: e.cle,
-              label: e.libelle,
-              compte: parEtape(e.cle).length,
-            })),
-          ]}
+          onglets={etapes.map((e) => ({
+            cle: e.cle,
+            label: e.libelle,
+            compte: parEtape(e.cle).length,
+          }))}
         />
       }
-      groupes={
-        etape
-          ? [{ cartes: parEtape(etape.cle).map(carte) }]
-          : ETAPES.map((e) => ({
-              titre: e.libelle,
-              point: e.point,
-              cartes: parEtape(e.cle).map(carte),
-            }))
+      droite={
+        n2 ? (
+          <OngletAValider
+            actif={onglet === A_VALIDER}
+            compte={enAttente}
+            onClick={() => choisir(A_VALIDER)}
+          />
+        ) : undefined
       }
-      vide={etape?.vide}
+      groupes={etape ? [{ cartes: parEtape(etape.cle).map(carte) }] : groupesDuN2}
+      vide={etape ? etape.vide : 'Aucune fiche à valider pour l’instant.'}
     />
   );
 }
 
 /**
- * Les fiches arrivées chez le N+2 : celles que le N+1 a envoyées au N+2 avec
- * l'évaluation, rangées par N+1, sans groupe (ADR-0255, ADR-0278). Le titre
- * suit leur nombre : « Fiche transmise pour commentaire », puis « Fiches
- * transmises… » (ADR-0286, ADR-0287). Chaque carte dit le N+1 de l'agent
- * (ADR-0218), dans un repère comme l'adresse ; où en est la fiche se lit
- * sur sa page. Une fiche reprise par le N+1 s'ouvre toujours, en lecture
- * (ADR-0278).
+ * L'onglet « À valider » du N+2, détaché des étapes, à droite de leur
+ * ligne (ADR-0418) : un drapeau, et le nombre de fiches qui attendent sa
+ * validation, en orange, la couleur de ce qui réclame un geste.
  */
-function ACommenter({ agents }: { agents: AgentACommenter[] }) {
-  const carte = (a: AgentACommenter): CarteDUnAgent => ({
-    agent: a,
-    reperes: [{ libelle: 'N+1', valeur: `${a.n1.prenom} ${a.n1.nom}` }],
-    href: a.commentaires === 'en_attente' ? undefined : ficheDuN2(a.employeeId),
-  });
+function OngletAValider({
+  actif,
+  compte,
+  onClick,
+}: {
+  actif: boolean;
+  compte: number;
+  onClick: () => void;
+}) {
   return (
-    <SectionDAgents
-      id="fiches-a-commenter"
-      titre={
-        agents.length > 1
-          ? 'Fiches transmises pour commentaire'
-          : 'Fiche transmise pour commentaire'
-      }
-      groupes={[{ cartes: agents.map(carte) }]}
-    />
+    <div
+      role="tablist"
+      aria-label="Fiches de vos N+1 à valider"
+      className="flex items-center rounded-groupe border border-line-soft bg-bg p-[3px] max-sm:w-full"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={actif}
+        onClick={onClick}
+        className={cn(
+          'flex h-7 items-center gap-2 rounded-controle-sm px-3.5 text-[12.5px] font-bold whitespace-nowrap transition-colors duration-150 max-sm:flex-1 max-sm:justify-center',
+          'focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none',
+          actif ? 'bg-surface text-primary shadow-sm' : 'text-ink-muted hover:text-ink',
+        )}
+      >
+        <Icon name="flag" size={15} className={cn('shrink-0', compte > 0 && 'text-accent-text')} />À
+        valider
+        <span
+          className={cn(
+            'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums',
+            compte > 0
+              ? 'bg-accent-soft text-accent-text'
+              : actif
+                ? 'bg-primary-soft text-primary'
+                : 'bg-line-soft text-ink-muted',
+          )}
+        >
+          {compte}
+        </span>
+      </button>
+    </div>
   );
 }
 
@@ -462,7 +545,7 @@ function objectifsEnBref(a: AgentAObjectifs): string {
 function ObjectifsDeLEquipe({ objectifs: o }: { objectifs: ObjectifsDeLAccueil }) {
   const carte = (a: AgentAObjectifs): CarteDUnAgent => ({
     agent: a,
-    reperes: [{ libelle: 'Objectifs', valeur: objectifsEnBref(a) }],
+    reperes: [emailDe(a), { libelle: 'Objectifs', valeur: objectifsEnBref(a) }],
     href: objectifsDeLAgent(a.employeeId),
   });
   return (
@@ -494,16 +577,29 @@ function periodeEnBref(periode: PeriodeDeLaCampagne | null): string {
 
 /** Un agent sur sa carte : ses repères, et la page qu'elle ouvre s'il y a lieu. */
 interface CarteDUnAgent {
-  agent: Pick<AgentDeLEquipe, 'employeeId' | 'prenom' | 'nom' | 'poste' | 'email'>;
+  agent: Pick<AgentDeLEquipe, 'employeeId' | 'prenom' | 'nom' | 'poste'>;
   /**
-   * Les repères qui suivent l'adresse, deux par ligne. Dans « À évaluer »,
-   * l'auto-évaluation faite et sa date, sinon le statut, cadre ou non cadre,
-   * même inconnu (ADR-0235, ADR-0257). Pour le N+2, le N+1 de l'agent, puis
-   * où en est la fiche (ADR-0255). Pour les objectifs, où ils en sont
-   * (ADR-0274).
+   * Les repères sous le filet, deux par ligne : d'abord l'adresse
+   * professionnelle (ADR-0234), puis, dans « À évaluer », l'auto-évaluation
+   * faite et sa date, sinon le statut, cadre ou non cadre, même inconnu
+   * (ADR-0235, ADR-0257). Pour le N+2, le N+1 de l'agent (ADR-0255) ; une
+   * copie finale, sans l'adresse, le N+1 et le jour de la transmission à la
+   * DCH (ADR-0418). Pour les objectifs, où ils en sont (ADR-0274).
    */
-  reperes: { libelle: string; valeur: string | null }[];
+  reperes: RepereDUneCarte[];
   href?: string;
+}
+
+/** Un repère de la carte. `surUneLigne` : trop longue, la valeur s'arrête sur « … ». */
+interface RepereDUneCarte {
+  libelle: string;
+  valeur: string | null;
+  surUneLigne?: boolean;
+}
+
+/** L'adresse professionnelle, premier repère de la carte (ADR-0234), sur une ligne. */
+function emailDe(a: Pick<AgentDeLEquipe, 'email'>): RepereDUneCarte {
+  return { libelle: 'Email professionnel', valeur: a.email, surUneLigne: true };
 }
 
 /** Le point devant le titre d'un groupe : rouge, orange, vert. */
@@ -519,24 +615,26 @@ const COULEUR_DU_POINT: Record<PointDUnGroupe, string> = {
  * Une section d'agents, sous son titre en Anton et leur nombre, en groupes
  * l'un sous l'autre, séparés d'un filet. Un groupe vide ne s'affiche pas ;
  * un groupe sans titre, ses cartes seules.
- * Dans « À évaluer », sous « Tout », le titre d'un groupe porte un point
- * devant lui : rouge, auto-évaluation en cours ; orange, évaluation en
- * cours ; vert, évalué (ADR-0253, ADR-0388). De même pour les objectifs :
- * vert, transmis ; rouge, pas encore (ADR-0274). Les cartes, elles, n'en
- * ont pas (ADR-0250).
+ * Sous « À valider » (ADR-0418), le titre d'un groupe porte un point devant
+ * lui : orange, à valider ; vert, copies finales. De même pour les
+ * objectifs : vert, transmis ; rouge, pas encore (ADR-0274). Les cartes,
+ * elles, n'en ont pas (ADR-0250).
  * Avec `aCote` (les onglets de « À évaluer »), le titre perd son nombre :
- * chaque onglet porte le sien. Sans aucune carte, `vide` le dit.
+ * chaque onglet porte le sien ; `droite` se range à droite de la même
+ * ligne (l'onglet « À valider »). Sans aucune carte, `vide` le dit.
  */
 function SectionDAgents({
   id,
   titre,
   aCote,
+  droite,
   groupes,
   vide,
 }: {
   id: string;
   titre: string;
   aCote?: React.ReactNode;
+  droite?: React.ReactNode;
   groupes: readonly {
     titre?: string;
     point?: PointDUnGroupe;
@@ -548,7 +646,7 @@ function SectionDAgents({
   const total = pleins.reduce((n, g) => n + g.cartes.length, 0);
   return (
     <section aria-labelledby={id} className="flex flex-col gap-5">
-      <TitreDeSection id={id} nombre={aCote ? undefined : total} aCote={aCote}>
+      <TitreDeSection id={id} nombre={aCote ? undefined : total} aCote={aCote} droite={droite}>
         {titre}
       </TitreDeSection>
       {pleins.length === 0 && vide ? (
@@ -630,9 +728,9 @@ function RepereDeLaCarte({
  * Un agent, en une carte, comme celles des événements de la plateforme de
  * l'APIX (ADR-0234) : son nom en gras, son poste dessous, la précision s'il y
  * en a une. Sous un filet, ses repères : son email professionnel, son statut
- * à droite dans « À évaluer » (ADR-0235) et, pour le N+2, où en est sa
- * fiche. Sans point de couleur (ADR-0250). Avec `href`, toute la carte
- * s'ouvre et se soulève au survol.
+ * à droite dans « À évaluer » (ADR-0235) et, pour le N+2, son N+1 ; une
+ * copie finale, sans l'email (ADR-0418). Sans point de couleur (ADR-0250).
+ * Avec `href`, toute la carte s'ouvre et se soulève au survol.
  */
 function CarteAgent({ carte: { agent: a, reperes, href } }: { carte: CarteDUnAgent }) {
   const contenu = (
@@ -646,19 +744,23 @@ function CarteAgent({ carte: { agent: a, reperes, href } }: { carte: CarteDUnAge
           <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-ink-muted">{a.poste}</p>
         ) : null}
       </div>
-      {/* L'adresse, puis les autres repères, deux par ligne, comme la date et
-          le lieu d'un événement (ADR-0235) : dans « À évaluer »,
+      {/* Les repères, deux par ligne, comme la date et le lieu d'un
+          événement (ADR-0235) : l'adresse, puis, dans « À évaluer »,
           l'auto-évaluation faite ou le statut (ADR-0257) ; pour le N+2, le
-          N+1, puis la fiche (ADR-0255). */}
+          N+1 (ADR-0255) ; une copie finale, le N+1 et sa transmission. */}
       <dl
         className={cn(
           'mt-auto grid gap-x-5 gap-y-3 border-t border-line-soft pt-3.5',
-          reperes.length > 0 && 'grid-cols-2',
+          reperes.length > 1 && 'grid-cols-2',
         )}
       >
-        <RepereDeLaCarte libelle="Email professionnel" valeur={a.email} surUneLigne />
         {reperes.map((r) => (
-          <RepereDeLaCarte key={r.libelle} libelle={r.libelle} valeur={r.valeur} />
+          <RepereDeLaCarte
+            key={r.libelle}
+            libelle={r.libelle}
+            valeur={r.valeur}
+            surUneLigne={r.surUneLigne}
+          />
         ))}
       </dl>
     </>

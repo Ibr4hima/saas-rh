@@ -147,7 +147,7 @@ function FicheTransmise({ fiche: f }: { fiche: FicheSuivie }) {
 function FicheEnCours({ fiche: f }: { fiche: FicheSuivie }) {
   const [ouverte, setOuverte] = useState(false);
   const id = useId();
-  const p = parcoursDeLaFiche(f.parcours, { avecN2: f.n2 !== null });
+  const p = parcoursDeLaFiche(f.parcours);
   return (
     <li>
       <button

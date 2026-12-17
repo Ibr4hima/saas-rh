@@ -184,20 +184,30 @@ export class CampagneController {
     res.end(pdf);
   }
 
-  /** La fiche, transmise à la DCH par le N+1 : elle ne change plus. */
-  @Post('equipe/:employeeId/dch')
+  /**
+   * La partie réservée, validée par le N+1 : sa signature de la fiche. Validée
+   * aussi de l'agent, la fiche part au N+2 ou à la DCH (ADR-0417).
+   */
+  @Post('equipe/:employeeId/reservee/validation')
   @HttpCode(200)
-  transmettreALaDCH(
+  validerPartieReservee(
     @Req() req: AuthenticatedRequest,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
-    // La version que la page a lue : la transmission ne part que sur la
+    // La version que la page a lue : la validation ne porte que sur la
     // saisie affichée (ADR-0403).
     @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.transmettreALaDCH(req.sessionUser, employeeId, versionAttendue(ifMatch));
+    return this.campagne.validerPartieReservee(
+      req.sessionUser,
+      employeeId,
+      versionAttendue(ifMatch),
+    );
   }
 
-  /** La fiche, reprise par le N+1 au N+2 qui ne l'a pas commentée : c'est définitif (ADR-0278). */
+  /**
+   * La fiche, reprise par le N+1 au N+2 qui ne l'a pas transmise, ou gardée
+   * de lui : c'est définitif, et elle part à la DCH (ADR-0278, ADR-0417).
+   */
   @Post('equipe/:employeeId/reprise-n2')
   @HttpCode(200)
   reprendreAuN2(
@@ -475,7 +485,7 @@ export class CampagneController {
     );
   }
 
-  /** Ses commentaires de N+2, transmis au N+1, avec ou sans un mot. */
+  /** Ses commentaires de N+2, transmis avec la fiche à la DCH, avec ou sans un mot (ADR-0417). */
   @Post('n2/:employeeId/commentaires/transmission')
   @HttpCode(200)
   transmettreCommentaires(

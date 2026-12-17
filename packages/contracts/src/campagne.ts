@@ -58,32 +58,38 @@ export type EtatDeMonEvaluation = 'en_attente' | 'a_valider' | 'validee';
 
 /** Les commentaires du N+2 sur la fiche d'un agent (ADR-0218). */
 export type EtatDesCommentaires =
-  /** La fiche n'a pas été envoyée au N+2 (ADR-0278). */
+  /**
+   * La fiche n'est pas arrivée chez le N+2 : elle attend d'être signée par
+   * l'agent et par le N+1, ou le N+1 ne la lui envoie pas (ADR-0417).
+   */
   | 'en_attente'
   /**
-   * Envoyée par le N+1 en même temps qu'à l'agent : le N+2 la lit, et la
-   * commente s'il y a lieu, sans attendre la validation de l'agent (ADR-0278).
+   * Arrivée chez le N+2, signée par l'agent et par le N+1 : le N+2 la lit, la
+   * commente s'il le souhaite, puis la transmet à la DCH (ADR-0417).
    */
   | 'a_commenter'
   /** Le N+2 a commencé d'écrire. */
   | 'en_cours'
-  /** Transmis au N+1 : ils ne changent plus. */
+  /**
+   * Transmis avec la fiche à la DCH, avec ou sans un mot : ils ne changent
+   * plus (ADR-0417). Avant l'ADR-0417, ils revenaient au N+1.
+   */
   | 'transmis'
   /**
-   * Le N+1 a repris la fiche avant les commentaires : le N+2 ne la commente
-   * plus, et la lit toujours (ADR-0221, ADR-0278).
+   * Le N+1 a repris la fiche au N+2 avant ses commentaires, ou renoncé à la
+   * lui envoyer : elle part à la DCH sans eux, et le N+2 en garde la copie
+   * finale (ADR-0221, ADR-0278, ADR-0417).
    */
   | 'reprise';
 
-/** La transmission de la fiche à la DCH, par le N+1 (ADR-0221). */
+/**
+ * La transmission de la fiche à la DCH : d'elle-même, une fois signée par
+ * l'agent et par le N+1, ou par le N+2 après ses commentaires quand le N+1
+ * la lui envoie (ADR-0417).
+ */
 export type EtatDeLaTransmission =
-  /** Pas encore : la fiche attend la validation de l'agent, ou les commentaires du N+2 à qui elle a été envoyée. */
+  /** Pas encore : la fiche attend ses deux signatures, puis le N+2 quand elle lui part. */
   | 'en_attente'
-  /**
-   * Validée par l'agent, et commentée par le N+2 ou reprise au N+2 quand elle
-   * a été envoyée au N+2 (ADR-0278) : le N+1 la transmet.
-   */
-  | 'a_transmettre'
   /** Transmise : la fiche ne change plus. */
   | 'transmise';
 
@@ -177,8 +183,8 @@ export interface AgentDeLEquipe {
   /** Où en est son évaluation par la personne connectée (ADR-0216). */
   evaluation: EtatDeLEvaluation;
   /**
-   * Où en sont les commentaires du N+2 ; `null` : l'agent n'a pas de N+2, ou
-   * la fiche n'a pas été envoyée au N+2 (ADR-0218, ADR-0278).
+   * Où en sont les commentaires du N+2 ; `null` : le N+1 n'envoie pas la
+   * fiche au N+2 (ADR-0218, ADR-0417).
    */
   commentaires: EtatDesCommentaires | null;
   /** Où en est sa transmission à la DCH (ADR-0221). */
@@ -188,7 +194,8 @@ export interface AgentDeLEquipe {
 /**
  * Un agent dont la personne connectée est le N+2, tel que sa carte le
  * présente : l'agent, son N+1, et où en sont les commentaires sur sa fiche,
- * que le N+1 a envoyée au N+2 (ADR-0218, ADR-0278).
+ * arrivée chez le N+2 une fois signée par l'agent et par le N+1 (ADR-0218,
+ * ADR-0417).
  */
 export interface AgentACommenter {
   employeeId: string;
@@ -205,6 +212,22 @@ export interface AgentACommenter {
   commentaires: EtatDesCommentaires;
 }
 
+/**
+ * Une fiche transmise à la DCH dont la personne connectée est le N+2 : sa
+ * copie finale, complète, qu'elle soit passée par le N+2 ou non (ADR-0417).
+ */
+export interface CopieFinale {
+  employeeId: string;
+  prenom: string;
+  nom: string;
+  matricule: string;
+  poste: string | null;
+  /** Son N+1, l'évaluateur de la campagne. */
+  n1: PersonneDeLaCampagne;
+  /** AAAA-MM-JJ : le jour de la transmission à la DCH. */
+  transmiseLe: string;
+}
+
 export interface AccueilDeLaCampagne {
   annee: number;
   periode: PeriodeDeLaCampagne | null;
@@ -216,11 +239,18 @@ export interface AccueilDeLaCampagne {
   /** Son évaluation par le N+1 ; `null` : cette personne n'est pas évaluée (ADR-0217). */
   monEvaluation: EvaluationRecue | null;
   /**
-   * Les fiches arrivées chez la personne connectée, N+2 de leurs agents :
-   * celles que le N+1 a envoyées au N+2 avec l'évaluation (ADR-0255, ADR-0278) ;
+   * Les fiches arrivées chez la personne connectée, N+2 de leurs agents,
+   * pas encore transmises à la DCH : celles que le N+1 a choisi de lui
+   * envoyer, une fois signées par l'agent et par le N+1 (ADR-0255, ADR-0417) ;
    * vide s'il n'y en a pas.
    */
   aCommenter: AgentACommenter[];
+  /**
+   * Les copies finales de la personne connectée, N+2 de leurs agents : les
+   * fiches transmises à la DCH, passées par le N+2 ou non (ADR-0417) ; vide
+   * s'il n'y en a pas.
+   */
+  copiesFinales: CopieFinale[];
   /**
    * Le suivi des évaluations, en deux nombres, pour qui a l'habilitation
    * « Tableau de bord » ; `null` sinon (ADR-0221). Non nul, la barre porte
@@ -278,11 +308,21 @@ export interface EvaluationDeLAgent {
   /** Le N+2 de l'agent : l'évaluateur du N+1 ; `null` s'il n'y en a pas (ADR-0218). */
   n2: PersonneDeLaCampagne | null;
   /**
-   * AAAA-MM-JJ : le jour où le N+1 a envoyé la fiche au N+2, avec
-   * l'évaluation ; `null` : elle n'a pas été envoyée au N+2 (ADR-0278).
+   * Le N+1 a choisi, en la transmettant pour signature, d'envoyer la fiche
+   * au N+2 une fois signée par l'agent et par le N+1 (ADR-0417).
+   */
+  n2ApresSignature: boolean;
+  /**
+   * AAAA-MM-JJ : la validation de la partie réservée par le N+1, sa
+   * signature de la fiche (ADR-0417) ; `null` : pas encore.
+   */
+  reserveeValideeLe: string | null;
+  /**
+   * AAAA-MM-JJ : le jour où la fiche est arrivée chez le N+2, signée par
+   * l'agent et par le N+1 ; `null` : elle n'y est pas arrivée (ADR-0417).
    */
   envoyeeAuN2Le: string | null;
-  /** `null` : pas de N+2, ou la fiche n'a pas été envoyée au N+2 (ADR-0278). */
+  /** `null` : le N+1 n'envoie pas la fiche au N+2 (ADR-0278, ADR-0417). */
   etatDesCommentaires: EtatDesCommentaires | null;
   /** Les commentaires du N+2, une fois transmis. */
   commentairesDuN2: CommentairesDuN2 | null;
@@ -300,8 +340,8 @@ export interface EvaluationDeLAgent {
   /**
    * La partie réservée, ouverte à l'écriture du N+1 après la transmission
    * pour signature : hors de la présence de l'agent, aussitôt l'évaluation
-   * partie, et jusqu'à ce que la fiche parte à la DCH ou que le N+2 ait
-   * transmis ses commentaires, la campagne en cours (ADR-0356).
+   * partie, et jusqu'à sa validation par le N+1, la campagne en cours
+   * (ADR-0356, ADR-0417).
    */
   reserveeModifiable: boolean;
   /**
@@ -320,14 +360,15 @@ export const ecritureDeLEvaluationSchema = z.object({
 export type EcritureDeLEvaluation = z.infer<typeof ecritureDeLEvaluationSchema>;
 
 /**
- * La transmission de l'évaluation : à l'agent, et au N+2 si le N+1 le
- * choisit (`envoyerAuN2`). Le choix se fait là : la fiche ne part plus au
- * N+2 ensuite (ADR-0278).
+ * La transmission de l'évaluation à l'agent, pour signature. Avec
+ * `envoyerAuN2`, la fiche part ensuite au N+2, une fois signée par l'agent
+ * et par le N+1 (ADR-0417). Le choix se fait là : plus tard, il ne se fait
+ * plus (ADR-0278).
  */
 export const transmissionDeLEvaluationSchema = ecritureDeLEvaluationSchema.extend({
   envoyerAuN2: z.boolean().default(false),
 });
-/** Sans `envoyerAuN2`, la fiche ne part qu'à l'agent. */
+/** Sans `envoyerAuN2`, la fiche signée part à la DCH. */
 export type TransmissionDeLEvaluation = EcritureDeLEvaluation & { envoyerAuN2?: boolean };
 
 /** Son auto-évaluation, telle que son formulaire la lit (ADR-0215). */
@@ -437,8 +478,9 @@ export interface FichePourLeN2 {
   agent: AgentDeLaCampagne;
   objectifs: ObjectifEvalue[];
   /**
-   * La fiche, une fois envoyée par le N+1, reprise ou non ; `null` sans
-   * envoi (ADR-0278).
+   * La fiche, une fois arrivée chez le N+2, reprise ou non, puis sa copie
+   * finale une fois transmise à la DCH, passée par le N+2 ou non ; `null`
+   * avant (ADR-0278, ADR-0417).
    */
   fiche: FicheComplete | null;
   /** AAAA-MM-JJ. */
@@ -448,15 +490,22 @@ export interface FichePourLeN2 {
   /** Ses commentaires, tels qu'ils sont écrits. */
   commentaires: string;
   etat: EtatDesCommentaires;
-  /** AAAA-MM-JJ : le jour où le N+1 a envoyé la fiche au N+2 (ADR-0278). */
+  /**
+   * Le N+1 envoie la fiche au N+2, qui la recevra une fois signée par
+   * l'agent et par le N+1, ou l'a reçue (ADR-0417).
+   */
+  envoiPrevu: boolean;
+  /** AAAA-MM-JJ : le jour où la fiche est arrivée chez le N+2 (ADR-0417). */
   envoyeeLe: string | null;
-  /** AAAA-MM-JJ : le jour de leur transmission au N+1. */
+  /** AAAA-MM-JJ : le jour où le N+2 a transmis la fiche à la DCH, avec ses commentaires. */
   transmisLe: string | null;
   /** AAAA-MM-JJ : le jour où le N+1 a repris la fiche ; le N+2 la lit sans la commenter. */
   repriseLe: string | null;
+  /** AAAA-MM-JJ : le jour de la transmission à la DCH : la fiche est la copie finale (ADR-0417). */
+  transmiseALaDCHLe: string | null;
   /**
-   * Ouverts à l'écriture : la fiche envoyée par le N+1, tant qu'ils ne sont
-   * pas transmis et que la fiche n'est pas reprise.
+   * Ouverts à l'écriture : la fiche arrivée chez le N+2, tant qu'elle n'est
+   * ni transmise à la DCH ni reprise.
    */
   modifiable: boolean;
   /**
@@ -479,12 +528,13 @@ export type EtapeDeLaFiche =
   | 'auto_non_faite'
   /** Le N+1 l'évalue. */
   | 'chez_le_n1'
-  /** Transmise à l'agent, qui la valide. */
-  | 'chez_l_agent'
-  /** Validée par l'agent, envoyée au N+2, qui ne l'a pas encore commentée (ADR-0278). */
+  /**
+   * Transmise à l'agent pour signature : elle attend la validation de
+   * l'agent, et celle de la partie réservée par le N+1 (ADR-0417).
+   */
+  | 'en_signature'
+  /** Signée, arrivée chez le N+2, qui ne l'a pas encore transmise à la DCH (ADR-0417). */
   | 'chez_le_n2'
-  /** De retour chez le N+1, qui la transmet à la DCH. */
-  | 'a_transmettre'
   /** Transmise à la DCH. */
   | 'transmise';
 
@@ -598,7 +648,10 @@ export interface FichePourLaDCH {
   repriseAuN2Le: string | null;
   /** AAAA-MM-JJ. */
   transmiseLe: string;
-  /** Le N+1 qui l'a transmise. */
+  /**
+   * Qui l'a transmise : le N+1, ou le N+2 après ses commentaires (ADR-0417).
+   * Partie d'elle-même une fois signée, elle l'est au nom du N+1.
+   */
   transmisePar: PersonneDeLaCampagne | null;
 }
 
