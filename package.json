@@ -27,6 +27,16 @@
     "turbo": "^2.5.0"
   },
   "pnpm": {
+    "overrides": {
+      "body-parser": "^2.4.0",
+      "multer": "^2.5.0",
+      "postcss": "^8.5.23",
+      "proxy-addr": "^2.0.8",
+      "qs": "^6.16.1",
+      "semver": "^7.8.6",
+      "sharp": "^0.35.6",
+      "source-map-js": "^1.2.2"
+    },
     "onlyBuiltDependencies": [
       "esbuild",
       "sharp",

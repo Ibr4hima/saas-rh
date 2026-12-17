@@ -5,6 +5,10 @@ on:
     branches: ['**']
   pull_request:
 
+# Le jeton de la CI ne fait que lire le dépôt (ADR-0390).
+permissions:
+  contents: read
+
 jobs:
   build-test:
     # Version fixée : « ubuntu-latest » change de système sans prévenir.
@@ -30,19 +34,25 @@ jobs:
           --health-retries 10
 
     steps:
-      - uses: actions/checkout@v7
+      # Les actions sont épinglées par empreinte : une étiquette se déplace, une empreinte non (ADR-0390).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # La version de pnpm est celle du champ « packageManager » de package.json :
       # la redonner ici fait échouer l'action (« Multiple versions of pnpm »).
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Une dépendance livrée en production qui porte une faille haute ou
+      # critique arrête la CI (ADR-0390).
+      - name: Audit des dépendances
+        run: pnpm audit --prod --audit-level=high
 
       - name: Configure environment
         run: |

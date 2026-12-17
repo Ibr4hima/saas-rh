@@ -395,3 +395,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0387](0387-contrats-compiles-au-demarrage.md)        | pnpm dev:complet recompile les contrats à chaque démarrage                              | acceptée                                    |
 | [0388](0388-a-evaluer-et-ses-onglets.md)              | Accueil : « À évaluer », et des onglets par étape avec leur nombre                      | acceptée                                    |
 | [0389](0389-import-des-objectifs.md)                  | Importer les objectifs de l'année depuis le classeur de la DCH                          | acceptée                                    |
+| [0390](0390-dependances-sans-faille-connue.md)        | Des dépendances sans faille connue, et une CI qui y veille                              | acceptée                                    |

@@ -18,13 +18,13 @@
     "@teranga/contracts": "workspace:*",
     "@teranga/ui": "workspace:*",
     "libphonenumber-js": "^1.13.13",
-    "next": "^15.4.0",
+    "next": "^15.5.31",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-hook-form": "^7.60.0",
     "sharp": "0.34.5",
-    "zod": "^4.1.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.0",

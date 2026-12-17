@@ -36,6 +36,10 @@ const nextConfig: NextConfig = {
     process.env.NODE_ENV === 'development' ? (process.env.WEB_DIST_DIR ?? '.next-dev') : '.next',
   reactStrictMode: true,
   transpilePackages: ['@teranga/ui'],
+  // Le site ne passe aucune image par l'optimiseur de Next (pas de
+  // next/image) : la route /_next/image reste fermée, et avec elle les
+  // failles qu'elle a portées (ADR-0390).
+  images: { unoptimized: true },
   // Pas d'indicateur de développement (le rond « N ») : il s'anime pendant que
   // Next compile la page, et laisse croire que l'application rame. Il n'existe
   // qu'en développement (ADR-0167).
