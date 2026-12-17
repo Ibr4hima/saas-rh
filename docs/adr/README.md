@@ -380,7 +380,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0372](0372-fiche-de-suivi-sans-initiales.md)         | La fiche de suivi : le nom sans initiales, des coches vertes pleines                    | acceptée                                    |
 | [0373](0373-cloche-de-la-campagne.md)                 | La cloche de la campagne : les courriels d'étape, et chaque fiche transmise à la DCH    | acceptée                                    |
 | [0374](0374-notes-dans-le-bandeau.md)                 | « Mon évaluation » : les notes sur 4 dans le bandeau                                    | acceptée                                    |
-| [0375](0375-fond-de-la-plateforme-de-vote.md)         | Le fond de la plateforme de vote, #F5F7F9 ; la barre de la campagne en blanc            | acceptée                                    |
+| [0375](0375-fond-de-la-plateforme-de-vote.md)         | Le fond de la plateforme de vote, #F5F7F9 ; la barre de la campagne en blanc            | acceptée, fond révisé par 0411              |
 | [0376](0376-directeurs-en-pour-cent.md)               | Évaluation des Directeurs : les moyennes en pour cent                                   | acceptée                                    |
 | [0377](0377-resume-depuis-le-classement.md)           | Classement : le résumé de l'évaluation, d'un clic sur la ligne                          | acceptée, révisée par 0380                  |
 | [0378](0378-bandeau-plus-clair.md)                    | Le bandeau bleu, un cran plus clair, et ses ondes redessinées                           | acceptée                                    |
@@ -416,3 +416,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0408](0408-sharp-en-webassembly.md)                  | Sharp en WebAssembly sur un processeur sans x86-64-v2                                   | remplacée par 0409                          |
 | [0409](0409-images-des-courriels-sans-sharp.md)       | Les images des courriels sans sharp sur le serveur                                      | remplacée par 0410                          |
 | [0410](0410-courriels-legers-comme-le-vote.md)        | Des courriels légers, comme ceux du vote : ni image, ni police, ni lien suivi           | acceptée                                    |
+| [0411](0411-fond-fafafa-a-nouveau.md)                 | Le fond des pages revient à #FAFAFA                                                     | acceptée                                    |
