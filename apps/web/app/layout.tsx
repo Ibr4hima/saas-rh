@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import './globals.css';
 import { SCRIPT_CLAVIER } from '../components/clavier';
 import { SCRIPT_AMORCAGE } from '../components/preferences';
-import { logoInstalle } from '../lib/logo-installe';
+import { iconeInstallee, logoInstalle } from '../lib/logo-installe';
 import { Providers } from './providers';
 
 /** Les polices dont chaque page a besoin dès son premier affichage. */
@@ -13,10 +13,29 @@ const POLICES_PRECHARGEES = [
   'material-symbols-outlined.subset.woff2',
 ];
 
-export const metadata: Metadata = {
-  title: 'SGRH · APIX S.A',
-  description: 'La gestion RH et la paie de la zone UEMOA, au niveau des meilleurs SaaS mondiaux.',
-};
+/**
+ * Le titre de chaque page, et l'icône de l'onglet : le logo de
+ * l'organisation sur un carré blanc, quand il est installé (ADR-0415). Lus à
+ * chaque rendu, comme le logo : un logo déposé paraît sans recompiler.
+ */
+export function generateMetadata(): Metadata {
+  const icone = iconeInstallee();
+  const logo = logoInstalle();
+  return {
+    title: 'SGRH · APIX S.A',
+    description:
+      'La gestion RH et la paie de la zone UEMOA, au niveau des meilleurs SaaS mondiaux.',
+    ...(icone
+      ? {
+          icons: {
+            icon: [{ url: icone, type: 'image/svg+xml' }],
+            // L'écran d'accueil d'un téléphone veut une image, pas un SVG.
+            ...(logo?.startsWith('/logo-apix.png') ? { apple: logo } : {}),
+          },
+        }
+      : {}),
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Le jeton de la page (cf. middleware.ts) : sans lui, le navigateur
