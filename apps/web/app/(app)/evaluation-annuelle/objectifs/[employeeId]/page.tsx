@@ -119,7 +119,7 @@ const lireLesObjectifs = (r: unknown): EcritureDesObjectifs => ({
 function Saisie({ vue: v }: { vue: ObjectifsDeLAgent }) {
   const qc = useQueryClient();
   const chemin = `/campagne/objectifs/equipe/${v.agent.employeeId}`;
-  const { valeur, etat, changer, vider, contenu } = useEnregistrementAuto(
+  const { valeur, etat, changer, sousSaVersion, contenu } = useEnregistrementAuto(
     chemin,
     { objectifs: v.objectifs },
     corpsDesObjectifs,
@@ -129,13 +129,14 @@ function Saisie({ vue: v }: { vue: ObjectifsDeLAgent }) {
   const manque = ceQuiManqueAuxObjectifs(valeur.objectifs, v.annee);
 
   const transmettre = useMutation({
-    mutationFn: async () => {
-      await vider();
-      return api<ObjectifsDeLAgent>(`${chemin}/transmission`, {
-        method: 'POST',
-        body: contenu(),
-      });
-    },
+    mutationFn: () =>
+      sousSaVersion((entetes) =>
+        api<ObjectifsDeLAgent>(`${chemin}/transmission`, {
+          method: 'POST',
+          body: contenu(),
+          entetes,
+        }),
+      ),
     onSuccess: async (vue) => {
       qc.setQueryData([...CLE_CAMPAGNE, 'objectifs', v.agent.employeeId], vue);
       await qc.invalidateQueries({ queryKey: CLE_CAMPAGNE, exact: true });

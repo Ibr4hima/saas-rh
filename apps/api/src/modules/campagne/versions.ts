@@ -64,6 +64,20 @@ export function versionAttendue(ifMatch: string | string[] | undefined): string 
   return v;
 }
 
+/**
+ * Le brouillon de l'évaluation de la personne qui dirige la direction a
+ * changé depuis la lecture de la page (ADR-0403) : rien ne s'écrit, et la
+ * transmission ne part pas. Son code dit à la page quelle partie recharger.
+ */
+export function brouillonModifieAilleurs(): never {
+  return problem(
+    412,
+    'campagne.brouillon_modifie_ailleurs',
+    'Vos choix ont été modifiés ailleurs',
+    'Un autre onglet ou un autre appareil les a enregistrés entre-temps. Rechargez la page pour reprendre la dernière version.',
+  );
+}
+
 /** La saisie a changé depuis la lecture de la page : rien ne s'écrit. */
 export function saisieModifieeAilleurs(): never {
   return problem(

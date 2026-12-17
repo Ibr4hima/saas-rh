@@ -112,8 +112,16 @@ export class CampagneController {
     @Req() req: AuthenticatedRequest,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body(new ZodValidationPipe(transmissionDeLEvaluationSchema)) body: TransmissionDeLEvaluation,
+    // La version que la page a lue : la transmission ne part que sur la
+    // saisie affichée (ADR-0403).
+    @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.transmettreEvaluation(req.sessionUser, employeeId, body);
+    return this.campagne.transmettreEvaluation(
+      req.sessionUser,
+      employeeId,
+      body,
+      versionAttendue(ifMatch),
+    );
   }
 
   /**
@@ -182,8 +190,11 @@ export class CampagneController {
   transmettreALaDCH(
     @Req() req: AuthenticatedRequest,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
+    // La version que la page a lue : la transmission ne part que sur la
+    // saisie affichée (ADR-0403).
+    @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.transmettreALaDCH(req.sessionUser, employeeId);
+    return this.campagne.transmettreALaDCH(req.sessionUser, employeeId, versionAttendue(ifMatch));
   }
 
   /** La fiche, reprise par le N+1 au N+2 qui ne l'a pas commentée : c'est définitif (ADR-0278). */
@@ -233,8 +244,16 @@ export class CampagneController {
     @Req() req: AuthenticatedRequest,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body(new ZodValidationPipe(ecritureDesObjectifsSchema)) body: EcritureDesObjectifs,
+    // La version que la page a lue : la transmission ne part que sur la
+    // saisie affichée (ADR-0403).
+    @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.transmettreLesObjectifs(req.sessionUser, employeeId, body.objectifs);
+    return this.campagne.transmettreLesObjectifs(
+      req.sessionUser,
+      employeeId,
+      body.objectifs,
+      versionAttendue(ifMatch),
+    );
   }
 
   /** L'administration de la campagne : les dates, et qui évalue qui (ADR-0222). */
@@ -463,8 +482,16 @@ export class CampagneController {
     @Req() req: AuthenticatedRequest,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body(new ZodValidationPipe(ecritureDesCommentairesSchema)) body: EcritureDesCommentaires,
+    // La version que la page a lue : la transmission ne part que sur la
+    // saisie affichée (ADR-0403).
+    @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.transmettreCommentaires(req.sessionUser, employeeId, body.commentaires);
+    return this.campagne.transmettreCommentaires(
+      req.sessionUser,
+      employeeId,
+      body.commentaires,
+      versionAttendue(ifMatch),
+    );
   }
 
   /** Son évaluation par le N+1, une fois transmise, sans la partie réservée. */
@@ -498,8 +525,11 @@ export class CampagneController {
   valider(
     @Req() req: AuthenticatedRequest,
     @Body(new ZodValidationPipe(commentairesDeLAgentSchema)) body: CommentairesDeLAgent,
+    // La version que la page a lue : la transmission ne part que sur la
+    // saisie affichée (ADR-0403).
+    @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.validerMonEvaluation(req.sessionUser, body);
+    return this.campagne.validerMonEvaluation(req.sessionUser, body, versionAttendue(ifMatch));
   }
 
   /**
@@ -585,8 +615,11 @@ export class CampagneController {
   enregistrerMonDirecteur(
     @Req() req: AuthenticatedRequest,
     @Body(new ZodValidationPipe(brouillonDuDirecteurSchema)) body: BrouillonDuDirecteur,
+    // La version du brouillon que la page a lue : un choix fait dans un autre
+    // onglet n'est plus écrasé en silence (ADR-0403).
+    @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.enregistrerMonDirecteur(req.sessionUser, body);
+    return this.campagne.enregistrerMonDirecteur(req.sessionUser, body, versionAttendue(ifMatch));
   }
 
   /**
@@ -599,8 +632,17 @@ export class CampagneController {
   transmettre(
     @Req() req: AuthenticatedRequest,
     @Body(new ZodValidationPipe(transmissionDeLAutoSchema)) body: TransmissionDeLAuto,
+    // La version que la page a lue : la transmission ne part que sur la
+    // saisie affichée (ADR-0403).
+    @Headers('if-match') ifMatch: string | undefined,
   ) {
-    return this.campagne.transmettreMonAuto(req.sessionUser, body.auto, body.directeur?.niveaux);
+    return this.campagne.transmettreMonAuto(
+      req.sessionUser,
+      body.auto,
+      body.directeur?.niveaux,
+      versionAttendue(ifMatch),
+      body.directeur?.version ?? null,
+    );
   }
 
   /**

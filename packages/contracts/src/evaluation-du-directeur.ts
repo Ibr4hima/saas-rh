@@ -32,6 +32,12 @@ export interface DirecteurAEvaluer {
   envoyee: boolean;
   /** Les niveaux choisis : le brouillon, puis l'évaluation envoyée. */
   niveaux: NiveauxDuDirecteur;
+  /**
+   * La version du brouillon, lue avec la page : chaque choix la rappelle
+   * (`If-Match`), et la transmission aussi ; un autre onglet l'a changée
+   * entre-temps, le brouillon refuse (ADR-0403).
+   */
+  version: string;
 }
 
 /** « du Directeur », « de la Directrice », ou rien quand le dossier ne dit pas le sexe. */
@@ -127,6 +133,14 @@ export const ceQuiManqueALEvaluationDuDirecteur = (niveaux: NiveauxDuDirecteur):
  */
 export const transmissionDeLAutoSchema = z.object({
   auto: autoEvaluationEcriteSchema,
-  directeur: brouillonDuDirecteurSchema.optional(),
+  directeur: brouillonDuDirecteurSchema
+    .extend({
+      /** La version du brouillon que la page a lue (ADR-0403) ; sans elle, aucune condition. */
+      version: z
+        .string()
+        .regex(/^[0-9a-f]{32}$/)
+        .optional(),
+    })
+    .optional(),
 });
 export type TransmissionDeLAuto = z.infer<typeof transmissionDeLAutoSchema>;

@@ -140,6 +140,11 @@ export interface MaReponse {
   directeur: string;
   niveaux: NiveauxDuDirecteur;
   envoyee: boolean;
+  /**
+   * La version de la réponse : l'empreinte de son chiffré, qui change à
+   * chaque écriture (ADR-0403). Elle ne dit rien des niveaux.
+   */
+  version: string;
 }
 
 /** Des niveaux relus : seulement des compétences et des niveaux connus. */
@@ -162,8 +167,8 @@ export async function maReponse(
   moi: string,
 ): Promise<MaReponse | null> {
   const empreinte = empreinteDeLAgent(enc, tenantId, annee, moi);
-  const { rows } = await tx.execute<{ reponse: Buffer; envoyee: boolean }>(sql`
-    SELECT reponse, envoyee FROM evaluation_des_directeurs_reponses
+  const { rows } = await tx.execute<{ reponse: Buffer; envoyee: boolean; version: string }>(sql`
+    SELECT reponse, envoyee, md5(reponse) AS version FROM evaluation_des_directeurs_reponses
      WHERE annee = ${annee} AND empreinte = ${empreinte}`);
   const r = rows[0];
   if (!r) return null;
@@ -174,35 +179,47 @@ export async function maReponse(
   };
   // Une réponse de la forme 1 n'a plus de niveau à relire (ADR-0346).
   const niveaux = lue.v === FORME ? niveauxRelus(lue.niveaux) : {};
-  return { directeur: lue.directeur, niveaux, envoyee: r.envoyee };
+  return { directeur: lue.directeur, niveaux, envoyee: r.envoyee, version: r.version };
 }
 
 /**
- * Écrit sa réponse : le brouillon, ou la réponse qui part. Faux, sans rien
- * écrire, quand elle est déjà partie : envoyée, elle ne change plus.
+ * Écrit sa réponse : le brouillon, ou la réponse qui part, et rend sa
+ * nouvelle version. `null`, sans rien écrire, quand elle est déjà partie :
+ * envoyée, elle ne change plus ; ou quand la page rappelle une version
+ * (`attendue`) que la réponse n'a plus : un autre onglet l'a écrite
+ * entre-temps (ADR-0403).
  */
 async function ecrireMaReponse(
   tx: Tx,
   enc: EncryptionService,
   r: { tenantId: string; annee: number; moi: string; directeur: string; niveaux: object },
   envoyee: boolean,
-): Promise<boolean> {
+  attendue: string | null,
+): Promise<string | null> {
   const empreinte = empreinteDeLAgent(enc, r.tenantId, r.annee, r.moi);
   const chiffree = chiffrer(enc, placeDeLaReponse(r.tenantId, r.annee, empreinte), {
     directeur: r.directeur,
     niveaux: r.niveaux,
   });
-  const { rows } = await tx.execute(sql`
+  const condition =
+    attendue === null
+      ? sql`TRUE`
+      : sql`md5(evaluation_des_directeurs_reponses.reponse) = ${attendue}`;
+  const { rows } = await tx.execute<{ version: string }>(sql`
     INSERT INTO evaluation_des_directeurs_reponses (tenant_id, annee, empreinte, reponse, envoyee)
     VALUES (${r.tenantId}, ${r.annee}, ${empreinte}, ${chiffree}, ${envoyee})
     ON CONFLICT (tenant_id, annee, empreinte) DO UPDATE
        SET reponse = EXCLUDED.reponse, envoyee = EXCLUDED.envoyee
-     WHERE evaluation_des_directeurs_reponses.envoyee = false
-    RETURNING 1`);
-  return rows.length > 0;
+     WHERE evaluation_des_directeurs_reponses.envoyee = false AND ${condition}
+    RETURNING md5(reponse) AS version`);
+  return rows[0]?.version ?? null;
 }
 
-/** Le brouillon de sa réponse, au fil des choix. Faux quand elle est déjà partie. */
+/**
+ * Le brouillon de sa réponse, au fil des choix, et sa nouvelle version.
+ * `null` quand elle est déjà partie, ou changée ailleurs depuis la version
+ * que la page rappelle (ADR-0403).
+ */
 export const enregistrerMonBrouillon = (
   tx: Tx,
   enc: EncryptionService,
@@ -213,12 +230,14 @@ export const enregistrerMonBrouillon = (
     directeur: string;
     niveaux: NiveauxDuDirecteur;
   },
-): Promise<boolean> => ecrireMaReponse(tx, enc, r, false);
+  attendue: string | null = null,
+): Promise<string | null> => ecrireMaReponse(tx, enc, r, false, attendue);
 
 /**
  * Sa réponse, complète, qui part : elle se marque envoyée et s'ajoute aux
  * comptes de la personne évaluée. Faux, sans rien écrire, quand elle est
- * déjà partie cette année.
+ * déjà partie cette année, ou changée ailleurs depuis la version que la
+ * page rappelle (ADR-0403).
  */
 export async function envoyerLaReponse(
   tx: Tx,
@@ -230,9 +249,16 @@ export async function envoyerLaReponse(
     directeur: string;
     reponses: ReponsesAuDirecteur;
   },
+  attendue: string | null = null,
 ): Promise<boolean> {
-  const partie = await ecrireMaReponse(tx, enc, { ...r, niveaux: r.reponses.niveaux }, true);
-  if (!partie) return false;
+  const partie = await ecrireMaReponse(
+    tx,
+    enc,
+    { ...r, niveaux: r.reponses.niveaux },
+    true,
+    attendue,
+  );
+  if (partie === null) return false;
 
   // La première réponse trouve les comptes à zéro ; deux réponses sur la
   // même personne s'ajoutent l'une après l'autre, la ligne verrouillée.

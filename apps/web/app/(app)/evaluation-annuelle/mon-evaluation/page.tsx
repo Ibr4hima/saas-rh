@@ -200,7 +200,7 @@ const lireLesCommentaires = (r: unknown) => (r as MonEvaluation).commentaires;
  */
 function AValider({ vue: v, evaluation }: { vue: MonEvaluation; evaluation: EvaluationDuN1 }) {
   const qc = useQueryClient();
-  const { valeur, etat, changer, vider, contenu } = useEnregistrementAuto(
+  const { valeur, etat, changer, sousSaVersion, contenu } = useEnregistrementAuto(
     `${CHEMIN}/commentaires`,
     v.commentaires,
     corpsDesCommentaires,
@@ -209,10 +209,10 @@ function AValider({ vue: v, evaluation }: { vue: MonEvaluation; evaluation: Eval
   const [aConfirmer, setAConfirmer] = useState(false);
 
   const valider = useMutation({
-    mutationFn: async () => {
-      await vider();
-      return api<MonEvaluation>(`${CHEMIN}/validation`, { method: 'POST', body: contenu() });
-    },
+    mutationFn: () =>
+      sousSaVersion((entetes) =>
+        api<MonEvaluation>(`${CHEMIN}/validation`, { method: 'POST', body: contenu(), entetes }),
+      ),
     onSuccess: async (nouvelle) => {
       qc.setQueryData(CLE, nouvelle);
       await qc.invalidateQueries({ queryKey: CLE_CAMPAGNE, exact: true });

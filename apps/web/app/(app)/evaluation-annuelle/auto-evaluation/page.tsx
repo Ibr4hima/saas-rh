@@ -140,7 +140,7 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
     valeur: auto,
     etat,
     changer,
-    vider,
+    sousSaVersion,
     contenu,
   } = useEnregistrementAuto(CHEMIN, vue.auto, corpsDeLAuto, {
     lire: lireLAuto,
@@ -155,7 +155,11 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
   // La dernière partie, à remplir tant qu'elle n'est pas partie (ADR-0344).
   const directeur = vue.directeur;
   const aEvaluer = vue.modifiable && directeur !== null && !directeur.envoyee;
-  const brouillon = useBrouillonDuDirecteur(`${CHEMIN}/directeur`, directeur?.niveaux ?? {});
+  const brouillon = useBrouillonDuDirecteur(
+    `${CHEMIN}/directeur`,
+    directeur?.niveaux ?? {},
+    directeur?.version,
+  );
   const manque = [
     ...ceQuiManqueALAutoEvaluation(auto, vue.objectifs, vue.encadreUneEquipe),
     ...(aEvaluer ? ceQuiManqueALEvaluationDuDirecteur(brouillon.niveaux) : []),
@@ -172,15 +176,28 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
   };
   const transmettre = useMutation({
     mutationFn: async () => {
-      await vider();
       await brouillon.attendre();
-      // La dernière partie part avec elle, de son côté (ADR-0344).
-      return api<MonAutoEvaluation>(`${CHEMIN}/transmission`, {
-        method: 'POST',
-        body: aEvaluer
-          ? { auto: contenu(), directeur: { niveaux: brouillon.contenu() } }
-          : { auto: contenu() },
-      });
+      // La dernière partie part avec elle, de son côté (ADR-0344), chacune
+      // sous la version que la page a lue (ADR-0403).
+      return sousSaVersion((entetes) =>
+        api<MonAutoEvaluation>(`${CHEMIN}/transmission`, {
+          method: 'POST',
+          body: aEvaluer
+            ? {
+                auto: contenu(),
+                directeur: { niveaux: brouillon.contenu(), version: brouillon.version() },
+              }
+            : { auto: contenu() },
+          entetes,
+        }),
+      );
+    },
+    onError: (e) => {
+      // La dernière partie a changé dans un autre onglet : elle le dit, et
+      // propose de recharger ou de garder ses choix (ADR-0403).
+      if (e instanceof ApiError && e.problem.code === 'campagne.brouillon_modifie_ailleurs') {
+        brouillon.signalerUnConflit();
+      }
     },
     onSuccess: async (v) => {
       qc.setQueryData(CLE_AUTO, v);
@@ -290,6 +307,7 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
                   niveaux={aEvaluer ? brouillon.niveaux : directeur.niveaux}
                   onChange={aEvaluer ? brouillon.changer : undefined}
                   erreur={aEvaluer ? brouillon.erreur : null}
+                  onGarder={aEvaluer && brouillon.conflit ? brouillon.garder : undefined}
                 />
               ) : null}
             </>

@@ -130,6 +130,7 @@ import {
 } from './organigramme';
 import { unitesDe } from './unites';
 import {
+  brouillonModifieAilleurs,
   saisieModifieeAilleurs,
   siLaVersion,
   versionSql,
@@ -331,10 +332,20 @@ export class CampagneService {
     user: SessionUser,
     employeeId: string,
     ecriture: TransmissionDeLEvaluation,
+    /** La version que la page a lue (ADR-0403) ; `null` : sans condition. */
+    attendue: string | null = null,
   ): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       const envoyerAuN2 = ecriture.envoyerAuN2 ?? false;
-      const ficheId = await ecrireEvaluation(tx, user, employeeId, ecriture, true, envoyerAuN2);
+      const ficheId = await ecrireEvaluation(
+        tx,
+        user,
+        employeeId,
+        ecriture,
+        true,
+        envoyerAuN2,
+        attendue,
+      );
       // L'agent valide ; le N+2 commente, quand la fiche part aussi au N+2 (ADR-0299).
       await annoncerLEtape(tx, this.expediteur, user.tenantId, 'evaluation_a_valider', ficheId);
       if (envoyerAuN2) {
@@ -388,18 +399,25 @@ export class CampagneService {
     user: SessionUser,
     employeeId: string,
     commentaires: string,
+    /** La version que la page a lue (ADR-0403) ; `null` : sans condition. */
+    attendue: string | null = null,
   ): Promise<FichePourLeN2> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      const ficheId = await ecrireCommentaires(tx, user, employeeId, commentaires, true);
+      const ficheId = await ecrireCommentaires(tx, user, employeeId, commentaires, true, attendue);
       await annoncerLEtape(tx, this.expediteur, user.tenantId, 'commentaires_du_n2', ficheId);
       return ficheDuN2Dans(tx, user, employeeId);
     });
   }
 
   /** Le N+1 transmet la fiche à la DCH : elle ne change plus (ADR-0221). */
-  async transmettreALaDCH(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
+  async transmettreALaDCH(
+    user: SessionUser,
+    employeeId: string,
+    /** La version que la page a lue (ADR-0403) ; `null` : sans condition. */
+    attendue: string | null = null,
+  ): Promise<EvaluationDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await transmettreALaDCHDans(tx, user, employeeId);
+      await transmettreALaDCHDans(tx, user, employeeId, attendue);
       return agentDans(tx, user, employeeId);
     });
   }
@@ -696,9 +714,11 @@ export class CampagneService {
   async validerMonEvaluation(
     user: SessionUser,
     commentaires: CommentairesDeLAgent,
+    /** La version que la page a lue (ADR-0403) ; `null` : sans condition. */
+    attendue: string | null = null,
   ): Promise<MonEvaluation> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      const ficheId = await validerMonEvaluationDans(tx, user, commentaires);
+      const ficheId = await validerMonEvaluationDans(tx, user, commentaires, attendue);
       await annoncerLEtape(tx, this.expediteur, user.tenantId, 'evaluation_validee', ficheId);
       return monEvaluationDans(tx, user);
     });
@@ -819,6 +839,10 @@ export class CampagneService {
     auto: AutoEvaluation,
     /** Les niveaux de la dernière partie ; sans eux, ceux de son brouillon. */
     niveauxDuDirecteur?: NiveauxDuDirecteur,
+    /** La version que la page a lue (ADR-0403) ; `null` : sans condition. */
+    attendue: string | null = null,
+    /** Celle du brouillon de la dernière partie (ADR-0403) ; `null` : sans condition. */
+    versionDuDirecteur: string | null = null,
   ): Promise<MonAutoEvaluation> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       const ficheId = await ecrireMonAuto(
@@ -828,6 +852,8 @@ export class CampagneService {
         auto,
         true,
         niveauxDuDirecteur,
+        attendue,
+        versionDuDirecteur,
       );
       await annoncerLEtape(tx, this.expediteur, user.tenantId, 'auto_transmise', ficheId);
       return monAutoDans(tx, this.chiffrement, user);
@@ -854,9 +880,11 @@ export class CampagneService {
   async enregistrerMonDirecteur(
     user: SessionUser,
     brouillon: BrouillonDuDirecteur,
+    /** La version que la page a lue (ADR-0403) ; `null` : sans condition. */
+    attendue: string | null = null,
   ): Promise<DirecteurAEvaluer> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
-      enregistrerMonDirecteurDans(tx, this.chiffrement, user, brouillon.niveaux),
+      enregistrerMonDirecteurDans(tx, this.chiffrement, user, brouillon.niveaux, attendue),
     );
   }
 
@@ -892,9 +920,11 @@ export class CampagneService {
     user: SessionUser,
     employeeId: string,
     objectifs: ObjectifDeLAnneeAVenir[],
+    /** La version que la page a lue (ADR-0403) ; `null` : sans condition. */
+    attendue: string | null = null,
   ): Promise<ObjectifsDeLAgent> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
-      await ecrireLesObjectifs(tx, user, employeeId, objectifs, true);
+      await ecrireLesObjectifs(tx, user, employeeId, objectifs, true, attendue);
       return objectifsDeLAgentDans(tx, user, employeeId);
     });
   }
@@ -1376,6 +1406,8 @@ async function ecrireMonAuto(
   niveauxDuDirecteur?: NiveauxDuDirecteur,
   /** La version que la page a lue (ADR-0395) ; `null` : sans condition. */
   attendue: string | null = null,
+  /** La version du brouillon de la dernière partie (ADR-0403) ; `null` : sans condition. */
+  versionDuDirecteur: string | null = null,
 ): Promise<string> {
   const { annee, id } = await autoEcrivable(tx, user);
   const { objectifs } = await ficheDeLAnnee(tx, id, annee);
@@ -1434,8 +1466,21 @@ async function ecrireMonAuto(
     return autoDejaTransmise();
   }
   // La dernière partie part avec la transmission, dans la même transaction :
-  // l'une ne va pas sans l'autre (ADR-0344).
-  if (envoi) await envoyerLaReponse(tx, enc, { tenantId: user.tenantId, annee, moi: id, ...envoi });
+  // l'une ne va pas sans l'autre (ADR-0344). Changée dans un autre onglet
+  // depuis la lecture de la page, rien ne part, l'auto-évaluation non plus
+  // (ADR-0403).
+  if (envoi) {
+    const partie = await envoyerLaReponse(
+      tx,
+      enc,
+      { tenantId: user.tenantId, annee, moi: id, ...envoi },
+      versionDuDirecteur,
+    );
+    if (!partie && versionDuDirecteur !== null) {
+      const lue = await maReponse(tx, enc, user.tenantId, annee, id);
+      if (lue && !lue.envoyee) brouillonModifieAilleurs();
+    }
+  }
   return ligne.id;
 }
 
@@ -1930,6 +1975,8 @@ async function validerMonEvaluationDans(
   tx: Tx,
   user: SessionUser,
   commentaires: CommentairesDeLAgent,
+  /** La version que la page a lue (ADR-0403) ; `null` : sans condition. */
+  attendue: string | null = null,
 ): Promise<string> {
   // L'état d'abord : déjà validée ou hors période, la réponse ne change rien.
   const { annee } = await aValider(tx, user);
@@ -1943,7 +1990,7 @@ async function validerMonEvaluationDans(
       `À compléter : ${manque.join(', ')}.`,
     );
   }
-  return ecrireMesCommentaires(tx, user, commentairesValides(commentaires), true);
+  return ecrireMesCommentaires(tx, user, commentairesValides(commentaires), true, attendue);
 }
 
 /**
@@ -2455,7 +2502,16 @@ const ficheTransmise = () =>
  * sans envoi au N+2, dès la validation (ADR-0278). Transmise, elle ne
  * change plus.
  */
-async function transmettreALaDCHDans(tx: Tx, user: SessionUser, employeeId: string): Promise<void> {
+async function transmettreALaDCHDans(
+  tx: Tx,
+  user: SessionUser,
+  employeeId: string,
+  /**
+   * La version de l'évaluation et de la partie réservée que la page a lue
+   * (ADR-0403) : la fiche part telle qu'elle est affichée, ou pas du tout.
+   */
+  attendue: string | null = null,
+): Promise<void> {
   const { moi, annee } = await transmissibleALaDCH(tx, user, employeeId);
   // Revérifié sous le verrou de la ligne, comme l'évaluation (ADR-0289).
   const { rows } = await tx.execute<{ id: string }>(sql`
@@ -2467,9 +2523,11 @@ async function transmettreALaDCHDans(tx: Tx, user: SessionUser, employeeId: stri
        AND (f.envoyee_n2_le IS NULL OR f.commentaires_n2_transmis_le IS NOT NULL
             OR f.reprise_n2_le IS NOT NULL)
        AND ${EVALUATEUR} = ${moi}
+       AND ${siLaVersion('evaluation', 'f', attendue)}
     RETURNING f.id`);
   if (rows.length === 0) {
     await transmissibleALaDCH(tx, user, employeeId);
+    await versionDepassee(tx, 'evaluation', employeeId, annee, attendue);
     ficheModifiee();
   }
   // Partie à la DCH, la fiche fige l'identité de l'agent de ce jour (ADR-0314).
@@ -3985,7 +4043,9 @@ async function directeurAEvaluer(
     // niveau à relire : la partie ne s'affiche plus (ADR-0346).
     if (Object.keys(reponse.niveaux).length === 0) return null;
     const evaluee = await personneEvaluee(tx, reponse.directeur);
-    return evaluee ? { ...evaluee, envoyee: true, niveaux: reponse.niveaux } : null;
+    return evaluee
+      ? { ...evaluee, envoyee: true, niveaux: reponse.niveaux, version: reponse.version }
+      : null;
   }
   const d = await directeurDeLaDirection(tx, moi, annee);
   if (!d) return null;
@@ -3995,6 +4055,8 @@ async function directeurAEvaluer(
     genre: d.genre,
     envoyee: false,
     niveaux: reponse && reponse.directeur === d.id ? reponse.niveaux : {},
+    // La version du brouillon, que chaque choix rappelle (ADR-0403).
+    version: reponse?.version ?? VERSION_SANS_FICHE,
   };
 }
 
@@ -4040,20 +4102,24 @@ async function enregistrerMonDirecteurDans(
   enc: EncryptionService,
   user: SessionUser,
   niveaux: NiveauxDuDirecteur,
+  /** La version que la page a lue (ADR-0403) ; `null` : sans condition. */
+  attendue: string | null = null,
 ): Promise<DirecteurAEvaluer> {
   const { annee, id } = await autoEcrivable(tx, user);
   const d = await directeurDeLaDirection(tx, id, annee);
   if (!d) {
     problem(403, 'campagne.pas_de_directeur_a_evaluer', 'Votre direction n’a personne à évaluer');
   }
-  const ecrit = await enregistrerMonBrouillon(tx, enc, {
-    tenantId: user.tenantId,
-    annee,
-    moi: id,
-    directeur: d.id,
-    niveaux,
-  });
-  if (!ecrit) {
+  const version = await enregistrerMonBrouillon(
+    tx,
+    enc,
+    { tenantId: user.tenantId, annee, moi: id, directeur: d.id, niveaux },
+    attendue,
+  );
+  if (version === null) {
+    // Partie, ou changée dans un autre onglet depuis la lecture de la page.
+    const lue = await maReponse(tx, enc, user.tenantId, annee, id);
+    if (lue && !lue.envoyee) brouillonModifieAilleurs();
     problem(
       409,
       'campagne.directeur_deja_evalue',
@@ -4061,5 +4127,5 @@ async function enregistrerMonDirecteurDans(
       'Elle ne se modifie plus.',
     );
   }
-  return { prenom: d.prenom, nom: d.nom, genre: d.genre, envoyee: false, niveaux };
+  return { prenom: d.prenom, nom: d.nom, genre: d.genre, envoyee: false, niveaux, version };
 }

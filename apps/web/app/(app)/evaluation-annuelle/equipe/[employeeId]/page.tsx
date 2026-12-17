@@ -206,7 +206,7 @@ const lireLEvaluation = (r: unknown): EcritureDeLEvaluation => {
 function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluation }) {
   const qc = useQueryClient();
   const chemin = `/campagne/equipe/${v.agent.employeeId}/evaluation`;
-  const { valeur, etat, changer, vider, contenu } = useEnregistrementAuto(
+  const { valeur, etat, changer, sousSaVersion, contenu } = useEnregistrementAuto(
     chemin,
     { evaluation: v.evaluation, reservee: v.reservee },
     corpsDeLEvaluation,
@@ -236,13 +236,14 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
   );
 
   const transmettre = useMutation({
-    mutationFn: async () => {
-      await vider();
-      return api<EvaluationDeLAgent>(`${chemin}/transmission`, {
-        method: 'POST',
-        body: { ...contenu(), envoyerAuN2: v.n2 !== null && auN2 },
-      });
-    },
+    mutationFn: () =>
+      sousSaVersion((entetes) =>
+        api<EvaluationDeLAgent>(`${chemin}/transmission`, {
+          method: 'POST',
+          body: { ...contenu(), envoyerAuN2: v.n2 !== null && auN2 },
+          entetes,
+        }),
+      ),
     onSuccess: async (vue) => {
       // L'agent parti, la page descend aussitôt à la partie réservée (ADR-0356).
       versLaPartieReservee = vue.reserveeModifiable;
@@ -401,7 +402,7 @@ function PartieReserveeASaisir({
   vue: EvaluationDeLAgent;
   auto: AutoEvaluation;
 }) {
-  const { valeur, etat, changer, vider } = useEnregistrementAuto(
+  const { valeur, etat, changer, sousSaVersion } = useEnregistrementAuto(
     `/campagne/equipe/${v.agent.employeeId}/reservee`,
     v.reservee,
     corpsDeLaReservee,
@@ -418,7 +419,7 @@ function PartieReserveeASaisir({
   return (
     <>
       <FicheTransmise vue={v} auto={auto} reservee={valeur} onChangeDeLaReservee={changer} />
-      <VersLaDCH vue={v} reservee={valeur} enregistrement={etat} vider={vider} />
+      <VersLaDCH vue={v} reservee={valeur} enregistrement={etat} sousSaVersion={sousSaVersion} />
     </>
   );
 }
@@ -449,22 +450,30 @@ function VersLaDCH({
   vue: v,
   reservee,
   enregistrement,
-  vider,
+  sousSaVersion,
 }: {
   vue: EvaluationDeLAgent;
   reservee: PartieReservee;
   enregistrement?: EtatDeLEnregistrement;
-  /** Enregistrer la partie réservée sans attendre, avant la transmission à la DCH. */
-  vider?: () => Promise<void>;
+  /**
+   * Enregistrer la partie réservée sans attendre, puis transmettre à la DCH
+   * sous la version que la page a lue (ADR-0403).
+   */
+  sousSaVersion?: <R>(
+    envoi: (entetes: Record<string, string> | undefined) => Promise<R>,
+  ) => Promise<R>;
 }) {
   const qc = useQueryClient();
   const [confirmer, setConfirmer] = useState<GesteVersLaDCH | null>(null);
   const geste = useMutation({
-    mutationFn: async (route: GesteVersLaDCH) => {
-      if (route === 'dch') await vider?.();
-      return api<EvaluationDeLAgent>(`/campagne/equipe/${v.agent.employeeId}/${route}`, {
-        method: 'POST',
-      });
+    mutationFn: (route: GesteVersLaDCH) => {
+      const envoi = (entetes?: Record<string, string>) =>
+        api<EvaluationDeLAgent>(`/campagne/equipe/${v.agent.employeeId}/${route}`, {
+          method: 'POST',
+          entetes,
+        });
+      // La fiche part à la DCH telle qu'elle est affichée, ou pas du tout.
+      return route === 'dch' && sousSaVersion ? sousSaVersion(envoi) : envoi();
     },
     onSuccess: async (vue) => {
       setConfirmer(null);

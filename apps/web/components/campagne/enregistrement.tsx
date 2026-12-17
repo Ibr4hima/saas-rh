@@ -42,7 +42,9 @@ import { Icon } from '../icons';
    Chaque envoi rappelle la version de la saisie lue avec la page (ADR-0395) :
    si un autre onglet ou un autre appareil l'a enregistrée entre-temps, la
    fiche refuse le texte (412), les envois s'arrêtent, et la barre propose
-   de recharger la dernière version, ou de garder ce qui est écrit ici.
+   de recharger la dernière version, ou de garder ce qui est écrit ici. La
+   transmission la rappelle aussi (`sousSaVersion`, ADR-0403) : elle ne part
+   que sur la saisie affichée.
    ──────────────────────────────────────────────────────────────── */
 
 /**
@@ -114,7 +116,11 @@ export async function toutEnregistrer(delai = 5000): Promise<boolean> {
 const aRelancer = echecPassager;
 
 /** La fiche a refusé le texte : la saisie a changé ailleurs depuis la lecture de la page. */
-const modifieeAilleurs = (e: unknown) => e instanceof ApiError && e.problem.status === 412;
+const modifieeAilleurs = (e: unknown) =>
+  e instanceof ApiError &&
+  e.problem.status === 412 &&
+  // Le brouillon d'une autre partie de la page a son propre refus (ADR-0403).
+  e.problem.code !== 'campagne.brouillon_modifie_ailleurs';
 
 /** La version d'une saisie, dans la réponse du serveur. */
 const versionDe = (reponse: unknown): string | null => {
@@ -384,7 +390,40 @@ export function useEnregistrementAuto<T>(
 
   /** Enregistrer tout de suite ce qui ne l'est pas encore : avant une transmission. */
   const viderMaintenant = useCallback(() => vider(), [vider]);
-  return { valeur, etat, changer, vider: viderMaintenant, contenu: () => dernier.current };
+
+  /**
+   * Une transmission sous la version de la saisie (ADR-0403) : ce qui attend
+   * part d'abord, puis `envoi` reçoit l'en-tête `If-Match` de la version que
+   * le serveur vient de rendre. Si un autre onglet ou un autre appareil a
+   * écrit entre-temps, la fiche refuse (412) : la saisie passe en conflit,
+   * comme un enregistrement refusé, et rien n'est transmis.
+   */
+  const sousSaVersion = useCallback(
+    async <R,>(envoi: (entetes: Record<string, string> | undefined) => Promise<R>): Promise<R> => {
+      await vider();
+      try {
+        return await envoi(entetes());
+      } catch (e) {
+        if (modifieeAilleurs(e)) {
+          conflit.current = e;
+          clearTimeout(minuterie.current);
+          setEtat({ etat: 'conflit', garder: garderIci });
+        }
+        throw e;
+      }
+    },
+    // `entetes` et `garderIci` lisent les références de la saisie : stables.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [vider],
+  );
+  return {
+    valeur,
+    etat,
+    changer,
+    vider: viderMaintenant,
+    sousSaVersion,
+    contenu: () => dernier.current,
+  };
 }
 
 /**

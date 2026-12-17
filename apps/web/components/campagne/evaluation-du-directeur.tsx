@@ -11,7 +11,7 @@ import {
   type NiveauxDuDirecteur,
 } from '@teranga/contracts';
 import { Card, cn } from '@teranga/ui';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
 import { Icon } from '../icons';
 import { Echelle } from './auto-evaluation';
 import { TitreDeSection } from './charte';
@@ -59,12 +59,18 @@ export function EvaluationDuDirecteur({
   niveaux,
   onChange,
   erreur,
+  onGarder,
 }: {
   directeur: DirecteurAEvaluer;
   niveaux: NiveauxDuDirecteur;
   onChange?: (cle: CleDeLEvaluationDuDirecteur, niveau: Niveau | null) => void;
   /** Un choix qui n'a pas pu s'enregistrer. */
   erreur?: string | null;
+  /**
+   * Les choix ont changé dans un autre onglet (ADR-0403) : recharger la
+   * dernière version, ou garder ceux d'ici, en connaissance de cause.
+   */
+  onGarder?: () => void;
 }) {
   const id = useId();
   return (
@@ -118,12 +124,30 @@ export function EvaluationDuDirecteur({
           })}
         </ol>
         {erreur ? (
-          <p
+          <div
             role="alert"
             className="border-t border-line-soft px-5 py-3 text-[12px] leading-relaxed text-danger"
           >
-            {erreur}
-          </p>
+            <p>{erreur}</p>
+            {onGarder ? (
+              <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-semibold">
+                <button
+                  type="button"
+                  className="text-primary underline-offset-4 hover:underline"
+                  onClick={() => window.location.reload()}
+                >
+                  Recharger la dernière version
+                </button>
+                <button
+                  type="button"
+                  className="text-primary underline-offset-4 hover:underline"
+                  onClick={onGarder}
+                >
+                  Garder mes choix
+                </button>
+              </p>
+            ) : null}
+          </div>
         ) : null}
       </Card>
     </section>
@@ -133,31 +157,77 @@ export function EvaluationDuDirecteur({
 /**
  * Le brouillon de la partie, enregistré sur le serveur au fil des choix
  * (ADR-0344). Les envois se suivent, jamais en même temps : le dernier
- * choix part toujours le dernier. `attendre` laisse finir l'envoi en cours,
- * avant la transmission ; `contenu` donne les derniers niveaux choisis.
+ * choix part toujours le dernier. Chacun rappelle la version du brouillon
+ * lue avec la page (ADR-0403) : un choix fait entre-temps dans un autre
+ * onglet n'est plus écrasé en silence ; les envois s'arrêtent, et la partie
+ * propose de recharger, ou de garder ses choix (`conflit`, `garder`).
+ * `attendre` laisse finir l'envoi en cours, avant la transmission ;
+ * `contenu` donne les derniers niveaux choisis, `version` la version qu'ils
+ * rappellent.
  */
-export function useBrouillonDuDirecteur(chemin: string, initial: NiveauxDuDirecteur) {
+export function useBrouillonDuDirecteur(
+  chemin: string,
+  initial: NiveauxDuDirecteur,
+  versionLue?: string,
+) {
   const [niveaux, setNiveaux] = useState<NiveauxDuDirecteur>(initial);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [conflit, setConflit] = useState(false);
   const dernier = useRef<NiveauxDuDirecteur>(initial);
+  const version = useRef<string | null>(versionLue ?? null);
+  const enConflit = useRef(false);
   const encore = useRef(false);
   const envoi = useRef<Promise<void> | null>(null);
 
+  // Changés ailleurs : les choix d'ici attendent la décision.
+  const signaler = useCallback(() => {
+    setConflit(true);
+    setErreur(
+      'Vos choix ont changé dans un autre onglet ou sur un autre appareil : ceux d’ici ne sont plus enregistrés.',
+    );
+  }, []);
+
   const envoyer = useCallback(async () => {
     try {
-      while (encore.current) {
+      while (encore.current && !enConflit.current) {
         encore.current = false;
         try {
-          await api(chemin, { method: 'PUT', body: { niveaux: dernier.current } });
+          const lu = await api<DirecteurAEvaluer>(chemin, {
+            method: 'PUT',
+            body: { niveaux: dernier.current },
+            entetes: version.current ? { 'If-Match': `"${version.current}"` } : undefined,
+          });
+          version.current = lu.version;
           setErreur(null);
         } catch (e) {
-          setErreur(messageDe(e, 'Votre choix n’a pas pu être enregistré.'));
+          if (e instanceof ApiError && e.problem.status === 412) {
+            enConflit.current = true;
+            signaler();
+          } else {
+            setErreur(messageDe(e, 'Votre choix n’a pas pu être enregistré.'));
+          }
         }
       }
     } finally {
       envoi.current = null;
     }
-  }, [chemin]);
+  }, [chemin, signaler]);
+
+  /** La transmission a trouvé le brouillon changé ailleurs : la partie le dit. */
+  const signalerUnConflit = useCallback(() => {
+    enConflit.current = true;
+    signaler();
+  }, [signaler]);
+
+  /** Garder ses choix, en connaissance de cause : le prochain envoi part sans condition. */
+  const garder = useCallback(() => {
+    enConflit.current = false;
+    setConflit(false);
+    setErreur(null);
+    version.current = null;
+    encore.current = true;
+    envoi.current ??= envoyer();
+  }, [envoyer]);
 
   const changer = useCallback(
     (cle: CleDeLEvaluationDuDirecteur, n: Niveau | null) => {
@@ -175,8 +245,12 @@ export function useBrouillonDuDirecteur(chemin: string, initial: NiveauxDuDirect
   return {
     niveaux,
     erreur,
+    conflit,
     changer,
+    garder,
+    signalerUnConflit,
     attendre: () => envoi.current ?? Promise.resolve(),
     contenu: () => dernier.current,
+    version: () => version.current ?? undefined,
   };
 }

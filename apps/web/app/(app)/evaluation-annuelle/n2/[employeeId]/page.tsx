@@ -196,7 +196,7 @@ const lireLesCommentaires = (r: unknown) => (r as FichePourLeN2).commentaires;
 function Saisie({ vue: v, fiche }: { vue: FichePourLeN2; fiche: FicheComplete }) {
   const qc = useQueryClient();
   const chemin = `/campagne/n2/${v.agent.employeeId}/commentaires`;
-  const { valeur, etat, changer, vider, contenu } = useEnregistrementAuto(
+  const { valeur, etat, changer, sousSaVersion, contenu } = useEnregistrementAuto(
     chemin,
     v.commentaires,
     corpsDesCommentaires,
@@ -209,13 +209,14 @@ function Saisie({ vue: v, fiche }: { vue: FichePourLeN2; fiche: FicheComplete })
   const reserveeIncomplete = ceQuiManqueALaPartieReservee(fiche.reservee).length > 0;
 
   const transmettre = useMutation({
-    mutationFn: async () => {
-      await vider();
-      return api<FichePourLeN2>(`${chemin}/transmission`, {
-        method: 'POST',
-        body: corpsDesCommentaires(contenu()),
-      });
-    },
+    mutationFn: () =>
+      sousSaVersion((entetes) =>
+        api<FichePourLeN2>(`${chemin}/transmission`, {
+          method: 'POST',
+          body: corpsDesCommentaires(contenu()),
+          entetes,
+        }),
+      ),
     onSuccess: async (vue) => {
       qc.setQueryData(cleDe(v.agent.employeeId), vue);
       await qc.invalidateQueries({ queryKey: CLE_CAMPAGNE, exact: true });

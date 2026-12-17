@@ -3091,6 +3091,8 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
       genre: 'male',
       envoyee: false,
       niveaux: {},
+      // La version du brouillon, que chaque choix rappelle (ADR-0403).
+      version: expect.any(String),
     });
     expect((await campagne.monAuto(session('awa'))).directeur?.nom).toBe('NDIAYE');
     // Une direction sans personne à sa tête : rien à évaluer.
@@ -3237,6 +3239,7 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
       genre: 'male',
       envoyee: true,
       niveaux: niveaux('B', { management: 'A' }),
+      version: expect.any(String),
     });
     expect(await comptesDe('ibou')).toMatchObject({ reponses: 1 });
 
