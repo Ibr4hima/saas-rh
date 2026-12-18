@@ -58,12 +58,12 @@ import { LectureImpossible } from '../../../../../components/campagne/lecture-im
    fiche en PDF à la place de la saisie, puis « Modifier » (ADR-0260), et
    « Transmettre pour signature » (ADR-0241, ADR-0284).
    L'évaluation se fait devant l'agent : la fiche suit ses préoccupations
-   et ses souhaits, puis la confirmation de l'entretien. Vient ensuite la
-   partie réservée, que le N+1 remplit hors de la présence de l'agent, avec
-   le reste de la fiche : « Transmettre pour signature » l'attend complète,
-   et la transmission vaut la signature du N+1 (ADR-0422). Une fiche
-   transmise sans elle, avant, la reçoit après, puis le N+1 la valide
-   (ADR-0356, ADR-0417).
+   et ses souhaits. Vient ensuite la partie réservée, que le N+1 remplit
+   hors de la présence de l'agent, avec le reste de la fiche, puis la
+   confirmation de l'entretien (ADR-0424) : « Transmettre pour signature »
+   attend les deux, et la transmission vaut la signature du N+1
+   (ADR-0422). Une fiche transmise sans partie réservée, avant, la reçoit
+   après, puis le N+1 la valide (ADR-0356, ADR-0417).
    En la transmettant à l'agent, le N+1 peut choisir, d'une case de la
    confirmation, que la fiche parte ensuite au N+2 ; plus tard, ce n'est
    plus possible (ADR-0278). Transmise, l'évaluation se lit ; l'agent la
@@ -263,8 +263,8 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
           titre={`Fiche d’entretien ${v.annee} de ${v.agent.prenom} ${v.agent.nom}`}
         />
       ) : (
-        // Après l'entretien, la partie réservée, hors de la présence de
-        // l'agent (ADR-0422).
+        // Après les souhaits de l'agent, la partie réservée, hors de sa
+        // présence (ADR-0422), puis l'entretien (ADR-0424).
         <FicheDuN1
           annee={v.annee}
           objectifs={v.objectifs}

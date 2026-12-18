@@ -817,10 +817,10 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     expect(erreur?.detail).toContain('la compétence « Qualité du travail »');
     // La partie réservée part avec l'évaluation, complète (ADR-0422) : la
     // compréhension du poste est donnée, la tenue et le bilan manquent,
-    // après l'entretien, dans l'ordre de la fiche.
+    // avant l'entretien, dans l'ordre de la fiche (ADR-0424).
     expect(erreur?.detail).not.toContain('la compréhension du poste');
     expect(erreur?.detail).toMatch(
-      /la confirmation de l’entretien, la tenue du poste, le bilan général\.$/,
+      /la tenue du poste, le bilan général, la confirmation de l’entretien\.$/,
     );
     // Les points forts et les points faibles suivent la grille : rien à écrire (ADR-0292).
     expect(erreur?.detail).not.toContain('points');

@@ -53,11 +53,11 @@ import { ChoixDeLaNote, NoteDonnee, NoteObtenue, ReleveDesNotes } from './notes'
    à remplir. Pour chaque objectif, l'auto-évaluation de l'agent et
    l'appréciation du N+1 côte à côte sur un grand écran. Puis les
    compétences, la synthèse que la grille remplit (ADR-0292), les besoins
-   en formation (ADR-0272), les préoccupations et les souhaits de l'agent,
-   et l'entretien qui ferme ce qui se fait devant l'agent. Puis la partie
-   réservée à la hiérarchie, que le N+1 remplit avec l'évaluation, hors de
-   la présence de l'agent, avant de la transmettre pour signature
-   (ADR-0422). Les intitulés sont ceux de la fiche de la DCH.
+   en formation (ADR-0272), les préoccupations et les souhaits de l'agent.
+   Puis la partie réservée à la hiérarchie, que le N+1 remplit avec
+   l'évaluation, hors de la présence de l'agent (ADR-0422), et la
+   confirmation de l'entretien, qui ferme la fiche avant la transmission
+   pour signature (ADR-0424). Les intitulés sont ceux de la fiche de la DCH.
    Transmise, la même fiche se lit.
    ──────────────────────────────────────────────────────────────── */
 
@@ -147,10 +147,9 @@ export function FicheDuN1({
       <Synthese objectifs={objectifs} encadreUneEquipe={encadreUneEquipe} evaluation={evaluation} />
       <Formations evaluation={evaluation} onChange={changer} />
       <SouhaitsEnLecture auto={auto} qui={PAR_L_AGENT} />
-      {/* L'entretien ferme ce qui se fait devant l'agent ; la partie réservée
-          vient après, hors de sa présence, avant la transmission (ADR-0356,
-          ADR-0422). */}
-      <Entretien evaluation={evaluation} saisie={entretien} onChange={changer} />
+      {/* Après les souhaits de l'agent, la partie réservée, hors de sa
+          présence (ADR-0422) ; puis l'entretien, qui ferme la fiche
+          (ADR-0424). */}
       {reservee ? (
         <Reservee
           reservee={reservee}
@@ -159,6 +158,7 @@ export function FicheDuN1({
           transmise={Boolean(onChangeDeLaReservee)}
         />
       ) : null}
+      <Entretien evaluation={evaluation} saisie={entretien} onChange={changer} />
       {commentairesDeLAgent}
     </>
   );
@@ -176,8 +176,9 @@ export interface SaisieDeLEntretien {
 }
 
 /**
- * L'entretien avec l'agent, après ses préoccupations et ses souhaits : il
- * ferme ce qui se fait devant l'agent (ADR-0265, ADR-0356). Pendant la
+ * L'entretien avec l'agent, après ses préoccupations et ses souhaits, et la
+ * partie réservée sur la fiche du N+1 : il ferme la fiche (ADR-0265,
+ * ADR-0424). Pendant la
  * saisie, le N+1 confirme l'avoir tenu, puis en donne la date, entre la
  * transmission de l'auto-évaluation et le jour même : sans les deux, ni
  * « Valider » ni « Transmettre ». En lecture, la date seule, s'il y en a

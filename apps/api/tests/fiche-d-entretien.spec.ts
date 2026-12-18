@@ -721,18 +721,26 @@ describe('une phrase au moins (ADR-0320)', () => {
       'la tenue du poste',
       'le bilan général',
     ]);
-    // Dans l'ordre de la fiche : l'évaluation et l'entretien, puis la partie réservée.
+    // Dans l'ordre de la fiche : les notes, la partie réservée, puis l'entretien (ADR-0424).
     expect(
       manque({
         evaluation: { ...d.evaluation, entretienConfirme: false, dateDeLEntretien: null },
         reservee: { comprehension: null, tenue: null, observations: '' },
       }),
     ).toEqual([
-      'la confirmation de l’entretien',
       'la compréhension du poste',
       'la tenue du poste',
       'le bilan général',
+      'la confirmation de l’entretien',
     ]);
+    // Seule, l'évaluation garde son ordre : les notes, puis l'entretien.
+    expect(
+      ceQuiManqueALEvaluationDuN1(
+        { ...d.evaluation, competences: {}, entretienConfirme: false },
+        d.objectifs,
+        false,
+      ).at(-1),
+    ).toBe('la confirmation de l’entretien');
   });
 });
 

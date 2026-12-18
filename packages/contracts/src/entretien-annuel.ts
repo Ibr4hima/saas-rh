@@ -991,13 +991,25 @@ export function autoEvaluationTransmise(auto: AutoEvaluation): AutoEvaluation {
  * l'auto-évaluation (`du`) et le jour même (`au`). Les points forts et les
  * points faibles suivent la grille (ADR-0292) ; les formations se
  * remplissent s'il y a lieu. La partie réservée se vérifie à part :
- * ceQuiManqueALaTransmission réunit les deux (ADR-0422).
+ * ceQuiManqueALaTransmission la place avant l'entretien (ADR-0424).
  */
 export function ceQuiManqueALEvaluationDuN1(
   evaluation: EvaluationDuN1,
   objectifs: readonly ObjectifEvalue[],
   encadreUneEquipe: boolean,
   entretien?: { du: string | null; au: string },
+): string[] {
+  return [
+    ...ceQuiManqueALaNotation(evaluation, objectifs, encadreUneEquipe),
+    ...ceQuiManqueALEntretien(evaluation, entretien),
+  ];
+}
+
+/** Ce qui manque aux notes du N+1 : les objectifs, l'arrondi, les compétences. */
+function ceQuiManqueALaNotation(
+  evaluation: EvaluationDuN1,
+  objectifs: readonly ObjectifEvalue[],
+  encadreUneEquipe: boolean,
 ): string[] {
   const manque: string[] = [];
   objectifs.forEach((o, i) => {
@@ -1014,16 +1026,20 @@ export function ceQuiManqueALEvaluationDuN1(
       manque.push(`la compétence « ${c.intitule} »`);
     }
   }
-  const le = evaluation.dateDeLEntretien;
-  if (!evaluation.entretienConfirme) {
-    manque.push('la confirmation de l’entretien');
-  } else if (
-    !le ||
-    (entretien && ((entretien.du !== null && le < entretien.du) || le > entretien.au))
-  ) {
-    manque.push('la date de l’entretien');
-  }
   return manque;
+}
+
+/** Ce qui manque à l'entretien : sa confirmation, puis sa date (ADR-0265). */
+function ceQuiManqueALEntretien(
+  evaluation: EvaluationDuN1,
+  entretien?: { du: string | null; au: string },
+): string[] {
+  const le = evaluation.dateDeLEntretien;
+  if (!evaluation.entretienConfirme) return ['la confirmation de l’entretien'];
+  if (!le || (entretien && ((entretien.du !== null && le < entretien.du) || le > entretien.au))) {
+    return ['la date de l’entretien'];
+  }
+  return [];
 }
 
 /**
@@ -1045,10 +1061,10 @@ export function ceQuiManqueALaPartieReservee(reservee: PartieReservee): string[]
 
 /**
  * Ce qui manque pour transmettre l'évaluation pour signature (ADR-0422),
- * dans l'ordre de la fiche du N+1 : l'évaluation, jusqu'à l'entretien
- * (ceQuiManqueALEvaluationDuN1), puis la partie réservée, que le N+1
- * remplit avec elle, hors de la présence de l'agent. La transmission vaut
- * la signature du N+1 : rien ne reste à remplir après.
+ * dans l'ordre de la fiche du N+1 : les notes de l'évaluation, la partie
+ * réservée, que le N+1 remplit avec elle, hors de la présence de l'agent,
+ * puis l'entretien, qui ferme la fiche (ADR-0424). La transmission vaut la
+ * signature du N+1 : rien ne reste à remplir après.
  */
 export function ceQuiManqueALaTransmission(
   ecriture: { evaluation: EvaluationDuN1; reservee: PartieReservee },
@@ -1057,8 +1073,9 @@ export function ceQuiManqueALaTransmission(
   entretien?: { du: string | null; au: string },
 ): string[] {
   return [
-    ...ceQuiManqueALEvaluationDuN1(ecriture.evaluation, objectifs, encadreUneEquipe, entretien),
+    ...ceQuiManqueALaNotation(ecriture.evaluation, objectifs, encadreUneEquipe),
     ...ceQuiManqueALaPartieReservee(ecriture.reservee),
+    ...ceQuiManqueALEntretien(ecriture.evaluation, entretien),
   ];
 }
 
