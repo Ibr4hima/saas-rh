@@ -178,7 +178,10 @@ body {
   font-style: normal;
   font-weight: 100 700;
   font-display: block;
-  src: url('/fonts/material-symbols-outlined.subset.woff2') format('woff2');
+  /* L'adresse porte la version de la police, que le script écrit ici et dans
+     le préchargement (app/layout.tsx) : une icône ajoutée ne se cherche pas
+     dans l'ancienne, gardée en cache. */
+  src: url('/fonts/material-symbols-outlined.subset.woff2?v=52e92890af') format('woff2');
 }
 
 /* Anton, la police des titres de la charte de l'APIX (ADR-0227), servie

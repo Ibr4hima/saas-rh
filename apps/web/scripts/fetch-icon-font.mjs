@@ -15,10 +15,14 @@
  *
  * À relancer après toute modification de ICON_NAMES (components/icons.tsx) :
  * le sous-ensemble ne contient que les icônes listées au moment de l'appel.
+ * Son adresse porte sa version, l'empreinte du fichier, dans la feuille de
+ * style comme dans le préchargement : le navigateur garde une police une
+ * semaine (next.config), et une police changée doit se lire aussitôt.
  * En développement, Icon prévient en console si la liste et la police ont
  * divergé — c'est exactement ce que le manifeste sert à détecter.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +32,9 @@ const web = join(here, '..');
 const ICONS_TSX = join(web, 'components', 'icons.tsx');
 const FONT_OUT = join(web, 'public', 'fonts', 'material-symbols-outlined.subset.woff2');
 const MANIFEST_OUT = join(web, 'components', 'icon-font.manifest.json');
+/** Les deux adresses de la police, qui prennent sa version. */
+const ADRESSES = [join(web, 'app', 'globals.css'), join(web, 'app', 'layout.tsx')];
+const ADRESSE = /material-symbols-outlined\.subset\.woff2(\?v=[0-9a-f]+)?/g;
 
 /** Plage d'axes servie ; doit rester alignée sur celle utilisée par Icon. */
 const AXES = 'opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200';
@@ -86,3 +93,15 @@ writeFileSync(
 );
 console.log(`✓ ${FONT_OUT} (${(bytes.length / 1024).toFixed(1)} Ko)`);
 console.log(`✓ ${MANIFEST_OUT}`);
+
+const version = createHash('sha256').update(bytes).digest('hex').slice(0, 10);
+for (const fichier of ADRESSES) {
+  const avant = readFileSync(fichier, 'utf8');
+  if (!ADRESSE.test(avant)) throw new Error(`Adresse de la police introuvable dans ${fichier}`);
+  ADRESSE.lastIndex = 0;
+  writeFileSync(
+    fichier,
+    avant.replace(ADRESSE, `material-symbols-outlined.subset.woff2?v=${version}`),
+  );
+  console.log(`✓ ${fichier} (version ${version})`);
+}

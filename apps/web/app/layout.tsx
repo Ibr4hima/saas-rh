@@ -6,11 +6,15 @@ import { SCRIPT_AMORCAGE } from '../components/preferences';
 import { iconeInstallee, logoInstalle } from '../lib/logo-installe';
 import { Providers } from './providers';
 
-/** Les polices dont chaque page a besoin dès son premier affichage. */
+/**
+ * Les polices dont chaque page a besoin dès son premier affichage. Celle des
+ * icônes porte sa version, la même que dans app/globals.css, écrite par
+ * scripts/fetch-icon-font.mjs.
+ */
 const POLICES_PRECHARGEES = [
   'google-sans-latin.woff2',
   'anton-latin.woff2',
-  'material-symbols-outlined.subset.woff2',
+  'material-symbols-outlined.subset.woff2?v=52e92890af',
 ];
 
 /**

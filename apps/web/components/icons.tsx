@@ -105,6 +105,7 @@ export const ICON_NAMES = [
   'search',
   'security',
   'settings',
+  'table',
   'task_alt',
   'timer',
   'translate',

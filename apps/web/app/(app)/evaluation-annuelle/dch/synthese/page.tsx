@@ -188,8 +188,8 @@ export default function SyntheseDesEvaluationsPage() {
 }
 
 /**
- * « Télécharger », dans le bandeau bleu, le bouton blanc de ses gestes
- * (ADR-0386) : le classeur Excel de la synthèse, lu avec la session puis
+ * « Excel », dans le bandeau bleu, le bouton blanc de ses gestes (ADR-0386,
+ * ADR-0423) : le classeur Excel de la synthèse, lu avec la session puis
  * enregistré sur le poste. Pas d'aperçu : un classeur ne se lit pas dans la
  * page. Le classeur se prépare à chaque clic : il suit les fiches telles
  * qu'elles sont. Un échec se dit sous le bouton, sur le bleu.
@@ -218,6 +218,7 @@ function TelechargerLeClasseur({ annee }: { annee: number }) {
         type="button"
         className={cn(BOUTON_DU_BANDEAU, 'disabled:cursor-progress')}
         title="Le classeur Excel de la synthèse"
+        aria-label="Télécharger la synthèse en Excel"
         disabled={enCours}
         aria-busy={enCours}
         onClick={() => void telecharger()}
@@ -228,9 +229,9 @@ function TelechargerLeClasseur({ annee }: { annee: number }) {
             className="size-[17px] animate-spin rounded-full border-2 border-current border-t-transparent"
           />
         ) : (
-          <Icon name="download" size={17} />
+          <Icon name="table" size={17} />
         )}
-        Télécharger
+        Excel
       </button>
       {erreur ? (
         <p role="alert" className="max-w-72 text-[12.5px] leading-snug text-white sm:text-right">
@@ -366,9 +367,9 @@ function Synthese({ synthese: s }: { synthese: SyntheseDesEvaluations }) {
  * Les grands nombres, puis la note obtenue par direction et par catégorie
  * de personnel. Un graphique qui compare les directions les montre toutes,
  * celle du filtre en couleur ; de même pour les cadres et les non-cadres.
- * Suivent, dans l'ordre des anciens onglets (ADR-0358), les compétences,
- * l'auto-évaluation face au N+1, puis les agents à valoriser et à
- * accompagner.
+ * Suivent, dans l'ordre des anciens onglets (ADR-0358), les compétences et
+ * l'auto-évaluation face au N+1 ; puis les besoins en formation exprimés, et
+ * les agents à valoriser et à accompagner (ADR-0423).
  */
 function VueDEnsemble({
   toutes,
@@ -436,8 +437,8 @@ function VueDEnsemble({
       </CarteDuGraphe>
       <Competences fiches={fiches} />
       <EcartDeNotation fiches={fiches} />
-      <Agents fiches={fiches} />
       <BesoinsEnFormation fiches={fiches} />
+      <Agents fiches={fiches} />
     </>
   );
 }
