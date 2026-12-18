@@ -390,8 +390,8 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0382](0382-missions-et-competences-a-developper.md)  | Préoccupations et souhaits : missions et compétences à développer en deux questions     | acceptée, révisée par 0420                  |
 | [0383](0383-image-postgres-de-la-ci.md)               | CI : l'image Postgres prise sur le miroir public d'Amazon                               | acceptée                                    |
 | [0384](0384-interim-evalue-par-sa-direction.md)       | L'intérim d'une direction, évalué par les agents de cette direction                     | acceptée                                    |
-| [0385](0385-catalogue-des-formations.md)              | Les besoins en formation, choisis dans un catalogue                                     | acceptée                                    |
-| [0386](0386-classeur-de-la-synthese.md)               | La synthèse des évaluations, téléchargée en classeur Excel                              | acceptée, complétée par 0419                |
+| [0385](0385-catalogue-des-formations.md)              | Les besoins en formation, choisis dans un catalogue                                     | acceptée, révisée par 0421                  |
+| [0386](0386-classeur-de-la-synthese.md)               | La synthèse des évaluations, téléchargée en classeur Excel                              | acceptée, complétée (0419), révisée (0421)  |
 | [0387](0387-contrats-compiles-au-demarrage.md)        | pnpm dev:complet recompile les contrats à chaque démarrage                              | acceptée                                    |
 | [0388](0388-a-evaluer-et-ses-onglets.md)              | Accueil : « À évaluer », et des onglets par étape avec leur nombre                      | acceptée, révisée par 0418                  |
 | [0389](0389-import-des-objectifs.md)                  | Importer les objectifs de l'année depuis le classeur de la DCH                          | acceptée                                    |
@@ -426,3 +426,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0418](0418-onglets-a-evaluer-et-a-valider.md)        | « À évaluer » sans « Tout », et « À valider » détaché pour le N+2                       | acceptée                                    |
 | [0419](0419-archive-des-fiches.md)                    | « Télécharger les fiches », l'archive des fiches transmises à la DCH                    | acceptée                                    |
 | [0420](0420-missions-en-lien-avec-le-profil.md)       | La question des missions, en lien avec le profil de l'agent                             | acceptée                                    |
+| [0421](0421-liste-des-formations-de-la-dch.md)        | Les besoins en formation, cochés dans la liste de la DCH                                | acceptée                                    |

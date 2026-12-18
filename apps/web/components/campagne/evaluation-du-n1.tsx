@@ -504,7 +504,7 @@ function Formations({
       titre="Besoins en formation"
       chapeau={
         onChange
-          ? 'Les formations que le N+1 juge nécessaires, à choisir dans le catalogue.'
+          ? 'Les formations que le N+1 juge nécessaires, à choisir dans la liste.'
           : 'Les formations que le N+1 juge nécessaires.'
       }
       qui={PAR_LE_N1}

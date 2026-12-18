@@ -1121,9 +1121,10 @@ async function evaluationEcrivable(tx: Tx, user: SessionUser, employeeId: string
 }
 
 /**
- * Les besoins en formation se choisissent dans le catalogue (ADR-0385) :
- * une formation hors du catalogue est refusée. Celle qu'un N+1 a écrite à
- * la main avant le catalogue, déjà sur la fiche, se garde telle quelle.
+ * Les besoins en formation se choisissent dans la liste de la DCH
+ * (ADR-0385, ADR-0421) : une formation hors de la liste est refusée. Celle
+ * qui est déjà sur la fiche, écrite à la main avant le catalogue ou retirée
+ * de la liste depuis, se garde telle quelle.
  */
 function formationsDuCatalogue(
   formations: readonly FormationSouhaitee[],
@@ -1141,7 +1142,7 @@ function formationsDuCatalogue(
       422,
       'campagne.formation_hors_catalogue',
       'Formation inconnue',
-      `« ${inconnue.intitule.trim()} » n’est pas dans le catalogue des formations.`,
+      `« ${inconnue.intitule.trim()} » n’est pas dans la liste des formations.`,
     );
   }
 }

@@ -169,19 +169,19 @@ const OBJECTIFS = [
 ];
 
 /**
- * Les formations souhaitées, sans justification (ADR-0357), prises dans le
- * catalogue (ADR-0385) : des formations transversales et des métiers de
- * l'investissement et des grands travaux.
+ * Les formations souhaitées, sans justification (ADR-0357), prises dans la
+ * liste de la DCH (ADR-0385, ADR-0421) : des formations transversales et des
+ * métiers de l'investissement et des grands travaux.
  */
 const FORMATIONS = [
-  { intitule: 'Gestion de projet : les fondamentaux' },
+  { intitule: 'Gestion de projet' },
   { intitule: 'Communication écrite et rédaction administrative' },
-  { intitule: 'Excel : niveau avancé (tableaux croisés dynamiques, fonctions avancées)' },
+  { intitule: 'Excel' },
   { intitule: 'Prise de parole en public' },
   { intitule: 'Anglais professionnel' },
   { intitule: 'Ciblage et prospection des investisseurs' },
-  { intitule: 'Contrats de travaux FIDIC' },
-  { intitule: 'Gestion et exploitation d’une zone économique spéciale' },
+  { intitule: 'Suivi et contrôle des travaux' },
+  { intitule: 'Gestion et exploitation d’une ZES' },
 ];
 
 const RESULTATS: Record<NoteDObjectif, string> = {

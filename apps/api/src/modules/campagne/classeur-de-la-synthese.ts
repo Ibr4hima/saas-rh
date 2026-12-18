@@ -4,7 +4,6 @@ import {
   comparable,
   COMPETENCES_DU_DIRECTEUR,
   directionDeLaSynthese,
-  formationDuCatalogue,
   LIBELLES_DU_PERSONNEL,
   moyenneDesComptes,
   nomDeFamille,
@@ -35,9 +34,10 @@ import { identiteFigeeSchema } from './identite-figee';
    évaluateur, leurs repères, les notes sur 4 et la synthèse générale du
    N+1 en toutes lettres. « Management » : les personnes qui dirigent une
    direction, ou en assurent l'intérim, telles que leurs agents les voient,
-   en pour cent. « Formations » : chaque besoin exprimé, son thème, combien
-   de fois, et pour qui ; « Formations par agent » : les mêmes, une ligne
-   par agent, pour filtrer par direction ou par évaluateur.
+   en pour cent. « Formations » : chaque besoin exprimé, combien de fois, et
+   pour qui ; « Formations par agent » : les mêmes, une ligne par agent,
+   pour filtrer par direction ou par évaluateur. L'intitulé seul : les
+   thèmes du catalogue ne se montrent que dans sa liste (ADR-0421).
 
    L'identité d'une fiche est celle du jour de sa transmission à la DCH
    (ADR-0314) ; sans identité figée, celle d'aujourd'hui.
@@ -294,19 +294,16 @@ function feuillesDesFormations(
 ): FeuilleDuClasseur[] {
   const besoins = besoinsEnFormation(fiches);
   const parAgent = new Map(fiches.map((f) => [f.employeeId, f]));
-  const themeDe = (intitule: string) => formationDuCatalogue(intitule)?.theme ?? 'Hors catalogue';
   const resume: FeuilleDuClasseur = {
     nom: 'Formations',
     colonnesFigees: 1,
     colonnes: [
       { titre: 'Formation souhaitée', largeur: 52 },
-      { titre: 'Thème', largeur: 40 },
       { titre: 'Récurrence', largeur: 14, format: 'entier' },
       { titre: 'Bénéficiaires', largeur: 44 },
     ],
     lignes: besoins.map((b) => [
       b.intitule,
-      themeDe(b.intitule),
       b.agents.length,
       b.agents.map((a) => `${nomComplet(a)} (${a.direction})`).join('\n'),
     ]),
@@ -316,7 +313,6 @@ function feuillesDesFormations(
     colonnesFigees: 1,
     colonnes: [
       { titre: 'Formation souhaitée', largeur: 52 },
-      { titre: 'Thème', largeur: 40 },
       { titre: 'Bénéficiaire', largeur: 32 },
       { titre: 'Matricule', largeur: 16 },
       { titre: 'Direction', largeur: 14 },
@@ -328,7 +324,6 @@ function feuillesDesFormations(
         const r = reperes.get(a.employeeId);
         return [
           b.intitule,
-          themeDe(b.intitule),
           nomComplet(a),
           r?.matricule ?? null,
           a.direction,
