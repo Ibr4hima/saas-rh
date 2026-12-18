@@ -19,9 +19,9 @@ const POLICES_PRECHARGEES = [
 
 /**
  * Le titre de chaque page, et l'icône de l'onglet : le logo de
- * l'organisation lui-même, en SVG et sans fond, quand il est installé
- * (ADR-0415, ADR-0426). Lus à chaque rendu, comme le logo : un logo déposé
- * paraît sans recompiler.
+ * l'organisation, centré à ses proportions dans un carré sans fond, quand
+ * il est installé (ADR-0415, ADR-0433). Lus à chaque rendu, comme le logo :
+ * un logo déposé paraît sans recompiler.
  */
 export function generateMetadata(): Metadata {
   const icone = iconeInstallee();
@@ -32,9 +32,9 @@ export function generateMetadata(): Metadata {
     ...(icone
       ? {
           icons: {
-            icon: [icone],
+            icon: [{ url: icone.url, type: 'image/svg+xml' }],
             // L'écran d'accueil d'un téléphone veut une image, pas un SVG.
-            ...(icone.type === 'image/png' ? { apple: icone.url } : {}),
+            ...(icone.apple ? { apple: icone.apple } : {}),
           },
         }
       : {}),
