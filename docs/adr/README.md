@@ -434,3 +434,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0426](0426-icone-de-l-onglet-en-svg.md)              | L'onglet du navigateur : le logo de l'APIX lui-même, en SVG, sans fond                  | acceptée                                    |
 | [0427](0427-bouton-telechargement.md)                 | « Télécharger les fiches » dit « Téléchargement » pendant la préparation                | acceptée                                    |
 | [0428](0428-recherche-du-classement.md)               | Synthèse, onglet « Classement » : rechercher un évalué                                  | acceptée                                    |
+| [0429](0429-qui-evalue-qui-par-direction.md)          | Qui évalue qui : le filtre par direction, la liste par prénom                           | acceptée                                    |

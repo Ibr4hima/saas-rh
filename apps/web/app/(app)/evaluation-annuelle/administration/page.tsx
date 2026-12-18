@@ -129,6 +129,9 @@ const RANG: Record<AvancementDeLaFiche, number> = {
 const BOUTON_DE_LIGNE =
   'inline-flex size-8 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-primary/[0.08] hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40';
 
+/** Le filtre des directions, quand il les garde toutes. */
+const TOUTES_LES_DIRECTIONS = '*';
+
 /** Un nom ou un matricule, sans accents ni capitales, pour la recherche. */
 const plat = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -451,13 +454,15 @@ function DatesDesObjectifs({ vue: v }: { vue: AdministrationDeLaCampagne }) {
 
 /**
  * Qui évalue qui : chaque agent à évaluer cette année, son N+1 dans
- * l'organigramme, et son évaluateur pour la campagne. On cherche un agent
- * par son nom ou son matricule, et on filtre les agents sans évaluateur, ou
- * les évaluations hors organigramme.
+ * l'organigramme, et son évaluateur pour la campagne, par prénom dans
+ * l'ordre alphabétique (ADR-0429). On cherche un agent par son nom ou son
+ * matricule, on ne garde qu'une direction, et on filtre les agents sans
+ * évaluateur, ou les évaluations hors organigramme.
  */
 function QuiEvalueQui({ vue: v }: { vue: AdministrationDeLaCampagne | undefined }) {
   const qc = useQueryClient();
   const [recherche, setRecherche] = useState('');
+  const [direction, setDirection] = useState(TOUTES_LES_DIRECTIONS);
   const [filtre, setFiltre] = useState<Filtre>('tous');
   const [ouvert, setOuvert] = useState<EvaluateurDeLAgent | null>(null);
   const [aRemettre, setARemettre] = useState<EvaluateurDeLAgent | null>(null);
@@ -469,17 +474,29 @@ function QuiEvalueQui({ vue: v }: { vue: AdministrationDeLaCampagne | undefined 
   });
   const agents = v?.agents ?? [];
   const cherche = plat(recherche.trim());
-  const visibles = agents.filter(
-    (a) =>
-      (filtre === 'tous' ||
-        (filtre === 'sans' && aDesigner(a)) ||
-        (filtre === 'hors' && a.evalue && a.choisi) ||
-        (filtre === 'ailleurs' && a.evalue && a.uniteDuN1) ||
-        (filtre === 'hors_evaluation' && !a.evalue)) &&
-      (!cherche ||
-        plat(`${a.prenom} ${a.nom}`).includes(cherche) ||
-        plat(a.matricule).includes(cherche)),
+  // Les directions des agents, dans l'ordre alphabétique ; « » : sans direction.
+  const directions = [...new Set(agents.map((a) => a.direction ?? ''))].sort((x, y) =>
+    x.localeCompare(y, 'fr'),
   );
+  const visibles = agents
+    .filter(
+      (a) =>
+        (direction === TOUTES_LES_DIRECTIONS || (a.direction ?? '') === direction) &&
+        (filtre === 'tous' ||
+          (filtre === 'sans' && aDesigner(a)) ||
+          (filtre === 'hors' && a.evalue && a.choisi) ||
+          (filtre === 'ailleurs' && a.evalue && a.uniteDuN1) ||
+          (filtre === 'hors_evaluation' && !a.evalue)) &&
+        (!cherche ||
+          plat(`${a.prenom} ${a.nom}`).includes(cherche) ||
+          plat(a.matricule).includes(cherche)),
+    )
+    // Par prénom, puis par nom, sans casse ni accents (ADR-0429).
+    .sort(
+      (x, y) =>
+        x.prenom.localeCompare(y.prenom, 'fr', { sensitivity: 'base' }) ||
+        x.nom.localeCompare(y.nom, 'fr', { sensitivity: 'base' }),
+    );
 
   return (
     <section aria-labelledby="qui-evalue-qui" className="mt-5 flex flex-col gap-4">
@@ -493,6 +510,19 @@ function QuiEvalueQui({ vue: v }: { vue: AdministrationDeLaCampagne | undefined 
               placeholder="Nom ou matricule…"
               libelle="Rechercher un agent"
             />
+            <Select
+              aria-label="Direction"
+              value={direction}
+              onChange={(e) => setDirection(e.target.value)}
+              className="h-8 w-auto text-[12.5px]"
+            >
+              <option value={TOUTES_LES_DIRECTIONS}>Toutes les directions</option>
+              {directions.map((d) => (
+                <option key={d} value={d}>
+                  {d || 'Sans direction'}
+                </option>
+              ))}
+            </Select>
             <Select
               aria-label="Évaluateur"
               value={filtre}
