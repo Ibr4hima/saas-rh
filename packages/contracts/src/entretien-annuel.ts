@@ -583,7 +583,12 @@ export const QUESTIONS_DES_SOUHAITS = [
 
 /** Les longueurs que chaque champ accepte, en caractères. */
 export const LONGUEURS_DE_LA_FICHE = {
-  intitule: 600,
+  /**
+   * L'intitulé d'un objectif : autant qu'une cellule d'Excel en porte. Aucun
+   * objectif du classeur de la DCH n'est refusé pour sa longueur (ADR-0435,
+   * au lieu de 600 caractères) ; la fiche en PDF l'écrit en entier.
+   */
+  intitule: 32_767,
   /** Une réponse ou un commentaire. */
   texte: 2000,
   /**

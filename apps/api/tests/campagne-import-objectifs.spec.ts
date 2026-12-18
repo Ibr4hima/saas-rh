@@ -13,7 +13,12 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ImportDesObjectifs, ObjectifEvalue, SessionUser } from '@teranga/contracts';
+import {
+  LONGUEURS_DE_LA_FICHE,
+  type ImportDesObjectifs,
+  type ObjectifEvalue,
+  type SessionUser,
+} from '@teranga/contracts';
 import { classeurXlsx, type CelluleDuClasseur } from '../src/common/classeur-xlsx';
 import { loadEnv } from '../src/config/env';
 import { runMigrations } from '../src/db/migrate';
@@ -367,34 +372,52 @@ describe('l’import des objectifs de l’année (ADR-0389)', () => {
     expect(fiche.auto.objectifs[a!.id]).toMatchObject({ note: 3, resultats: 'Fait' });
   });
 
-  it('refuse trop d’objectifs et un intitulé trop long', async () => {
+  it('refuse plus de douze objectifs', async () => {
     const treize = Array.from({ length: 13 }, (_, i) => `Objectif numéro ${i + 1}`);
     const r = await importer(
-      classeur(
-        [
-          ['DCH', 'Binta KANE', 'IMP-BINTA', null, null, null, null, ...treize, null],
-          [
-            'DCH',
-            'Fatou SALL',
-            'IMP-FATOU',
-            null,
-            null,
-            null,
-            null,
-            'x'.repeat(601),
-            ...Array(12).fill(null),
-            null,
-          ],
-        ],
-        13,
-      ),
+      classeur([['DCH', 'Binta KANE', 'IMP-BINTA', null, null, null, null, ...treize, null]], 13),
     );
     expect(r.lignes.map((l) => [l.etat, l.message])).toEqual([
       ['invalide', '13 objectifs : la fiche en porte 12 au plus.'],
-      ['invalide', 'L’objectif 1 dépasse 600 caractères.'],
     ]);
-    // L'aperçu montre l'objectif trop long coupé à la limite (ADR-0391).
-    expect(r.lignes[1]!.objectifs).toEqual([`${'x'.repeat(600)}…`]);
+  });
+
+  it('un objectif long comme une cellule d’Excel passe, et la fiche le garde entier', async () => {
+    // Au-delà de 600 caractères, la ligne n'est plus refusée (ADR-0435) :
+    // l'objectif porte ce que porte une cellule, 32 767 caractères.
+    const max = LONGUEURS_DE_LA_FICHE.intitule;
+    expect(max).toBe(32_767);
+    const long = `${'Réduire les délais de traitement des dossiers, mois après mois. '
+      .repeat(Math.ceil(max / 60))
+      .slice(0, max - 1)
+      .trimEnd()}.`;
+    const fichier = classeur([
+      [
+        'DCH',
+        'Fatou SALL',
+        'IMP-FATOU',
+        null,
+        null,
+        null,
+        null,
+        long,
+        'Classer les archives.',
+        null,
+        null,
+      ],
+    ]);
+    const apercu = await importer(fichier);
+    expect(apercu.lignes.map((l) => [l.etat, l.objectifs])).toEqual([
+      ['a_poser', [long, 'Classer les archives.']],
+    ]);
+    await importer(fichier, true);
+    expect((await objectifsDe('fatou')).map((o) => o.intitule)).toEqual([
+      long,
+      'Classer les archives.',
+    ]);
+    // Relu par la fiche, il passe le schéma : rien ne se perd à la lecture.
+    const fiche = await campagne.monAuto(session('fatou'));
+    expect(fiche.objectifs.map((o) => o.intitule)).toEqual([long, 'Classer les archives.']);
   });
 
   it('un classeur sans colonnes d’objectifs, ou illisible, est refusé', async () => {

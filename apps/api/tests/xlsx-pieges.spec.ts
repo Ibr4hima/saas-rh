@@ -237,8 +237,9 @@ describe('le classeur des objectifs (ADR-0391)', () => {
     });
   });
 
-  it('l’aperçu renvoie de quoi reconnaître la ligne, pas des cellules entières', async () => {
+  it('l’aperçu renvoie de quoi reconnaître la ligne, pas des cellules entières ; les objectifs, entiers', async () => {
     const nom = 'N'.repeat(5000);
+    // Un objectif porte ce que porte une cellule (ADR-0435) : il revient entier.
     const objectif = 'o'.repeat(2000);
     const feuille = lireLeClasseurDesObjectifs(
       classeur(
@@ -250,6 +251,6 @@ describe('le classeur des objectifs (ADR-0391)', () => {
     const [ligne] = r.lignes;
     expect(ligne!.etat).toBe('introuvable');
     expect(ligne!.evalue).toBe(`${'N'.repeat(200)}…`);
-    expect(ligne!.objectifs).toEqual([`${'o'.repeat(600)}…`, 'Court \u{1F600}']);
+    expect(ligne!.objectifs).toEqual([objectif, 'Court \u{1F600}']);
   });
 });

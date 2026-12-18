@@ -266,6 +266,14 @@ interface Style {
 
 const RETRAIT_DE_PUCE = 10;
 
+/**
+ * Un mot d'au moins 48 caractères, sans espace ni retour : en dessous, pdfkit
+ * le coupe vite s'il le faut ; au-delà, on mesure s'il passe deux lignes
+ * (`Composition.sansMotTropLong`, ADR-0435).
+ */
+const UN_MOT_LONG = /[^ \t\r\n]{48}/;
+const MOTS_LONGS = /[^ \t\r\n]{48,}/g;
+
 /** Un tableau d'au plus autant de lignes ne se coupe pas d'une page à l'autre. */
 const PETIT_TABLEAU = 4;
 
@@ -348,7 +356,10 @@ class Composition {
 
   hauteurDe(texte: string, largeur: number, s: Style = {}): number {
     const o = this.style(s);
-    return this.doc.heightOfString(texte, { ...o, width: largeur });
+    return this.doc.heightOfString(this.sansMotTropLong(texte, largeur, o.characterSpacing), {
+      ...o,
+      width: largeur,
+    });
   }
 
   ecrire(
@@ -360,7 +371,54 @@ class Composition {
     align: 'left' | 'right' | 'center' = 'left',
   ): void {
     const o = this.style(s);
-    this.doc.text(texte, x, y, { ...o, width: largeur, align });
+    this.doc.text(this.sansMotTropLong(texte, largeur, o.characterSpacing), x, y, {
+      ...o,
+      width: largeur,
+      align,
+    });
+  }
+
+  /**
+   * Un mot plus large que deux lignes, coupé d'avance en lignes qui tiennent
+   * (ADR-0435). pdfkit coupe lui-même un mot trop long, mais il remesure tout
+   * ce qui en reste à chaque ligne et garde chaque mesure : quelques milliers
+   * de lettres sans espace (un lien collé, une rangée de tirets) prenaient
+   * des minutes et des centaines de mégaoctets. Le reste du texte passe tel
+   * quel. Le style doit être posé : les largeurs en dépendent.
+   */
+  private sansMotTropLong(texte: string, largeur: number, espacement: number): string {
+    if (!UN_MOT_LONG.test(texte)) return texte;
+    const largeurs = new Map<string, number>();
+    // pdfkit compte l'espacement après chaque caractère, le dernier compris.
+    const de = (c: string): number => {
+      const connue = largeurs.get(c);
+      if (connue !== undefined) return connue;
+      const w: number = this.doc.widthOfString(c) + espacement * c.length;
+      largeurs.set(c, w);
+      return w;
+    };
+    // pdfkit mesure chaque ligne avec son retour, qui a une largeur dans la
+    // police ; un demi-point de marge pour l'approche des paires, non comptée.
+    const place = largeur - de('\n') - 0.5;
+    return texte.replace(MOTS_LONGS, (mot) => {
+      const lettres = [...mot];
+      if (lettres.reduce((w, c) => w + de(c), 0) <= 2 * largeur) return mot;
+      const lignes: string[] = [];
+      let ligne = '';
+      let w = 0;
+      for (const c of lettres) {
+        const dc = de(c);
+        if (ligne && w + dc > place) {
+          lignes.push(ligne);
+          ligne = '';
+          w = 0;
+        }
+        ligne += c;
+        w += dc;
+      }
+      lignes.push(ligne);
+      return lignes.join('\n');
+    });
   }
 
   /** Des morceaux de styles différents, à la suite, sur une ou plusieurs lignes. */
@@ -451,6 +509,63 @@ class Composition {
       }
     });
     return h;
+  }
+
+  /**
+   * Un texte qui peut passer la page, comme l'intitulé d'un long objectif
+   * (ADR-0435) : ce qui tient s'écrit, coupé entre deux mots, et la suite
+   * reprend en haut de la page suivante. `this.y` le suit.
+   */
+  ecrireAuFil(texte: string, x: number, largeur: number, s: Style = {}): void {
+    const mesure = (t: string) => this.hauteurDe(t, largeur, s);
+    let reste = texte;
+    while (reste) {
+      const h = mesure(reste);
+      const n =
+        this.y + h <= this.bas
+          ? reste.length
+          : this.debutQuiTient(reste, mesure, this.bas - this.y, h);
+      // Pas même une ligne en haut d'une page neuve : le reste s'écrit tel quel.
+      if (n === reste.length || (n === 0 && this.enHautDePage)) {
+        this.ecrire(reste, x, this.y, largeur, s);
+        this.y += h;
+        return;
+      }
+      if (n > 0) {
+        this.ecrire(reste.slice(0, n).trimEnd(), x, this.y, largeur, s);
+        reste = reste.slice(n).trimStart();
+      }
+      this.nouvellePage(this.doc.page.width > this.doc.page.height ? 'landscape' : 'portrait');
+    }
+  }
+
+  /**
+   * La longueur du plus long début de `texte` qui tient dans `place`, suivi
+   * de `fin` : coupé avant un blanc, ou dans un mot qui remplit à lui seul
+   * plus d'une ligne. `mesure` donne la hauteur d'un texte ; `h`, celle du
+   * texte entier, qui ne tient pas.
+   */
+  private debutQuiTient(
+    texte: string,
+    mesure: (t: string) => number,
+    place: number,
+    h: number,
+    fin = '',
+  ): number {
+    const tient = (n: number) => mesure(`${texte.slice(0, n).trimEnd()}${fin}`) <= place;
+    // La hauteur croît avec la longueur : ce qui tient fait près de
+    // `place / h` du texte, et la recherche ne mesure guère au-delà du double.
+    let ok = 0;
+    let ko = Math.min(texte.length, Math.ceil((2 * texte.length * place) / h) + 200);
+    if (tient(ko)) [ok, ko] = [ko, texte.length];
+    while (ko - ok > 1) {
+      const m = Math.floor((ok + ko) / 2);
+      if (tient(m)) ok = m;
+      else ko = m;
+    }
+    if (ok === 0 || /\s/.test(texte[ok] ?? ' ')) return ok;
+    const blanc = texte.slice(0, ok).search(/\s\S*$/);
+    return blanc > 0 ? blanc : ok;
   }
 
   // ─────────────── les titres
@@ -729,6 +844,31 @@ class Composition {
   }
 
   // ─────────────── les cellules
+
+  /**
+   * Une cellule de texte saisi d'au plus `hauteur` points : au-delà, son
+   * début, coupé entre deux mots, puis « … » (ADR-0435).
+   */
+  texteAuPlus(texte: string, hauteur: number, s: Style = {}): Cellule {
+    const coupes = new Map<number, string>();
+    const coupe = (l: number): string => {
+      let t = coupes.get(l);
+      if (t === undefined) {
+        const mesure = (x: string) => this.hauteurDuTexte(x, l, s);
+        const h = mesure(texte);
+        t =
+          h <= hauteur
+            ? texte
+            : `${texte.slice(0, this.debutQuiTient(texte, mesure, hauteur, h, '…')).trimEnd()}…`;
+        coupes.set(l, t);
+      }
+      return t;
+    };
+    return {
+      hauteur: (l) => this.hauteurDuTexte(coupe(l), l, s),
+      dessiner: (x, y, l) => void this.ecrireLeTexte(coupe(l), x, y, l, s),
+    };
+  }
 
   /** Une cellule de texte saisi. */
   texte(texte: string, s: Style = {}, colonnes?: number): Cellule {
@@ -1412,8 +1552,8 @@ function objectif(
       if (f.vierge) {
         f.cles(aEcrire);
       } else {
-        f.ecrire(intitule, f.gauche, f.y, f.largeur, sIntitule);
-        f.y += hIntitule;
+        // Plus long qu'une page, il passe à la suivante (ADR-0435).
+        f.ecrireAuFil(intitule, f.gauche, f.largeur, sIntitule);
       }
       f.etiquette(etiquettes.agent, BLEU, 60, 16);
       f.cles(deLAgent);
@@ -1424,6 +1564,16 @@ function objectif(
     },
   };
 }
+
+/**
+ * La hauteur que le relevé donne à l'intitulé d'un objectif : vingt lignes,
+ * près d'une demi-page, de quoi reprendre en entier un intitulé de 600
+ * caractères, l'ancienne limite, même en capitales. Un plus long y paraît
+ * par son début, puis « … » : une ligne de tableau ne passe pas la page, et
+ * l'intitulé entier est écrit plus haut, sous le numéro de l'objectif
+ * (ADR-0435).
+ */
+const INTITULE_AU_RELEVE = 300;
 
 /**
  * Le relevé des notes obtenues (ADR-0275), sous le dernier objectif, comme celui de
@@ -1467,7 +1617,7 @@ function releve(f: Composition, d: DonneesDeLaFiche): void {
       ])
     : lignes.map((l, i) => [
         f.intitule(String(i + 1)),
-        f.texte(typographie(l.objectif.intitule)),
+        f.texteAuPlus(typographie(l.objectif.intitule), INTITULE_AU_RELEVE),
         note(l.agent),
         ...(avecLeN1 ? [note(l.n1)] : []),
       ]);

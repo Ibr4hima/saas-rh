@@ -464,8 +464,8 @@ describe('la fiche en PDF', () => {
   });
 
   it('les textes au plus long tiennent, sur autant de pages qu’il faut', async () => {
-    const long = (n: number) =>
-      'Une phrase assez longue pour remplir la ligne. '.repeat(60).slice(0, n);
+    const phrase = 'Une phrase assez longue pour remplir la ligne. ';
+    const long = (n: number) => phrase.repeat(Math.ceil(n / phrase.length)).slice(0, n);
     const base = ficheExemple();
     const objectifs = Array.from({ length: MAXIMUMS_DE_LA_FICHE.objectifs }, (_, i) => ({
       id: `0b7f1a52-3c3e-4a59-9f2f-1e0f7a3b5d${String(i).padStart(2, '0')}`,
@@ -499,11 +499,75 @@ describe('la fiche en PDF', () => {
       reservee: { comprehension: 'B', tenue: 'B', observations: texte },
       n2: { ...base.n2!, commentaires: texte },
     });
-    const { pdf, textes, suite } = await imprimer(d);
-    const n = pagesDe(pdf);
-    expect(n).toBeGreaterThan(15);
-    expect(suite).toContain(`Page ${n} sur ${n}`);
-    expect(textes).toContain('OBJECTIF 12');
+    // Rien ne passe le bas de la page : pdfkit n'a jamais à continuer un
+    // texte sur une page de lui-même.
+    const deborde = vi.spyOn(PDFDocument.prototype, 'continueOnNewPage');
+    try {
+      const { pdf, textes, suite } = await imprimer(d);
+      const n = pagesDe(pdf);
+      expect(n).toBeGreaterThan(15);
+      expect(suite).toContain(`Page ${n} sur ${n}`);
+      expect(textes).toContain('OBJECTIF 12');
+      expect(deborde).not.toHaveBeenCalled();
+    } finally {
+      deborde.mockRestore();
+    }
+  }, 60_000);
+
+  it('un intitulé plus long qu’une page passe à la suivante, entier ; le relevé en donne le début (ADR-0435)', async () => {
+    const phrase = 'Réduire les délais de traitement des dossiers, mois après mois. ';
+    const max = LONGUEURS_DE_LA_FICHE.intitule;
+    const intitule = phrase
+      .repeat(Math.ceil(max / phrase.length))
+      .slice(0, max)
+      .trim();
+    const base = ficheExemple();
+    const d = ficheExemple({
+      objectifs: [{ ...base.objectifs[0]!, intitule }, ...base.objectifs.slice(1)],
+    });
+    const deborde = vi.spyOn(PDFDocument.prototype, 'continueOnNewPage');
+    try {
+      const ecrits = await pagesDesTextes(() => ficheDEntretienPdf(d));
+      expect(deborde).not.toHaveBeenCalled();
+      // Sous « Objectif 1 », un morceau par page, coupé entre deux mots : rien n'en manque.
+      const morceaux = ecrits.filter((e) => e.texte.length > 200 && intitule.includes(e.texte));
+      expect(morceaux.length).toBeGreaterThan(5);
+      expect(morceaux.map((e) => e.texte).join(' ')).toBe(intitule);
+      const pages = morceaux.map((e) => e.page);
+      expect(pages).toEqual(pages.map((_, i) => pages[0]! + i));
+      // Le relevé des notes : son début, puis « … », sur moins d'une demi-page.
+      const releve = ecrits.filter(
+        (e) => e.texte.endsWith('…') && intitule.startsWith(e.texte.slice(0, -1)),
+      );
+      expect(releve).toHaveLength(1);
+      expect(releve[0]!.texte.length).toBeGreaterThan(600);
+      expect(releve[0]!.texte.length).toBeLessThan(3000);
+      expect(releve[0]!.page).toBeGreaterThan(pages.at(-1)!);
+    } finally {
+      deborde.mockRestore();
+    }
+  });
+
+  it('un intitulé sans une espace, long comme une cellule d’Excel, s’écrit vite et en entier (ADR-0435)', async () => {
+    const intitule = 'x'.repeat(LONGUEURS_DE_LA_FICHE.intitule);
+    const base = ficheExemple();
+    const d = ficheExemple({ objectifs: [{ ...base.objectifs[0]!, intitule }] });
+    const deborde = vi.spyOn(PDFDocument.prototype, 'continueOnNewPage');
+    try {
+      const debut = Date.now();
+      const { textes } = await imprimer(d);
+      // pdfkit coupait lui-même ce mot en remesurant tout le reste à chaque
+      // ligne : des minutes. Coupé d'avance, il prend moins d'une seconde.
+      expect(Date.now() - debut).toBeLessThan(15_000);
+      expect(deborde).not.toHaveBeenCalled();
+      const ecrit = textes
+        .filter((t) => /^[x\n]+$/.test(t))
+        .join('')
+        .replace(/\n/g, '');
+      expect(ecrit).toBe(intitule);
+    } finally {
+      deborde.mockRestore();
+    }
   });
 });
 

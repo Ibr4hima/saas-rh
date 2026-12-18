@@ -467,11 +467,14 @@ export async function importerLesObjectifsDans(
       );
       return;
     }
+    // Autant qu'une cellule d'Excel (ADR-0435) : la lecture du classeur
+    // refuse déjà plus long. La garde reste : la fiche relit ses objectifs
+    // avec cette limite, et n'en garderait aucun au-delà.
     const long = objectifs.findIndex((o) => o.length > LONGUEURS_DE_LA_FICHE.intitule);
     if (long >= 0) {
       rendre(
         'invalide',
-        `L’objectif ${long + 1} dépasse ${LONGUEURS_DE_LA_FICHE.intitule} caractères.`,
+        `L’objectif ${long + 1} dépasse ${LONGUEURS_DE_LA_FICHE.intitule.toLocaleString('fr-FR')} caractères.`,
         agent,
       );
       return;

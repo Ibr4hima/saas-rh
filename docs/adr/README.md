@@ -394,9 +394,9 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0386](0386-classeur-de-la-synthese.md)               | La synthèse des évaluations, téléchargée en classeur Excel                              | acceptée, rév. 0421/0423, compl. 0419/0425  |
 | [0387](0387-contrats-compiles-au-demarrage.md)        | pnpm dev:complet recompile les contrats à chaque démarrage                              | acceptée                                    |
 | [0388](0388-a-evaluer-et-ses-onglets.md)              | Accueil : « À évaluer », et des onglets par étape avec leur nombre                      | acceptée, révisée par 0418                  |
-| [0389](0389-import-des-objectifs.md)                  | Importer les objectifs de l'année depuis le classeur de la DCH                          | acceptée                                    |
+| [0389](0389-import-des-objectifs.md)                  | Importer les objectifs de l'année depuis le classeur de la DCH                          | acceptée, révisée par 0435                  |
 | [0390](0390-dependances-sans-faille-connue.md)        | Des dépendances sans faille connue, et une CI qui y veille                              | acceptée                                    |
-| [0391](0391-classeurs-lus-sans-piege.md)              | Des classeurs lus en un seul passage, et des textes que la base accepte                 | acceptée                                    |
+| [0391](0391-classeurs-lus-sans-piege.md)              | Des classeurs lus en un seul passage, et des textes que la base accepte                 | acceptée, révisée par 0435                  |
 | [0392](0392-connexion-durcie.md)                      | Une connexion qu'un tiers ne bloque pas, et qui ne mène qu'au site                      | acceptée                                    |
 | [0393](0393-campagne-durcie.md)                       | Une campagne aux transitions sûres, au journal sobre et aux documents bornés            | acceptée                                    |
 | [0394](0394-saisies-sans-perte.md)                    | Des saisies qui ne se perdent pas, et des pages qui disent quoi faire                   | acceptée, complétée par 0432                |
@@ -440,3 +440,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0432](0432-deconnexion-sans-attente.md)              | La déconnexion sans attente : l'écran de connexion préparé dès le menu                  | acceptée                                    |
 | [0433](0433-icone-carree-de-l-onglet.md)              | L'icône de l'onglet : le logo de l'APIX centré dans un carré, à ses proportions         | acceptée                                    |
 | [0434](0434-cles-d-acces-retirees-pour-le-moment.md)  | Les clés d'accès, retirées pour le moment à la demande de la DCH                        | acceptée                                    |
+| [0435](0435-objectifs-longs-comme-une-cellule.md)     | Un objectif aussi long qu'une cellule d'Excel, écrit en entier dans la fiche            | acceptée                                    |
