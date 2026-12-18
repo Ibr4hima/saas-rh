@@ -19,12 +19,12 @@ const POLICES_PRECHARGEES = [
 
 /**
  * Le titre de chaque page, et l'icône de l'onglet : le logo de
- * l'organisation sur un carré blanc, quand il est installé (ADR-0415). Lus à
- * chaque rendu, comme le logo : un logo déposé paraît sans recompiler.
+ * l'organisation lui-même, en SVG et sans fond, quand il est installé
+ * (ADR-0415, ADR-0426). Lus à chaque rendu, comme le logo : un logo déposé
+ * paraît sans recompiler.
  */
 export function generateMetadata(): Metadata {
   const icone = iconeInstallee();
-  const logo = logoInstalle();
   return {
     title: 'SGRH · APIX S.A',
     description:
@@ -32,9 +32,9 @@ export function generateMetadata(): Metadata {
     ...(icone
       ? {
           icons: {
-            icon: [{ url: icone, type: 'image/svg+xml' }],
+            icon: [icone],
             // L'écran d'accueil d'un téléphone veut une image, pas un SVG.
-            ...(logo?.startsWith('/logo-apix.png') ? { apple: logo } : {}),
+            ...(icone.type === 'image/png' ? { apple: icone.url } : {}),
           },
         }
       : {}),

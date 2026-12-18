@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Les logos que le site sait servir, dans l'ordre où il les préfère. */
@@ -33,24 +33,11 @@ export function logoInstalle(): string | null {
 }
 
 /**
- * L'icône de l'onglet (ADR-0415) : le logo installé, posé sur un carré blanc
- * (`/icone.svg`), lisible sur une barre d'onglets claire comme sombre ; null
- * sans logo, et le navigateur garde son icône. La date du logo entre dans
- * l'adresse, comme pour le logo.
+ * L'icône de l'onglet : le logo installé lui-même, sans fond, le SVG d'abord
+ * (ADR-0415, ADR-0426), avec son type ; null sans logo, et le navigateur
+ * garde son icône.
  */
-export function iconeInstallee(): string | null {
+export function iconeInstallee(): { url: string; type: string } | null {
   const logo = premierLogo();
-  return logo ? `/icone.svg?v=${logo.mtimeMs}` : null;
-}
-
-/** Le logo installé, en données, pour l'icône de l'onglet ; null sans fichier. */
-export function contenuDuLogo(): { type: string; base64: string } | null {
-  const logo = premierLogo();
-  if (!logo) return null;
-  try {
-    const octets = readFileSync(join(process.cwd(), 'public', logo.nom));
-    return { type: logo.type, base64: octets.toString('base64') };
-  } catch {
-    return null;
-  }
+  return logo ? { url: `/${logo.nom}?v=${logo.mtimeMs}`, type: logo.type } : null;
 }

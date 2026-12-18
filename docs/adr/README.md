@@ -420,7 +420,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0412](0412-ecran-du-code-sans-indesirables.md)       | L'écran du code ne renvoie plus aux courriers indésirables                              | acceptée                                    |
 | [0413](0413-cle-d-acces-facultative-a-nouveau.md)     | La clé d'accès redevient un choix pour l'administration et la DCH                       | acceptée                                    |
 | [0414](0414-messages-sans-encadre-teinte.md)          | Des messages sans encadré teinté, comme dans les grands logiciels en ligne              | acceptée                                    |
-| [0415](0415-logo-dans-l-onglet.md)                    | L'onglet du navigateur porte le logo de l'APIX                                          | acceptée                                    |
+| [0415](0415-logo-dans-l-onglet.md)                    | L'onglet du navigateur porte le logo de l'APIX                                          | acceptée, révisée par 0426                  |
 | [0416](0416-mot-de-passe-oublie-sans-question.md)     | « Mot de passe oublié » de l'administration, sans « Vous l'avez retrouvé ? »            | acceptée                                    |
 | [0417](0417-parcours-de-signature.md)                 | Le parcours de signature : l'agent et le N+1 valident, puis la fiche part seule         | acceptée, révisée par 0422                  |
 | [0418](0418-onglets-a-evaluer-et-a-valider.md)        | « À évaluer » sans « Tout », et « À valider » détaché pour le N+2                       | acceptée                                    |
@@ -431,3 +431,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0423](0423-synthese-bouton-excel-et-formations.md)   | La synthèse : le bouton « Excel », et les besoins en formation avant les agents         | acceptée                                    |
 | [0424](0424-partie-reservee-avant-l-entretien.md)     | La partie réservée avant la confirmation de l'entretien                                 | acceptée                                    |
 | [0425](0425-feuille-direction-du-classeur.md)         | Le classeur de la synthèse : la feuille « Direction »                                   | acceptée                                    |
+| [0426](0426-icone-de-l-onglet-en-svg.md)              | L'onglet du navigateur : le logo de l'APIX lui-même, en SVG, sans fond                  | acceptée                                    |
