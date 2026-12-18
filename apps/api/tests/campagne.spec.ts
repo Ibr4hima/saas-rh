@@ -4001,11 +4001,28 @@ describe('la synthèse des évaluations (ADR-0332)', () => {
     );
     expect(feuilles.map((f) => f.nom)).toEqual([
       'Synthèse',
+      'Direction',
       'Management',
       'Formations',
       'Formations par agent',
     ]);
-    const [, management, formations, parAgent] = feuilles;
+    const [, directions, management, formations, parAgent] = feuilles;
+    // Une ligne par direction ou projet, par son abrégé : ses évalués, leur
+    // note moyenne, celle des compétences techniques et soft skills, puis
+    // chacune des dix, sans les capacités managériales (ADR-0425).
+    const generales = COMPETENCES.filter((c) => !c.manageriale);
+    expect(generales).toHaveLength(10);
+    expect(directions!.colonnes.map((c) => c.titre)).toEqual([
+      'Direction ou projet',
+      'Évalués',
+      'Note moyenne (sur\u00a04)',
+      'Compétences tech. et soft skills (sur\u00a04)',
+      ...generales.map((c) => c.intitule),
+    ]);
+    expect(directions!.colonnes.map((c) => c.titre)).not.toContain('Exemplarité');
+    // Awa Diop 2,7, Fatou Sall 3, Moussa Sarr 3 : 2,9 en moyenne ; chaque
+    // compétence notée B, 3 points.
+    expect(directions!.lignes).toEqual([['DCH', 3, 2.9, 3, ...generales.map(() => 3)]]);
     // En pour cent de la note sur 4 : 3,33 donne 83,3 %, 3 donne 75 %.
     expect(management!.colonnes.map((c) => c.titre)).toEqual([
       'Manager',

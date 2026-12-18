@@ -391,7 +391,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0383](0383-image-postgres-de-la-ci.md)               | CI : l'image Postgres prise sur le miroir public d'Amazon                               | acceptée                                    |
 | [0384](0384-interim-evalue-par-sa-direction.md)       | L'intérim d'une direction, évalué par les agents de cette direction                     | acceptée                                    |
 | [0385](0385-catalogue-des-formations.md)              | Les besoins en formation, choisis dans un catalogue                                     | acceptée, révisée par 0421                  |
-| [0386](0386-classeur-de-la-synthese.md)               | La synthèse des évaluations, téléchargée en classeur Excel                              | acceptée, rév. 0421/0423, compl. 0419       |
+| [0386](0386-classeur-de-la-synthese.md)               | La synthèse des évaluations, téléchargée en classeur Excel                              | acceptée, rév. 0421/0423, compl. 0419/0425  |
 | [0387](0387-contrats-compiles-au-demarrage.md)        | pnpm dev:complet recompile les contrats à chaque démarrage                              | acceptée                                    |
 | [0388](0388-a-evaluer-et-ses-onglets.md)              | Accueil : « À évaluer », et des onglets par étape avec leur nombre                      | acceptée, révisée par 0418                  |
 | [0389](0389-import-des-objectifs.md)                  | Importer les objectifs de l'année depuis le classeur de la DCH                          | acceptée                                    |
@@ -430,3 +430,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0422](0422-partie-reservee-avec-l-evaluation.md)     | La partie réservée se remplit avec l'évaluation, avant la transmission pour signature   | acceptée, révisée par 0424                  |
 | [0423](0423-synthese-bouton-excel-et-formations.md)   | La synthèse : le bouton « Excel », et les besoins en formation avant les agents         | acceptée                                    |
 | [0424](0424-partie-reservee-avant-l-entretien.md)     | La partie réservée avant la confirmation de l'entretien                                 | acceptée                                    |
+| [0425](0425-feuille-direction-du-classeur.md)         | Le classeur de la synthèse : la feuille « Direction »                                   | acceptée                                    |

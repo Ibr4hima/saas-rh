@@ -2,6 +2,7 @@ import {
   additionDesComptes,
   besoinsEnFormation,
   comparable,
+  COMPETENCES,
   COMPETENCES_DU_DIRECTEUR,
   directionDeLaSynthese,
   LIBELLES_DU_PERSONNEL,
@@ -10,6 +11,7 @@ import {
   NOTE_SUR,
   partieReserveeSchema,
   SYNTHESE_GENERALE,
+  type ComptesDesNiveaux,
   type DirecteurPercu,
   type FicheDeLaSynthese,
   type Niveau,
@@ -32,7 +34,10 @@ import { identiteFigeeSchema } from './identite-figee';
 
    « Synthèse » : une ligne par fiche transmise à la DCH, l'agent et son
    évaluateur, leurs repères, les notes sur 4 et la synthèse générale du
-   N+1 en toutes lettres. « Management » : les personnes qui dirigent une
+   N+1 en toutes lettres. « Direction » : une ligne par direction ou
+   projet, son abrégé, ses évalués, leur note moyenne, celle des
+   compétences techniques et soft skills, puis la moyenne de chacune des
+   dix (ADR-0425). « Management » : les personnes qui dirigent une
    direction, ou en assurent l'intérim, telles que leurs agents les voient,
    en pour cent. « Formations » : chaque besoin exprimé, combien de fois, et
    pour qui ; « Formations par agent » : les mêmes, une ligne par agent,
@@ -234,6 +239,66 @@ function feuilleDeSynthese(
   };
 }
 
+/** Les dix compétences de tout le personnel, sans les capacités managériales (ADR-0425). */
+const COMPETENCES_GENERALES = COMPETENCES.filter((c) => !c.manageriale);
+
+/** La moyenne des notes connues, au centième ; `null` sans aucune. */
+function moyenneAuCentieme(notes: readonly (number | null | undefined)[]): number | null {
+  const connues = notes.filter((n): n is number => typeof n === 'number');
+  return connues.length > 0
+    ? auCentieme(connues.reduce((total, n) => total + n, 0) / connues.length)
+    : null;
+}
+
+/**
+ * « Direction » (ADR-0425) : une ligne par direction ou projet, par son
+ * abrégé, comme la synthèse les range, dans l'ordre alphabétique. Ses
+ * évalués, leur note obtenue moyenne et celle des compétences techniques et
+ * soft skills, chez le N+1, comme la vue d'ensemble les montre ; puis la
+ * moyenne de chacune des dix compétences, de A à D comptés 4 à 1. Les cinq
+ * capacités managériales n'y sont pas.
+ */
+function feuilleDesDirections(fiches: readonly FicheDeLaSynthese[]): FeuilleDuClasseur {
+  const parDirection = new Map<string, FicheDeLaSynthese[]>();
+  for (const f of fiches) {
+    const direction = directionDeLaSynthese(f);
+    parDirection.set(direction, [...(parDirection.get(direction) ?? []), f]);
+  }
+  const lignes = [...parDirection.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, 'fr'))
+    .map(([direction, groupe]): CelluleDuClasseur[] => [
+      direction,
+      groupe.length,
+      moyenneAuCentieme(groupe.map((f) => f.note.n1)),
+      moyenneAuCentieme(groupe.map((f) => f.parts.competences?.n1)),
+      ...COMPETENCES_GENERALES.map((c) => {
+        const comptes: ComptesDesNiveaux = { A: 0, B: 0, C: 0, D: 0 };
+        for (const f of groupe) {
+          const niveau = f.niveaux.n1[c.cle];
+          if (niveau) comptes[niveau] += 1;
+        }
+        const m = moyenneDesComptes(comptes);
+        return m === null ? null : auCentieme(m);
+      }),
+    ]);
+  return {
+    nom: 'Direction',
+    colonnesFigees: 1,
+    colonnes: [
+      { titre: 'Direction ou projet', largeur: 18 },
+      { titre: 'Évalués', largeur: 10, format: 'entier' },
+      { titre: surLaNote('Note moyenne'), largeur: 14, format: 'note' },
+      { titre: surLaNote('Compétences tech. et soft skills'), largeur: 18, format: 'note' },
+      ...COMPETENCES_GENERALES.map((c) => ({
+        titre: c.intitule,
+        largeur: 18,
+        format: 'note' as const,
+      })),
+    ],
+    lignes,
+  };
+}
+
 function feuilleDeManagement(
   directeurs: readonly DirecteurPercu[],
   reperes: Map<string, ReperesDUnePersonne>,
@@ -353,6 +418,7 @@ export async function feuillesDeLaSynthese(
   );
   return [
     feuilleDeSynthese(s.fiches, fiches),
+    feuilleDesDirections(s.fiches),
     feuilleDeManagement(s.directeurs, personnes),
     ...feuillesDesFormations(s.fiches, fiches),
   ];
