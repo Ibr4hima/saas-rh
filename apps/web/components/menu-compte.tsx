@@ -108,6 +108,14 @@ export function MenuCompte({
     setQuandMeme(false);
   }, [ouvert]);
 
+  // Le menu ouvert, l'écran de connexion se prépare : la déconnexion n'attend
+  // plus qu'il se charge, sur un réseau lent comme sur un serveur chargé
+  // (ADR-0432).
+  const administration = me.data?.role === 'admin';
+  useEffect(() => {
+    if (ouvert) router.prefetch(ecranDeConnexion(administration));
+  }, [ouvert, administration, router]);
+
   useEffect(() => {
     if (!ouvert) return;
     const auClic = (e: PointerEvent) => {
@@ -159,7 +167,6 @@ export function MenuCompte({
     }
     setEnCours(false);
     setOuvert(false);
-    const administration = me.data?.role === 'admin';
     // Les copies des saisies de ce compte ne restent pas dans le navigateur ;
     // ce qui n'a pas pu partir est dit sur l'écran de connexion.
     if (me.data) effacerLesCopies(compteDe(me.data));

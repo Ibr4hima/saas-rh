@@ -296,7 +296,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0288](0288-connexion-et-infrastructure-durcies.md)   | La connexion et l'infrastructure durcies après l'audit                                  | acceptée                                    |
 | [0289](0289-n2-garde-et-gestes-reverifies.md)         | Campagne : le N+2 de l'envoi garde la fiche, l'évaluateur se fige, gestes revérifiés    | acceptée, révisée par 0311 et 0417          |
 | [0290](0290-api-fermee-hors-campagne.md)              | Plateforme : l'API fermée hors campagne, et les abus bornés                             | acceptée, révisée par 0373                  |
-| [0291](0291-client-web-saisies-et-session.md)         | Client web : saisies liées au compte, déconnexion sûre, retour vérifié                  | acceptée                                    |
+| [0291](0291-client-web-saisies-et-session.md)         | Client web : saisies liées au compte, déconnexion sûre, retour vérifié                  | acceptée, complétée par 0432                |
 | [0292](0292-bilan-tire-des-competences.md)            | Fiche : points forts et faibles tirés des compétences, sans plan d'action               | acceptée, révisée par 0293 et 0295          |
 | [0293](0293-synthese-de-l-evaluation.md)              | La partie 4 de la fiche : Synthèse de l'évaluation, sans le numéro 4.1                  | acceptée, complétée par 0323                |
 | [0294](0294-commentaires-de-l-agent.md)               | Validation par l'agent : ses commentaires au choix, Valider mon évaluation au bas       | acceptée                                    |
@@ -399,7 +399,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0391](0391-classeurs-lus-sans-piege.md)              | Des classeurs lus en un seul passage, et des textes que la base accepte                 | acceptée                                    |
 | [0392](0392-connexion-durcie.md)                      | Une connexion qu'un tiers ne bloque pas, et qui ne mène qu'au site                      | acceptée                                    |
 | [0393](0393-campagne-durcie.md)                       | Une campagne aux transitions sûres, au journal sobre et aux documents bornés            | acceptée                                    |
-| [0394](0394-saisies-sans-perte.md)                    | Des saisies qui ne se perdent pas, et des pages qui disent quoi faire                   | acceptée                                    |
+| [0394](0394-saisies-sans-perte.md)                    | Des saisies qui ne se perdent pas, et des pages qui disent quoi faire                   | acceptée, complétée par 0432                |
 | [0395](0395-version-des-saisies.md)                   | Deux onglets ne s'écrasent plus : la version de la saisie                               | acceptée                                    |
 | [0396](0396-fluidite.md)                              | Une plateforme plus légère : moins de code, rien qui saute, rien qui attend             | acceptée                                    |
 | [0397](0397-accessibilite.md)                         | Une plateforme lisible, au clavier comme au téléphone                                   | acceptée                                    |
@@ -437,3 +437,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0429](0429-qui-evalue-qui-par-direction.md)          | Qui évalue qui : le filtre par direction, la liste par prénom                           | acceptée                                    |
 | [0430](0430-connexion-au-theme-du-navigateur.md)      | Les écrans de la connexion suivent le thème ; en sombre, le logo en blanc               | acceptée                                    |
 | [0431](0431-connexion-par-le-mot-de-passe-d-abord.md) | La connexion s'ouvre toujours sur l'adresse et le mot de passe                          | acceptée                                    |
+| [0432](0432-deconnexion-sans-attente.md)              | La déconnexion sans attente : l'écran de connexion préparé dès le menu                  | acceptée                                    |
