@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  correspond,
   LIBELLES_DU_PERSONNEL,
   moyenneDesComptes,
   NOTE_SUR,
@@ -49,6 +50,7 @@ import { Repere } from '../../../../../components/fiche';
 import { Icon, type IconName } from '../../../../../components/icons';
 import { Onglets, type Onglet } from '../../../../../components/onglets';
 import {
+  RechercheDuTableau,
   ThFiltre,
   ThTri,
   useTriLocal,
@@ -497,12 +499,15 @@ const STATUTS: readonly ChoixDuFiltre<PersonnelDeLaFiche | 'tout'>[] = [
  * l'en-tête de ses colonnes : la direction, le manager, le statut ; la note
  * se trie dans un sens ou dans l'autre. Le rang se compte parmi les lignes
  * que les filtres retiennent : la meilleure note du filtre a le rang 1
- * (ADR-0369). Le tri, lui, laisse à chaque ligne son rang. Toute la ligne
- * ouvre le résumé de l'évaluation de l'agent, comme au suivi ; au clavier,
- * son nom (ADR-0377). La direction dit son nom entier en infobulle.
+ * (ADR-0369). Le tri, lui, laisse à chaque ligne son rang, comme la
+ * recherche, à droite du titre, qui trouve un évalué par son nom, sans
+ * casse ni accents (ADR-0428). Toute la ligne ouvre le résumé de
+ * l'évaluation de l'agent, comme au suivi ; au clavier, son nom (ADR-0377).
+ * La direction dit son nom entier en infobulle.
  */
 function Classement({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
   const [ouverte, setOuverte] = useState<string | null>(null);
+  const [recherche, setRecherche] = useState('');
   const [direction, setDirection] = useState('tout');
   const [manager, setManager] = useState<Reponse>('tout');
   const [statut, setStatut] = useState<PersonnelDeLaFiche | 'tout'>('tout');
@@ -524,21 +529,29 @@ function Classement({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
     { note: (l) => (l.fiche.note.n1 === null ? null : arrondi(l.fiche.note.n1)) },
     { colonne: 'note', sens: 'desc' },
   );
+  // Après le classement : la recherche ne renumérote pas.
+  const lignes = tri.lignes.filter((l) => correspond(recherche, l.fiche.prenom, l.fiche.nom));
   const directions: ChoixDuFiltre<string>[] = [
     { valeur: 'tout', libelle: 'Tout' },
     ...directionsDes(fiches).map((d) => ({ valeur: d.abrege, libelle: d.abrege })),
   ];
   return (
     <Card className="flex min-w-0 flex-col">
-      <div className="border-b border-line-soft px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 py-4">
         <h3 className="flex items-baseline gap-2 text-[14.5px] font-bold text-ink-strong">
           Classement
-          {tri.lignes.length > 0 ? (
+          {lignes.length > 0 ? (
             <span className="text-[13px] font-semibold text-ink-muted tabular-nums">
-              {pluriel(tri.lignes.length, 'évalué')}
+              {pluriel(lignes.length, 'évalué')}
             </span>
           ) : null}
         </h3>
+        <RechercheDuTableau
+          valeur={recherche}
+          onChange={setRecherche}
+          placeholder="Nom de l’évalué…"
+          libelle="Rechercher un évalué"
+        />
       </div>
       <Table>
         <THead>
@@ -574,14 +587,14 @@ function Classement({ fiches }: { fiches: readonly FicheDeLaSynthese[] }) {
         </THead>
         <TBody>
           {/* Rien ne correspond : les en-têtes restent, c'est là qu'on retire le filtre. */}
-          {tri.lignes.length === 0 ? (
+          {lignes.length === 0 ? (
             <tr>
               <td colSpan={8}>
                 <EmptyState className="py-10" title="Aucun résultat" />
               </td>
             </tr>
           ) : (
-            tri.lignes.map(({ fiche: f, rang }) => (
+            lignes.map(({ fiche: f, rang }) => (
               <Tr
                 key={f.employeeId}
                 className="cursor-pointer"
