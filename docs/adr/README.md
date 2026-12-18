@@ -440,4 +440,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0432](0432-deconnexion-sans-attente.md)              | La déconnexion sans attente : l'écran de connexion préparé dès le menu                  | acceptée                                    |
 | [0433](0433-icone-carree-de-l-onglet.md)              | L'icône de l'onglet : le logo de l'APIX centré dans un carré, à ses proportions         | acceptée                                    |
 | [0434](0434-cles-d-acces-retirees-pour-le-moment.md)  | Les clés d'accès, retirées pour le moment à la demande de la DCH                        | acceptée                                    |
-| [0435](0435-objectifs-longs-comme-une-cellule.md)     | Un objectif aussi long qu'une cellule d'Excel, écrit en entier dans la fiche            | acceptée                                    |
+| [0435](0435-objectifs-longs-comme-une-cellule.md)     | Un objectif aussi long qu'une cellule d'Excel, écrit en entier dans la fiche            | acceptée, révisée par 0436                  |
+| [0436](0436-objectif-de-1000-caracteres-au-plus.md)   | Un objectif porte 1 000 caractères au plus, écrit en entier dans la fiche               | acceptée                                    |

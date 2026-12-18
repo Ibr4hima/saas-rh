@@ -467,9 +467,8 @@ export async function importerLesObjectifsDans(
       );
       return;
     }
-    // Autant qu'une cellule d'Excel (ADR-0435) : la lecture du classeur
-    // refuse déjà plus long. La garde reste : la fiche relit ses objectifs
-    // avec cette limite, et n'en garderait aucun au-delà.
+    // 1 000 caractères au plus (ADR-0436) : la fiche en PDF écrit l'objectif
+    // en entier, sous son numéro comme au relevé des notes.
     const long = objectifs.findIndex((o) => o.length > LONGUEURS_DE_LA_FICHE.intitule);
     if (long >= 0) {
       rendre(

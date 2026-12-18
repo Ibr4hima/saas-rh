@@ -708,6 +708,34 @@ class Composition {
     lignes: readonly (readonly Cellule[])[],
     o: { titres?: boolean; marge?: number; jusqua?: number } = {},
   ): number {
+    const { titres, hauteurs } = this.mesuresDuTableau(
+      colonnes,
+      lignes.slice(0, o.jusqua ?? lignes.length),
+      o,
+    );
+    return hauteurs.reduce((total, h) => total + h, titres);
+  }
+
+  /** Ce qu'un tableau pose sur sa première page : ses titres et ses premières lignes. */
+  debutDuTableau(
+    colonnes: readonly Colonne[],
+    lignes: readonly (readonly Cellule[])[],
+    o: { titres?: boolean; marge?: number } = {},
+  ): number {
+    const { titres, hauteurs } = this.mesuresDuTableau(
+      colonnes,
+      lignes.slice(0, lignesDuDebut(lignes.length)),
+      o,
+    );
+    return this.debutSurUnePage(titres, hauteurs);
+  }
+
+  /** La hauteur des titres d'un tableau, et celle de chacune de ses lignes. */
+  private mesuresDuTableau(
+    colonnes: readonly Colonne[],
+    lignes: readonly (readonly Cellule[])[],
+    o: { titres?: boolean; marge?: number },
+  ): { titres: number; hauteurs: number[] } {
     const mx = o.marge ?? MARGE_X;
     const sTitre: Style = { coupe: 'bold', taille: CAPITALES, espacement: 0.6 };
     const titres =
@@ -720,26 +748,30 @@ class Composition {
           2 * MARGE_Y -
           INTERLIGNE
         : 0;
-    return lignes.slice(0, o.jusqua ?? lignes.length).reduce((total, ligne) => {
+    const hauteurs = lignes.map((ligne) => {
       let i = 0;
       let h = 0;
       for (const cellule of ligne) {
         h = Math.max(h, cellule.hauteur(largeurDeLaCellule(colonnes, i, cellule) - 2 * mx));
         i += cellule.colonnes ?? 1;
       }
-      return total + h + 2 * MARGE_Y - INTERLIGNE;
-    }, titres);
+      return h + 2 * MARGE_Y - INTERLIGNE;
+    });
+    return { titres, hauteurs };
   }
 
-  /** Ce qu'un tableau pose sur sa première page : ses titres et ses premières lignes. */
-  debutDuTableau(
-    colonnes: readonly Colonne[],
-    lignes: readonly (readonly Cellule[])[],
-    o: { titres?: boolean; marge?: number } = {},
-  ): number {
-    return (
-      this.hauteurDuTableau(colonnes, lignes, { ...o, jusqua: lignesDuDebut(lignes.length) }) + 2
-    );
+  /**
+   * Le début d'un tableau, ses titres et ses premières lignes, autant qu'une
+   * page neuve en tient sous une étiquette, une ligne au moins : des lignes
+   * plus hautes qu'une demi-page ne laissent pas l'étiquette seule en bas
+   * d'une page (ADR-0436).
+   */
+  private debutSurUnePage(titres: number, premieres: readonly number[]): number {
+    const page = this.bas - HAUT_DU_TEXTE - this.hauteurDeLEtiquette('É') - 2;
+    let n = premieres.length;
+    let debut = premieres.reduce((total, h) => total + h, titres);
+    while (n > 1 && debut > page) debut -= premieres[--n]!;
+    return debut + 2;
   }
 
   /** La hauteur d'une liste de clés et de valeurs. */
@@ -773,24 +805,7 @@ class Composition {
       (acc, c, i) => [...acc, i === 0 ? this.gauche : acc[i - 1]! + colonnes[i - 1]!.largeur],
       [],
     );
-    const hauteurDesTitres = titres
-      ? Math.max(
-          ...colonnes.map((c) =>
-            this.hauteurDe(c.titre.toLocaleUpperCase('fr'), c.largeur - 2 * mx, sTitre),
-          ),
-        ) +
-        2 * MARGE_Y -
-        INTERLIGNE
-      : 0;
-    const hauteurDe = (ligne: readonly Cellule[]) => {
-      let i = 0;
-      let h = 0;
-      for (const cellule of ligne) {
-        h = Math.max(h, cellule.hauteur(largeurDeLaCellule(colonnes, i, cellule) - 2 * mx));
-        i += cellule.colonnes ?? 1;
-      }
-      return h + 2 * MARGE_Y - INTERLIGNE;
-    };
+    const { titres: hauteurDesTitres, hauteurs } = this.mesuresDuTableau(colonnes, lignes, o);
 
     const poserLesTitres = () => {
       this.filet(this.y, FILETS.fort);
@@ -809,9 +824,9 @@ class Composition {
       this.filet(this.y, FILETS.moyen);
     };
 
-    const hauteurs = lignes.map(hauteurDe);
-    const debut = hauteurs.slice(0, lignesDuDebut(lignes.length)).reduce((t, h) => t + h, 0);
-    this.place(hauteurDesTitres + debut + 2);
+    this.place(
+      this.debutSurUnePage(hauteurDesTitres, hauteurs.slice(0, lignesDuDebut(lignes.length))),
+    );
     poserLesTitres();
     lignes.forEach((ligne, n) => {
       const h = hauteurs[n]!;
@@ -1552,7 +1567,8 @@ function objectif(
       if (f.vierge) {
         f.cles(aEcrire);
       } else {
-        // Plus long qu'une page, il passe à la suivante (ADR-0435).
+        // Plus long qu'une page, posé quand l'import en acceptait plus, il
+        // passe à la suivante (ADR-0435).
         f.ecrireAuFil(intitule, f.gauche, f.largeur, sIntitule);
       }
       f.etiquette(etiquettes.agent, BLEU, 60, 16);
@@ -1566,14 +1582,14 @@ function objectif(
 }
 
 /**
- * La hauteur que le relevé donne à l'intitulé d'un objectif : vingt lignes,
- * près d'une demi-page, de quoi reprendre en entier un intitulé de 600
- * caractères, l'ancienne limite, même en capitales. Un plus long y paraît
- * par son début, puis « … » : une ligne de tableau ne passe pas la page, et
- * l'intitulé entier est écrit plus haut, sous le numéro de l'objectif
- * (ADR-0435).
+ * La hauteur que le relevé donne à l'intitulé d'un objectif : vingt-cinq
+ * lignes, près d'une demi-page, de quoi reprendre en entier un intitulé de
+ * 1 000 caractères, la limite, même en capitales (ADR-0436). Un plus long,
+ * posé quand l'import en acceptait plus (ADR-0435), y paraît par son début,
+ * puis « … » : une ligne de tableau ne passe pas la page, et l'intitulé
+ * entier est écrit plus haut, sous le numéro de l'objectif.
  */
-const INTITULE_AU_RELEVE = 300;
+const INTITULE_AU_RELEVE = 375;
 
 /**
  * Le relevé des notes obtenues (ADR-0275), sous le dernier objectif, comme celui de

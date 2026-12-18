@@ -508,15 +508,54 @@ describe('la fiche en PDF', () => {
       expect(n).toBeGreaterThan(15);
       expect(suite).toContain(`Page ${n} sur ${n}`);
       expect(textes).toContain('OBJECTIF 12');
+      // Au relevé des notes aussi, chaque intitulé est entier (ADR-0436).
+      expect(textes.filter((t) => t.length > 200 && t.endsWith('…'))).toEqual([]);
       expect(deborde).not.toHaveBeenCalled();
     } finally {
       deborde.mockRestore();
     }
   }, 60_000);
 
-  it('un intitulé plus long qu’une page passe à la suivante, entier ; le relevé en donne le début (ADR-0435)', async () => {
-    const phrase = 'Réduire les délais de traitement des dossiers, mois après mois. ';
+  it('douze intitulés de 1 000 capitales se lisent en entier au relevé des notes, qui garde son étiquette (ADR-0436)', async () => {
+    const phrase = 'MOBILISER LES MOYENS DE LA DIRECTION POUR ATTEINDRE LES OBJECTIFS DU MANDAT. ';
     const max = LONGUEURS_DE_LA_FICHE.intitule;
+    const intitule = `${phrase.repeat(Math.ceil(max / phrase.length)).slice(0, max - 1)}.`;
+    expect(intitule).toHaveLength(1000);
+    const base = ficheExemple();
+    const objectifs = Array.from({ length: MAXIMUMS_DE_LA_FICHE.objectifs }, (_, i) => ({
+      id: `0b7f1a52-3c3e-4a59-9f2f-1e0f7a3b5d${String(i).padStart(2, '0')}`,
+      intitule,
+    }));
+    const d = ficheExemple({
+      objectifs,
+      auto: {
+        ...base.auto,
+        objectifs: Object.fromEntries(
+          objectifs.map((o) => [o.id, { note: 3 as const, resultats: 'Atteint.' }]),
+        ),
+      },
+      evaluation: {
+        ...base.evaluation,
+        objectifs: Object.fromEntries(
+          objectifs.map((o) => [o.id, { note: 2 as const, commentaire: 'Bien.' }]),
+        ),
+      },
+    });
+    const ecrits = await pagesDesTextes(() => ficheDEntretienPdf(d));
+    // Sous son numéro, puis au relevé : chaque intitulé deux fois, sans « … ».
+    expect(ecrits.filter((e) => e.texte === intitule)).toHaveLength(2 * objectifs.length);
+    expect(ecrits.filter((e) => e.texte.length > 200 && e.texte.endsWith('…'))).toEqual([]);
+    // Deux de ces lignes ne tiennent pas sur une page : l'étiquette du relevé
+    // part avec la première, au lieu de rester seule en bas de page.
+    const i = ecrits.findIndex((e) => e.texte === 'RELEVÉ DES NOTES OBTENUES');
+    expect(i).toBeGreaterThan(0);
+    expect(ecrits[i + 1]!.page).toBe(ecrits[i]!.page);
+  });
+
+  it('un intitulé posé sous l’ancienne limite, plus long qu’une page, passe à la suivante, entier ; le relevé en donne le début (ADR-0435)', async () => {
+    const phrase = 'Réduire les délais de traitement des dossiers, mois après mois. ';
+    // L'import a laissé passer un temps ce que porte une cellule d'Excel.
+    const max = LONGUEURS_DE_LA_FICHE.intituleEnBase;
     const intitule = phrase
       .repeat(Math.ceil(max / phrase.length))
       .slice(0, max)
@@ -535,12 +574,13 @@ describe('la fiche en PDF', () => {
       expect(morceaux.map((e) => e.texte).join(' ')).toBe(intitule);
       const pages = morceaux.map((e) => e.page);
       expect(pages).toEqual(pages.map((_, i) => pages[0]! + i));
-      // Le relevé des notes : son début, puis « … », sur moins d'une demi-page.
+      // Le relevé des notes : son début, plus que la limite d'aujourd'hui,
+      // puis « … », sur moins d'une demi-page.
       const releve = ecrits.filter(
         (e) => e.texte.endsWith('…') && intitule.startsWith(e.texte.slice(0, -1)),
       );
       expect(releve).toHaveLength(1);
-      expect(releve[0]!.texte.length).toBeGreaterThan(600);
+      expect(releve[0]!.texte.length).toBeGreaterThan(LONGUEURS_DE_LA_FICHE.intitule);
       expect(releve[0]!.texte.length).toBeLessThan(3000);
       expect(releve[0]!.page).toBeGreaterThan(pages.at(-1)!);
     } finally {
@@ -549,7 +589,7 @@ describe('la fiche en PDF', () => {
   });
 
   it('un intitulé sans une espace, long comme une cellule d’Excel, s’écrit vite et en entier (ADR-0435)', async () => {
-    const intitule = 'x'.repeat(LONGUEURS_DE_LA_FICHE.intitule);
+    const intitule = 'x'.repeat(LONGUEURS_DE_LA_FICHE.intituleEnBase);
     const base = ficheExemple();
     const d = ficheExemple({ objectifs: [{ ...base.objectifs[0]!, intitule }] });
     const deborde = vi.spyOn(PDFDocument.prototype, 'continueOnNewPage');

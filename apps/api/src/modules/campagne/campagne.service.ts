@@ -28,7 +28,7 @@ import {
   nomDeFamille,
   nomDeLAutoEvaluation,
   nomDeLaFiche,
-  objectifAVenirSchema,
+  objectifAVenirEnBaseSchema,
   objectifEvalueSchema,
   objectifsEcrits,
   partieReserveeSchema,
@@ -4138,7 +4138,8 @@ async function objectifsSurLaFiche(
       version: r.version,
     };
   }
-  const brouillon = r?.brouillon ? objectifAVenirSchema.array().safeParse(r.brouillon) : null;
+  // Avec la limite d'avant (ADR-0436) : un objectif plus long revient entier.
+  const brouillon = r?.brouillon ? objectifAVenirEnBaseSchema.array().safeParse(r.brouillon) : null;
   return {
     objectifs: brouillon?.success ? brouillon.data : [],
     etat: brouillon?.success ? 'en_cours' : 'a_fixer',

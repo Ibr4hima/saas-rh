@@ -584,11 +584,19 @@ export const QUESTIONS_DES_SOUHAITS = [
 /** Les longueurs que chaque champ accepte, en caractères. */
 export const LONGUEURS_DE_LA_FICHE = {
   /**
-   * L'intitulé d'un objectif : autant qu'une cellule d'Excel en porte. Aucun
-   * objectif du classeur de la DCH n'est refusé pour sa longueur (ADR-0435,
-   * au lieu de 600 caractères) ; la fiche en PDF l'écrit en entier.
+   * L'intitulé d'un objectif : 1 000 caractères au plus, à l'import du
+   * classeur de la DCH comme sous la main du N+1 (ADR-0436, au lieu des
+   * 32 767 d'une cellule d'Excel). La fiche en PDF l'écrit en entier, et
+   * son relevé des notes aussi.
    */
-  intitule: 32_767,
+  intitule: 1000,
+  /**
+   * L'intitulé d'un objectif relu de la base : autant qu'une cellule
+   * d'Excel, ce que l'import a laissé passer un temps (ADR-0435). Un objectif
+   * posé alors se relit en entier, au lieu d'emporter avec lui tous ceux de
+   * sa fiche (ADR-0436).
+   */
+  intituleEnBase: 32_767,
   /** Une réponse ou un commentaire. */
   texte: 2000,
   /**
@@ -652,7 +660,9 @@ const phrase = z.string().max(LONGUEURS_DE_LA_FICHE.phrase);
  */
 export const objectifEvalueSchema = z.object({
   id: z.uuid(),
-  intitule: z.string().trim().min(1).max(LONGUEURS_DE_LA_FICHE.intitule),
+  // Relu de la base, avec la limite d'avant (ADR-0436) : l'import et le N+1
+  // tiennent la nouvelle.
+  intitule: z.string().trim().min(1).max(LONGUEURS_DE_LA_FICHE.intituleEnBase),
   /** AAAA-MM-JJ. */
   echeance: z.iso.date().nullable().optional(),
 });
@@ -766,6 +776,15 @@ export const objectifAVenirSchema = z.object({
   echeance: z.iso.date().nullable(),
 });
 export type ObjectifDeLAnneeAVenir = z.infer<typeof objectifAVenirSchema>;
+
+/**
+ * Un objectif du brouillon du N+1, relu de la base : écrit quand la limite
+ * était plus haute (ADR-0435), il revient entier. Le N+1 le raccourcit pour
+ * enregistrer, au lieu de perdre son brouillon (ADR-0436).
+ */
+export const objectifAVenirEnBaseSchema = objectifAVenirSchema.extend({
+  objectif: z.string().max(LONGUEURS_DE_LA_FICHE.intituleEnBase),
+});
 
 /**
  * Les objectifs de l'année sans leurs lignes restées vides : une ligne

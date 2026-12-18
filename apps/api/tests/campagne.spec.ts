@@ -26,8 +26,10 @@ import {
   dateEnLettres,
   datesDeLaCampagneSchema,
   datesDesObjectifsSchema,
+  ecritureDesObjectifsSchema,
   evaluationDuN1Schema,
   evaluationDuN1Vide,
+  LONGUEURS_DE_LA_FICHE,
   moyenneDesComptes,
   parcoursDeLaFiche,
   partieReserveeVide,
@@ -3136,6 +3138,40 @@ describe('la fixation des objectifs (ADR-0274)', () => {
       objectif(4),
       vide,
     ]);
+  });
+
+  it('un brouillon plus long que la limite, écrit quand elle était plus haute, se relit en entier (ADR-0436)', async () => {
+    const lire = async () =>
+      (
+        await raw(
+          `SELECT objectifs_brouillon FROM fiches_entretien WHERE employee_id = $1 AND annee = $2`,
+          [agents.moussa, SUIVANTE],
+        )
+      ).rows[0]?.objectifs_brouillon as unknown;
+    const poser = (brouillon: unknown) =>
+      raw(
+        `UPDATE fiches_entretien SET objectifs_brouillon = $1::jsonb WHERE employee_id = $2 AND annee = $3`,
+        [JSON.stringify(brouillon), agents.moussa, SUIVANTE],
+      );
+    const avant = await lire();
+    const long = 'Un objectif écrit en entier, posé avant la limite. '.repeat(30).trimEnd();
+    expect(long.length).toBeGreaterThan(LONGUEURS_DE_LA_FICHE.intitule);
+    const ancien = { ...objectif(4), objectif: long };
+    try {
+      await poser([ancien, vide]);
+      expect((await campagne.objectifsDeLAgent(session('awa'), agents.moussa)).objectifs).toEqual([
+        ancien,
+        vide,
+      ]);
+      // Le N+1 le raccourcit pour enregistrer.
+      const ecrire = (o: string) =>
+        ecritureDesObjectifsSchema.safeParse({ objectifs: [{ ...ancien, objectif: o }, vide] })
+          .success;
+      expect(ecrire(long)).toBe(false);
+      expect(ecrire(long.slice(0, LONGUEURS_DE_LA_FICHE.intitule))).toBe(true);
+    } finally {
+      await poser(avant);
+    }
   });
 
   it('transmis à l’agent, ils deviennent les objectifs de sa fiche de l’année, et ne changent plus', async () => {

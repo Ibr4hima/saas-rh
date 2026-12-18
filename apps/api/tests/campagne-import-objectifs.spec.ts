@@ -382,30 +382,33 @@ describe('l’import des objectifs de l’année (ADR-0389)', () => {
     ]);
   });
 
-  it('un objectif long comme une cellule d’Excel passe, et la fiche le garde entier', async () => {
-    // Au-delà de 600 caractères, la ligne n'est plus refusée (ADR-0435) :
-    // l'objectif porte ce que porte une cellule, 32 767 caractères.
+  it('un objectif de 1 000 caractères passe, entier ; un de plus, la ligne est refusée (ADR-0436)', async () => {
     const max = LONGUEURS_DE_LA_FICHE.intitule;
-    expect(max).toBe(32_767);
-    const long = `${'Réduire les délais de traitement des dossiers, mois après mois. '
-      .repeat(Math.ceil(max / 60))
-      .slice(0, max - 1)
-      .trimEnd()}.`;
-    const fichier = classeur([
-      [
-        'DCH',
-        'Fatou SALL',
-        'IMP-FATOU',
-        null,
-        null,
-        null,
-        null,
-        long,
-        'Classer les archives.',
-        null,
-        null,
-      ],
+    expect(max).toBe(1000);
+    const phrase = 'Réduire les délais de traitement des dossiers, mois après mois. ';
+    const long = `${phrase.repeat(Math.ceil(max / phrase.length)).slice(0, max - 1)}.`;
+    expect(long).toHaveLength(max);
+    const ligne = (objectif: string): CelluleDuClasseur[] => [
+      'DCH',
+      'Fatou SALL',
+      'IMP-FATOU',
+      null,
+      null,
+      null,
+      null,
+      objectif,
+      'Classer les archives.',
+      null,
+      null,
+    ];
+    const trop = await importer(classeur([ligne(`${long}x`)]));
+    expect(trop.lignes.map((l) => [l.etat, l.message])).toEqual([
+      ['invalide', 'L’objectif 1 dépasse 1\u202f000 caractères.'],
     ]);
+    // L'aperçu le montre coupé à la limite (ADR-0391).
+    expect(trop.lignes[0]!.objectifs).toEqual([`${long}…`, 'Classer les archives.']);
+
+    const fichier = classeur([ligne(long)]);
     const apercu = await importer(fichier);
     expect(apercu.lignes.map((l) => [l.etat, l.objectifs])).toEqual([
       ['a_poser', [long, 'Classer les archives.']],
@@ -415,9 +418,28 @@ describe('l’import des objectifs de l’année (ADR-0389)', () => {
       long,
       'Classer les archives.',
     ]);
-    // Relu par la fiche, il passe le schéma : rien ne se perd à la lecture.
     const fiche = await campagne.monAuto(session('fatou'));
     expect(fiche.objectifs.map((o) => o.intitule)).toEqual([long, 'Classer les archives.']);
+  });
+
+  it('un objectif plus long, posé quand l’import en acceptait plus, se relit en entier (ADR-0436)', async () => {
+    // L'import a laissé passer un temps ce que porte une cellule d'Excel
+    // (ADR-0435). La fiche relit ses objectifs d'un bloc : elle n'en perd aucun.
+    const avant = await objectifsDe('fatou');
+    const ancien = 'Un objectif écrit en entier, posé avant la limite. '.repeat(100).trimEnd();
+    expect(ancien.length).toBeGreaterThan(LONGUEURS_DE_LA_FICHE.intitule);
+    const poser = (objectifs: ObjectifEvalue[]) =>
+      raw(
+        `UPDATE fiches_entretien SET objectifs = $1::jsonb WHERE employee_id = $2 AND annee = $3`,
+        [JSON.stringify(objectifs), agents.fatou, ANNEE],
+      );
+    try {
+      await poser([{ ...avant[0]!, intitule: ancien }, ...avant.slice(1)]);
+      const fiche = await campagne.monAuto(session('fatou'));
+      expect(fiche.objectifs.map((o) => o.intitule)).toEqual([ancien, 'Classer les archives.']);
+    } finally {
+      await poser(avant);
+    }
   });
 
   it('un classeur sans colonnes d’objectifs, ou illisible, est refusé', async () => {
