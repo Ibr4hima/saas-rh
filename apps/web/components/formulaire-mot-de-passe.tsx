@@ -19,7 +19,6 @@ import {
   clesPossibles,
   gesteAnnule,
   presenterUneCle,
-  retenirLAppareil,
   signalerUneCleInconnue,
 } from '../lib/cles-d-acces';
 import { ouvrirSession } from '../lib/session';
@@ -75,7 +74,6 @@ export function FormulaireMotDePasse({
         method: 'POST',
         body: reponse,
       });
-      retenirLAppareil(true);
       ouvrirSession(queryClient, user);
       router.replace(destination());
     } catch (err) {

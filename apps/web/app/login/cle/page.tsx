@@ -13,7 +13,6 @@ import {
   clesPossibles,
   creerUneCle,
   gesteAnnule,
-  retenirLAppareil,
 } from '../../../lib/cles-d-acces';
 import { useMe } from '../../../lib/hooks';
 import { pageDeRetour, versLEcran } from '../connexion';
@@ -55,12 +54,6 @@ export default function CleDAccesPage() {
     }
   }, [me.isError, me.error, router]);
 
-  /** La clé créée, ou déjà sur l'appareil : la suite. */
-  const fini = () => {
-    retenirLAppareil(true);
-    continuer();
-  };
-
   const creer = async (e: React.FormEvent) => {
     e.preventDefault();
     setErreur(null);
@@ -71,10 +64,10 @@ export default function CleDAccesPage() {
       });
       const reponse = await creerUneCle(options);
       await api('/auth/cles/creation', { method: 'POST', body: reponse });
-      fini();
+      continuer();
     } catch (err) {
-      // L'appareil garde déjà une clé de ce compte : rien à créer.
-      if (cleDejaSurLAppareil(err)) return fini();
+      // L'appareil garde déjà une clé de ce compte : rien à créer, la suite.
+      if (cleDejaSurLAppareil(err)) return continuer();
       if (err instanceof ApiError && err.problem.status === 401) {
         return router.replace(versLEcran('/login'));
       }

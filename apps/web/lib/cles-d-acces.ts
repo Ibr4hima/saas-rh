@@ -145,27 +145,3 @@ export const gesteAnnule = (e: unknown): boolean =>
 /** L'appareil garde déjà une clé de ce compte. */
 export const cleDejaSurLAppareil = (e: unknown): boolean =>
   e instanceof DOMException && e.name === 'InvalidStateError';
-
-/**
- * Ce navigateur s'est déjà connecté avec une clé, ou en a créé une : la
- * connexion la propose d'abord. Une commodité de l'appareil seulement ;
- * rien de secret n'y est écrit.
- */
-const SOUVENIR = 'teranga-cle-d-acces';
-
-export function appareilAvecCle(): boolean {
-  try {
-    return window.localStorage.getItem(SOUVENIR) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function retenirLAppareil(avecCle: boolean): void {
-  try {
-    if (avecCle) window.localStorage.setItem(SOUVENIR, '1');
-    else window.localStorage.removeItem(SOUVENIR);
-  } catch {
-    // Stockage refusé (navigation privée) : la connexion propose le code d'abord.
-  }
-}

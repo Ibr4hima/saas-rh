@@ -252,7 +252,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0244](0244-fiche-sans-objectif-sans-echelle.md)      | La fiche sans objectif, la mention seule, sans l'échelle                                | acceptée, compl. 0275, révisée par 0324     |
 | [0245](0245-puce-de-l-entretien-avec-le-n1.md)        | La puce de l'entretien : votre N+1, au lieu de votre supérieur hiérarchique             | acceptée                                    |
 | [0246](0246-code-au-dossier-en-campagne.md)           | En campagne, le code part à l'adresse du dossier, et le compte s'ouvre au premier code  | acceptée, révisée par 0288 et 0365          |
-| [0247](0247-cles-d-acces.md)                          | Les clés d'accès : le code à la première connexion, puis Face ID ou l'empreinte         | acceptée, révisée par 0288 et 0321          |
+| [0247](0247-cles-d-acces.md)                          | Les clés d'accès : le code à la première connexion, puis Face ID ou l'empreinte         | acceptée, révisée par 0288, 0321 et 0431    |
 | [0248](0248-civilite-du-n1-a-la-transmission.md)      | La confirmation de l'auto-évaluation nomme le N+1 avec sa civilité                      | acceptée, révisée par 0296                  |
 | [0249](0249-titre-des-fenetres-a-la-ligne.md)         | Le titre d'une fenêtre passe à la ligne, il n'est plus coupé                            | acceptée                                    |
 | [0250](0250-cartes-sans-point-ni-fiche.md)            | Les cartes des agents sans point de couleur, et sans la fiche dans Mon équipe           | acceptée, révisée par 0253                  |
@@ -326,7 +326,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0318](0318-suivi-fige-a-la-transmission.md)          | Le suivi lit la direction et l'évaluateur figés, même unité renommée ou supprimée       | acceptée                                    |
 | [0319](0319-annees-passees-depuis-le-suivi.md)        | La DCH relit les années passées d'un agent depuis le suivi                              | acceptée, révisée par 0347                  |
 | [0320](0320-une-phrase-au-moins.md)                   | Une phrase au moins : vécu de l'année, avenir professionnel, bilan général du N+1       | acceptée, compl. 0339, rév. 0342            |
-| [0321](0321-mot-de-passe-apres-le-code.md)            | Connexion : le code une fois, puis le mot de passe ; la clé d'accès facultative         | acceptée                                    |
+| [0321](0321-mot-de-passe-apres-le-code.md)            | Connexion : le code une fois, puis le mot de passe ; la clé d'accès facultative         | acceptée, révisée par 0431                  |
 | [0322](0322-notes-des-competences-sur-100.md)         | Compétences : coefficients de 2 à 6, note sur 100, note à part pour le management       | acceptée, compl. 0323 et 0336, rév. 0338    |
 | [0323](0323-objectifs-sur-100-et-note-obtenue.md)     | Objectifs notés sur 100, arrondi à 50, et la note obtenue dans la synthèse              | acceptée, rév. 0324/0338/0340, compl. 0337  |
 | [0324](0324-objectifs-excellent-a-insuffisant.md)     | Objectifs : Excellent, Bien, Passable, Insuffisant ; fiche sans indicateurs ni échelle  | acceptée, révisée par 0325 et 0338          |
@@ -436,3 +436,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0428](0428-recherche-du-classement.md)               | Synthèse, onglet « Classement » : rechercher un évalué                                  | acceptée                                    |
 | [0429](0429-qui-evalue-qui-par-direction.md)          | Qui évalue qui : le filtre par direction, la liste par prénom                           | acceptée                                    |
 | [0430](0430-connexion-au-theme-du-navigateur.md)      | Les écrans de la connexion suivent le thème ; en sombre, le logo en blanc               | acceptée                                    |
+| [0431](0431-connexion-par-le-mot-de-passe-d-abord.md) | La connexion s'ouvre toujours sur l'adresse et le mot de passe                          | acceptée                                    |

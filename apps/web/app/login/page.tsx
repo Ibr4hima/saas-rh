@@ -15,12 +15,10 @@ import { BoutonMarque } from '../../components/bouton-marque';
 import { BoutonOeil, ChampMarque, EcranMarque, SaisieMarque } from '../../components/ecran-marque';
 import { api, ApiError } from '../../lib/api';
 import {
-  appareilAvecCle,
   clesPossibles,
   gesteAnnule,
   presenterUneCle,
   signalerUneCleInconnue,
-  retenirLAppareil,
 } from '../../lib/cles-d-acces';
 import { ouvrirSession } from '../../lib/session';
 import {
@@ -44,10 +42,10 @@ import {
    connexion, après un code reçu par email ; oublié, il se change de la
    même façon.
 
-   Sur un appareil qui a déjà servi une clé, la connexion la propose
-   d'abord, le mot de passe en second. Ailleurs, elle reste à un geste,
-   sous le bouton : la clé d'un téléphone, ou synchronisée depuis un autre
-   appareil.
+   L'écran s'ouvre toujours sur l'adresse et le mot de passe, même sur un
+   appareil qui a déjà servi une clé (ADR-0431). La clé reste à un geste,
+   sous le bouton : celle de l'appareil, d'un téléphone, ou synchronisée
+   depuis un autre appareil.
    ──────────────────────────────────────────────────────────────── */
 
 export default function ConnexionPage() {
@@ -64,8 +62,6 @@ export default function ConnexionPage() {
   const [envoi, setEnvoi] = useState(false);
   /** Le navigateur sait se servir des clés d'accès. Lu après le premier rendu. */
   const [cles, setCles] = useState(false);
-  /** Cet appareil a déjà servi une clé : elle passe avant le mot de passe. */
-  const [cleDAbord, setCleDAbord] = useState(false);
   const [parCle, setParCle] = useState(false);
 
   useEffect(() => {
@@ -73,9 +69,7 @@ export default function ConnexionPage() {
   }, []);
 
   useEffect(() => {
-    const possibles = clesPossibles();
-    setCles(possibles);
-    setCleDAbord(possibles && appareilAvecCle());
+    setCles(clesPossibles());
   }, []);
 
   /** La session ouverte : rien de ce qu'un autre compte a lu dans cet onglet ne lui survit. */
@@ -101,15 +95,12 @@ export default function ConnexionPage() {
         method: 'POST',
         body: reponse,
       });
-      retenirLAppareil(true);
       entrer(user);
     } catch (err) {
       setParCle(false);
       // Fenêtre du système fermée : rien à dire.
       if (gesteAnnule(err)) return;
       if (err instanceof ApiError && err.problem.code === 'auth.cle_inconnue') {
-        retenirLAppareil(false);
-        setCleDAbord(false);
         // Une clé retirée (ADR-0405) : l'appareil cesse de la proposer.
         if (presentee) signalerUneCleInconnue(presentee.rpId, presentee.identifiant);
       }
@@ -144,39 +135,6 @@ export default function ConnexionPage() {
       <span className="font-semibold text-ink">{DOMAINE}</span>
     </>
   );
-
-  if (cleDAbord) {
-    return (
-      <EcranMarque
-        titre="Connexion"
-        sousTitre={sousTitre}
-        pied="Contactez la DCH en cas de soucis."
-      >
-        <form
-          method="post"
-          onSubmit={seConnecterAvecUneCle}
-          className="mt-6 flex flex-col gap-4"
-          noValidate
-        >
-          <MessageDErreur texte={erreur} />
-          <BoutonMarque enCours={parCle} libelleEnCours="Connexion…">
-            Se connecter avec ma clé d’accès
-          </BoutonMarque>
-          <button
-            type="button"
-            disabled={parCle}
-            onClick={() => {
-              setErreur(null);
-              setCleDAbord(false);
-            }}
-            className={LIEN_DISCRET}
-          >
-            Se connecter avec mon mot de passe
-          </button>
-        </form>
-      </EcranMarque>
-    );
-  }
 
   return (
     <EcranMarque
