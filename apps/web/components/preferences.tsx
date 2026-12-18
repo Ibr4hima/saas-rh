@@ -41,12 +41,12 @@ export type Theme = 'clair' | 'sombre';
 export const CLE_THEME = 'teranga-theme';
 
 /**
- * Les pages toujours en clair (ADR-0187) : les pages publiques, et les
- * écrans de la connexion, le code et la clé d'accès compris, comme celui
- * des clés du compte (ADR-0405).
+ * Les pages toujours en clair (ADR-0187) : les pages publiques, vues par des
+ * personnes extérieures. Les écrans de la connexion, de l'inscription et des
+ * clés du compte suivent le thème de ce navigateur, comme l'application
+ * (ADR-0430).
  */
-export const PAGES_EN_CLAIR =
-  /^\/(postuler|verifier|invitation|reinitialisation)\/|^\/(login|register|mot-de-passe-oublie|compte)(\/|$)/;
+export const PAGES_EN_CLAIR = /^\/(postuler|verifier)\//;
 
 /** Le script inline du <head>. Écrit en une ligne, sans dépendance, et
     tolérant à l'échec : en navigation privée, `localStorage` peut lever.
@@ -65,12 +65,10 @@ function themeGarde(): Theme {
 /**
  * Une seule teinte, la claire, quelle que soit la préférence gardée dans ce
  * navigateur : sur les pages publiques (une offre, la vérification d'un
- * certificat), vues par des personnes extérieures, et sur les écrans d'avant
- * le compte (ADR-0187). Le script d'amorçage le fait au premier pixel ; ce
- * crochet le tient quand on y arrive depuis l'application, et rend le thème
- * choisi en repartant : celui qui est gardé, pas celui que la page a trouvé.
- * Sur l'écran de connexion, le thème est clair d'emblée ; après la
- * connexion, on retrouve le sien.
+ * certificat), vues par des personnes extérieures (ADR-0187). Le script
+ * d'amorçage le fait au premier pixel ; ce crochet le tient quand on y
+ * arrive depuis l'application, et rend le thème choisi en repartant : celui
+ * qui est gardé, pas celui que la page a trouvé.
  *
  * Avant que l'écran ne s'affiche, et non après : en sortant de l'application
  * en sombre, la page de connexion paraîtrait une image en sombre.

@@ -72,8 +72,10 @@ export function BrandMark({
           variant === 'barre' && 'logo-coquille h-9 w-auto max-w-28 shrink-0 bg-transparent',
           // Écran de connexion : le logo à sa pleine mesure, c'est la
           // signature de la maison, pas la vignette d'une barre de navigation.
-          // Toujours dans ses encres : l'écran reste en clair (ADR-0187).
-          variant === 'connexion' && 'h-14 w-auto max-w-[220px] bg-transparent court:h-12',
+          // Dans ses encres en clair, en blanc en sombre, comme dans la
+          // coquille (ADR-0430).
+          variant === 'connexion' &&
+            'logo-coquille h-14 w-auto max-w-[220px] bg-transparent court:h-12',
           variant === 'compact' && 'h-8 w-auto max-w-28 shrink-0 rounded-md px-0.5',
           // Page publique : le logo est la première chose que voit le
           // candidat, il a droit à sa pleine mesure.

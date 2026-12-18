@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import { BrandMark } from './brand-mark';
-import { useThemeClair } from './preferences';
 
 /* ── Les motifs de la charte ─────────────────────────────────────────
    Les ondulations du coin, comme sur la page de garde de la charte. Le bas
@@ -51,7 +50,9 @@ function OndulationsDuCoin() {
  * contenu au milieu, les ondulations dans le coin. Au bas de l'écran, un
  * pied droit et discret : un filet, les droits et la mention de droite en
  * gris, puis le liseré de la charte, de l'orange au bleu comme sur sa
- * couverture (ADR-0229). Toujours en clair.
+ * couverture (ADR-0229). Au thème choisi dans ce navigateur, clair ou
+ * sombre, comme l'application (ADR-0430) ; la page qui doit rester claire
+ * le dit elle-même (`useThemeClair`).
  *
  * Les écrans d'avant le compte (ADR-0187) et la vérification d'un
  * certificat (ADR-0188) la partagent : une seule scène, pour que ces pages
@@ -72,7 +73,6 @@ export function SceneDeLaCharte({
   droite?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  useThemeClair();
   return (
     <main className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
       <OndulationsDuCoin />

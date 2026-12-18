@@ -171,9 +171,7 @@ export function MenuCompte({
     // Ce qui a été lu (candidatures, dossiers) ne reste pas dans l'onglet,
     // ni dans les autres onglets ouverts sur la même session.
     fermerSession(queryClient);
-    // L'écran de connexion est toujours en clair : on y passe dès le geste,
-    // pas une fois la page de connexion chargée (ADR-0282).
-    document.documentElement.dataset.theme = 'light';
+    // L'écran de connexion garde le thème de ce navigateur (ADR-0430).
     // L'administration se reconnecte sur son écran, pas sur celui des agents.
     router.replace(ecranDeConnexion(administration));
   };

@@ -12,9 +12,9 @@ import { SceneDeLaCharte } from './scene-de-la-charte';
  * invitation, mot de passe oublié ou à refaire.
  *
  * Sur la scène de la charte (ADR-0187) : la carte au milieu, son titre
- * souligné d'un filet orange, la mention d'accès dessous. Toujours en clair,
- * quel que soit le thème choisi dans l'application : on le retrouve après la
- * connexion.
+ * souligné d'un filet orange, la mention d'accès dessous. Au thème choisi
+ * dans ce navigateur, clair ou sombre, comme l'application ; en sombre, le
+ * logo passe au blanc (ADR-0430).
  *
  * Elle vit ici et non dans chaque page : cinq écrans qui recopient le même
  * décor finissent par en avoir cinq versions, et c'est le premier écran du

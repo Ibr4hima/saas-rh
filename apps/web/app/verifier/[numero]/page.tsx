@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { premierDuMois, type PublicCertificateView } from '@teranga/contracts';
 import { cn, Skeleton } from '@teranga/ui';
 import { Icon, type IconName } from '../../../components/icons';
+import { useThemeClair } from '../../../components/preferences';
 import { SceneDeLaCharte } from '../../../components/scene-de-la-charte';
 import { api, ApiError } from '../../../lib/api';
 
@@ -66,6 +67,8 @@ function enPourcent(part: number): string {
 }
 
 export default function VerifierPage() {
+  // Une page publique, vue par des personnes extérieures : en clair (ADR-0187).
+  useThemeClair();
   const { numero } = useParams<{ numero: string }>();
   const saisi = decodeURIComponent(numero);
   const verification = useQuery({

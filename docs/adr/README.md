@@ -192,7 +192,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0184](0184-niveaux-de-langue-facultatifs.md)         | Les niveaux de langue d'une offre : sans « Notions », et facultatifs                    | acceptée                                    |
 | [0185](0185-certificat-a-la-charte.md)                | Le certificat d'APIX Academy à la charte de l'APIX                                      | acceptée                                    |
 | [0186](0186-courriels-a-la-charte.md)                 | Les courriels à la charte de l'APIX                                                     | acceptée, révisée par 0410                  |
-| [0187](0187-connexion-a-la-charte.md)                 | Les écrans de connexion à la charte de l'APIX, toujours en clair                        | acceptée, rév. 0229, compl. 0282            |
+| [0187](0187-connexion-a-la-charte.md)                 | Les écrans de connexion à la charte de l'APIX, toujours en clair                        | acceptée, rév. 0229/0430, compl. 0282       |
 | [0188](0188-verification-a-la-charte.md)              | La vérification d'un certificat à la charte de l'APIX                                   | acceptée, révisée par 0229                  |
 | [0189](0189-lettre-de-demande.md)                     | La lettre de demande, jointe par l'agent, lue et reprise par qui traite la demande      | acceptée, précisée par 0190, 0191, 0193     |
 | [0190](0190-demande-figee.md)                         | Au titre d'une demande, l'identité de l'agent et la date de la demande sont figées      | acceptée, précisée par 0197                 |
@@ -287,7 +287,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0279](0279-telechargement-par-le-n1-et-le-n2.md)     | Le N+1 et le N+2 téléchargent aussi la fiche complète en PDF                            | acceptée, révisée par 0281, 0289 et 0370    |
 | [0280](0280-saisie-sans-perte.md)                     | La saisie ne se perd plus : relances, copie locale ; Continuer mon auto-évaluation      | acceptée, révisée par 0291                  |
 | [0281](0281-bouton-telecharger.md)                    | Le bouton de téléchargement dit Télécharger, partout                                    | acceptée                                    |
-| [0282](0282-polices-et-theme-sans-saut.md)            | Les polices et le thème justes dès le premier affichage, déconnexion comprise           | acceptée                                    |
+| [0282](0282-polices-et-theme-sans-saut.md)            | Les polices et le thème justes dès le premier affichage, déconnexion comprise           | acceptée, révisée par 0430                  |
 | [0283](0283-case-de-l-entretien-et-section-8-4.md)    | La case de l'entretien ne parle plus des objectifs, et la section 8.4 disparaît         | acceptée                                    |
 | [0284](0284-transmission-pour-signature.md)           | Transmettre pour signature, à l'agent comme au N+2                                      | acceptée                                    |
 | [0285](0285-valider-mon-evaluation-en-haut.md)        | Valider mon évaluation monte en haut, à gauche de la date, sans la mention de la fiche  | acceptée, rév. 0294 et 0326, compl. 0303    |
@@ -435,3 +435,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0427](0427-bouton-telechargement.md)                 | « Télécharger les fiches » dit « Téléchargement » pendant la préparation                | acceptée                                    |
 | [0428](0428-recherche-du-classement.md)               | Synthèse, onglet « Classement » : rechercher un évalué                                  | acceptée                                    |
 | [0429](0429-qui-evalue-qui-par-direction.md)          | Qui évalue qui : le filtre par direction, la liste par prénom                           | acceptée                                    |
+| [0430](0430-connexion-au-theme-du-navigateur.md)      | Les écrans de la connexion suivent le thème ; en sombre, le logo en blanc               | acceptée                                    |
