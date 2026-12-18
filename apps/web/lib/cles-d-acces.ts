@@ -1,8 +1,9 @@
-import type {
-  OptionsDeConnexion,
-  OptionsDeCreation,
-  ReponseDeConnexion,
-  ReponseDeCreation,
+import {
+  CLES_D_ACCES_OUVERTES,
+  type OptionsDeConnexion,
+  type OptionsDeCreation,
+  type ReponseDeConnexion,
+  type ReponseDeCreation,
 } from '@teranga/contracts';
 
 /* ────────────────────────────────────────────────────────────────
@@ -15,9 +16,13 @@ import type {
 /** L'écran des clés du compte (ADR-0405) : les voir, retirer celle d'un appareil perdu. */
 export const CLES_DU_COMPTE = '/compte/cles-d-acces';
 
-/** Le navigateur sait créer et présenter des clés d'accès (et la page est servie en HTTPS, ou en local). */
+/**
+ * Les clés d'accès se proposent : ouvertes (ADR-0434), et le navigateur sait
+ * en créer et en présenter (la page est servie en HTTPS, ou en local).
+ */
 export function clesPossibles(): boolean {
   return (
+    CLES_D_ACCES_OUVERTES &&
     typeof window !== 'undefined' &&
     window.isSecureContext &&
     typeof window.PublicKeyCredential === 'function' &&

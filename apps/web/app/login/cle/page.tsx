@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import type { OptionsDeCreation } from '@teranga/contracts';
+import { CLES_D_ACCES_OUVERTES, type OptionsDeCreation } from '@teranga/contracts';
 import { Skeleton } from '@teranga/ui';
 import { BoutonMarque } from '../../../components/bouton-marque';
 import { EcranMarque } from '../../../components/ecran-marque';
@@ -25,6 +25,9 @@ import { pageDeRetour, versLEcran } from '../connexion';
 
    Facultative pour chaque compte, l'administration et la DCH comprises
    (ADR-0413) : « Plus tard » laisse passer, le mot de passe suffit.
+
+   Les clés retirées pour le moment (ADR-0434), rien ne mène plus ici ;
+   ouvert quand même, l'écran passe à la suite sans rien montrer.
    ──────────────────────────────────────────────────────────────── */
 
 const LIEN =
@@ -81,6 +84,8 @@ export default function CleDAccesPage() {
       setEnCours(false);
     }
   };
+
+  if (!CLES_D_ACCES_OUVERTES) return null;
 
   // Jusqu'à la session et au navigateur sondé ; sans clés, la suite arrive.
   if (!me.data || !possible) {

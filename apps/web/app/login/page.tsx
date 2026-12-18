@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   adresseProfessionnelle,
+  CLES_D_ACCES_OUVERTES,
   DOMAINE_COURRIEL_PRO,
   type OptionsDeConnexion,
   type SessionUser,
@@ -45,7 +46,8 @@ import {
    L'écran s'ouvre toujours sur l'adresse et le mot de passe, même sur un
    appareil qui a déjà servi une clé (ADR-0431). La clé reste à un geste,
    sous le bouton : celle de l'appareil, d'un téléphone, ou synchronisée
-   depuis un autre appareil.
+   depuis un autre appareil. Pour le moment, les clés sont retirées
+   (ADR-0434) : l'écran n'a que l'adresse et le mot de passe.
    ──────────────────────────────────────────────────────────────── */
 
 export default function ConnexionPage() {
@@ -208,17 +210,19 @@ export default function ConnexionPage() {
 
         {/* Sa place est gardée dès le premier rendu : le lien n'apparaît
             qu'une fois le navigateur sondé, sans faire sauter la carte
-            (ADR-0396). */}
-        <button
-          type="button"
-          disabled={!cles || parCle || envoi}
-          aria-hidden={!cles || undefined}
-          tabIndex={cles ? undefined : -1}
-          onClick={() => void seConnecterAvecUneCle()}
-          className={cn(LIEN_DISCRET, !cles && 'invisible')}
-        >
-          {parCle ? 'Connexion…' : 'Se connecter avec une clé d’accès'}
-        </button>
+            (ADR-0396). Les clés retirées, ni lien ni place (ADR-0434). */}
+        {CLES_D_ACCES_OUVERTES ? (
+          <button
+            type="button"
+            disabled={!cles || parCle || envoi}
+            aria-hidden={!cles || undefined}
+            tabIndex={cles ? undefined : -1}
+            onClick={() => void seConnecterAvecUneCle()}
+            className={cn(LIEN_DISCRET, !cles && 'invisible')}
+          >
+            {parCle ? 'Connexion…' : 'Se connecter avec une clé d’accès'}
+          </button>
+        ) : null}
       </form>
     </EcranMarque>
   );

@@ -11,7 +11,7 @@
 #
 # Le mot de passe se tire au hasard et ne s'affiche jamais : la personne qui
 # administre passe ensuite par « Mot de passe oublié ? » pour choisir le
-# sien ; la clé d'accès reste un choix (ADR-0413).
+# sien ; la clé d'accès est retirée pour le moment (ADR-0434).
 set -euo pipefail
 # shellcheck source=commun.sh
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/commun.sh"

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { CLES_D_ACCES_OUVERTES } from '@teranga/contracts';
 import { cn } from '@teranga/ui';
 import { api, isUnauthorized } from '../lib/api';
 import { useMe } from '../lib/hooks';
@@ -29,7 +30,7 @@ import { usePreferences } from './preferences';
    appartient à la PERSONNE plutôt qu'à un écran : l'espace où l'on
    travaille (« Mon espace » ou « Gestion RH », pour qui a les deux), ses
    certificats APIX Academy (dans Mon espace), ses notifications, ses clés
-   d'accès (ADR-0405), le thème, et la sortie. L'autre espace s'y choisit comme le thème : la rangée dit où
+   d'accès (ADR-0405, retirées pour le moment : ADR-0434), le thème, et la sortie. L'autre espace s'y choisit comme le thème : la rangée dit où
    l'on va, et un point sur le bouton dit que quelque chose y attend.
    (La densité des tableaux y figurait ; elle a été retirée, les tableaux
    sont confortables pour tous.) La déconnexion se range en bas, derrière un
@@ -303,16 +304,19 @@ export function MenuCompte({
             />
           ) : null}
           {/* Ses clés d'accès : celle d'un appareil perdu s'y retire
-              (ADR-0405). L'écran ramène ici. */}
-          <Rangee
-            icone="lock"
-            libelle="Clés d’accès"
-            onClick={() => {
-              setOuvert(false);
-              const ici = `${window.location.pathname}${window.location.search}`;
-              router.push(`${CLES_DU_COMPTE}?suite=${encodeURIComponent(ici)}`);
-            }}
-          />
+              (ADR-0405). L'écran ramène ici. Retirées pour le moment, la
+              rangée avec elles (ADR-0434). */}
+          {CLES_D_ACCES_OUVERTES ? (
+            <Rangee
+              icone="lock"
+              libelle="Clés d’accès"
+              onClick={() => {
+                setOuvert(false);
+                const ici = `${window.location.pathname}${window.location.search}`;
+                router.push(`${CLES_DU_COMPTE}?suite=${encodeURIComponent(ici)}`);
+              }}
+            />
+          ) : null}
           <Rangee
             icone={nuit ? 'light_mode' : 'dark_mode'}
             libelle={nuit ? 'Mode clair' : 'Mode sombre'}

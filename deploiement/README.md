@@ -261,10 +261,8 @@ afficher l'écran de connexion de l'évaluation annuelle.
    **« Mot de passe oublié ? »** et donnez l'adresse de l'administration.
 2. Le courriel arrive de « Direction du Capital Humain ». Son lien mène au
    choix d'un mot de passe ; la connexion se fait ensuite avec lui.
-3. La **clé d'accès** (Touch ID, Face ID, Windows Hello ou le code de
-   l'appareil) est un choix, pour ce compte comme pour la DCH (ADR-0413) :
-   menu du compte, **Clés d'accès**, une par appareil. Elle évite de taper
-   le mot de passe et ne se laisse pas hameçonner.
+3. La **clé d'accès** n'est pas proposée pour le moment (ADR-0434) : ce
+   compte, comme ceux de la DCH, se connecte avec son mot de passe.
 4. L'inscription est bien fermée :
 
    ```bash

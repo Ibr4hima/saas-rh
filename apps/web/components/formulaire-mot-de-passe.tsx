@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import {
+  CLES_D_ACCES_OUVERTES,
   loginInputSchema,
   type LoginInput,
   type OptionsDeConnexion,
@@ -32,7 +33,7 @@ import { MessageEnLigne } from './message';
  * d'administration ouvre sa session. Les agents se connectent sur `/login`,
  * à leur adresse professionnelle (ADR-0321). Le compte d'administration
  * s'ouvre aussi avec sa clé d'accès, au choix (ADR-0413) : elle se présente
- * sous le bouton.
+ * sous le bouton, quand les clés ne sont pas retirées (ADR-0434).
  * `destination` : la page où aller une fois la session ouverte.
  */
 export function FormulaireMotDePasse({
@@ -158,17 +159,19 @@ export function FormulaireMotDePasse({
 
       {/* Sa place est gardée dès le premier rendu : le lien n'apparaît
           qu'une fois le navigateur sondé, sans faire sauter la carte
-          (ADR-0396). */}
-      <button
-        type="button"
-        disabled={!cles || parCle || isSubmitting}
-        aria-hidden={!cles || undefined}
-        tabIndex={cles ? undefined : -1}
-        onClick={() => void seConnecterAvecUneCle()}
-        className={cn(LIEN_DISCRET, !cles && 'invisible')}
-      >
-        {parCle ? 'Connexion…' : 'Se connecter avec une clé d’accès'}
-      </button>
+          (ADR-0396). Les clés retirées, ni lien ni place (ADR-0434). */}
+      {CLES_D_ACCES_OUVERTES ? (
+        <button
+          type="button"
+          disabled={!cles || parCle || isSubmitting}
+          aria-hidden={!cles || undefined}
+          tabIndex={cles ? undefined : -1}
+          onClick={() => void seConnecterAvecUneCle()}
+          className={cn(LIEN_DISCRET, !cles && 'invisible')}
+        >
+          {parCle ? 'Connexion…' : 'Se connecter avec une clé d’accès'}
+        </button>
+      ) : null}
     </form>
   );
 }

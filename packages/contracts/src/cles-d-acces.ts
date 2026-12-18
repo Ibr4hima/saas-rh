@@ -8,6 +8,14 @@ import { z } from 'zod';
    comme la norme WebAuthn les écrit (PublicKeyCredential.toJSON).
    ──────────────────────────────────────────────────────────────── */
 
+/**
+ * Les clés d'accès, retirées pour le moment à la demande de la DCH
+ * (ADR-0434) : aucun écran ne les propose, et l'API refuse chacune de
+ * leurs routes. Les clés déjà créées restent en base, sans effet. `true`
+ * les rend telles qu'avant, pour le web comme pour l'API.
+ */
+export const CLES_D_ACCES_OUVERTES: boolean = false;
+
 /** Des octets en base64url, sans remplissage, d'une longueur raisonnable. */
 const base64url = (max: number) =>
   z

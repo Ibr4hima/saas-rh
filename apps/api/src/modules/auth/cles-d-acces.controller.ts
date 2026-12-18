@@ -1,10 +1,12 @@
 import {
   Body,
+  type CanActivate,
   Controller,
   Delete,
   Get,
   HttpCode,
   Inject,
+  Injectable,
   Param,
   ParseUUIDPipe,
   Post,
@@ -15,6 +17,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import {
+  CLES_D_ACCES_OUVERTES,
   reponseDeConnexionSchema,
   reponseDeCreationSchema,
   type ClesDuCompte,
@@ -41,11 +44,32 @@ const jetonDeSession = (req: Request): string | undefined =>
   (req.cookies as Record<string, string> | undefined)?.[SESSION_COOKIE];
 
 /**
+ * Les clés d'accès, retirées pour le moment (ADR-0434) : chaque route répond
+ * 404, avant même la session. Un test remplace `ouvertes`.
+ */
+@Injectable()
+export class ClesOuvertes implements CanActivate {
+  ouvertes: () => boolean = () => CLES_D_ACCES_OUVERTES;
+
+  canActivate(): boolean {
+    if (!this.ouvertes()) {
+      problem(
+        404,
+        'auth.cles_fermees',
+        'Les clés d’accès ne sont pas proposées pour le moment. Connectez-vous avec votre mot de passe.',
+      );
+    }
+    return true;
+  }
+}
+
+/**
  * Les clés d'accès (ADR-0247) : créer une clé, session ouverte ; ouvrir une
  * session avec elle ; voir ses clés, retirer celle d'un appareil perdu
- * (ADR-0405).
+ * (ADR-0405). Fermées pour le moment (ADR-0434).
  */
 @Controller('auth/cles')
+@UseGuards(ClesOuvertes)
 export class ClesDAccesController {
   constructor(
     @Inject(ClesDAccesService) private readonly service: ClesDAccesService,

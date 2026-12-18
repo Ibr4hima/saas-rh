@@ -30,7 +30,8 @@ import { MessageDErreur } from '../demande-de-code';
    Le mot de passe, après le code juste (ADR-0321) : à créer à la première
    connexion, à changer quand il a été oublié. Il est obligatoire : la
    session s'ouvre une fois qu'il est enregistré. Puis, sur un appareil qui
-   le permet, la clé d'accès, facultative (ADR-0247).
+   le permet, la clé d'accès, facultative (ADR-0247) ; retirée pour le
+   moment, la session ouverte mène droit à la suite (ADR-0434).
    ──────────────────────────────────────────────────────────────── */
 
 const PIED = 'Contactez la DCH en cas de soucis.';
@@ -105,7 +106,8 @@ export default function NouveauMotDePassePage() {
       oublierLaConnexion();
       // Rien de ce qu'un autre compte a lu dans cet onglet ne lui survit.
       ouvrirSession(queryClient, user);
-      // Sur un appareil qui le permet, la clé d'accès, facultative (ADR-0247).
+      // Sur un appareil qui le permet, la clé d'accès, facultative (ADR-0247),
+      // quand les clés ne sont pas retirées (ADR-0434).
       router.replace(clesPossibles() ? versLEcran('/login/cle') : pageDeRetour());
     } catch (err) {
       if (err instanceof ApiError && err.problem.code === 'auth.connexion_expiree') {

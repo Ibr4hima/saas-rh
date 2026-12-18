@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
+  CLES_D_ACCES_OUVERTES,
   premierDuMois,
   type CleDuCompte,
   type ClesDuCompte,
@@ -35,6 +36,9 @@ import { pageDeRetour, versLaConnexion } from '../../login/connexion';
 
    L'écran est celui de la connexion et de la clé : il sert la plateforme
    comme la campagne, depuis le menu du compte.
+
+   Les clés retirées pour le moment (ADR-0434), l'écran ne s'affiche pas :
+   il ramène aussitôt à la page d'où l'on venait, sans demander la liste.
    ──────────────────────────────────────────────────────────────── */
 
 const LIEN =
@@ -69,11 +73,16 @@ export default function ClesDuComptePage() {
     setRetour(pageDeRetour());
   }, []);
 
+  // Les clés retirées (ADR-0434) : rien à voir ici.
+  useEffect(() => {
+    if (!CLES_D_ACCES_OUVERTES) router.replace(pageDeRetour());
+  }, [router]);
+
   const ouverte = me.data !== undefined;
   const liste = useQuery({
     queryKey: ['cles-d-acces'],
     queryFn: () => api<ClesDuCompte>('/auth/cles'),
-    enabled: ouverte,
+    enabled: ouverte && CLES_D_ACCES_OUVERTES,
     retry: (n, e) => !isUnauthorized(e) && n < 2,
     refetchOnWindowFocus: false,
     // Relue à chaque ouverture, jamais reprise d'une visite précédente : une
@@ -142,6 +151,8 @@ export default function ClesDuComptePage() {
 
   const d = liste.data;
   const recente = Boolean(d?.connexionRecente) && !aReconnecter;
+
+  if (!CLES_D_ACCES_OUVERTES) return null;
 
   return (
     <EcranMarque
