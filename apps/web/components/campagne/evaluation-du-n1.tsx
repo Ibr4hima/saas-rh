@@ -55,9 +55,9 @@ import { ChoixDeLaNote, NoteDonnee, NoteObtenue, ReleveDesNotes } from './notes'
    compétences, la synthèse que la grille remplit (ADR-0292), les besoins
    en formation (ADR-0272), les préoccupations et les souhaits de l'agent,
    et l'entretien qui ferme ce qui se fait devant l'agent. Puis la partie
-   réservée à la hiérarchie, que le N+1 remplit après la transmission pour
-   signature, hors de la présence de l'agent (ADR-0356). Les intitulés sont
-   ceux de la fiche de la DCH.
+   réservée à la hiérarchie, que le N+1 remplit avec l'évaluation, hors de
+   la présence de l'agent, avant de la transmettre pour signature
+   (ADR-0422). Les intitulés sont ceux de la fiche de la DCH.
    Transmise, la même fiche se lit.
    ──────────────────────────────────────────────────────────────── */
 
@@ -71,14 +71,15 @@ const appreciationVide = (): AppreciationDuN1 => ({ note: null, commentaire: '' 
  * chaque objectif, de 100 à 25 (ADR-0323), la justification d'une moyenne
  * arrondie à 50, chaque compétence (les cinq compétences managériales
  * comprises quand l'agent encadre une équipe, ADR-0295), puis la
- * compréhension et la tenue du poste. Sans `onChange`, la fiche se lit ;
- * sans `reservee`, elle s'arrête avant la partie réservée : c'est celle de
- * l'agent (ADR-0217), et celle du N+1 pendant l'entretien (ADR-0356). Avec
- * `onChangeDeLaReservee`, la partie réservée seule s'écrit : après la
- * transmission pour signature. Les commentaires du N+2, en lecture ou à
- * écrire, ferment la partie réservée (ADR-0218). Les commentaires de
- * l'agent, à écrire avant de valider ou en lecture une fois validée,
- * ferment la fiche (ADR-0294).
+ * compréhension et la tenue du poste, et le bilan général. Sans `onChange`,
+ * la fiche se lit ; avec, la partie réservée s'écrit avec le reste, avant
+ * la transmission pour signature (ADR-0422). Sans `reservee`, elle
+ * s'arrête avant la partie réservée : c'est celle de l'agent (ADR-0217).
+ * Avec `onChangeDeLaReservee`, la partie réservée seule s'écrit : celle
+ * d'une fiche transmise sans elle, avant l'ADR-0422 (ADR-0356). Les
+ * commentaires du N+2, en lecture ou à écrire, ferment la partie réservée
+ * (ADR-0218). Les commentaires de l'agent, à écrire avant de valider ou en
+ * lecture une fois validée, ferment la fiche (ADR-0294).
  */
 export function FicheDuN1({
   annee,
@@ -110,7 +111,7 @@ export function FicheDuN1({
    */
   entretien?: SaisieDeLEntretien;
   onChange?: Changement<EcritureDeLEvaluation>;
-  /** La partie réservée à écrire, l'évaluation transmise (ADR-0356). */
+  /** La partie réservée seule à écrire : une fiche transmise sans elle, avant l'ADR-0422. */
   onChangeDeLaReservee?: Changement<PartieReservee>;
 }) {
   // En lecture, les lignes laissées vides d'un tableau ne se montrent pas.
@@ -118,9 +119,14 @@ export function FicheDuN1({
   const changer: MiseAJour | undefined = onChange
     ? (maj) => onChange((x) => ({ ...x, evaluation: maj(x.evaluation) }))
     : undefined;
+  // Avec l'évaluation, avant la transmission (ADR-0422) ; seule, après,
+  // sur une fiche transmise sans elle (ADR-0356).
   const reserver = onChangeDeLaReservee
     ? (maj: Partial<PartieReservee>) => onChangeDeLaReservee((r) => ({ ...r, ...maj }))
-    : undefined;
+    : onChange
+      ? (maj: Partial<PartieReservee>) =>
+          onChange((x) => ({ ...x, reservee: { ...x.reservee, ...maj } }))
+      : undefined;
 
   return (
     <>
@@ -142,10 +148,16 @@ export function FicheDuN1({
       <Formations evaluation={evaluation} onChange={changer} />
       <SouhaitsEnLecture auto={auto} qui={PAR_L_AGENT} />
       {/* L'entretien ferme ce qui se fait devant l'agent ; la partie réservée
-          vient après, hors de sa présence (ADR-0356). */}
+          vient après, hors de sa présence, avant la transmission (ADR-0356,
+          ADR-0422). */}
       <Entretien evaluation={evaluation} saisie={entretien} onChange={changer} />
       {reservee ? (
-        <Reservee reservee={reservee} commentairesDuN2={commentairesDuN2} onChange={reserver} />
+        <Reservee
+          reservee={reservee}
+          commentairesDuN2={commentairesDuN2}
+          onChange={reserver}
+          transmise={Boolean(onChangeDeLaReservee)}
+        />
       ) : null}
       {commentairesDeLAgent}
     </>
@@ -732,26 +744,27 @@ function CaseLue({ texte }: { texte: string }) {
 
 // ──────────────────────────────────────────────── 8. la partie réservée
 
-/** L'ancre de la partie réservée : la page y descend après la transmission (ADR-0356). */
-export const ANCRE_DE_LA_PARTIE_RESERVEE = 'partie-reservee';
-
 /**
  * La partie strictement réservée à la hiérarchie : la synthèse générale et
  * le bilan général du N+1, puis les commentaires du N+2. Chaque partie dit
  * qui l'écrit, comme sur la fiche. Le bilan tient en une phrase au moins
  * (ADR-0320) : ce qu'il lui manque s'affiche à droite de son titre (ADR-0342).
- * Le N+1 la remplit après la transmission pour signature (ADR-0356), puis
- * la valide (ADR-0417) : tant qu'elle n'est pas complète, la carte le dit en
- * tête, à l'écriture comme à la lecture.
+ * Le N+1 la remplit avec l'évaluation, avant de la transmettre pour
+ * signature (ADR-0422) ; une fiche transmise sans elle, avant, la reçoit
+ * après, puis le N+1 la valide (ADR-0356, ADR-0417). Tant qu'elle n'est pas
+ * complète, la carte le dit en tête, à l'écriture comme à la lecture.
  */
 function Reservee({
   reservee: r,
   commentairesDuN2,
   onChange,
+  transmise,
 }: {
   reservee: PartieReservee;
   commentairesDuN2?: ReactNode;
   onChange?: (maj: Partial<PartieReservee>) => void;
+  /** L'évaluation déjà transmise pour signature, sans elle (avant l'ADR-0422). */
+  transmise: boolean;
 }) {
   const choisir = (cle: 'comprehension' | 'tenue', niveau: Niveau | null) =>
     onChange?.(cle === 'comprehension' ? { comprehension: niveau } : { tenue: niveau });
@@ -761,7 +774,6 @@ function Reservee({
     <CarteDeLaFiche
       titre="Partie strictement réservée à la hiérarchie"
       icone="lock"
-      ancre={ANCRE_DE_LA_PARTIE_RESERVEE}
       // Avec les commentaires du N+2, la carte a deux auteurs : chaque partie
       // dit le sien.
       qui={commentairesDuN2 ? undefined : PAR_LE_N1}
@@ -769,11 +781,18 @@ function Reservee({
       {complete ? null : onChange ? (
         <p className="flex gap-2.5 border-b border-line-soft px-5 py-3.5 text-[13px] leading-relaxed text-ink-strong">
           <Icon name="visibility_off" size={18} className="mt-px shrink-0 text-primary" />
-          {/* Le texte de l'APIX (ADR-0357), et la validation qui suit (ADR-0417). */}
-          <span>
-            Évaluation transmise pour signature. Remplissez cette partie réservée à la hiérarchie,
-            puis validez-la au bas de la page.
-          </span>
+          {transmise ? (
+            // Le texte de l'APIX (ADR-0357), et la validation qui suit (ADR-0417).
+            <span>
+              Évaluation transmise pour signature. Remplissez cette partie réservée à la hiérarchie,
+              puis validez-la au bas de la page.
+            </span>
+          ) : (
+            <span>
+              L’agent ne voit jamais cette partie : remplissez-la hors de sa présence, avant de
+              transmettre pour signature.
+            </span>
+          )}
         </p>
       ) : (
         <p className="flex gap-2.5 border-b border-line-soft px-5 py-3.5 text-[13px] leading-relaxed text-ink-muted">

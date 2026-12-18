@@ -990,8 +990,8 @@ export function autoEvaluationTransmise(auto: AutoEvaluation): AutoEvaluation {
  * `entretien`, la date doit tomber entre la transmission de
  * l'auto-évaluation (`du`) et le jour même (`au`). Les points forts et les
  * points faibles suivent la grille (ADR-0292) ; les formations se
- * remplissent s'il y a lieu. La partie réservée se remplit après, hors de
- * la présence de l'agent (ADR-0356) : voir ceQuiManqueALaPartieReservee.
+ * remplissent s'il y a lieu. La partie réservée se vérifie à part :
+ * ceQuiManqueALaTransmission réunit les deux (ADR-0422).
  */
 export function ceQuiManqueALEvaluationDuN1(
   evaluation: EvaluationDuN1,
@@ -1029,9 +1029,10 @@ export function ceQuiManqueALEvaluationDuN1(
 /**
  * Ce qui manque à la partie réservée à la hiérarchie : sa synthèse générale
  * et son bilan général, en une phrase au moins (ADR-0320). Le N+1 la remplit
- * aussitôt l'évaluation transmise pour signature, hors de la présence de
- * l'agent ; complète, la fiche peut partir à la DCH, et le N+2 transmettre
- * ses commentaires (ADR-0356).
+ * avec l'évaluation, hors de la présence de l'agent, et la transmission
+ * pour signature l'attend complète (ADR-0422). Une fiche transmise avant,
+ * sa partie réservée encore à valider, l'attend complète pour cette
+ * validation (ADR-0417).
  */
 export function ceQuiManqueALaPartieReservee(reservee: PartieReservee): string[] {
   const manque: string[] = [];
@@ -1040,6 +1041,25 @@ export function ceQuiManqueALaPartieReservee(reservee: PartieReservee): string[]
   }
   if (!faitUnePhrase(reservee.observations)) manque.push('le bilan général');
   return manque;
+}
+
+/**
+ * Ce qui manque pour transmettre l'évaluation pour signature (ADR-0422),
+ * dans l'ordre de la fiche du N+1 : l'évaluation, jusqu'à l'entretien
+ * (ceQuiManqueALEvaluationDuN1), puis la partie réservée, que le N+1
+ * remplit avec elle, hors de la présence de l'agent. La transmission vaut
+ * la signature du N+1 : rien ne reste à remplir après.
+ */
+export function ceQuiManqueALaTransmission(
+  ecriture: { evaluation: EvaluationDuN1; reservee: PartieReservee },
+  objectifs: readonly ObjectifEvalue[],
+  encadreUneEquipe: boolean,
+  entretien?: { du: string | null; au: string },
+): string[] {
+  return [
+    ...ceQuiManqueALEvaluationDuN1(ecriture.evaluation, objectifs, encadreUneEquipe, entretien),
+    ...ceQuiManqueALaPartieReservee(ecriture.reservee),
+  ];
 }
 
 /** Une case écrite : un texte qui n'est pas que des blancs, une date. */

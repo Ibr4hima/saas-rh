@@ -199,11 +199,14 @@ const COMMENTAIRES_DU_N1: Record<NoteDObjectif, string> = {
   1: 'Objectif à reprendre avec un appui.',
 };
 
-/** La fiche que la simulation laisse, et ce qu'elle a mis où. */
-type Etape = 'dch' | 'validee' | 'chez_l_agent' | 'chez_le_n1';
+/**
+ * La fiche que la simulation laisse, et ce qu'elle a mis où. Signée du N+1
+ * à la transmission, la fiche validée de l'agent part d'elle-même : en
+ * chemin, elle attend l'agent ou le N+1 (ADR-0417, ADR-0422).
+ */
+type Etape = 'dch' | 'chez_l_agent' | 'chez_le_n1';
 
-const etapeDe = (t: number): Etape =>
-  t < 0.86 ? 'dch' : t < 0.92 ? 'validee' : t < 0.96 ? 'chez_l_agent' : 'chez_le_n1';
+const etapeDe = (t: number): Etape => (t < 0.86 ? 'dch' : t < 0.96 ? 'chez_l_agent' : 'chez_le_n1');
 
 const ilYA = (jours: number) => new Date(Date.now() - jours * 86_400_000);
 
@@ -404,7 +407,7 @@ async function simulerDans(
     const decalage = Math.floor(hasard(...cle('jours')) * 4);
     const autoLe = ilYA(21 + decalage);
     const evaluationLe = etape === 'chez_le_n1' ? null : ilYA(12 + decalage);
-    const valideeLe = etape === 'dch' || etape === 'validee' ? ilYA(8 + decalage) : null;
+    const valideeLe = etape === 'dch' ? ilYA(8 + decalage) : null;
     const dchLe = etape === 'dch' ? ilYA(1 + decalage) : null;
     const formations =
       capacite < 0.6 || hasard(...cle('formation')) < 0.35
@@ -463,8 +466,8 @@ async function simulerDans(
              encadre_une_equipe = ${evaluationLe ? encadre : null},
              validee_le = ${valideeLe},
              commentaires_agent = ${valeurs.commentaires}::jsonb,
-             -- Partie à la DCH, la fiche est validée de l'agent et du N+1 (ADR-0417).
-             reservee_validee_le = ${dchLe},
+             -- La transmission pour signature vaut celle du N+1 (ADR-0422).
+             reservee_validee_le = ${evaluationLe},
              transmise_dch_le = ${dchLe},
              transmise_dch_par = ${dchLe ? a.evaluateur : null},
              updated_at = now()

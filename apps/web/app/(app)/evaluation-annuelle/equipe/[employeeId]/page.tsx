@@ -1,11 +1,11 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ceQuiManqueALaPartieReservee,
-  ceQuiManqueALEvaluationDuN1,
+  ceQuiManqueALaTransmission,
   dateEnLettres,
   nomDeLaFiche,
   type AutoEvaluation,
@@ -22,7 +22,6 @@ import {
   type EtatDeLEnregistrement,
 } from '../../../../../components/campagne/enregistrement';
 import {
-  ANCRE_DE_LA_PARTIE_RESERVEE,
   CommentairesDuN2Lus,
   FicheDuN1,
 } from '../../../../../components/campagne/evaluation-du-n1';
@@ -58,21 +57,22 @@ import { LectureImpossible } from '../../../../../components/campagne/lecture-im
    où en est l'enregistrement (ADR-0254) et porte « Valider », qui montre la
    fiche en PDF à la place de la saisie, puis « Modifier » (ADR-0260), et
    « Transmettre pour signature » (ADR-0241, ADR-0284).
-   L'évaluation se fait devant l'agent : la fiche s'arrête à ses
-   préoccupations et ses souhaits, puis à la confirmation de l'entretien.
-   La partie réservée n'y paraît pas ; transmise l'évaluation, la page y
-   descend aussitôt, et le N+1 la remplit hors de la présence de l'agent.
-   Elle s'enregistre seule, jusqu'à ce que le N+1 la valide : sa signature
-   de la fiche, avant ou après celle de l'agent (ADR-0356, ADR-0417).
+   L'évaluation se fait devant l'agent : la fiche suit ses préoccupations
+   et ses souhaits, puis la confirmation de l'entretien. Vient ensuite la
+   partie réservée, que le N+1 remplit hors de la présence de l'agent, avec
+   le reste de la fiche : « Transmettre pour signature » l'attend complète,
+   et la transmission vaut la signature du N+1 (ADR-0422). Une fiche
+   transmise sans elle, avant, la reçoit après, puis le N+1 la valide
+   (ADR-0356, ADR-0417).
    En la transmettant à l'agent, le N+1 peut choisir, d'une case de la
    confirmation, que la fiche parte ensuite au N+2 ; plus tard, ce n'est
    plus possible (ADR-0278). Transmise, l'évaluation se lit ; l'agent la
    valide (ADR-0217), sans pouvoir la renvoyer (ADR-0267). Validée de
-   l'agent et du N+1, la fiche part d'elle-même au N+2, qui la transmet à la
-   DCH, ou directement à la DCH (ADR-0417). La barre du bas suit l'agent, la
-   partie réservée et le N+2 ; elle porte « Valider la partie réservée »,
-   puis « Reprendre au N+2 » tant que le N+2 n'a pas transmis la fiche, ou
-   « Ne pas envoyer au N+2 » avant qu'elle ne lui parvienne. Dès la
+   l'agent, la fiche part d'elle-même au N+2, qui la transmet à la DCH, ou
+   directement à la DCH (ADR-0417). La barre du bas suit l'agent et le
+   N+2 ; elle porte « Reprendre au N+2 » tant que le N+2 n'a pas transmis
+   la fiche, ou « Ne pas envoyer au N+2 » avant qu'elle ne lui parvienne,
+   et « Valider la partie réservée » sur une fiche transmise sans elle. Dès la
    transmission à l'agent, le bandeau porte « Télécharger » : l'aperçu de
    la fiche complète, partie réservée comprise, puis son enregistrement au
    besoin (ADR-0279, ADR-0370). Cette page ne s'ouvre qu'à l'évaluateur de
@@ -117,8 +117,8 @@ export default function AgentDeLEquipePage() {
           <Skeleton className="h-[86px] w-full rounded-bloc" />
         </>
       ) : (
-        // Transmise, la fiche repart de zéro : la partie réservée à écrire,
-        // puis tout en lecture (ADR-0356).
+        // Transmise, la fiche repart de zéro : tout en lecture, ou la partie
+        // réservée à écrire, sur une fiche transmise sans elle (ADR-0356).
         <Agent
           key={v.modifiable ? 'saisie' : v.reserveeModifiable ? 'reservee' : 'lecture'}
           vue={v}
@@ -202,7 +202,10 @@ const lireLEvaluation = (r: unknown): EcritureDeLEvaluation => {
   return { evaluation: vue.evaluation, reservee: vue.reservee };
 };
 
-/** L'évaluation à remplir, qui s'enregistre seule, puis se transmet à l'agent. */
+/**
+ * L'évaluation à remplir, partie réservée comprise, qui s'enregistre seule,
+ * puis se transmet à l'agent, signée du N+1 (ADR-0422).
+ */
 function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluation }) {
   const qc = useQueryClient();
   const chemin = `/campagne/equipe/${v.agent.employeeId}/evaluation`;
@@ -213,8 +216,8 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
     { lire: lireLEvaluation, version: v.version },
   );
   const [confirmer, setConfirmer] = useState(false);
-  // La fiche part ensuite au N+2, une fois validée de l'agent et du N+1, au
-  // choix du N+1 (ADR-0417).
+  // La fiche part ensuite au N+2, une fois validée de l'agent, au choix du
+  // N+1 (ADR-0417).
   const [auN2, setAuN2] = useState(false);
   // Validée, la saisie se replie : la fiche s'affiche en PDF (ADR-0260).
   const [validee, setValidee] = useState(false);
@@ -229,12 +232,8 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
     du: v.premiereTransmissionDeLAuto ?? v.agent.auto?.transmiseLe ?? null,
     au: aujourdhui(),
   };
-  const manque = ceQuiManqueALEvaluationDuN1(
-    valeur.evaluation,
-    v.objectifs,
-    v.encadreUneEquipe,
-    entretien,
-  );
+  // La partie réservée part avec l'évaluation : sans elle, rien ne part (ADR-0422).
+  const manque = ceQuiManqueALaTransmission(valeur, v.objectifs, v.encadreUneEquipe, entretien);
 
   const transmettre = useMutation({
     mutationFn: () =>
@@ -246,11 +245,9 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
         }),
       ),
     onSuccess: async (vue) => {
-      // L'agent parti, la page descend aussitôt à la partie réservée (ADR-0356).
-      versLaPartieReservee = vue.reserveeModifiable;
       qc.setQueryData([...CLE_CAMPAGNE, 'equipe', v.agent.employeeId], vue);
       await qc.invalidateQueries({ queryKey: CLE_CAMPAGNE, exact: true });
-      if (!vue.reserveeModifiable) window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
   });
 
@@ -266,15 +263,15 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
           titre={`Fiche d’entretien ${v.annee} de ${v.agent.prenom} ${v.agent.nom}`}
         />
       ) : (
-        // Devant l'agent, la fiche s'arrête à l'entretien : la partie réservée
-        // se remplit après la transmission (ADR-0356).
+        // Après l'entretien, la partie réservée, hors de la présence de
+        // l'agent (ADR-0422).
         <FicheDuN1
           annee={v.annee}
           objectifs={v.objectifs}
           encadreUneEquipe={v.encadreUneEquipe}
           auto={auto}
           evaluation={valeur.evaluation}
-          reservee={null}
+          reservee={valeur.reservee}
           entretien={{
             agent: `${v.agent.prenom} ${v.agent.nom}`,
             ...entretien,
@@ -325,10 +322,10 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
           </span>
           , sans la partie réservée à la hiérarchie{' '}
           <strong className="font-semibold text-ink-strong">pour&nbsp;signature</strong>. Elle ne
-          pourra plus être modifiée.
+          pourra plus être modifiée, partie réservée comprise.
           {v.n2 ? (
             // Le choix se fait là, ou jamais (ADR-0278) ; la fiche part au N+2
-            // une fois validée de l'agent et du N+1 (ADR-0417).
+            // une fois validée de l'agent (ADR-0417, ADR-0422).
             <label className="mt-4 flex cursor-pointer items-start gap-3">
               <Checkbox
                 className="mt-[3px]"
@@ -340,8 +337,7 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
                   Transmettre ensuite au N+2, {v.n2.prenom} {v.n2.nom}
                 </span>
                 <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-muted">
-                  Une fois la fiche validée par l’agent et par vous. Sinon, elle part directement à
-                  la DCH.
+                  Une fois la fiche validée par l’agent. Sinon, elle part directement à la DCH.
                 </span>
               </span>
             </label>
@@ -351,12 +347,6 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
     </>
   );
 }
-
-/**
- * L'évaluation vient de partir : la page descend une fois à la partie
- * réservée, que le N+1 remplit aussitôt (ADR-0356).
- */
-let versLaPartieReservee = false;
 
 /** La fiche transmise, en lecture ; la partie réservée, à écrire avec `onChangeDeLaReservee`. */
 function FicheTransmise({
@@ -399,9 +389,10 @@ const corpsDeLaReservee = (r: PartieReservee) => r;
 const lireLaReservee = (r: unknown): PartieReservee => (r as EvaluationDeLAgent).reservee;
 
 /**
- * L'évaluation transmise, la partie réservée à écrire, hors de la présence
- * de l'agent : elle s'enregistre seule, comme l'évaluation (ADR-0280), et
- * la barre du bas dit où en est l'enregistrement (ADR-0356).
+ * Une fiche transmise pour signature sans sa partie réservée, avant
+ * l'ADR-0422 : la partie réservée à écrire, hors de la présence de l'agent.
+ * Elle s'enregistre seule, comme l'évaluation (ADR-0280), et la barre du
+ * bas dit où en est l'enregistrement (ADR-0356).
  */
 function PartieReserveeASaisir({
   vue: v,
@@ -416,14 +407,6 @@ function PartieReserveeASaisir({
     corpsDeLaReservee,
     { lire: lireLaReservee, version: v.version },
   );
-  // Juste transmise, l'évaluation laisse la place à la partie réservée.
-  useEffect(() => {
-    if (!versLaPartieReservee) return;
-    versLaPartieReservee = false;
-    const section = document.getElementById(ANCRE_DE_LA_PARTIE_RESERVEE);
-    section?.focus({ preventScroll: true });
-    section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, []);
   return (
     <>
       <FicheTransmise vue={v} auto={auto} reservee={valeur} onChangeDeLaReservee={changer} />
@@ -455,13 +438,14 @@ type GesteDuN1 = 'validation' | 'reprise-n2';
 
 /**
  * Le suivi des signatures, au bas de la page (ADR-0417) : une ligne pour la
- * partie réservée, que le N+1 valide, une pour l'agent, une pour la suite,
- * le N+2 ou la DCH, chacune avec son jour. « Valider la partie réservée »
- * signe la fiche : avant l'agent, elle attend sa validation ; après, elle
- * part aussitôt. Tant que le N+2 n'a pas transmis la fiche, le N+1 peut la
- * reprendre, ou renoncer à la lui envoyer avant qu'elle ne lui parvienne,
- * pour de bon. Pendant que la partie réservée s'écrit, la barre dit aussi
- * où en est son enregistrement (ADR-0356).
+ * partie réservée, validée par la transmission (ADR-0422), une pour
+ * l'agent, une pour la suite, le N+2 ou la DCH, chacune avec son jour. Sur
+ * une fiche transmise sans sa partie réservée, avant l'ADR-0422, « Valider
+ * la partie réservée » signe la fiche : avant l'agent, elle attend sa
+ * validation ; après, elle part aussitôt. Tant que le N+2 n'a pas transmis
+ * la fiche, le N+1 peut la reprendre, ou renoncer à la lui envoyer avant
+ * qu'elle ne lui parvienne, pour de bon. Pendant que la partie réservée
+ * s'écrit, la barre dit aussi où en est son enregistrement (ADR-0356).
  */
 function Signatures({
   vue: v,

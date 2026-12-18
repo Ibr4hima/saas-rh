@@ -328,25 +328,24 @@ describe('les courriels d’étape (ADR-0299)', () => {
     expect(await cloche('dg')).toEqual([]);
   });
 
-  it('validée de l’agent, puis du N+1 : la fiche arrive chez le N+2, qui la transmet à la DCH ; le N+1 apprend chaque étape', async () => {
+  it('validée de l’agent, la fiche signée du N+1 arrive chez le N+2, qui la transmet à la DCH ; le N+1 apprend chaque étape (ADR-0422)', async () => {
     await campagne.validerMonEvaluation(session('moussa'), {
       aDesCommentaires: false,
       commentaires: '',
     });
-    const [validee] = await envoyer();
-    expect(validee).toMatchObject({
-      to: ADRESSES.awa,
-      subject: 'Moussa SARR a validé son évaluation',
-    });
+    // Signée du N+1 à la transmission, la fiche part aussitôt au N+2 : le N+1
+    // l'apprend avec la validation de l'agent.
+    const envoyes = await envoyer();
+    expect(envoyes.map((c) => c.to).sort()).toEqual([ADRESSES.awa, ADRESSES.dg].sort());
+    const validee = envoyes.find((c) => c.to === ADRESSES.awa);
+    expect(validee).toMatchObject({ subject: 'Moussa SARR a validé son évaluation' });
     expect(validee!.text).toContain(
-      'Moussa SARR a validé son évaluation. Validez maintenant la partie réservée : la fiche partira ensuite au N+2 pour ses commentaires.',
+      'Moussa SARR a validé son évaluation. La fiche est partie au N+2 pour ses commentaires.',
     );
     expect(validee!.text).toContain(SUR_LA_PLATEFORME);
 
-    await campagne.validerPartieReservee(session('awa'), agents.moussa);
-    const [auN2] = await envoyer();
+    const auN2 = envoyes.find((c) => c.to === ADRESSES.dg);
     expect(auN2).toMatchObject({
-      to: ADRESSES.dg,
       subject: 'Fiche d’évaluation de Moussa SARR à commenter',
     });
     expect(auN2!.text).toContain('Bonjour Cheikh,');

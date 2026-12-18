@@ -15,7 +15,6 @@ import {
   CLES_DE_L_EVALUATION_DU_DIRECTEUR,
   competencesDe,
   evaluationDuN1Vide,
-  partieReserveeVide,
   type AutoEvaluation,
   type EcritureDeLEvaluation,
   type Niveau,
@@ -77,7 +76,14 @@ const niveaux = (n: Niveau): NiveauxDuDirecteur =>
     CLES_DE_L_EVALUATION_DU_DIRECTEUR.map((cle) => [cle, n]),
   ) as NiveauxDuDirecteur;
 
-/** L'évaluation du N+1, complète, sans objectif. */
+/** La partie réservée, complète. */
+const reserveeComplete = (): PartieReservee => ({
+  comprehension: 'B',
+  tenue: 'B',
+  observations: 'Un bilan général de l’année, en une phrase au moins.',
+});
+
+/** L'évaluation du N+1, complète, sans objectif, et sa partie réservée (ADR-0422). */
 const evaluationComplete = (): EcritureDeLEvaluation => ({
   evaluation: {
     ...evaluationDuN1Vide(),
@@ -87,14 +93,7 @@ const evaluationComplete = (): EcritureDeLEvaluation => ({
     entretienConfirme: true,
     dateDeLEntretien: jour(0),
   },
-  reservee: partieReserveeVide(),
-});
-
-/** La partie réservée, complète. */
-const reserveeComplete = (): PartieReservee => ({
-  comprehension: 'B',
-  tenue: 'B',
-  observations: 'Un bilan général de l’année, en une phrase au moins.',
+  reservee: reserveeComplete(),
 });
 
 beforeAll(async () => {
@@ -255,7 +254,33 @@ describe('l’évaluation du N+1, la validation de l’agent, la fiche à la DCH
       { ...evaluationComplete(), envoyerAuN2: false },
       ecrite.version,
     );
-    expect(transmise.evaluationTransmiseLe).not.toBeNull();
+    // Signée du N+1 à la transmission, partie réservée comprise (ADR-0422).
+    expect([transmise.evaluationTransmiseLe, transmise.reserveeValideeLe]).toEqual([
+      expect.any(String),
+      expect.any(String),
+    ]);
+
+    // Une fiche transmise sans sa partie réservée, avant l'ADR-0422 : la
+    // partie réservée écrite d'un onglet ; validée d'un autre, en retard
+    // (ADR-0417).
+    await raw(
+      `UPDATE fiches_entretien SET reservee = NULL, reservee_validee_le = NULL
+        WHERE employee_id = $1 AND annee = $2`,
+      [agents.lamine, ANNEE],
+    );
+    const avant = await campagne.agentDeLEquipe(ibou, agents.lamine);
+    const reservee = await campagne.enregistrerPartieReservee(
+      ibou,
+      agents.lamine,
+      reserveeComplete(),
+      avant.version,
+    );
+    expect(
+      await codeDe(() => campagne.validerPartieReservee(ibou, agents.lamine, avant.version)),
+    ).toBe('412 campagne.saisie_modifiee_ailleurs');
+    expect((await campagne.agentDeLEquipe(ibou, agents.lamine)).reserveeValideeLe).toBeNull();
+    const validee = await campagne.validerPartieReservee(ibou, agents.lamine, reservee.version);
+    expect([validee.reserveeValideeLe, validee.dch]).toEqual([expect.any(String), 'en_attente']);
 
     // L'agent valide : un onglet écrit ses commentaires, l'autre valide en retard.
     const lamine = session('lamine');
@@ -274,29 +299,14 @@ describe('l’évaluation du N+1, la validation de l’agent, la fiche à la DCH
     expect((await campagne.monEvaluation(lamine)).validable).toBe(true);
     await campagne.validerMonEvaluation(lamine, merci, ecrits.version);
     expect((await campagne.monEvaluation(lamine)).validable).toBe(false);
-
-    // La partie réservée écrite d'un onglet ; validée d'un autre, en retard
-    // (ADR-0417).
-    const avant = await campagne.agentDeLEquipe(ibou, agents.lamine);
-    const reservee = await campagne.enregistrerPartieReservee(
-      ibou,
-      agents.lamine,
-      reserveeComplete(),
-      avant.version,
-    );
-    expect(
-      await codeDe(() => campagne.validerPartieReservee(ibou, agents.lamine, avant.version)),
-    ).toBe('412 campagne.saisie_modifiee_ailleurs');
-    expect((await campagne.agentDeLEquipe(ibou, agents.lamine)).reserveeValideeLe).toBeNull();
     // Validée de l'agent et du N+1, sans envoi au N+2 : la fiche part à la DCH.
-    const dch = await campagne.validerPartieReservee(ibou, agents.lamine, reservee.version);
-    expect([dch.reserveeValideeLe, dch.dch]).toEqual([expect.any(String), 'transmise']);
+    expect((await campagne.agentDeLEquipe(ibou, agents.lamine)).dch).toBe('transmise');
   });
 
   it('les commentaires du N+2 transmis en retard sont refusés', async () => {
-    // L'évaluation de Fatou transmise à l'agent, promise au N+2 ; la partie
-    // réservée remplie, puis la fiche validée des deux : elle arrive chez le
-    // N+2 (ADR-0417).
+    // L'évaluation de Fatou transmise à l'agent, partie réservée comprise,
+    // signée du N+1 et promise au N+2 ; validée de l'agent, la fiche arrive
+    // chez le N+2 (ADR-0417, ADR-0422).
     const ibou = session('ibou');
     const lue = await campagne.agentDeLEquipe(ibou, agents.fatou);
     await campagne.transmettreEvaluation(
@@ -305,18 +315,10 @@ describe('l’évaluation du N+1, la validation de l’agent, la fiche à la DCH
       { ...evaluationComplete(), envoyerAuN2: true },
       lue.version,
     );
-    const pourSignature = await campagne.agentDeLEquipe(ibou, agents.fatou);
-    const remplie = await campagne.enregistrerPartieReservee(
-      ibou,
-      agents.fatou,
-      reserveeComplete(),
-      pourSignature.version,
-    );
     await campagne.validerMonEvaluation(session('fatou'), {
       aDesCommentaires: false,
       commentaires: '',
     });
-    await campagne.validerPartieReservee(ibou, agents.fatou, remplie.version);
 
     const awa = session('awa');
     const fiche = await campagne.ficheDuN2(awa, agents.fatou);

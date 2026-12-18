@@ -183,13 +183,17 @@ export function objetDe(g: Gabarit): string {
 /** Les pages de la campagne sur le site (apps/web/lib/campagne.ts). */
 const CAMPAGNE = '/evaluation-annuelle';
 
-/** Ce que la validation de l'agent laisse au N+1, ou ce qu'elle a fait de la fiche (ADR-0417). */
+/**
+ * Ce que la validation de l'agent a fait de la fiche, signée du N+1 à la
+ * transmission (ADR-0422), ou ce qu'elle lui laisse quand la fiche est
+ * partie avant, sans sa partie réservée (ADR-0417).
+ */
 const APRES_LA_VALIDATION: Record<SuiteDeLaValidation, string> = {
   reservee_puis_n2:
     'Validez maintenant la partie réservée : la fiche partira ensuite au N+2 pour ses commentaires.',
   reservee_puis_dch: 'Validez maintenant la partie réservée : la fiche partira ensuite à la DCH.',
-  n2: 'La partie réservée déjà validée, la fiche est partie au N+2 pour ses commentaires.',
-  dch: 'La partie réservée déjà validée, la fiche a été transmise à la DCH.',
+  n2: 'La fiche est partie au N+2 pour ses commentaires.',
+  dch: 'La fiche a été transmise à la DCH.',
 };
 
 /**

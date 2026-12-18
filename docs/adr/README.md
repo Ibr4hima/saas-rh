@@ -361,8 +361,8 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0353](0353-aucun-n2-sans-phrase.md)                  | « Aucun N+2 » sans phrase sur la fiche de suivi                                         | acceptée                                    |
 | [0354](0354-adresse-sans-arobase.md)                  | L'adresse professionnelle se tape sans « @ » : la partie locale seule                   | acceptée, révisée par 0355                  |
 | [0355](0355-adresse-des-fiches-employes.md)           | Les fiches employés saisissent l'adresse professionnelle comme la connexion             | acceptée                                    |
-| [0356](0356-partie-reservee-apres-la-transmission.md) | L'entretien s'arrête aux souhaits, la partie réservée suit la transmission              | acceptée, révisée par 0357 et 0417          |
-| [0357](0357-formations-sans-justification.md)         | Les besoins en formation sans justification, deux textes raccourcis                     | acceptée, révisée par 0385                  |
+| [0356](0356-partie-reservee-apres-la-transmission.md) | L'entretien s'arrête aux souhaits, la partie réservée suit la transmission              | acceptée, révisée par 0357, 0417 et 0422    |
+| [0357](0357-formations-sans-justification.md)         | Les besoins en formation sans justification, deux textes raccourcis                     | acceptée, révisée par 0385 et 0422          |
 | [0358](0358-synthese-en-deux-onglets.md)              | La synthèse des évaluations en deux onglets, des filtres à la mesure des onglets        | acceptée, révisée par 0367, 0368 et 0369    |
 | [0359](0359-type-de-contrat-vide.md)                  | Un type de contrat vide reste vide : ni CDI ni CDD déduit                               | acceptée                                    |
 | [0360](0360-noms-de-famille-en-capitales.md)          | Les noms de famille en capitales, partout : base, contrats, import et écrans            | acceptée                                    |
@@ -422,8 +422,9 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0414](0414-messages-sans-encadre-teinte.md)          | Des messages sans encadré teinté, comme dans les grands logiciels en ligne              | acceptée                                    |
 | [0415](0415-logo-dans-l-onglet.md)                    | L'onglet du navigateur porte le logo de l'APIX                                          | acceptée                                    |
 | [0416](0416-mot-de-passe-oublie-sans-question.md)     | « Mot de passe oublié » de l'administration, sans « Vous l'avez retrouvé ? »            | acceptée                                    |
-| [0417](0417-parcours-de-signature.md)                 | Le parcours de signature : l'agent et le N+1 valident, puis la fiche part seule         | acceptée                                    |
+| [0417](0417-parcours-de-signature.md)                 | Le parcours de signature : l'agent et le N+1 valident, puis la fiche part seule         | acceptée, révisée par 0422                  |
 | [0418](0418-onglets-a-evaluer-et-a-valider.md)        | « À évaluer » sans « Tout », et « À valider » détaché pour le N+2                       | acceptée                                    |
 | [0419](0419-archive-des-fiches.md)                    | « Télécharger les fiches », l'archive des fiches transmises à la DCH                    | acceptée                                    |
 | [0420](0420-missions-en-lien-avec-le-profil.md)       | La question des missions, en lien avec le profil de l'agent                             | acceptée                                    |
 | [0421](0421-liste-des-formations-de-la-dch.md)        | Les besoins en formation, cochés dans la liste de la DCH                                | acceptée                                    |
+| [0422](0422-partie-reservee-avec-l-evaluation.md)     | La partie réservée se remplit avec l'évaluation, avant la transmission pour signature   | acceptée                                    |

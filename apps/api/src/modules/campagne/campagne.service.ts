@@ -10,7 +10,7 @@ import {
   ceQuiManqueALAutoEvaluation,
   ceQuiManqueALaValidation,
   ceQuiManqueALaPartieReservee,
-  ceQuiManqueALEvaluationDuN1,
+  ceQuiManqueALaTransmission,
   ceQuiManqueAuxObjectifs,
   commentairesDeLAgentSchema,
   commentairesDeLAgentVides,
@@ -171,28 +171,25 @@ import {
    ne change plus ensuite. Le N+1 la lit une fois transmise, jamais avant.
 
    L'évaluation du N+1 s'écrit ensuite, par l'évaluateur de l'agent et par
-   personne d'autre, pendant la période de l'année, en brouillon puis
-   transmise à l'agent (ADR-0216). La partie réservée à la hiérarchie se
-   garde à part : l'agent ne la lit jamais.
+   personne d'autre, pendant la période de l'année, en brouillon, avec la
+   partie réservée à la hiérarchie, que l'agent ne lit jamais (ADR-0216,
+   ADR-0422). Complète, partie réservée comprise, elle part à l'agent pour
+   signature : la transmission vaut la signature du N+1.
 
    L'agent lit l'évaluation transmise, puis la valide : elle ne change
    plus (ADR-0217). Le renvoi au N+1 n'existe plus (ADR-0267).
 
-   En transmettant l'évaluation à l'agent, le N+1 peut envoyer la fiche, en
-   même temps, au N+2, l'évaluateur du N+1 ; plus tard, ce n'est plus
-   possible (ADR-0278). Le N+2 de ce jour-là la garde, même si
-   l'organigramme change ensuite (ADR-0289). Ce N+2 la lit en entier,
-   partie réservée comprise, la commente s'il y a lieu, et transmet ses
-   commentaires au N+1 (ADR-0218), sans attendre la validation de l'agent.
-
-   Le N+1 transmet ensuite la fiche à la DCH : validée par l'agent, une fois
-   les commentaires du N+2 reçus, ou sans attendre quand elle n'a pas été
-   envoyée au N+2. Un N+2 qui tarde ne bloque rien : le N+1 reprend la
-   fiche, pour de bon, puis la transmet ; le N+2 la lit toujours, sans plus
-   la commenter. Transmise à la DCH, la fiche ne change plus, ni
-   d'évaluateur. La DCH, avec l'habilitation « Tableau de bord », suit
-   toutes les fiches de l'année et lit en entier celles qui lui sont
-   transmises, avec leur PDF (ADR-0221), sauf la sienne (ADR-0289).
+   Validée de l'agent et du N+1, la fiche avance d'elle-même (ADR-0417) :
+   au N+2, l'évaluateur du N+1, quand le N+1 l'a choisi en la transmettant
+   pour signature, sinon à la DCH. Le N+2 de ce jour-là la reçoit, même si
+   l'organigramme change ensuite (ADR-0289) ; il la lit en entier, partie
+   réservée comprise, la commente s'il le souhaite et la transmet à la DCH.
+   Un N+2 qui tarde ne bloque rien : le N+1 reprend la fiche, pour de bon,
+   et elle part à la DCH ; le N+2 en garde la copie finale. Transmise à la
+   DCH, la fiche ne change plus, ni d'évaluateur. La DCH, avec
+   l'habilitation « Tableau de bord », suit toutes les fiches de l'année et
+   lit en entier celles qui lui sont transmises, avec leur PDF (ADR-0221),
+   sauf la sienne (ADR-0289).
 
    Chaque écriture revérifie ses conditions sous le verrou de la ligne :
    deux gestes qui se croisent ne passent pas tous les deux, et le second
@@ -340,12 +337,12 @@ export class CampagneService {
   }
 
   /**
-   * L'évaluation, complète, transmise à l'agent pour signature : elle ne
-   * change plus. Incomplète, elle reste en brouillon et la réponse dit ce
-   * qui manque. La partie réservée n'en est pas : le N+1 la remplit aussitôt
-   * après, hors de la présence de l'agent (ADR-0356), puis la valide. Avec
-   * `envoyerAuN2`, la fiche part au N+2 une fois validée de l'agent et du
-   * N+1, pas avant (ADR-0417).
+   * L'évaluation, complète, transmise à l'agent pour signature, avec la
+   * partie réservée, complète elle aussi : ni l'une ni l'autre ne changent
+   * plus, et la transmission vaut la signature du N+1 (ADR-0422).
+   * Incomplète, elle reste en brouillon et la réponse dit ce qui manque.
+   * Avec `envoyerAuN2`, la fiche part au N+2 une fois validée de l'agent,
+   * pas avant ; sinon, à la DCH (ADR-0417).
    */
   async transmettreEvaluation(
     user: SessionUser,
@@ -366,16 +363,17 @@ export class CampagneService {
         attendue,
       );
       // L'agent valide (ADR-0299) ; le N+2 l'apprendra à l'arrivée de la
-      // fiche, une fois validée de l'agent et du N+1 (ADR-0417).
+      // fiche, une fois validée de l'agent (ADR-0417, ADR-0422).
       await annoncerLEtape(tx, this.expediteur, user.tenantId, 'evaluation_a_valider', ficheId);
       return agentDans(tx, user, employeeId);
     });
   }
 
   /**
-   * La partie réservée d'une évaluation transmise pour signature, écrite par
-   * le N+1 hors de la présence de l'agent : gardée telle qu'elle est, à
-   * chaque modification (ADR-0356).
+   * La partie réservée d'une évaluation transmise pour signature avant
+   * l'ADR-0422, sans elle : écrite par le N+1 hors de la présence de
+   * l'agent, gardée telle qu'elle est, à chaque modification (ADR-0356),
+   * jusqu'à sa validation. Depuis, elle s'écrit avec l'évaluation.
    */
   async enregistrerPartieReservee(
     user: SessionUser,
@@ -391,10 +389,11 @@ export class CampagneService {
   }
 
   /**
-   * Le N+1 valide la partie réservée, complète, telle que la page l'affiche :
-   * sa signature de la fiche, avant ou après celle de l'agent. Elle ne
-   * change plus ; validée des deux, la fiche part au N+2 ou à la DCH
-   * (ADR-0417).
+   * Le N+1 valide la partie réservée d'une fiche transmise avant l'ADR-0422,
+   * complète, telle que la page l'affiche : sa signature de la fiche, avant
+   * ou après celle de l'agent. Elle ne change plus ; validée des deux, la
+   * fiche part au N+2 ou à la DCH (ADR-0417). Depuis l'ADR-0422, la
+   * transmission pour signature la valide.
    */
   async validerPartieReservee(
     user: SessionUser,
@@ -1072,10 +1071,12 @@ async function agentDans(
 }
 
 /**
- * La partie réservée s'écrit après la transmission pour signature, hors de
- * la présence de l'agent, jusqu'à sa validation par le N+1 (ADR-0417), la
+ * La partie réservée s'écrit à part après la transmission pour signature
+ * sur les seules fiches transmises avant l'ADR-0422, sans elle : hors de la
+ * présence de l'agent, jusqu'à sa validation par le N+1 (ADR-0417), la
  * campagne en cours (ADR-0356). Commentée par le N+2 avant l'ADR-0417, elle
- * ne change plus non plus.
+ * ne change plus non plus. Depuis l'ADR-0422, elle part avec l'évaluation,
+ * validée : la transmission la ferme.
  */
 const partieReserveeOuverte = (annuelle: FicheDeLAnnee, phase: PhaseDeLaCampagne) =>
   annuelle.evaluationTransmiseLe !== null &&
@@ -1148,10 +1149,11 @@ function formationsDuCatalogue(
 }
 
 /**
- * Écrit l'évaluation d'un agent de son équipe : le brouillon, ou la version
- * transmise, une fois complète. Transmise, elle part à l'agent pour
- * signature ; avec `envoyerAuN2`, la fiche partira au N+2 une fois validée
- * de l'agent et du N+1 (ADR-0417). C'est le seul moment de ce choix
+ * Écrit l'évaluation d'un agent de son équipe, avec la partie réservée : le
+ * brouillon, ou la version transmise, une fois complète, partie réservée
+ * comprise (ADR-0422). Transmise, elle part à l'agent pour signature,
+ * signée du N+1 ; avec `envoyerAuN2`, la fiche partira au N+2 une fois
+ * validée de l'agent (ADR-0417). C'est le seul moment de ce choix
  * (ADR-0278), et le N+2 de ce jour-là la recevra (ADR-0289).
  */
 async function ecrireEvaluation(
@@ -1187,10 +1189,13 @@ async function ecrireEvaluation(
     // jour où l'évaluation part à l'agent (ADR-0265).
     const { aujourdhui } = await prisePoste(tx, employeeId);
     // Une reprise de l'auto-évaluation ne repousse pas l'entretien (ADR-0296).
-    const manque = ceQuiManqueALEvaluationDuN1(propre, annuelle.objectifs, encadre, {
-      du: annuelle.premiereTransmissionDeLAuto ?? autoTransmiseLe,
-      au: aujourdhui,
-    });
+    // La partie réservée part complète avec elle (ADR-0422).
+    const manque = ceQuiManqueALaTransmission(
+      { evaluation: propre, reservee },
+      annuelle.objectifs,
+      encadre,
+      { du: annuelle.premiereTransmissionDeLAuto ?? autoTransmiseLe, au: aujourdhui },
+    );
     if (manque.length > 0) {
       problem(
         422,
@@ -1203,13 +1208,16 @@ async function ecrireEvaluation(
   // La ligne existe : l'auto-évaluation transmise l'a créée. L'écriture
   // revérifie tout ce qui précède sous le verrou de la ligne : transmise
   // entre-temps, remise à zéro, ou passée à un autre évaluateur, la fiche
-  // ne prend pas ce texte, et la réponse le dit (ADR-0289).
+  // ne prend pas ce texte, et la réponse le dit (ADR-0289). Transmise, elle
+  // porte la signature du N+1 : la partie réservée validée du même geste
+  // (ADR-0422).
   const { rows } = await tx.execute<{ id: string }>(sql`
     UPDATE fiches_entretien f
        SET evaluation = ${JSON.stringify(propre)}::jsonb,
            reservee = ${JSON.stringify(reservee)}::jsonb,
            evaluation_par_employee_id = ${moi},
            evaluation_transmise_le = ${transmettre ? sql`now()` : sql`NULL`},
+           reservee_validee_le = ${transmettre ? sql`now()` : sql`NULL`},
            encadre_une_equipe = ${transmettre ? encadre : null},
            n2_apres_signature = ${n2 !== null},
            envoyee_n2_le = NULL,
@@ -2729,10 +2737,11 @@ async function partieALaDCH(
 // ──────────────────────────────────────────────── la partie réservée (ADR-0356)
 
 /**
- * Écrit la partie réservée d'une évaluation transmise pour signature : par
- * son évaluateur seulement, hors de la présence de l'agent, jusqu'à sa
- * validation par le N+1 (ADR-0417), la campagne en cours. Avant la
- * transmission, elle s'écrit avec le brouillon de l'évaluation.
+ * Écrit la partie réservée d'une évaluation transmise pour signature avant
+ * l'ADR-0422, sans elle : par son évaluateur seulement, hors de la présence
+ * de l'agent, jusqu'à sa validation par le N+1 (ADR-0417), la campagne en
+ * cours. Avant la transmission, elle s'écrit avec le brouillon de
+ * l'évaluation, et part validée avec elle (ADR-0422).
  */
 async function ecrirePartieReservee(
   tx: Tx,
@@ -2762,10 +2771,11 @@ async function ecrirePartieReservee(
 }
 
 /**
- * Le N+1 valide la partie réservée, complète, telle que la page l'affiche
- * (ADR-0403) : sa signature de la fiche, avant ou après celle de l'agent
- * (ADR-0417). Commentée par le N+2 avant l'ADR-0417, elle se valide telle
- * qu'elle est. Validée, elle ne change plus.
+ * Le N+1 valide la partie réservée d'une fiche transmise avant l'ADR-0422,
+ * complète, telle que la page l'affiche (ADR-0403) : sa signature de la
+ * fiche, avant ou après celle de l'agent (ADR-0417). Commentée par le N+2
+ * avant l'ADR-0417, elle se valide telle qu'elle est. Validée, elle ne
+ * change plus.
  */
 async function validerPartieReserveeDans(
   tx: Tx,
@@ -2808,7 +2818,7 @@ async function partieReserveeValidable(
       409,
       'campagne.evaluation_non_transmise',
       'L’évaluation n’est pas encore transmise',
-      'La partie réservée se valide une fois l’évaluation transmise pour signature.',
+      'La partie réservée se valide en transmettant l’évaluation pour signature.',
     );
   }
   if (annuelle.transmiseALaDCHLe) ficheTransmise();
@@ -2844,7 +2854,7 @@ async function partieReserveeEcrivable(
       409,
       'campagne.evaluation_non_transmise',
       'L’évaluation n’est pas encore transmise',
-      'La partie réservée se remplit une fois l’évaluation transmise pour signature.',
+      'Avant la transmission pour signature, la partie réservée s’écrit avec l’évaluation.',
     );
   }
   if (annuelle.transmiseALaDCHLe) ficheTransmise();

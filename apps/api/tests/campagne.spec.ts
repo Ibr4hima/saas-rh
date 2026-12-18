@@ -815,10 +815,13 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     expect(erreur).toMatchObject({ status: 422, code: 'campagne.evaluation_incomplete' });
     expect(erreur?.detail).toContain('la note de l’objectif 2');
     expect(erreur?.detail).toContain('la compétence « Qualité du travail »');
-    // La partie réservée se remplit après la transmission, hors de la
-    // présence de l'agent (ADR-0356).
-    expect(erreur?.detail).not.toContain('la tenue du poste');
-    expect(erreur?.detail).not.toContain('bilan');
+    // La partie réservée part avec l'évaluation, complète (ADR-0422) : la
+    // compréhension du poste est donnée, la tenue et le bilan manquent,
+    // après l'entretien, dans l'ordre de la fiche.
+    expect(erreur?.detail).not.toContain('la compréhension du poste');
+    expect(erreur?.detail).toMatch(
+      /la confirmation de l’entretien, la tenue du poste, le bilan général\.$/,
+    );
     // Les points forts et les points faibles suivent la grille : rien à écrire (ADR-0292).
     expect(erreur?.detail).not.toContain('points');
     expect(erreur?.detail).not.toContain('axes');
@@ -914,6 +917,42 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     expect(date.toLowerCase()).not.toContain('réservée à la hiérarchie');
     expect(date).not.toContain('À fixer');
     expect(await textes({ entretienConfirme: false, dateDeLEntretien: null })).toContain('À fixer');
+  });
+
+  it('ne part qu’avec la partie réservée complète, remplie avec elle (ADR-0422)', async () => {
+    const v = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
+    const evaluation: EvaluationDuN1 = {
+      ...v.evaluation,
+      objectifs: Object.fromEntries(
+        v.objectifs.map((o) => [o.id, { note: 3 as const, commentaire: COMMENTAIRE_DU_N1 }]),
+      ),
+      competences: competencesB(false),
+      entretienConfirme: true,
+      dateDeLEntretien: AUJOURD_HUI,
+    };
+    const refus = (reservee: PartieReservee) =>
+      campagne.transmettreEvaluation(session('awa'), agents.ibou, { evaluation, reservee }).then(
+        () => null,
+        (e: { problem: { status: number; code: string; detail: string } }) => e.problem,
+      );
+    expect(await refus(partieReserveeVide())).toMatchObject({
+      status: 422,
+      code: 'campagne.evaluation_incomplete',
+      detail: 'À compléter : la compréhension du poste, la tenue du poste, le bilan général.',
+    });
+    // Le bilan général tient en une phrase au moins (ADR-0320).
+    expect(await refus({ ...RESERVEE_COMPLETE, observations: 'RAS.' })).toMatchObject({
+      status: 422,
+      detail: 'À compléter : le bilan général.',
+    });
+    // Rien n'est parti : l'évaluation reste au brouillon, ouverte au N+1.
+    const apres = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
+    expect([
+      apres.etatDeLEvaluation,
+      apres.modifiable,
+      apres.evaluationTransmiseLe,
+      apres.reserveeValideeLe,
+    ]).toEqual(['en_cours', true, null, null]);
   });
 
   it('ne fixe plus les objectifs de l’année à venir (ADR-0272)', async () => {
@@ -1065,8 +1104,8 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
         observations: 'Un agent fiable, à faire progresser sur les dossiers.',
       },
     };
-    // Promise au N+2, Cheikh Mbaye, une fois validée de l'agent et du N+1
-    // (ADR-0417). Deux envois qui se croisent : un seul part, l'autre reçoit
+    // Promise au N+2, Cheikh Mbaye, une fois validée de l'agent (ADR-0417,
+    // ADR-0422). Deux envois qui se croisent : un seul part, l'autre reçoit
     // le refus (ADR-0289).
     const envois = await Promise.allSettled([
       campagne.transmettreEvaluation(session('awa'), agents.ibou, {
@@ -1084,13 +1123,23 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     });
     const t = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
     expect([t.evaluation.arrondi, t.evaluation.justificationDeLArrondi]).toEqual([false, '']);
+    // Signée du N+1 : la partie réservée part validée avec elle, et ne
+    // s'écrit plus à part (ADR-0422).
+    expect([t.reserveeValideeLe, t.reserveeModifiable, t.reservee]).toEqual([
+      AUJOURD_HUI,
+      false,
+      complete.reservee,
+    ]);
+    await expect(
+      campagne.enregistrerPartieReservee(session('awa'), agents.ibou, RESERVEE_COMPLETE),
+    ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.reservee_validee' } });
     expect([t.n2ApresSignature, t.envoyeeAuN2Le, t.etatDesCommentaires, t.dch]).toEqual([
       true,
       null,
       'en_attente',
       'en_attente',
     ]);
-    // Le N+2 ne la reçoit qu'une fois validée de l'agent et du N+1 (ADR-0417).
+    // Le N+2 ne la reçoit qu'une fois validée de l'agent (ADR-0417).
     const n2 = await campagne.ficheDuN2(session('dg'), agents.ibou);
     expect([n2.etat, n2.envoiPrevu, n2.envoyeeLe, n2.fiche, n2.modifiable]).toEqual([
       'en_attente',
@@ -1378,8 +1427,9 @@ describe('la validation par l’agent (ADR-0217)', () => {
     expect(
       (await campagne.agentDeLEquipe(session('awa'), agents.ibou)).commentairesDeLAgent,
     ).toEqual(reponse);
-    // Validée de l'agent seulement, elle attend la partie réservée du N+1.
-    expect((await campagne.ficheDuN2(session('dg'), agents.ibou)).fiche).toBeNull();
+    // Signée du N+1 à la transmission (ADR-0422), la fiche validée de l'agent
+    // arrive aussitôt chez le N+2, promis à la transmission (ADR-0417).
+    expect((await campagne.ficheDuN2(session('dg'), agents.ibou)).envoyeeLe).toBe(AUJOURD_HUI);
     await expect(
       campagne.validerMonEvaluation(session('ibou'), SANS_COMMENTAIRE),
     ).rejects.toMatchObject({
@@ -1430,27 +1480,17 @@ describe('la validation par l’agent (ADR-0217)', () => {
     expect([validee.etat, validee.commentaires]).toEqual(['validee', SANS_COMMENTAIRE]);
   });
 
-  it('validée de l’agent et du N+1, la fiche arrive chez le N+2 ; la partie réservée ne change plus (ADR-0417)', async () => {
-    const avant = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
+  it('signée du N+1 à la transmission, validée de l’agent, la fiche est chez le N+2 ; la partie réservée ne change plus (ADR-0417, ADR-0422)', async () => {
+    const v = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
     expect([
-      avant.valideeLe,
-      avant.reserveeValideeLe,
-      avant.reserveeModifiable,
-      avant.etatDesCommentaires,
-    ]).toEqual([AUJOURD_HUI, null, true, 'en_attente']);
-    // Le N+2 ne valide pas la partie réservée : son évaluateur seulement.
-    await expect(campagne.validerPartieReservee(session('dg'), agents.ibou)).rejects.toMatchObject({
-      problem: { status: 404, code: 'campagne.agent_hors_equipe' },
-    });
-
-    const v = await campagne.validerPartieReservee(session('awa'), agents.ibou);
-    expect([
+      v.valideeLe,
       v.reserveeValideeLe,
       v.reserveeModifiable,
       v.envoyeeAuN2Le,
       v.etatDesCommentaires,
       v.dch,
-    ]).toEqual([AUJOURD_HUI, false, AUJOURD_HUI, 'a_commenter', 'en_attente']);
+    ]).toEqual([AUJOURD_HUI, AUJOURD_HUI, false, AUJOURD_HUI, 'a_commenter', 'en_attente']);
+    // Partie validée avec l'évaluation, elle ne se valide ni ne s'écrit plus.
     await expect(campagne.validerPartieReservee(session('awa'), agents.ibou)).rejects.toMatchObject(
       {
         problem: { status: 409, code: 'campagne.reservee_validee' },
@@ -1459,6 +1499,10 @@ describe('la validation par l’agent (ADR-0217)', () => {
     await expect(
       campagne.enregistrerPartieReservee(session('awa'), agents.ibou, RESERVEE_COMPLETE),
     ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.reservee_validee' } });
+    // Le N+2 ne valide pas la partie réservée : son évaluateur seulement.
+    await expect(campagne.validerPartieReservee(session('dg'), agents.ibou)).rejects.toMatchObject({
+      problem: { status: 404, code: 'campagne.agent_hors_equipe' },
+    });
     // Le N+2 la lit en entier, avec la réponse de l'agent.
     const n2 = await campagne.ficheDuN2(session('dg'), agents.ibou);
     expect([n2.etat, n2.envoyeeLe, n2.modifiable]).toEqual(['a_commenter', AUJOURD_HUI, true]);
@@ -1466,10 +1510,11 @@ describe('la validation par l’agent (ADR-0217)', () => {
       avecCommentaires('Le troisième objectif dépendait d’un tiers.'),
     );
 
-    // Moussa Sarr, validée de l'agent : la partie réservée validée, sa fiche
-    // part aussi chez le N+2.
-    const moussa = await campagne.validerPartieReservee(session('awa'), agents.moussa);
-    expect([moussa.envoyeeAuN2Le, moussa.etatDesCommentaires]).toEqual([
+    // Moussa Sarr, validée de l'agent après la réouverture : sa fiche est
+    // aussi partie chez le N+2, sans autre geste du N+1.
+    const moussa = await campagne.agentDeLEquipe(session('awa'), agents.moussa);
+    expect([moussa.reserveeValideeLe, moussa.envoyeeAuN2Le, moussa.etatDesCommentaires]).toEqual([
+      AUJOURD_HUI,
       AUJOURD_HUI,
       'a_commenter',
     ]);
@@ -1768,7 +1813,8 @@ describe('la transmission à la DCH (ADR-0221, ADR-0417)', () => {
         envoyerAuN2: true,
       }),
     ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.sans_n2' } });
-    // La partie réservée, remplie après la transmission (ADR-0356).
+    // Une fiche transmise avant l'ADR-0422, sa partie réservée remplie après
+    // (ADR-0356) : le N+1 la valide.
     await raw(
       `UPDATE fiches_entretien SET evaluation_transmise_le = now(), validee_le = now(),
               reservee = $3::jsonb
@@ -2361,7 +2407,7 @@ describe('la transmission à la DCH (ADR-0221, ADR-0417)', () => {
   });
 });
 
-describe('la partie réservée, après la transmission pour signature (ADR-0356)', () => {
+describe('la partie réservée d’une fiche transmise sans elle, avant l’ADR-0422 (ADR-0356)', () => {
   const COLONNES = [
     'auto_transmise_le',
     'evaluation',
@@ -2384,7 +2430,7 @@ describe('la partie réservée, après la transmission pour signature (ADR-0356)
 
   /**
    * La fiche de Fatou Sall : transmise pour signature, sa partie réservée
-   * vide ; promise au N+2 avec `auN2` (ADR-0417).
+   * vide, comme avant l'ADR-0422 ; promise au N+2 avec `auN2` (ADR-0417).
    */
   const transmise = (o: { validee?: boolean; auN2?: boolean; signee?: boolean } = {}) =>
     `auto_transmise_le = now(), evaluation = '{}'::jsonb, reservee = NULL,

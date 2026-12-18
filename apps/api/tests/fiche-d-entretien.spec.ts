@@ -18,6 +18,7 @@ import {
   avecSonArrondi,
   ceQuiManqueALAutoEvaluation,
   ceQuiManqueALaPartieReservee,
+  ceQuiManqueALaTransmission,
   ceQuiManqueALEvaluationDuN1,
   COMPETENCES,
   competencesDe,
@@ -45,7 +46,9 @@ import {
   UNE_PHRASE,
   type CleDeCompetence,
   type Competence,
+  type EvaluationDuN1,
   type Niveau,
+  type PartieReservee,
 } from '@teranga/contracts';
 import {
   ficheDEntretienPdf,
@@ -701,8 +704,35 @@ describe('une phrase au moins (ADR-0320)', () => {
     expect(
       ceQuiManqueALaPartieReservee({ comprehension: null, tenue: null, observations: '' }),
     ).toEqual(['la compréhension du poste', 'la tenue du poste', 'le bilan général']);
-    // L'évaluation part sans elle : ce qui manque à l'une ne retient pas l'autre.
+    // L'évaluation se vérifie sans elle : ce qui manque à l'une ne se lit pas dans l'autre.
     expect(ceQuiManqueALEvaluationDuN1(d.evaluation, d.objectifs, d.encadreUneEquipe)).toEqual([]);
+  });
+
+  it('la transmission pour signature attend les deux, la partie réservée après l’entretien (ADR-0422)', () => {
+    const d = ficheExemple();
+    const manque = (ecriture: Partial<{ evaluation: EvaluationDuN1; reservee: PartieReservee }>) =>
+      ceQuiManqueALaTransmission(
+        { evaluation: d.evaluation, reservee: d.reservee!, ...ecriture },
+        d.objectifs,
+        d.encadreUneEquipe,
+      );
+    expect(manque({})).toEqual([]);
+    expect(manque({ reservee: { ...d.reservee!, tenue: null, observations: 'RAS' } })).toEqual([
+      'la tenue du poste',
+      'le bilan général',
+    ]);
+    // Dans l'ordre de la fiche : l'évaluation et l'entretien, puis la partie réservée.
+    expect(
+      manque({
+        evaluation: { ...d.evaluation, entretienConfirme: false, dateDeLEntretien: null },
+        reservee: { comprehension: null, tenue: null, observations: '' },
+      }),
+    ).toEqual([
+      'la confirmation de l’entretien',
+      'la compréhension du poste',
+      'la tenue du poste',
+      'le bilan général',
+    ]);
   });
 });
 
