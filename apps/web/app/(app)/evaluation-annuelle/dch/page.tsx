@@ -293,8 +293,9 @@ export default function SuiviDeLaDCHPage() {
  * gestes (ADR-0419) : l'archive zip « Évaluation annuelle 2026 » des fiches
  * transmises à la DCH, un dossier par direction et par projet rattaché à la
  * Direction générale, lue avec la session puis enregistrée sur le poste.
- * Elle se prépare à chaque clic, une fiche après l'autre : l'attente se dit
- * sous le bouton, comme un échec, sur le bleu.
+ * Elle se prépare à chaque clic, une fiche après l'autre : le bouton dit
+ * alors « Téléchargement » (ADR-0427), et l'attente se dit sous lui, comme
+ * un échec, sur le bleu.
  */
 /**
  * L'attente annoncée : un tiers de seconde par fiche environ, pour la
@@ -353,7 +354,7 @@ function TelechargerLesFiches({ annee, fiches }: { annee: number; fiches: number
         ) : (
           <Icon name="download" size={17} />
         )}
-        Télécharger les fiches
+        {enCours ? 'Téléchargement' : 'Télécharger les fiches'}
       </button>
       {erreur ? (
         <p role="alert" className="max-w-72 text-[12.5px] leading-snug text-white sm:text-right">

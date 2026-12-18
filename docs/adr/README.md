@@ -424,7 +424,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0416](0416-mot-de-passe-oublie-sans-question.md)     | « Mot de passe oublié » de l'administration, sans « Vous l'avez retrouvé ? »            | acceptée                                    |
 | [0417](0417-parcours-de-signature.md)                 | Le parcours de signature : l'agent et le N+1 valident, puis la fiche part seule         | acceptée, révisée par 0422                  |
 | [0418](0418-onglets-a-evaluer-et-a-valider.md)        | « À évaluer » sans « Tout », et « À valider » détaché pour le N+2                       | acceptée                                    |
-| [0419](0419-archive-des-fiches.md)                    | « Télécharger les fiches », l'archive des fiches transmises à la DCH                    | acceptée                                    |
+| [0419](0419-archive-des-fiches.md)                    | « Télécharger les fiches », l'archive des fiches transmises à la DCH                    | acceptée, complétée par 0427                |
 | [0420](0420-missions-en-lien-avec-le-profil.md)       | La question des missions, en lien avec le profil de l'agent                             | acceptée                                    |
 | [0421](0421-liste-des-formations-de-la-dch.md)        | Les besoins en formation, cochés dans la liste de la DCH                                | acceptée                                    |
 | [0422](0422-partie-reservee-avec-l-evaluation.md)     | La partie réservée se remplit avec l'évaluation, avant la transmission pour signature   | acceptée, révisée par 0424                  |
@@ -432,3 +432,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0424](0424-partie-reservee-avant-l-entretien.md)     | La partie réservée avant la confirmation de l'entretien                                 | acceptée                                    |
 | [0425](0425-feuille-direction-du-classeur.md)         | Le classeur de la synthèse : la feuille « Direction »                                   | acceptée                                    |
 | [0426](0426-icone-de-l-onglet-en-svg.md)              | L'onglet du navigateur : le logo de l'APIX lui-même, en SVG, sans fond                  | acceptée                                    |
+| [0427](0427-bouton-telechargement.md)                 | « Télécharger les fiches » dit « Téléchargement » pendant la préparation                | acceptée                                    |
