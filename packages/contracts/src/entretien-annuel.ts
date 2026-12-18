@@ -551,8 +551,9 @@ export const QUESTIONS_DU_BILAN = [
 
 /**
  * Les préoccupations et les souhaits de l'agent. La question des missions se
- * scinde en deux, les missions du poste et les compétences à développer, et
- * celle des compétences peu exploitées n'est plus posée (ADR-0382).
+ * scinde en deux, les missions et les compétences à développer, et celle des
+ * compétences peu exploitées n'est plus posée (ADR-0382). Les missions se
+ * demandent en lien avec le profil de l'agent (ADR-0420).
  */
 export const QUESTIONS_DES_SOUHAITS = [
   {
@@ -563,7 +564,7 @@ export const QUESTIONS_DES_SOUHAITS = [
   },
   {
     cle: 'missions',
-    question: 'Quelles missions en lien avec votre poste actuel vous conviennent le mieux ?',
+    question: 'Quelles missions en lien avec votre profil vous conviennent le mieux ?',
     puces: true,
   },
   {
@@ -709,9 +710,9 @@ export const autoEvaluationSchema = z.object({
   competences: z.partialRecord(z.enum(CLES_DE_COMPETENCE), niveauSchema.nullable()).default({}),
   avenir: texte,
   /**
-   * En puces : les missions du poste actuel qui conviennent le mieux. La
-   * réponse à l'ancienne question, missions et souhaits ensemble, se relit
-   * ici (ADR-0382).
+   * En puces : les missions, en lien avec son profil, qui conviennent le
+   * mieux (ADR-0420). La réponse à l'ancienne question, missions et souhaits
+   * ensemble, se relit ici (ADR-0382).
    */
   missions: texte,
   /**

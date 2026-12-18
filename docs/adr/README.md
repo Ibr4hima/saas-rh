@@ -387,7 +387,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0379](0379-bilan-des-evaluateurs.md)                 | Le bilan des évaluateurs, depuis le suivi des évaluations                               | acceptée, révisée par 0380                  |
 | [0380](0380-resume-et-bilan-plus-larges.md)           | Le résumé et le détail du bilan : plus larges, les chiffres en liste                    | acceptée                                    |
 | [0381](0381-indicateurs-du-suivi-en-taux.md)          | Suivi des évaluations : les indicateurs du bandeau en taux                              | acceptée                                    |
-| [0382](0382-missions-et-competences-a-developper.md)  | Préoccupations et souhaits : missions et compétences à développer en deux questions     | acceptée                                    |
+| [0382](0382-missions-et-competences-a-developper.md)  | Préoccupations et souhaits : missions et compétences à développer en deux questions     | acceptée, révisée par 0420                  |
 | [0383](0383-image-postgres-de-la-ci.md)               | CI : l'image Postgres prise sur le miroir public d'Amazon                               | acceptée                                    |
 | [0384](0384-interim-evalue-par-sa-direction.md)       | L'intérim d'une direction, évalué par les agents de cette direction                     | acceptée                                    |
 | [0385](0385-catalogue-des-formations.md)              | Les besoins en formation, choisis dans un catalogue                                     | acceptée                                    |
@@ -425,3 +425,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0417](0417-parcours-de-signature.md)                 | Le parcours de signature : l'agent et le N+1 valident, puis la fiche part seule         | acceptée                                    |
 | [0418](0418-onglets-a-evaluer-et-a-valider.md)        | « À évaluer » sans « Tout », et « À valider » détaché pour le N+2                       | acceptée                                    |
 | [0419](0419-archive-des-fiches.md)                    | « Télécharger les fiches », l'archive des fiches transmises à la DCH                    | acceptée                                    |
+| [0420](0420-missions-en-lien-avec-le-profil.md)       | La question des missions, en lien avec le profil de l'agent                             | acceptée                                    |
