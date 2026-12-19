@@ -378,7 +378,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0370](0370-apercu-avant-telechargement.md)           | « Télécharger » ouvre l'aperçu de la fiche ; la fiche de la DCH sans l'étape du N+2     | acceptée                                    |
 | [0371](0371-etapes-periode-tant-qu-a-faire.md)        | La bande des étapes : la période tant que l'étape reste à faire                         | acceptée                                    |
 | [0372](0372-fiche-de-suivi-sans-initiales.md)         | La fiche de suivi : le nom sans initiales, des coches vertes pleines                    | acceptée                                    |
-| [0373](0373-cloche-de-la-campagne.md)                 | La cloche de la campagne : les courriels d'étape, et chaque fiche transmise à la DCH    | acceptée                                    |
+| [0373](0373-cloche-de-la-campagne.md)                 | La cloche de la campagne : les courriels d'étape, et chaque fiche transmise à la DCH    | acceptée, complétée par 0447                |
 | [0374](0374-notes-dans-le-bandeau.md)                 | « Mon évaluation » : les notes sur 4 dans le bandeau                                    | acceptée                                    |
 | [0375](0375-fond-de-la-plateforme-de-vote.md)         | Le fond de la plateforme de vote, #F5F7F9 ; la barre de la campagne en blanc            | acceptée, fond révisé par 0411              |
 | [0376](0376-directeurs-en-pour-cent.md)               | Évaluation des Directeurs : les moyennes en pour cent                                   | acceptée                                    |
@@ -442,7 +442,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0434](0434-cles-d-acces-retirees-pour-le-moment.md)  | Les clés d'accès, retirées pour le moment à la demande de la DCH                        | acceptée                                    |
 | [0435](0435-objectifs-longs-comme-une-cellule.md)     | Un objectif aussi long qu'une cellule d'Excel, écrit en entier dans la fiche            | acceptée, révisée par 0436                  |
 | [0436](0436-objectif-de-1000-caracteres-au-plus.md)   | Un objectif porte 1 000 caractères au plus, écrit en entier dans la fiche               | acceptée                                    |
-| [0437](0437-descendre-aux-commentaires.md)            | « Valider mon évaluation » mène tout droit à la question des commentaires               | acceptée                                    |
+| [0437](0437-descendre-aux-commentaires.md)            | « Valider mon évaluation » mène tout droit à la question des commentaires               | acceptée, complétée par 0447                |
 | [0438](0438-auto-evaluation-sans-valider.md)          | L'auto-évaluation se transmet sans « Valider », d'un seul bouton                        | acceptée, complétée par 0445                |
 | [0439](0439-accueil-du-dg.md)                         | L'accueil du DG montre les deux temps de la période, sans consignes                     | acceptée                                    |
 | [0440](0440-dga-evalue-par-son-equipe.md)             | Le DGA est évalué par les personnes qu'il évalue                                        | acceptée                                    |
@@ -452,3 +452,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0444](0444-listes-deroulantes-sans-saut.md)          | Les listes déroulantes ne font plus sauter la page                                      | acceptée                                    |
 | [0445](0445-evaluation-du-n1-sans-valider.md)         | L'évaluation du N+1 se transmet sans « Valider », d'un seul bouton                      | acceptée                                    |
 | [0446](0446-onglet-a-evaluer-a-la-connexion.md)       | À chaque connexion, « À évaluer » s'ouvre sur l'onglet qui demande un geste             | acceptée                                    |
+| [0447](0447-cloche-vers-les-commentaires.md)          | « Votre évaluation est à valider », dans la cloche, mène aux commentaires               | acceptée                                    |

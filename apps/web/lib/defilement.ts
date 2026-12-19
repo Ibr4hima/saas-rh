@@ -69,3 +69,26 @@ export function useArriveeALAncre(ancre: string) {
     return defilerJusquA(section);
   }, [ancre]);
 }
+
+/** Ce que `suivreLeLien` demande du routeur de Next. */
+type Routeur = { push: (href: string, options?: { scroll?: boolean }) => void };
+
+/**
+ * Suit un lien qui peut finir par une ancre, celui d'une annonce de la
+ * cloche par exemple (ADR-0447). Vers une autre page, elle s'ouvre, puis
+ * descend à la section une fois affichée (`useArriveeALAncre`). Vers la page
+ * déjà ouverte, dont la section est à l'écran, l'adresse prend l'ancre et
+ * la page y descend aussitôt, de la même façon, le focus posé sur elle.
+ */
+export function suivreLeLien(routeur: Routeur, lien: string): void {
+  const vers = new URL(lien, window.location.href);
+  const ici = vers.pathname === window.location.pathname && vers.search === window.location.search;
+  const section = ici && vers.hash ? document.getElementById(vers.hash.slice(1)) : null;
+  if (!section) {
+    routeur.push(lien);
+    return;
+  }
+  routeur.push(lien, { scroll: false });
+  section.focus({ preventScroll: true });
+  defilerJusquA(section);
+}

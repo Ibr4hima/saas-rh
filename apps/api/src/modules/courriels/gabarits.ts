@@ -238,7 +238,9 @@ function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
         objet: 'Votre évaluation est à valider',
         titre: 'Évaluation à valider',
         texte: `${g.n1} vous a transmis votre évaluation. Prenez-en connaissance, puis validez-la.`,
-        chemin: `${CAMPAGNE}/mon-evaluation`,
+        // La cloche mène à la question des commentaires, comme « Valider mon
+        // évaluation » de l'accueil (ADR-0437, ADR-0447).
+        chemin: `${CAMPAGNE}/mon-evaluation#commentaires`,
         apres: [`Vous pouvez la valider jusqu’au ${dateLongue(g.jusquau)}.`],
       };
     case 'fiche_au_n2':

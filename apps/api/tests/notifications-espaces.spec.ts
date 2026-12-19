@@ -135,6 +135,7 @@ describe('la règle SQL dit la même chose que celle des contrats', () => {
     '/evaluation-annuelle',
     '/evaluation-annuelle?annee=2026',
     '/evaluation-annuelle/mon-evaluation',
+    '/evaluation-annuelle/mon-evaluation#commentaires',
     '/evaluation-annuelle/equipe',
     '/evaluation-annuelle/equipe/abc',
     '/evaluation-annuelle/n2/abc',

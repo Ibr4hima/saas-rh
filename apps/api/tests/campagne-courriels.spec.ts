@@ -13,6 +13,8 @@
  * cloche de qui la dirige.
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -322,10 +324,26 @@ describe('les courriels d’étape (ADR-0299)', () => {
       {
         type: 'campagne.evaluation_a_valider',
         title: 'Votre évaluation est à valider',
-        link: '/evaluation-annuelle/mon-evaluation',
+        // À la question des commentaires, comme « Valider mon évaluation » (ADR-0447).
+        link: '/evaluation-annuelle/mon-evaluation#commentaires',
       },
     ]);
     expect(await cloche('dg')).toEqual([]);
+  });
+
+  it('l’annonce d’avant mène aussi à la question des commentaires (migration 0174, ADR-0447)', async () => {
+    // Écrite avant, elle menait en haut de la page.
+    await raw(
+      `UPDATE notifications SET link = '/evaluation-annuelle/mon-evaluation'
+        WHERE tenant_id = $1 AND type = 'campagne.evaluation_a_valider'`,
+      [tenantId],
+    );
+    await raw(
+      readFileSync(join(__dirname, '../src/db/sql/0174_cloche_vers_les_commentaires.sql'), 'utf8'),
+    );
+    expect((await cloche('moussa')).map((n) => n.link)).toEqual([
+      '/evaluation-annuelle/mon-evaluation#commentaires',
+    ]);
   });
 
   it('validée de l’agent, la fiche signée du N+1 arrive chez le N+2, qui la transmet à la DCH ; le N+1 apprend chaque étape (ADR-0422)', async () => {

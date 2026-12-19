@@ -12,6 +12,7 @@ import type {
 } from '@teranga/contracts';
 import { Button, cn, EmptyState } from '@teranga/ui';
 import { api } from '../lib/api';
+import { suivreLeLien } from '../lib/defilement';
 import { COMMANDE, COMMANDE_ACTIVE, COMMANDE_SUR_LE_FOND } from './entete';
 import { Icon, type IconName } from './icons';
 
@@ -156,7 +157,9 @@ export function NotificationsBell({
   const ouvrir = (n: NotificationView) => {
     if (!n.readAt) markRead.mutate(n.id);
     fermer();
-    if (n.link) router.push(n.link);
+    // Une annonce peut mener à une section de sa page : la page y descend,
+    // même déjà ouverte (ADR-0447).
+    if (n.link) suivreLeLien(router, n.link);
   };
 
   return (
