@@ -298,16 +298,13 @@ export default function SuiviDeLaDCHPage() {
  * un échec, sur le bleu.
  */
 /**
- * L'attente annoncée : un tiers de seconde par fiche environ, pour la
- * dessiner en PDF. Quelques secondes pour une direction, une ou deux
- * minutes pour toute l'APIX.
+ * La ligne d'attente : le nombre de fiches qui se préparent, sans durée
+ * annoncée (ADR-0442).
  */
 function preparation(fiches: number): string {
-  if (fiches === 1) return 'Préparation de la fiche…';
-  const n = fiches.toLocaleString('fr-FR');
-  return fiches <= 40
-    ? `Préparation des ${n} fiches, quelques secondes…`
-    : `Préparation des ${n} fiches, une à deux minutes…`;
+  return fiches === 1
+    ? 'Préparation de la fiche en cours…'
+    : `Préparation des ${fiches.toLocaleString('fr-FR')} fiches en cours…`;
 }
 
 function TelechargerLesFiches({ annee, fiches }: { annee: number; fiches: number }) {
