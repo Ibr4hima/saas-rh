@@ -349,7 +349,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0341](0341-poids-sans-objectifs-avec-equipe.md)      | Sans objectifs, avec une équipe : compétences 70 % et capacités managériales 30 %       | acceptée                                    |
 | [0342](0342-minimum-de-caracteres-en-haut.md)         | « Min 30 caractères » d'emblée, puis « Encore x caractères », en haut à droite du champ | acceptée                                    |
 | [0343](0343-remise-a-zero-de-l-evaluation-des-n1.md)  | La remise à zéro de la campagne efface aussi l'évaluation des N+1 de l'année            | acceptée, révisée par 0344                  |
-| [0344](0344-evaluation-du-directeur.md)               | L'évaluation des capacités managériales du Directeur, dans l'auto-évaluation            | acceptée, rév. 0346, 0349, 0376, 0384       |
+| [0344](0344-evaluation-du-directeur.md)               | L'évaluation des capacités managériales du Directeur, dans l'auto-évaluation            | rév. 0346, 0349, 0376, 0384, compl. 0440    |
 | [0345](0345-sans-autres-commentaires.md)              | « Préoccupations et souhaits » sans « Autres commentaires »                             | acceptée                                    |
 | [0346](0346-capacites-manageriales-du-directeur.md)   | L'évaluation du Directeur sur les cinq capacités managériales de la grille              | acceptée                                    |
 | [0347](0347-fiche-de-suivi-de-la-dch.md)              | La fiche de suivi de la DCH : où en est l'évaluation de chaque agent, et son parcours   | rév. 0352, 0353, 0372, 0417 ; compl. 0379   |
@@ -445,3 +445,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0437](0437-descendre-aux-commentaires.md)            | « Valider mon évaluation » mène tout droit à la question des commentaires               | acceptée                                    |
 | [0438](0438-auto-evaluation-sans-valider.md)          | L'auto-évaluation se transmet sans « Valider », d'un seul bouton                        | acceptée                                    |
 | [0439](0439-accueil-du-dg.md)                         | L'accueil du DG montre les deux temps de la période, sans consignes                     | acceptée                                    |
+| [0440](0440-dga-evalue-par-son-equipe.md)             | Le DGA est évalué par les personnes qu'il évalue                                        | acceptée                                    |

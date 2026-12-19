@@ -3398,6 +3398,55 @@ describe('l’évaluation de la personne qui dirige la direction (ADR-0344)', ()
     ]);
   });
 
+  it('le DGA est évalué par les personnes qu’il évalue (ADR-0440)', async () => {
+    const leDG = { prenom: 'Cheikh', nom: 'MBAYE' };
+    const laDGA = { prenom: 'Awa', nom: 'DIOP' };
+    const affecter = (qui: Nom, unite: string) =>
+      raw(`UPDATE assignments SET org_unit_id = $1 WHERE employee_id = $2`, [unite, agents[qui]]);
+    const evaluateurDeSaFiche = (qui: Nom, par: string | null) =>
+      raw(
+        `UPDATE fiches_entretien SET evaluateur_employee_id = $1
+          WHERE tenant_id = $2 AND annee = $3 AND employee_id = $4`,
+        [par, tenantId, ANNEE, agents[qui]],
+      );
+    const { rows: avant } = await raw(
+      `SELECT evaluateur_employee_id FROM fiches_entretien
+        WHERE tenant_id = $1 AND annee = $2 AND employee_id = $3`,
+      [tenantId, ANNEE, agents.fatou],
+    );
+    // Awa Diop, DGA le temps du test, est le N+1 de Fatou Sall et, à la
+    // campagne, d'Ibou Ndiaye.
+    await raw(`UPDATE org_units SET adjoint_employee_id = $1 WHERE id = $2`, [
+      agents.awa,
+      unites.generale,
+    ]);
+    try {
+      // Fatou Sall évalue son N+1, la DGA, et non plus qui dirige la DCH.
+      expect((await campagne.monAuto(session('fatou'))).directeur).toMatchObject(laDGA);
+      // La DGA évalue le DG ; qui dirige une direction aussi, même avec la
+      // DGA pour N+1.
+      expect((await campagne.monAuto(session('awa'))).directeur).toMatchObject(leDG);
+      expect((await campagne.monAuto(session('ibou'))).directeur).toMatchObject(leDG);
+      // À la Direction générale, que le DG dirige : la DGA, son N+1.
+      await affecter('fatou', unites.generale);
+      expect((await campagne.monAuto(session('fatou'))).directeur).toMatchObject(laDGA);
+      // Le N+1 de la campagne est celui de sa fiche : le DG, à la place de
+      // la DGA, rend Fatou Sall à qui dirige sa direction.
+      await evaluateurDeSaFiche('fatou', agents.dg);
+      expect((await campagne.monAuto(session('fatou'))).directeur).toMatchObject(leDG);
+      await affecter('fatou', unites.administration);
+      expect((await campagne.monAuto(session('fatou'))).directeur).toMatchObject({
+        prenom: 'Ibou',
+        nom: 'NDIAYE',
+      });
+    } finally {
+      await affecter('fatou', unites.administration);
+      await evaluateurDeSaFiche('fatou', avant[0]?.evaluateur_employee_id ?? null);
+      await raw(`UPDATE org_units SET adjoint_employee_id = NULL WHERE id = $1`, [unites.generale]);
+    }
+    expect((await campagne.monAuto(session('fatou'))).directeur?.nom).toBe('NDIAYE');
+  });
+
   it('une direction sans responsable en titre : qui en assure l’intérim (ADR-0384)', async () => {
     // Ibou Ndiaye couvre la DCH par intérim : les agents de la DCH l'évaluent.
     await raw(

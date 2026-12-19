@@ -4,6 +4,7 @@ import type { Tx } from '../../db/tenant-db';
 import { directionDeLUnite, SOMMET, uniteEnVigueur } from '../people/chaine';
 import { enActivite } from '../people/en-activite';
 import { nonEvalue } from './evaluable';
+import { EVALUATEUR } from './evaluateur';
 
 /**
  * Qui un agent évalue dans son auto-évaluation (ADR-0344) : la personne
@@ -13,10 +14,12 @@ import { nonEvalue } from './evaluable';
  * assure l'intérim (ADR-0362, ADR-0384), qui évalue alors le DG, comme
  * un responsable en titre.
  * Qui dirige une direction évalue le DG, comme le DGA ; à la Direction
- * générale, au sommet, l'agent évalue aussi le DG, qui la dirige. Le DG
- * n'évalue personne. Personne non plus dans une direction sans personne à
- * sa tête. La personne évaluée est en activité, et participe à
- * l'évaluation de l'année (ADR-0365).
+ * générale, au sommet, l'agent évalue aussi le DG, qui la dirige. Le DGA,
+ * qui ne dirige aucune unité, est évalué par les personnes qu'il évalue :
+ * l'agent qui a le DGA pour N+1 l'évalue, lui, à la place de qui dirige sa
+ * direction (ADR-0440). Le DG n'évalue personne. Personne non plus dans une
+ * direction sans personne à sa tête. La personne évaluée est en activité,
+ * et participe à l'évaluation de l'année (ADR-0365).
  *
  * Une seule définition, pour l'auto-évaluation et pour la simulation de la
  * campagne.
@@ -42,10 +45,18 @@ export async function directeurDeLaDirection(
       SELECT s.manager_employee_id AS dg, s.adjoint_employee_id AS dga
         FROM org_units s WHERE s.id = ${SOMMET}
     ),
+    -- Son N+1 de la campagne, celui de sa fiche de l'année (ADR-0440).
+    n1 AS (
+      SELECT ${EVALUATEUR} AS id
+        FROM employees e
+        LEFT JOIN fiches_entretien f ON f.employee_id = e.id AND f.annee = ${annee}
+       WHERE e.id = ${moi}
+    ),
     evaluee AS (
       SELECT CASE
                WHEN ${moi}::uuid = (SELECT dga FROM sommet) THEN (SELECT dg FROM sommet)
                WHEN ${moi}::uuid = (SELECT chef FROM direction) THEN (SELECT dg FROM sommet)
+               WHEN (SELECT id FROM n1) = (SELECT dga FROM sommet) THEN (SELECT dga FROM sommet)
                ELSE (SELECT chef FROM direction)
              END AS id
     )
