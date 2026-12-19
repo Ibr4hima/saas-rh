@@ -1,0 +1,29 @@
+# Teranga RH · la compilation d'une version, lancée par saas-rh-mettre-a-jour
+# (ADR-0407). %i : le dossier de la version, sous /srv/saas-rh/versions.
+#
+# Les mêmes réglages que l'API (le site lit NEXT_PUBLIC_API_URL à la
+# compilation), sans ses secrets. Les paquets se compilent l'un après
+# l'autre : avec 2 Go de mémoire, le site compilé en même temps que l'API ne
+# tiendrait pas sans la mémoire d'échange.
+[Unit]
+Description=Teranga RH : compilation de la version %i
+
+[Service]
+Type=oneshot
+User=saas-rh-code
+Group=saas-rh
+WorkingDirectory=/srv/saas-rh/versions/%i
+EnvironmentFile=/etc/saas-rh/saas-rh.env
+UnsetEnvironment=DATABASE_URL APP_DATABASE_URL DATA_ENCRYPTION_KEY SMTP_USER SMTP_PASSWORD GRAPH_CLIENT_SECRET
+Environment=HOME=/var/lib/saas-rh-code COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NEXT_TELEMETRY_DISABLED=1
+# Le tas de V8 se règle d'après la mémoire de la machine : 512 Mo environ
+# sur 2 Go, trop peu pour la compilation du site.
+Environment=NODE_OPTIONS=--max-old-space-size=1536
+ExecStart=/usr/bin/pnpm -r --workspace-concurrency=1 run build
+TimeoutStartSec=45min
+Nice=10
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

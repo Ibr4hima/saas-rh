@@ -1,0 +1,12 @@
+# Teranga RH · la sauvegarde de chaque nuit, vers 2 h 30 (ADR-0407).
+# Persistent : une nuit manquée (serveur éteint) se rattrape au démarrage.
+[Unit]
+Description=Teranga RH : sauvegarde de la base chaque nuit
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

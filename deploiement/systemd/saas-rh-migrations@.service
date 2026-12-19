@@ -1,0 +1,25 @@
+# Teranga RH · les migrations d'une version, lancées par saas-rh-mettre-a-jour
+# après une sauvegarde (ADR-0407). %i : le dossier de la version.
+#
+# Les réglages de l'API, plus l'adresse du propriétaire de la base
+# (proprietaire.env, lu en second : son DATABASE_URL l'emporte).
+[Unit]
+Description=Teranga RH : migrations de la version %i
+Wants=postgresql.service
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=saas-rh-code
+Group=saas-rh
+WorkingDirectory=/srv/saas-rh/versions/%i
+EnvironmentFile=/etc/saas-rh/saas-rh.env
+EnvironmentFile=/etc/saas-rh/proprietaire.env
+Environment=HOME=/var/lib/saas-rh-code COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+ExecStart=/usr/bin/pnpm --filter @teranga/api db:migrate
+TimeoutStartSec=30min
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

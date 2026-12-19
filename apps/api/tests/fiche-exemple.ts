@@ -1,0 +1,140 @@
+/**
+ * Une fiche d'entretien remplie, pour les tests et pour regarder le PDF :
+ * un agent cadre, son N+1 et son N+2, trois objectifs, toutes les parties.
+ */
+import type { DonneesDeLaFiche } from '../src/modules/entretiens/fiche-pdf';
+
+const O1 = '0b7f1a52-3c3e-4a59-9f2f-1e0f7a3b5c01';
+const O2 = '0b7f1a52-3c3e-4a59-9f2f-1e0f7a3b5c02';
+const O3 = '0b7f1a52-3c3e-4a59-9f2f-1e0f7a3b5c03';
+
+export function ficheExemple(o: Partial<DonneesDeLaFiche> = {}): DonneesDeLaFiche {
+  return {
+    annee: 2026,
+    personnel: 'cadre',
+    encadreUneEquipe: false,
+    agent: {
+      prenom: 'Moussa',
+      nom: 'Sarr',
+      fonction: 'Analyste économique',
+      matricule: 'EMP-002',
+      direction: 'Direction des Études et de la Prospective',
+      departement: 'Département des Études économiques',
+      service: null,
+      projet: null,
+      anciennete: '3 ans et 2 mois',
+      posteDepuis: '2023-09-01',
+    },
+    n1: {
+      prenom: 'Awa',
+      nom: 'Diop',
+      fonction: 'Responsable du département des Études économiques',
+    },
+    dateDeLEntretien: '2026-12-22',
+    objectifs: [
+      {
+        id: O1,
+        intitule: 'Publier le tableau de bord trimestriel des investissements',
+      },
+      {
+        id: O2,
+        intitule: 'Conduire l’étude sur l’attractivité des zones économiques spéciales',
+      },
+      {
+        id: O3,
+        intitule: 'Former deux collègues à l’outil de modélisation',
+      },
+    ],
+    auto: {
+      vecu: 'Une année dense et motivante. La refonte du tableau de bord a demandé beaucoup d’énergie au premier semestre, mais le résultat est là.',
+      aDesDifficultes: true,
+      difficultes:
+        'Des données arrivées en retard de la part de deux partenaires.\nUn logiciel de modélisation installé seulement en avril.',
+      objectifs: {
+        [O1]: {
+          note: 4,
+          resultats: 'Quatre tableaux publiés, en moyenne 9 jours après la fin du trimestre.',
+        },
+        [O2]: {
+          note: 3,
+          resultats: 'Rapport remis le 25 septembre, validé le 10 octobre.',
+        },
+        [O3]: {
+          note: 2,
+          resultats: 'Une session tenue sur deux.',
+        },
+      },
+      autresRealisations:
+        'Appui à la préparation du forum Invest in Sénégal ; rédaction de deux notes de conjoncture.',
+      // L'agent se note un peu plus haut que le N+1 sur trois compétences (ADR-0297).
+      competences: {
+        connaissances: 'A',
+        qualite: 'A',
+        organisation: 'B',
+        initiative: 'B',
+        engagement: 'A',
+        equipe: 'A',
+        responsabilite: 'A',
+        imprevus: 'B',
+        assiduite: 'A',
+        resolution: 'B',
+      },
+      avenir: 'Évoluer vers la gestion de projets d’études, à moyen terme.',
+      missions: 'Les études de terrain et la modélisation.',
+      competencesADevelopper: 'L’animation de formations.\nLa maîtrise de l’anglais.',
+      contraintes: 'L’accès aux données des partenaires reste lent.',
+    },
+    evaluation: {
+      objectifs: {
+        [O1]: {
+          note: 4,
+          commentaire: 'Résultat remarquable, salué par la Direction générale.',
+        },
+        [O2]: {
+          note: 3,
+          commentaire: 'Objectif atteint ; la validation tardive ne dépendait pas de l’agent.',
+        },
+        [O3]: { note: 2, commentaire: 'À reprendre au premier trimestre 2027.' },
+      },
+      competences: {
+        connaissances: 'A',
+        qualite: 'A',
+        organisation: 'C',
+        initiative: 'B',
+        engagement: 'A',
+        equipe: 'B',
+        responsabilite: 'A',
+        imprevus: 'B',
+        assiduite: 'B',
+        resolution: 'B',
+      },
+      formations: [
+        { intitule: 'Prise de parole en public' },
+        { intitule: 'Économétrie appliquée, niveau avancé' },
+      ],
+      entretienConfirme: true,
+      dateDeLEntretien: '2026-12-22',
+      arrondi: false,
+      justificationDeLArrondi: '',
+    },
+    reservee: {
+      comprehension: 'A',
+      tenue: 'B',
+      observations: 'Fort potentiel. À accompagner vers des responsabilités de gestion de projet.',
+    },
+    validations: { n1: '2026-12-22', agent: '2026-12-23' },
+    commentairesDeLAgent: {
+      aDesCommentaires: true,
+      commentaires:
+        'Le troisième objectif dépendait de la validation du cahier des charges, arrivée en octobre : le retard ne tient pas à mon travail.',
+    },
+    n2: {
+      prenom: 'Aminata',
+      nom: 'Ndour',
+      fonction: 'Responsable de la Direction des Études et de la Prospective',
+      le: '2026-12-28',
+      commentaires: 'Avis conforme à celui du N+1.',
+    },
+    ...o,
+  };
+}
