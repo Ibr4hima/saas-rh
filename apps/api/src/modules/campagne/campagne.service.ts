@@ -39,6 +39,7 @@ import {
   sansLignesVides,
   type AccueilDeLaCampagne,
   type AdministrationDeLaCampagne,
+  type CampagneReinitialisee,
   type AvancementDeLaFiche,
   type AgentACommenter,
   type AgentAObjectifs,
@@ -703,6 +704,19 @@ export class CampagneService {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
       await remettreAZeroDans(tx, user, employeeId);
       return administrationDans(tx, user);
+    });
+  }
+
+  /**
+   * Toute la campagne de l'année réinitialisée par l'administration
+   * (ADR-0455) : chaque fiche commencée repart de zéro, comme avec la
+   * commande pnpm campagne:reinitialiser (ADR-0270). `annee` : l'année que
+   * la page affiche.
+   */
+  async reinitialiserLaCampagne(user: SessionUser, annee: number): Promise<CampagneReinitialisee> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      const fiches = await reinitialiserLaCampagneDans(tx, user, annee);
+      return { administration: await administrationDans(tx, user), fiches };
     });
   }
 
@@ -4070,6 +4084,74 @@ async function remettreAZeroDans(tx: Tx, user: SessionUser, employeeId: string):
     tx,
     remises.map((r) => r.id),
   );
+}
+
+/**
+ * Toute la campagne de l'année réinitialisée par l'administration
+ * (ADR-0455), comme avec la commande pnpm campagne:reinitialiser sans
+ * --agent (ADR-0270) : chaque fiche commencée repart de zéro, ses annonces
+ * quittent les cloches, et l'évaluation des capacités managériales de
+ * l'année s'efface, brouillons et comptes compris (ADR-0344). Restent les
+ * objectifs, les évaluateurs, la participation, les dates et les comptes ;
+ * le journal d'audit garde ce que chaque fiche contenait.
+ *
+ * Deux refus, avant tout effacement : la page affichait une autre année
+ * que celle de la campagne ; le compte est relié à un dossier dont la fiche
+ * est commencée, que la réinitialisation effacerait (ADR-0398). Rend le
+ * nombre de fiches remises à zéro.
+ */
+async function reinitialiserLaCampagneDans(
+  tx: Tx,
+  user: SessionUser,
+  anneeAffichee: number,
+): Promise<number> {
+  reserveALAdministration(user);
+  const annee = await anneeDeLaCampagne(tx);
+  if (anneeAffichee !== annee) {
+    problem(
+      409,
+      'campagne.autre_annee',
+      `La campagne en cours est celle de ${annee}`,
+      'Rechargez la page : rien n’a été effacé.',
+    );
+  }
+  // Pas d'attente derrière un verrou : une fiche qui s'écrit à cet instant
+  // le dit vite (503, à refaire), et rien ne s'efface.
+  await tx.execute(sql`SET LOCAL lock_timeout = '5s'`);
+  const soi = [...(await dossiersDuCompte(tx, user.userId))];
+  if (soi.length > 0) {
+    const { rows } = await tx.execute(sql`
+      SELECT 1 FROM fiches_entretien f
+       WHERE f.employee_id = ANY(${`{${soi.join(',')}}`}::uuid[]) AND f.annee = ${annee}
+         AND ${sql.raw(ficheCommencee('f'))}`);
+    if (rows.length > 0) {
+      problem(
+        403,
+        'campagne.administration_de_soi',
+        'Votre propre fiche est commencée : la réinitialisation l’effacerait',
+        'Un autre compte d’administration peut réinitialiser la campagne.',
+      );
+    }
+  }
+  const { rows: remises } = await tx.execute<{ id: string }>(sql`
+    UPDATE fiches_entretien f
+       SET ${sql.raw(REMISE_A_ZERO)}, updated_at = now()
+     WHERE f.tenant_id = ${user.tenantId} AND f.annee = ${annee}
+       AND ${sql.raw(ficheCommencee('f'))}
+    RETURNING f.id`);
+  // Leurs annonces quittent les cloches (ADR-0373) ; leurs courriels encore
+  // en file ne partent plus (ADR-0299).
+  await retirerLesAnnonces(
+    tx,
+    remises.map((r) => r.id),
+  );
+  await tx.execute(sql`
+    DELETE FROM evaluation_des_directeurs_reponses
+     WHERE tenant_id = ${user.tenantId} AND annee = ${annee}`);
+  await tx.execute(sql`
+    DELETE FROM evaluation_des_directeurs_resultats
+     WHERE tenant_id = ${user.tenantId} AND annee = ${annee}`);
+  return remises.length;
 }
 
 /**

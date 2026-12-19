@@ -8,9 +8,11 @@ import {
   uniteAvecArticle,
   type AdministrationDeLaCampagne,
   type AvancementDeLaFiche,
+  type CampagneReinitialisee,
   type EvaluateurDeLAgent,
   type PersonneDesignee,
   type PlacementSousLeN1,
+  type ReinitialisationDeLaCampagne,
   type UniteDeLAgent,
 } from '@teranga/contracts';
 import {
@@ -49,7 +51,7 @@ import { Modal, ModalSection } from '../../../../components/modal';
 import { RechercheDuTableau, SqueletteTableau } from '../../../../components/tableau';
 import { api, ApiError } from '../../../../lib/api';
 import { CLE_CAMPAGNE } from '../../../../lib/campagne';
-import { MessageEnLigne } from '../../../../components/message';
+import { Encart, MessageEnLigne } from '../../../../components/message';
 
 /* ────────────────────────────────────────────────────────────────
    L'administration de la campagne (ADR-0222), réservée aux comptes
@@ -64,10 +66,11 @@ import { MessageEnLigne } from '../../../../components/message';
    l'organigramme, et l'agent passe dans son unité (ADR-0310) ; la fenêtre
    dit laquelle avant d'enregistrer, et « Rejoindre l'unité de son N+1 »
    range l'agent dont le N+1 est déjà le bon (ADR-0364). Une fiche
-   commencée se remet à zéro depuis sa ligne (ADR-0271). Chaque agent se
-   coche ou se décoche : décochée, la personne ne participe pas à
-   l'évaluation de l'année, et son compte reste fermé pendant la campagne
-   (ADR-0365).
+   commencée se remet à zéro depuis sa ligne (ADR-0271) ; toute la campagne,
+   depuis « Réinitialiser » sur le bandeau, après un mot tapé (ADR-0455).
+   Chaque agent se coche ou se décoche : décochée, la personne ne participe
+   pas à l'évaluation de l'année, et son compte reste fermé pendant la
+   campagne (ADR-0365).
    ──────────────────────────────────────────────────────────────── */
 
 const CLE = [...CLE_CAMPAGNE, 'administration'] as const;
@@ -115,6 +118,17 @@ const participer = (employeeId: string, evalue: boolean) =>
 /** Le mot à taper pour remettre une fiche à zéro. */
 const MOT_DE_LA_REMISE_A_ZERO = 'EFFACER';
 
+/** Le mot à taper pour réinitialiser la campagne, accents et capitales au choix (ADR-0455). */
+const MOT_DE_LA_REINITIALISATION = 'RÉINITIALISER';
+
+/**
+ * « Réinitialiser » sur le bandeau (ADR-0455) : la taille des deux imports,
+ * mais un contour blanc sur le bleu, pour ne pas passer pour le geste
+ * ordinaire de la page.
+ */
+const BOUTON_DU_BANDEAU_EN_CONTOUR =
+  'inline-flex h-11 w-full items-center justify-center gap-2 rounded-controle bg-white/10 px-5 text-[13.5px] font-bold whitespace-nowrap text-white ring-1 ring-white/45 ring-inset transition-[background-color,transform] duration-150 hover:bg-white/20 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto';
+
 /** L'ordre des étapes d'une fiche : ce qu'une remise à zéro efface en dépend. */
 const RANG: Record<AvancementDeLaFiche, number> = {
   auto_commencee: 1,
@@ -135,6 +149,20 @@ const TOUTES_LES_DIRECTIONS = '*';
 /** Un nom ou un matricule, sans accents ni capitales, pour la recherche. */
 const plat = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+/**
+ * La période d'auto-évaluation passée : une fiche remise à zéro ne se
+ * refait plus sans nouvelles dates (ADR-0455).
+ */
+const autoPassee = (v: AdministrationDeLaCampagne) =>
+  v.phase === 'evaluation' || v.phase === 'terminee';
+
+/** Ce que la réinitialisation a fait des fiches, en une phrase (ADR-0455). */
+function fichesRemises(n: number): string {
+  if (n === 0) return 'Aucune fiche n’était commencée.';
+  const s = n > 1 ? 's' : '';
+  return `${n} fiche${s} remise${s} à zéro : chacun recommence par son auto-évaluation.`;
+}
+
 export default function AdministrationDeLaCampagnePage() {
   const qc = useQueryClient();
   const vue = useQuery({
@@ -144,6 +172,11 @@ export default function AdministrationDeLaCampagnePage() {
   });
   const [importOuvert, setImportOuvert] = useState(false);
   const [objectifsOuverts, setObjectifsOuverts] = useState(false);
+  const [reinitialisationOuverte, setReinitialisationOuverte] = useState(false);
+  /** La dernière réinitialisation, dite sous le bandeau (ADR-0455). */
+  const [reinitialisee, setReinitialisee] = useState<{ annee: number; fiches: number } | null>(
+    null,
+  );
   const v = vue.data;
 
   if (vue.error) {
@@ -174,8 +207,8 @@ export default function AdministrationDeLaCampagnePage() {
         titre="Administration de la campagne"
         sousTitre={v ? `Évaluation annuelle ${v.annee}` : 'Évaluation annuelle'}
         action={
-          // Deux imports, deux boutons blancs côte à côte ; l'un sous l'autre
-          // sur un téléphone (ADR-0389).
+          // Deux imports, deux boutons blancs côte à côte, puis « Réinitialiser »
+          // en contour ; l'un sous l'autre sur un téléphone (ADR-0389, ADR-0455).
           <div className="flex flex-col gap-2.5 sm:flex-row">
             <button
               type="button"
@@ -195,6 +228,19 @@ export default function AdministrationDeLaCampagnePage() {
             >
               <Icon name="flag" size={17} />
               Importer les objectifs
+            </button>
+            <button
+              type="button"
+              className={BOUTON_DU_BANDEAU_EN_CONTOUR}
+              title="Faire repartir de zéro l’évaluation de l’année, pour tout le monde"
+              disabled={!v}
+              onClick={() => {
+                setReinitialisee(null);
+                setReinitialisationOuverte(true);
+              }}
+            >
+              <Icon name="replay" size={17} />
+              Réinitialiser
             </button>
           </div>
         }
@@ -231,6 +277,17 @@ export default function AdministrationDeLaCampagnePage() {
               ]
         }
       />
+      {reinitialisee ? (
+        <Encart ton="succes" role="status">
+          <strong className="font-semibold">
+            La campagne {reinitialisee.annee} repart de zéro.
+          </strong>{' '}
+          {fichesRemises(reinitialisee.fiches)}
+          {v && autoPassee(v) ? (
+            <> La période d’auto-évaluation est passée : reportez ses dates ci-dessous.</>
+          ) : null}
+        </Encart>
+      ) : null}
       {v ? (
         <>
           <Dates key={JSON.stringify(v.periode)} vue={v} />
@@ -244,6 +301,16 @@ export default function AdministrationDeLaCampagnePage() {
       )}
       {objectifsOuverts && v ? (
         <FenetreImportDesObjectifs annee={v.annee} onClose={() => setObjectifsOuverts(false)} />
+      ) : null}
+      {reinitialisationOuverte && v ? (
+        <FenetreReinitialisation
+          vue={v}
+          onClose={() => setReinitialisationOuverte(false)}
+          onFaite={(fiches) => {
+            setReinitialisationOuverte(false);
+            setReinitialisee({ annee: v.annee, fiches });
+          }}
+        />
       ) : null}
       {importOuvert ? (
         <FenetreImportEmployes
@@ -1104,6 +1171,164 @@ function FenetreRemiseAZero({
           value={saisie}
           onChange={(e) => setSaisie(e.target.value)}
           placeholder={MOT_DE_LA_REMISE_A_ZERO}
+        />
+      </ModalSection>
+    </Modal>
+  );
+}
+
+/**
+ * Réinitialiser toute la campagne de l'année (ADR-0455) : chaque fiche
+ * commencée repart de zéro, pour tout le monde, comme avec la commande
+ * pnpm campagne:reinitialiser (ADR-0270). La fenêtre compte les fiches par
+ * étape, dit ce qui part et ce qui reste, prévient quand la période
+ * d'auto-évaluation est passée, et demande un mot à taper.
+ */
+function FenetreReinitialisation({
+  vue: v,
+  onClose,
+  onFaite,
+}: {
+  vue: AdministrationDeLaCampagne;
+  onClose: () => void;
+  /** Avec le nombre de fiches que l'API a remises à zéro. */
+  onFaite: (fiches: number) => void;
+}) {
+  const qc = useQueryClient();
+  const [saisie, setSaisie] = useState('');
+  const reinitialiser = useMutation({
+    mutationFn: () =>
+      api<CampagneReinitialisee>('/campagne/administration/reinitialisation', {
+        method: 'POST',
+        // L'année affichée : si la campagne en a changé, l'API refuse.
+        body: { annee: v.annee } satisfies ReinitialisationDeLaCampagne,
+      }),
+    onSuccess: (r) => {
+      qc.setQueryData(CLE, r.administration);
+      // Les pages de la campagne relisent leurs fiches.
+      void qc.invalidateQueries({ queryKey: CLE_CAMPAGNE });
+      onFaite(r.fiches);
+    },
+  });
+  const commencees = v.agents.filter((a) => a.avancement !== null);
+  const parEtape = (Object.keys(RANG) as AvancementDeLaFiche[])
+    .map((etape) => ({ etape, n: commencees.filter((a) => a.avancement === etape).length }))
+    .filter((e) => e.n > 0);
+  const efface = [
+    'Les auto-évaluations, brouillons compris',
+    'Les évaluations des N+1, avec la partie réservée à la hiérarchie',
+    'Les validations et les commentaires des agents, ceux des N+2',
+    'Les transmissions à la DCH',
+    'L’évaluation des capacités managériales des directeurs, brouillons compris',
+    'Les notifications de la campagne, dans les cloches',
+  ];
+  const reste = [
+    'Le personnel et l’organigramme',
+    'Les objectifs de l’année',
+    'Qui évalue qui : les évaluateurs, et les agents hors évaluation',
+    'Les dates de la campagne et les comptes',
+    'La trace de chaque fiche effacée, dans le journal d’audit',
+  ];
+  const confirme = plat(saisie.trim()) === plat(MOT_DE_LA_REINITIALISATION);
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Réinitialiser la campagne ${v.annee} ?`}
+      subtitle="Cette action ne peut pas être annulée."
+      maxWidth="max-w-lg"
+      footer={
+        <>
+          {reinitialiser.error ? (
+            <MessageEnLigne className="min-w-0 flex-1 text-xs">
+              {messageDe(reinitialiser.error)}
+            </MessageEnLigne>
+          ) : null}
+          <Button variant="secondary" onClick={onClose}>
+            Annuler
+          </Button>
+          <Button
+            variant="danger"
+            disabled={!confirme}
+            loading={reinitialiser.isPending}
+            onClick={() => reinitialiser.mutate()}
+          >
+            Réinitialiser la campagne
+          </Button>
+        </>
+      }
+    >
+      {autoPassee(v) ? (
+        <Encart ton="attention">
+          La période d’auto-évaluation est passée : sans nouvelles dates, personne ne pourra refaire
+          la sienne. Après la réinitialisation, reportez les dates de l’évaluation.
+        </Encart>
+      ) : null}
+
+      <ModalSection
+        title={`Les fiches de ${v.annee}`}
+        extra={
+          commencees.length > 0 ? (
+            <span className="text-[12px] font-semibold text-ink-strong tabular-nums">
+              {commencees.length} commencée{commencees.length > 1 ? 's' : ''}
+            </span>
+          ) : null
+        }
+      >
+        {parEtape.length === 0 ? (
+          <p className="text-[12.5px] text-ink-muted">
+            Aucune fiche n’est commencée : aucune ne sera effacée.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-1.5 text-[12.5px]">
+            {parEtape.map(({ etape, n }) => (
+              <li key={etape} className="flex items-baseline justify-between gap-3">
+                <span className="text-ink">{LIBELLES_DE_L_AVANCEMENT[etape]}</span>
+                <span className="font-semibold text-ink-strong tabular-nums">{n}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ModalSection>
+
+      <ModalSection title="Ce qui sera effacé, pour tout le monde">
+        <ul className="flex flex-col gap-1.5 text-[12.5px] text-ink">
+          {efface.map((l) => (
+            <li key={l} className="flex items-start gap-2">
+              <Icon name="close" size={14} className="mt-0.5 shrink-0 text-danger" />
+              <span>{l}</span>
+            </li>
+          ))}
+        </ul>
+      </ModalSection>
+
+      <ModalSection title="Ce qui reste">
+        <ul className="flex flex-col gap-1.5 text-[12.5px] text-ink">
+          {reste.map((l) => (
+            <li key={l} className="flex items-start gap-2">
+              <Icon name="check" size={14} className="mt-0.5 shrink-0 text-ink-muted" />
+              <span>{l}</span>
+            </li>
+          ))}
+        </ul>
+      </ModalSection>
+
+      <ModalSection title="Confirmation">
+        <label
+          htmlFor="reinitialisation"
+          className="mb-2 block text-[12.5px] font-medium text-ink-strong"
+        >
+          Tapez <span className="font-mono font-bold">{MOT_DE_LA_REINITIALISATION}</span> pour
+          confirmer
+        </label>
+        <Input
+          id="reinitialisation"
+          autoComplete="off"
+          spellCheck={false}
+          value={saisie}
+          onChange={(e) => setSaisie(e.target.value)}
+          placeholder={MOT_DE_LA_REINITIALISATION}
         />
       </ModalSection>
     </Modal>

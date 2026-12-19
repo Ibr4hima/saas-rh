@@ -275,8 +275,8 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0267](0267-validation-sans-renvoi.md)                | L'agent valide son évaluation, sans pouvoir la renvoyer au N+1                          | acceptée, révisée par 0285 et 0357          |
 | [0268](0268-telechargement-par-l-agent.md)            | Télécharger : l'agent enregistre son évaluation en PDF, sans la partie réservée         | acceptée, rév. 0269/0370, compl. 0279/0317  |
 | [0269](0269-telechargement-apres-validation.md)       | Télécharger n'apparaît qu'une fois l'évaluation validée                                 | acceptée                                    |
-| [0270](0270-remise-a-zero-de-la-campagne.md)          | Remettre à zéro les fiches de la campagne après des essais                              | acceptée, compl. 0271/0333/0343/0344        |
-| [0271](0271-remise-a-zero-dans-l-administration.md)   | Remettre à zéro : l'administration remet la fiche d'un agent à zéro                     | acceptée                                    |
+| [0270](0270-remise-a-zero-de-la-campagne.md)          | Remettre à zéro les fiches de la campagne après des essais                              | acceptée, compl. 0271/0333/0343/0344/0455   |
+| [0271](0271-remise-a-zero-dans-l-administration.md)   | Remettre à zéro : l'administration remet la fiche d'un agent à zéro                     | acceptée, complétée par 0455                |
 | [0272](0272-evaluation-sans-objectifs-a-venir.md)     | L'évaluation ne fixe plus les objectifs de l'année suivante                             | acceptée, compl. 0274, rév. 0292 et 0357    |
 | [0273](0273-fiche-verrouillee-a-la-fin.md)            | À la fin de l'évaluation, la fiche est verrouillée                                      | acceptée                                    |
 | [0274](0274-campagne-des-objectifs.md)                | La fixation des objectifs, une campagne à part, en début d'année                        | acceptée, compl. 0280, révisée par 0325     |
@@ -460,3 +460,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0452](0452-api-a-l-adresse-du-site.md)               | L'API à l'adresse du site : un passage prêt, qui attend la fin de la campagne           | acceptée                                    |
 | [0453](0453-carte-d-un-evalue-et-ses-deux-jours.md)   | La carte d'un évalué : le jour de l'auto-évaluation, puis celui de l'évaluation         | acceptée, révisée par 0454                  |
 | [0454](0454-carte-d-un-evalue-sans-l-adresse.md)      | La carte d'un évalué sans l'adresse professionnelle                                     | acceptée                                    |
+| [0455](0455-reinitialiser-la-campagne.md)             | Réinitialiser : toute la campagne de l'année repart de zéro, depuis l'administration    | acceptée                                    |

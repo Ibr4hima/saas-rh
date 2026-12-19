@@ -27,6 +27,7 @@ import {
   ecritureDeLEvaluationSchema,
   participationALEvaluationSchema,
   partieReserveeEcriteSchema,
+  reinitialisationDeLaCampagneSchema,
   ecritureDesCommentairesSchema,
   ecritureDesObjectifsSchema,
   transmissionDeLAutoSchema,
@@ -41,6 +42,7 @@ import {
   type EcritureDeLEvaluation,
   type ParticipationALEvaluation,
   type PartieReservee,
+  type ReinitialisationDeLaCampagne,
   type EcritureDesCommentaires,
   type EcritureDesObjectifs,
   type TransmissionDeLAuto,
@@ -372,6 +374,21 @@ export class CampagneController {
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
   ) {
     return this.campagne.remettreAZero(req.sessionUser, employeeId);
+  }
+
+  /**
+   * Toute la campagne de l'année réinitialisée par l'administration
+   * (ADR-0455) : le corps donne l'année que la page affiche ; la réponse,
+   * la vue d'après et le nombre de fiches remises à zéro.
+   */
+  @Post('administration/reinitialisation')
+  @HttpCode(200)
+  reinitialiserLaCampagne(
+    @Req() req: AuthenticatedRequest,
+    @Body(new ZodValidationPipe(reinitialisationDeLaCampagneSchema))
+    body: ReinitialisationDeLaCampagne,
+  ) {
+    return this.campagne.reinitialiserLaCampagne(req.sessionUser, body.annee);
   }
 
   /** Le suivi de la DCH : chaque agent à évaluer cette année, et où en est sa fiche. */

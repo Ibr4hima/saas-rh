@@ -842,6 +842,24 @@ export type ChoixDeLEvaluateur = z.infer<typeof choixDeLEvaluateurSchema>;
 export const participationALEvaluationSchema = z.object({ evalue: z.boolean() });
 export type ParticipationALEvaluation = z.infer<typeof participationALEvaluationSchema>;
 
+/**
+ * La campagne de l'année réinitialisée par l'administration (ADR-0455) :
+ * l'année que la page affiche. Si la campagne a changé d'année entre-temps,
+ * l'API refuse, et rien ne s'efface.
+ */
+export const reinitialisationDeLaCampagneSchema = z.object({ annee: z.number().int() });
+export type ReinitialisationDeLaCampagne = z.infer<typeof reinitialisationDeLaCampagneSchema>;
+
+/** Ce que la réinitialisation a fait (ADR-0455) : la vue d'après, et le compte des fiches. */
+export interface CampagneReinitialisee {
+  administration: AdministrationDeLaCampagne;
+  /**
+   * Les fiches de l'année remises à zéro : toutes celles que la campagne
+   * avait commencées, y compris d'agents que la liste ne montre plus.
+   */
+  fiches: number;
+}
+
 // ──────────────────────────────────────────────── la fixation des objectifs (ADR-0274)
 
 /**
