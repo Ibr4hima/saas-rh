@@ -9,6 +9,11 @@ export function useMe() {
     queryKey: ['me'],
     queryFn: () => api<SessionUser>('/me'),
     retry: (count, err) => !isUnauthorized(err) && count < 2,
+    // Refusée, la session ne se redemande pas à chaque composant qui se
+    // monte : la page remontée sur un refus relançait /me, qui la démontait,
+    // et ainsi de suite, des centaines de fois par seconde, la page blanche
+    // (ADR-0449).
+    retryOnMount: false,
     staleTime: 60_000,
   });
 }

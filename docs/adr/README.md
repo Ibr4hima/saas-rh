@@ -399,7 +399,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0391](0391-classeurs-lus-sans-piege.md)              | Des classeurs lus en un seul passage, et des textes que la base accepte                 | acceptée, révisée par 0435                  |
 | [0392](0392-connexion-durcie.md)                      | Une connexion qu'un tiers ne bloque pas, et qui ne mène qu'au site                      | acceptée                                    |
 | [0393](0393-campagne-durcie.md)                       | Une campagne aux transitions sûres, au journal sobre et aux documents bornés            | acceptée                                    |
-| [0394](0394-saisies-sans-perte.md)                    | Des saisies qui ne se perdent pas, et des pages qui disent quoi faire                   | acceptée, complétée par 0432                |
+| [0394](0394-saisies-sans-perte.md)                    | Des saisies qui ne se perdent pas, et des pages qui disent quoi faire                   | acceptée, complétée par 0432 et 0449        |
 | [0395](0395-version-des-saisies.md)                   | Deux onglets ne s'écrasent plus : la version de la saisie                               | acceptée                                    |
 | [0396](0396-fluidite.md)                              | Une plateforme plus légère : moins de code, rien qui saute, rien qui attend             | acceptée, complétée par 0444                |
 | [0397](0397-accessibilite.md)                         | Une plateforme lisible, au clavier comme au téléphone                                   | acceptée                                    |
@@ -451,6 +451,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0443](0443-note-de-la-partie-reservee.md)            | La note de la partie réservée commence par ce qu'il faut faire                          | acceptée                                    |
 | [0444](0444-listes-deroulantes-sans-saut.md)          | Les listes déroulantes ne font plus sauter la page                                      | acceptée                                    |
 | [0445](0445-evaluation-du-n1-sans-valider.md)         | L'évaluation du N+1 se transmet sans « Valider », d'un seul bouton                      | acceptée                                    |
-| [0446](0446-onglet-a-evaluer-a-la-connexion.md)       | À chaque connexion, « À évaluer » s'ouvre sur l'onglet qui demande un geste             | acceptée                                    |
+| [0446](0446-onglet-a-evaluer-a-la-connexion.md)       | À chaque connexion, « À évaluer » s'ouvre sur l'onglet qui demande un geste             | acceptée, complétée par 0449                |
 | [0447](0447-cloche-vers-les-commentaires.md)          | « Votre évaluation est à valider », dans la cloche, mène aux commentaires               | acceptée                                    |
 | [0448](0448-transmettre-au-n2-apres-coup.md)          | « Transmettre au N+2 », au bas de la fiche, rattrape la case oubliée, même à la DCH     | acceptée                                    |
+| [0449](0449-session-refusee-sans-page-blanche.md)     | Une session refusée mène à la connexion, sans page blanche ni requêtes en boucle        | acceptée                                    |

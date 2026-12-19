@@ -1,21 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { usePathname } from 'next/navigation';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { litLesEvaluations, premierDuMois } from '@teranga/contracts';
 import { cn, Skeleton } from '@teranga/ui';
 import { ACCUEIL_DE_LA_CAMPAGNE, SUIVI_DE_LA_DCH } from '../../lib/campagne';
-import { versLaConnexion } from '../../app/login/connexion';
 import { isUnauthorized } from '../../lib/api';
 import { useMe } from '../../lib/hooks';
 import { majuscule } from '../../lib/mots';
@@ -64,23 +55,10 @@ const PlacesDuGeste = createContext<Places | null>(null);
 const TITRE = 'font-titre leading-[1.1] tracking-[0.015em] text-ink-strong uppercase';
 
 export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
   const ici = usePathname();
   const me = useMe();
-  // Le compte de la session, même /me vidé : l'administration se reconnecte
-  // sur son écran.
-  const administration = useRef(false);
-  if (me.data) administration.current = me.data.role === 'admin';
-
-  // Sans session, la connexion ramène ici. Un serveur qui ne répond pas
-  // ne ferme pas la session (ADR-0291).
-  useEffect(() => {
-    if (me.isError && isUnauthorized(me.error)) {
-      // Une session qui avait servi ici a pris fin : l'écran de connexion
-      // le dit (ADR-0394). Fermée par la personne, elle a déjà vidé /me.
-      router.replace(versLaConnexion(me.data !== undefined, administration.current));
-    }
-  }, [me.isError, me.error, me.data, router]);
+  // Sans session, la mise en page de l'application mène à la connexion,
+  // quoi que la coque affiche (ADR-0449).
 
   // Les places du geste de la page, et combien de gestes y sont posés (ADR-0285).
   const [barre, setBarre] = useState<HTMLElement | null>(null);

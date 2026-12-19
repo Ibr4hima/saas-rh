@@ -1152,19 +1152,46 @@ function useFonduEnBas() {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const me = useMe();
+  useVersLaConnexion(me);
   // L'évaluation annuelle garde sa coque, sans menu, en mode campagne
   // (ADR-0211) ; hors campagne, elle prend place dans la plateforme, avec
   // son menu (ADR-0315).
   if (entreeDeLEvaluation(pathname)) {
     if (me.data?.campagne) return <CoqueDeLaCampagne>{children}</CoqueDeLaCampagne>;
-    // Le mode se lit avec la session : jusque-là, le fond seul.
-    if (!me.data && !me.isError) return <div className="min-h-dvh bg-bg" />;
+    // Le mode se lit avec la session : jusque-là, le fond seul. Refusée, le
+    // fond reste jusqu'à l'écran de connexion (ADR-0449).
+    if (!me.data && (!me.isError || isUnauthorized(me.error))) {
+      return <div className="min-h-dvh bg-bg" />;
+    }
   }
   return (
     <PageTitleProvider>
       <AppShell>{children}</AppShell>
     </PageTitleProvider>
   );
+}
+
+/**
+ * Sans session, la connexion, qui ramène ensuite à la page : le lien d'un
+ * courriel mène à une page précise (ADR-0291). Seul un refus de la session
+ * y mène : un serveur qui ne répond pas ne la ferme pas. Le renvoi se fait
+ * ici, au-dessus de l'habillage, qui change avec la session : il part quoi
+ * que la page affiche, la coque de la campagne, le menu ou le fond seul
+ * (ADR-0449).
+ */
+function useVersLaConnexion(me: ReturnType<typeof useMe>) {
+  const router = useRouter();
+  // Le compte de la session, même /me vidé : l'administration se reconnecte
+  // sur son écran.
+  const administration = useRef(false);
+  if (me.data) administration.current = me.data.role === 'admin';
+  useEffect(() => {
+    if (me.isError && isUnauthorized(me.error)) {
+      // Une session qui avait servi ici a pris fin : l'écran de connexion
+      // le dit (ADR-0394). Fermée par la personne, elle a déjà vidé /me.
+      router.replace(versLaConnexion(me.data !== undefined, administration.current));
+    }
+  }, [me.isError, me.error, me.data, router]);
 }
 
 /**
@@ -1207,10 +1234,6 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const gouttiere = useGouttiere();
   const fondu = useFonduEnBas();
   const me = useMe();
-  // Le compte de la session, même /me vidé : l'administration se reconnecte
-  // sur son écran.
-  const administration = useRef(false);
-  if (me.data) administration.current = me.data.role === 'admin';
   const router = useRouter();
   const pathname = usePathname();
   const large = useEcranLarge();
@@ -1344,17 +1367,6 @@ function AppShell({ children }: { children: React.ReactNode }) {
     return false;
   };
   const allowed = autorise(pathname);
-
-  // Le lien d'un courriel mène à une page précise : la connexion y ramène.
-  // Seul un refus de la session y mène : un serveur qui ne répond pas ne
-  // ferme pas la session (ADR-0291).
-  useEffect(() => {
-    if (me.isError && isUnauthorized(me.error)) {
-      // Une session qui avait servi ici a pris fin : l'écran de connexion
-      // le dit (ADR-0394). Fermée par la personne, elle a déjà vidé /me.
-      router.replace(versLaConnexion(me.data !== undefined, administration.current));
-    }
-  }, [me.isError, me.error, me.data, router]);
 
   // En campagne (ADR-0211), un agent ne voit que l'évaluation annuelle :
   // chaque page de la plateforme complète renvoie à l'accueil de la campagne.
