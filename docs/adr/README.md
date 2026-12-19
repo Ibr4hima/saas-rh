@@ -412,7 +412,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0404](0404-copies-du-navigateur-chiffrees.md)        | Les copies du navigateur, chiffrées pour leur compte                                    | acceptée                                    |
 | [0405](0405-retrait-des-cles-d-acces.md)              | Les clés d'accès du compte, et le retrait de celle d'un appareil perdu                  | suspendue par 0434, dernière clé rév. 0413  |
 | [0406](0406-reporte-au-deploiement-complet.md)        | Reporté au déploiement complet : CNI et RIB liés au dossier, changement de clé          | acceptée                                    |
-| [0407](0407-deploiement-de-la-campagne.md)            | Le déploiement de la campagne : un serveur, Caddy, systemd, versions et sauvegardes     | acceptée                                    |
+| [0407](0407-deploiement-de-la-campagne.md)            | Le déploiement de la campagne : un serveur, Caddy, systemd, versions et sauvegardes     | acceptée, complétée par 0452                |
 | [0408](0408-sharp-en-webassembly.md)                  | Sharp en WebAssembly sur un processeur sans x86-64-v2                                   | remplacée par 0409                          |
 | [0409](0409-images-des-courriels-sans-sharp.md)       | Les images des courriels sans sharp sur le serveur                                      | remplacée par 0410                          |
 | [0410](0410-courriels-legers-comme-le-vote.md)        | Des courriels légers, comme ceux du vote : ni image, ni police, ni lien suivi           | acceptée                                    |
@@ -455,5 +455,6 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0447](0447-cloche-vers-les-commentaires.md)          | « Votre évaluation est à valider », dans la cloche, mène aux commentaires               | acceptée                                    |
 | [0448](0448-transmettre-au-n2-apres-coup.md)          | « Transmettre au N+2 », au bas de la fiche, rattrape la case oubliée, même à la DCH     | acceptée                                    |
 | [0449](0449-session-refusee-sans-page-blanche.md)     | Une session refusée mène à la connexion, sans page blanche ni requêtes en boucle        | acceptée, révisée par 0451                  |
-| [0450](0450-navigation-qui-devance-le-clic.md)        | Une navigation qui devance le clic : la page et ses données partent dès le geste        | acceptée, complétée par 0451                |
+| [0450](0450-navigation-qui-devance-le-clic.md)        | Une navigation qui devance le clic : la page et ses données partent dès le geste        | acceptée, complétée par 0451 et 0452        |
 | [0451](0451-logo-annee-et-entete-avec-la-page.md)     | Le logo, l'année et l'en-tête de la campagne paraissent avec la page                    | acceptée                                    |
+| [0452](0452-api-a-l-adresse-du-site.md)               | L'API à l'adresse du site : un passage prêt, qui attend la fin de la campagne           | acceptée                                    |

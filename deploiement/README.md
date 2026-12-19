@@ -368,6 +368,49 @@ puis `sudo saas-rh-mettre-a-jour`. Relancer `sudo saas-rh-configurer` ne
 touche pas à une valeur changée à la main ; il ajoute seulement les réglages
 qu'un nouveau modèle aurait apportés.
 
+### L'API à l'adresse du site (après la campagne)
+
+Le site appelle l'API à `api.rh-apix.com`. Elle peut aussi lui répondre à sa
+propre adresse, `app.rh-apix.com/v1` (ADR-0452) : une connexion de moins à
+l'ouverture, et plus de question préalable du navigateur (CORS) avant les
+enregistrements. Le passage se fait hors campagne, en trois temps.
+
+1. Caddy sert l'API à l'adresse du site. Sans effet sur le site tant que le
+   réglage ne change pas :
+
+   ```bash
+   sudo saas-rh-publier
+   curl -s https://app.rh-apix.com/v1/health
+   ```
+
+   La seconde commande doit répondre `{"status":"ok",…}`. Sinon, la version
+   en ligne précède ce passage : `sudo saas-rh-mettre-a-jour`, puis de
+   nouveau `sudo saas-rh-publier`.
+
+2. Le réglage, dans `/etc/saas-rh/saas-rh.env` (`sudo nano`) :
+
+   ```bash
+   NEXT_PUBLIC_API_URL=https://app.rh-apix.com
+   ```
+
+3. Une nouvelle version :
+
+   ```bash
+   sudo saas-rh-mettre-a-jour
+   ```
+
+   Si l'API ne répond pas encore à l'adresse du site (le premier temps
+   oublié), la commande s'arrête avant de compiler, et rien ne change en
+   ligne.
+
+Chacun se reconnecte une fois : la session était celle de `api.rh-apix.com`.
+Cette adresse reste servie, pour un onglet resté ouvert sur l'ancienne
+version, et pour revenir en arrière : remettre
+`NEXT_PUBLIC_API_URL=https://api.rh-apix.com`, puis
+`sudo saas-rh-mettre-a-jour`. En urgence, `sudo saas-rh-mettre-a-jour --revenir`
+remet la version d'avant sans recompiler ; le réglage reste alors à remettre
+avant la mise à jour suivante.
+
 ### Une migration qui détruit des données
 
 Elle s'annonce (`-- Destructif :`) et ne s'applique pas sans accord

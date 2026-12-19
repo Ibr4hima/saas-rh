@@ -37,6 +37,8 @@ main() {
   local bon=1
   attendre "https://api.rh-apix.com" https://api.rh-apix.com/v1/health '"status":"ok"' || bon=0
   attendre "https://app.rh-apix.com" https://app.rh-apix.com/login || bon=0
+  # L'API à l'adresse du site, prête pour le passage (ADR-0452).
+  attendre "https://app.rh-apix.com/v1" https://app.rh-apix.com/v1/health '"status":"ok"' || bon=0
   if ((bon)); then
     etape "En ligne"
   else

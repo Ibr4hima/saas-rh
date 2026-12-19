@@ -37,6 +37,22 @@ verifier() {
   attendre "L'API" "$API_LOCALE/v1/health" '"status":"ok"' && attendre "Le site" "$SITE_LOCAL/login"
 }
 
+# origine URL : son schéma, son hôte et son port, sans le chemin.
+origine() { sed -E 's|^([A-Za-z][A-Za-z0-9+.-]*://[^/?#]+).*$|\1|' <<<"$1" | tr '[:upper:]' '[:lower:]'; }
+
+# Le site qui appelle l'API à sa propre adresse (ADR-0452) ne se compile
+# qu'une fois Caddy prêt à l'y servir. Sans quoi la nouvelle version
+# n'aurait plus ses données, et la vérification d'après la bascule, faite
+# sur le serveur même, ne le verrait pas.
+exiger_l_api_du_site() {
+  local api site
+  api=$(lire "$REGLAGES" NEXT_PUBLIC_API_URL)
+  site=$(lire "$REGLAGES" PUBLIC_WEB_URL)
+  [[ -n $api && $(origine "$api") == "$(origine "$site")" ]] || return 0
+  attendre "L'API à l'adresse du site" "${api%/}/v1/health" '"status":"ok"' ||
+    arreter "NEXT_PUBLIC_API_URL donne l'adresse du site, où l'API ne répond pas encore : lancez d'abord sudo saas-rh-publier (README, « L'API à l'adresse du site »). Rien n'a changé en ligne."
+}
+
 redemarrer() {
   systemctl enable saas-rh-api.service saas-rh-web.service saas-rh-sauvegarde.timer >/dev/null 2>&1
   systemctl restart saas-rh-api.service saas-rh-web.service
@@ -60,6 +76,7 @@ deployer() {
   [[ -n $ref ]] || arreter "précisez la branche à déployer : sudo saas-rh-mettre-a-jour BRANCHE"
   [[ -s $REGLAGES && -s $PROPRIETAIRE_ENV ]] || arreter "les réglages manquent : lancez d'abord sudo saas-rh-configurer."
   [[ -d $DEPOT/.git ]] || arreter "le dépôt $DEPOT manque (README, étape 4)."
+  exiger_l_api_du_site
 
   etape "Récupération de « $ref »"
   en_code git -C "$DEPOT" fetch --prune --tags --force --quiet origin

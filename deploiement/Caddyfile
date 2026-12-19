@@ -16,12 +16,24 @@
 
 app.rh-apix.com {
 	import commun
-	reverse_proxy 127.0.0.1:3000 {
-		# Pendant un redémarrage, la requête attend le site au lieu d'échouer.
-		lb_try_duration 15s
+	# L'API à l'adresse du site (ADR-0452) : une seule connexion, et plus de
+	# question préalable (CORS) avant les enregistrements. Sans effet tant
+	# que le site appelle api.rh-apix.com ; le site n'a aucune page sous /v1.
+	handle /v1/* {
+		reverse_proxy 127.0.0.1:3001 {
+			lb_try_duration 15s
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3000 {
+			# Pendant un redémarrage, la requête attend le site au lieu d'échouer.
+			lb_try_duration 15s
+		}
 	}
 }
 
+# Gardée après le passage de l'API à l'adresse du site : un onglet resté
+# ouvert sur l'ancienne version, et le retour en arrière (ADR-0452).
 api.rh-apix.com {
 	import commun
 	reverse_proxy 127.0.0.1:3001 {

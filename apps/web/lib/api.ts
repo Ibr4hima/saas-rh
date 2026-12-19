@@ -1,6 +1,8 @@
 import type { Problem } from '@teranga/contracts';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+// Sans barre finale : l'adresse se change à la main dans les réglages, et
+// « //v1 » ne mènerait nulle part (ADR-0452).
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
 
 export class ApiError extends Error {
   constructor(readonly problem: Problem) {

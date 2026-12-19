@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { apiUrl } from './api';
 import { anticiperLaPage } from './campagne';
 
 /**
@@ -24,11 +25,14 @@ export function useAnticipationDesLiens(): void {
   const client = useQueryClient();
 
   useEffect(() => {
+    const api = apiUrl('/');
     /** Le chemin de la page qu'ouvre le lien, si c'en est une du site, autre que celle-ci. */
     const cheminDe = (lien: HTMLAnchorElement): string | null => {
       if ((lien.target && lien.target !== '_self') || lien.hasAttribute('download')) return null;
       const adresse = new URL(lien.href, window.location.href);
-      if (adresse.origin !== window.location.origin) return null;
+      // Un fichier de l'API n'est pas une page, même servi à l'adresse du site
+      // (ADR-0452) : l'annoncer le ferait produire, voire télécharger.
+      if (adresse.origin !== window.location.origin || adresse.href.startsWith(api)) return null;
       const chemin = `${adresse.pathname}${adresse.search}`;
       return chemin === `${window.location.pathname}${window.location.search}` ? null : chemin;
     };
