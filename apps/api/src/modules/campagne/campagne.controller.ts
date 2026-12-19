@@ -199,6 +199,20 @@ export class CampagneController {
   }
 
   /**
+   * La fiche transmise pour signature sans envoi au N+2, envoyée au N+2
+   * après coup : à la validation de l'agent, ou aussitôt, revenue de la DCH
+   * (ADR-0448).
+   */
+  @Post('equipe/:employeeId/envoi-n2')
+  @HttpCode(200)
+  envoyerAuN2(
+    @Req() req: AuthenticatedRequest,
+    @Param('employeeId', ParseUUIDPipe) employeeId: string,
+  ) {
+    return this.campagne.envoyerAuN2(req.sessionUser, employeeId);
+  }
+
+  /**
    * Les objectifs d'un agent de son équipe dans l'organigramme : la page ne
    * s'ouvre qu'à son N+1, une fois leur fixation ouverte (ADR-0274).
    */

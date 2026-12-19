@@ -422,7 +422,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0414](0414-messages-sans-encadre-teinte.md)          | Des messages sans encadré teinté, comme dans les grands logiciels en ligne              | acceptée                                    |
 | [0415](0415-logo-dans-l-onglet.md)                    | L'onglet du navigateur porte le logo de l'APIX                                          | acceptée, révisée par 0426 et 0433          |
 | [0416](0416-mot-de-passe-oublie-sans-question.md)     | « Mot de passe oublié » de l'administration, sans « Vous l'avez retrouvé ? »            | acceptée                                    |
-| [0417](0417-parcours-de-signature.md)                 | Le parcours de signature : l'agent et le N+1 valident, puis la fiche part seule         | acceptée, révisée par 0422                  |
+| [0417](0417-parcours-de-signature.md)                 | Le parcours de signature : l'agent et le N+1 valident, puis la fiche part seule         | acceptée, révisée par 0422 et 0448          |
 | [0418](0418-onglets-a-evaluer-et-a-valider.md)        | « À évaluer » sans « Tout », et « À valider » détaché pour le N+2                       | acceptée, révisée par 0446                  |
 | [0419](0419-archive-des-fiches.md)                    | « Télécharger les fiches », l'archive des fiches transmises à la DCH                    | révisée par 0442, complétée par 0427        |
 | [0420](0420-missions-en-lien-avec-le-profil.md)       | La question des missions, en lien avec le profil de l'agent                             | acceptée                                    |
@@ -453,3 +453,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0445](0445-evaluation-du-n1-sans-valider.md)         | L'évaluation du N+1 se transmet sans « Valider », d'un seul bouton                      | acceptée                                    |
 | [0446](0446-onglet-a-evaluer-a-la-connexion.md)       | À chaque connexion, « À évaluer » s'ouvre sur l'onglet qui demande un geste             | acceptée                                    |
 | [0447](0447-cloche-vers-les-commentaires.md)          | « Votre évaluation est à valider », dans la cloche, mène aux commentaires               | acceptée                                    |
+| [0448](0448-transmettre-au-n2-apres-coup.md)          | « Transmettre au N+2 », au bas de la fiche, rattrape la case oubliée, même à la DCH     | acceptée                                    |

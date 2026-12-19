@@ -23,6 +23,7 @@ import {
   competencesDe,
   dateEnLettres,
   evaluationDuN1Vide,
+  parcoursDeLaFiche,
   type AutoEvaluation,
   type ReponsesAuDirecteur,
   type EcritureDeLEvaluation,
@@ -487,28 +488,28 @@ describe('les courriels d’étape (ADR-0299)', () => {
   });
 });
 
-describe('la cloche de la campagne (ADR-0373)', () => {
-  /** La direction générale tient lieu de DCH : la personne qui la dirige reçoit l'annonce. */
-  async function dchALaDG<T>(faire: () => Promise<T>): Promise<T> {
+/** La direction générale tient lieu de DCH : la personne qui la dirige reçoit l'annonce. */
+async function dchALaDG<T>(faire: () => Promise<T>): Promise<T> {
+  await raw(
+    `UPDATE org_units SET direction_du_personnel = true WHERE tenant_id = $1 AND short_name = 'DG'`,
+    [tenantId],
+  );
+  await raw(
+    `INSERT INTO user_tenant_memberships (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'employee')
+     ON CONFLICT DO NOTHING`,
+    [randomUUID(), tenantId, comptes.dg],
+  );
+  try {
+    return await faire();
+  } finally {
     await raw(
-      `UPDATE org_units SET direction_du_personnel = true WHERE tenant_id = $1 AND short_name = 'DG'`,
+      `UPDATE org_units SET direction_du_personnel = false WHERE tenant_id = $1 AND short_name = 'DG'`,
       [tenantId],
     );
-    await raw(
-      `INSERT INTO user_tenant_memberships (id, tenant_id, user_id, role) VALUES ($1,$2,$3,'employee')
-       ON CONFLICT DO NOTHING`,
-      [randomUUID(), tenantId, comptes.dg],
-    );
-    try {
-      return await faire();
-    } finally {
-      await raw(
-        `UPDATE org_units SET direction_du_personnel = false WHERE tenant_id = $1 AND short_name = 'DG'`,
-        [tenantId],
-      );
-    }
   }
+}
 
+describe('la cloche de la campagne (ADR-0373)', () => {
   it('la fiche transmise à la DCH : qui la dirige l’apprend dans sa cloche, le N+2 a sa copie finale, sans courriel (ADR-0417)', async () => {
     await dchALaDG(async () => {
       // La fiche de Moussa Sarr, de retour chez le N+2, qui ne l'a pas encore
@@ -595,5 +596,197 @@ describe('la cloche de la campagne (ADR-0373)', () => {
       kind: 'recapitulatif_dch',
       status: 'cancelled',
     });
+  });
+});
+
+describe('« Transmettre au N+2 », après une transmission sans lui (ADR-0448)', () => {
+  /** La fiche de Fatou Sall, transmise pour signature sans envoi au N+2. */
+  async function transmiseSansLeN2() {
+    await campagne.remettreAZero(session('admin'), agents.fatou);
+    await campagne.transmettreMonAuto(session('fatou'), AUTO, DIRECTEUR);
+    await expect(campagne.envoyerAuN2(session('awa'), agents.fatou)).rejects.toMatchObject({
+      problem: { status: 409, code: 'campagne.evaluation_non_transmise' },
+    });
+    const v = await campagne.transmettreEvaluation(session('awa'), agents.fatou, {
+      ...EVALUATION,
+      envoyerAuN2: false,
+    });
+    expect([v.n2ApresSignature, v.dch]).toEqual([false, 'en_attente']);
+    await envoyer();
+  }
+
+  /** Les annonces de la cloche du N+2 qui portent sur la fiche de Fatou Sall. */
+  const deFatou = async () =>
+    (await cloche('dg')).filter((n) => n.link?.endsWith(agents.fatou)).map((n) => n.type);
+
+  it('avant la validation de l’agent : la fiche partira au N+2 quand l’agent l’aura validée', async () => {
+    await transmiseSansLeN2();
+    const v = await campagne.envoyerAuN2(session('awa'), agents.fatou);
+    expect([v.n2ApresSignature, v.envoyeeAuN2Le, v.etatDesCommentaires, v.dch]).toEqual([
+      true,
+      null,
+      'en_attente',
+      'en_attente',
+    ]);
+    expect(v.n2).toMatchObject({ prenom: 'Cheikh', nom: 'MBAYE' });
+    // Rien n'arrive au N+2 avant la validation de l'agent (ADR-0417).
+    expect(await envoyer()).toEqual([]);
+    expect(await deFatou()).toEqual([]);
+    // Décidé, l'envoi ne se redemande pas.
+    await expect(campagne.envoyerAuN2(session('awa'), agents.fatou)).rejects.toMatchObject({
+      problem: { status: 409, code: 'campagne.envoi_au_n2_decide' },
+    });
+
+    await campagne.validerMonEvaluation(session('fatou'), {
+      aDesCommentaires: false,
+      commentaires: '',
+    });
+    const envoyes = await envoyer();
+    expect(envoyes.find((c) => c.to === ADRESSES.awa)!.text).toContain(
+      'Fatou SALL a validé son évaluation. La fiche est partie au N+2 pour ses commentaires.',
+    );
+    expect(envoyes.find((c) => c.to === ADRESSES.dg)).toMatchObject({
+      subject: 'Fiche d’évaluation de Fatou SALL à commenter',
+    });
+    expect(await deFatou()).toEqual(['campagne.fiche_au_n2']);
+    const arrivee = await campagne.agentDeLEquipe(session('awa'), agents.fatou);
+    expect([arrivee.envoyeeAuN2Le, arrivee.etatDesCommentaires, arrivee.dch]).toEqual([
+      AUJOURD_HUI,
+      'a_commenter',
+      'en_attente',
+    ]);
+  });
+
+  it('déjà partie à la DCH : elle en revient et arrive aussitôt chez le N+2, qui la transmet à son tour', async () => {
+    await dchALaDG(async () => {
+      await transmiseSansLeN2();
+      await campagne.validerMonEvaluation(session('fatou'), {
+        aDesCommentaires: false,
+        commentaires: '',
+      });
+      const partie = await campagne.agentDeLEquipe(session('awa'), agents.fatou);
+      expect([partie.dch, partie.transmiseALaDCHLe, partie.n2ApresSignature]).toEqual([
+        'transmise',
+        AUJOURD_HUI,
+        false,
+      ]);
+      expect((await deFatou()).sort()).toEqual(['campagne.copie_finale', 'campagne.transmise_dch']);
+      await envoyer();
+
+      const v = await campagne.envoyerAuN2(session('awa'), agents.fatou);
+      expect([
+        v.n2ApresSignature,
+        v.envoyeeAuN2Le,
+        v.etatDesCommentaires,
+        v.dch,
+        v.transmiseALaDCHLe,
+      ]).toEqual([true, AUJOURD_HUI, 'a_commenter', 'en_attente', null]);
+      // Le N+2 l'apprend comme à l'arrivée ; ce qui annonçait son départ à la
+      // DCH quitte les cloches.
+      const [auN2, ...autres] = await envoyer();
+      expect(autres).toEqual([]);
+      expect(auN2).toMatchObject({
+        to: ADRESSES.dg,
+        subject: 'Fiche d’évaluation de Fatou SALL à commenter',
+      });
+      expect(await deFatou()).toEqual(['campagne.fiche_au_n2']);
+      // Chez le N+2 : à commenter, plus parmi les copies finales.
+      const { aCommenter, copiesFinales } = await campagne.accueil(session('dg'));
+      expect(aCommenter.map((a) => a.employeeId)).toContain(agents.fatou);
+      expect(copiesFinales.map((a) => a.employeeId)).not.toContain(agents.fatou);
+      // Le suivi de la DCH la dit chez le N+2.
+      const dch = { ...session('awa'), capacites: ['pilotage'] } as SessionUser;
+      const ligne = (await campagne.suiviDeLaDCH(dch)).fiches.find(
+        (f) => f.employeeId === agents.fatou,
+      )!;
+      expect(parcoursDeLaFiche(ligne.parcours).statut).toBe('chez_le_n2');
+
+      // Le N+2 la transmet : elle revient à la DCH, avec ses commentaires.
+      await campagne.transmettreCommentaires(session('dg'), agents.fatou, 'Une année solide.');
+      const fin = await campagne.agentDeLEquipe(session('awa'), agents.fatou);
+      expect([fin.dch, fin.transmiseALaDCHLe, fin.commentairesDuN2?.texte]).toEqual([
+        'transmise',
+        AUJOURD_HUI,
+        'Une année solide.',
+      ]);
+      await expect(campagne.envoyerAuN2(session('awa'), agents.fatou)).rejects.toMatchObject({
+        problem: { status: 409, code: 'campagne.envoi_au_n2_decide' },
+      });
+    });
+  });
+
+  it('seul le N+1 de l’agent l’envoie, et jamais sans N+2', async () => {
+    await transmiseSansLeN2();
+    await expect(campagne.envoyerAuN2(session('dg'), agents.fatou)).rejects.toMatchObject({
+      problem: { status: 404, code: 'campagne.agent_hors_equipe' },
+    });
+    // Sans N+1 au-dessus de Awa Diop, Fatou Sall n'a pas de N+2.
+    await raw(`UPDATE employees SET manager_employee_id = NULL WHERE id = $1`, [agents.awa]);
+    try {
+      await expect(campagne.envoyerAuN2(session('awa'), agents.fatou)).rejects.toMatchObject({
+        problem: { status: 409, code: 'campagne.sans_n2' },
+      });
+    } finally {
+      await raw(`UPDATE employees SET manager_employee_id = $1 WHERE id = $2`, [
+        agents.dg,
+        agents.awa,
+      ]);
+    }
+    const v = await campagne.agentDeLEquipe(session('awa'), agents.fatou);
+    expect([v.n2ApresSignature, v.dch]).toEqual([false, 'en_attente']);
+  });
+
+  it('partie à la DCH sans partie réservée validée, avant l’ADR-0417, la fiche y reste', async () => {
+    await transmiseSansLeN2();
+    await campagne.validerMonEvaluation(session('fatou'), {
+      aDesCommentaires: false,
+      commentaires: '',
+    });
+    await raw(
+      `UPDATE fiches_entretien SET reservee_validee_le = NULL
+        WHERE employee_id = $1 AND annee = $2`,
+      [agents.fatou, ANNEE],
+    );
+    await expect(campagne.envoyerAuN2(session('awa'), agents.fatou)).rejects.toMatchObject({
+      problem: { status: 409, code: 'campagne.fiche_transmise' },
+    });
+    const v = await campagne.agentDeLEquipe(session('awa'), agents.fatou);
+    expect([v.dch, v.transmiseALaDCHLe, v.n2ApresSignature]).toEqual([
+      'transmise',
+      AUJOURD_HUI,
+      false,
+    ]);
+  });
+
+  it('partie à la DCH, la fiche n’en revient pas pour un autre évaluateur', async () => {
+    await transmiseSansLeN2();
+    await campagne.validerMonEvaluation(session('fatou'), {
+      aDesCommentaires: false,
+      commentaires: '',
+    });
+    // L'agent passe à un autre évaluateur après le départ de sa fiche : elle
+    // reste à Awa Diop, qui l'a transmise (ADR-0289), mais ne revient pas.
+    const { rows } = await raw(
+      `SELECT evaluateur_employee_id AS evaluateur FROM fiches_entretien
+        WHERE employee_id = $1 AND annee = $2`,
+      [agents.fatou, ANNEE],
+    );
+    const evaluateur = (rows[0] as { evaluateur: string | null }).evaluateur;
+    await raw(
+      `UPDATE fiches_entretien SET evaluateur_employee_id = $1 WHERE employee_id = $2 AND annee = $3`,
+      [agents.dg, agents.fatou, ANNEE],
+    );
+    try {
+      await expect(campagne.envoyerAuN2(session('awa'), agents.fatou)).rejects.toMatchObject({
+        problem: { status: 409, code: 'campagne.evaluateur_change' },
+      });
+    } finally {
+      await raw(
+        `UPDATE fiches_entretien SET evaluateur_employee_id = $1 WHERE employee_id = $2 AND annee = $3`,
+        [evaluateur, agents.fatou, ANNEE],
+      );
+    }
+    const v = await campagne.agentDeLEquipe(session('awa'), agents.fatou);
+    expect([v.dch, v.n2ApresSignature]).toEqual(['transmise', false]);
   });
 });

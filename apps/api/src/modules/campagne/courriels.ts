@@ -330,12 +330,13 @@ export async function annoncerLaCopieFinale(
 /**
  * Les annonces d'une étape qui n'a plus lieu, ou de toute la fiche remise à
  * zéro (ADR-0270, ADR-0271), quittent les cloches, comme leurs courriels
- * encore en file ne partent plus.
+ * encore en file ne partent plus. Une fiche qui revient de la DCH retire
+ * aussi celles de son départ (ADR-0448).
  */
 export async function retirerLesAnnonces(
   tx: Tx,
   ficheIds: readonly string[],
-  etape?: EtapeAnnoncee,
+  etape?: EtapeAnnoncee | 'transmise_dch' | 'copie_finale',
 ): Promise<void> {
   if (ficheIds.length === 0) return;
   const suite = etape ? `${etape}:` : '';

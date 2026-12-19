@@ -419,6 +419,20 @@ export class CampagneService {
     });
   }
 
+  /**
+   * Le N+1 envoie au N+2 la fiche transmise pour signature sans cet envoi
+   * (ADR-0448), comme s'il l'avait coché : pas encore validée de l'agent,
+   * elle partira chez le N+2 à la validation ; déjà partie à la DCH, elle en
+   * revient et arrive aussitôt chez lui, qui la transmettra à son tour.
+   */
+  async envoyerAuN2(user: SessionUser, employeeId: string): Promise<EvaluationDeLAgent> {
+    return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, async (tx) => {
+      const { annee } = await envoyerAuN2Dans(tx, user, employeeId);
+      await faireAvancer(tx, this.expediteur, user, employeeId, annee);
+      return agentDans(tx, user, employeeId);
+    });
+  }
+
   /** Le suivi de la DCH : chaque agent à évaluer cette année, et où en est sa fiche. */
   async suiviDeLaDCH(user: SessionUser): Promise<SuiviDeLaDCH> {
     return this.db.withTenant({ tenantId: user.tenantId, userId: user.userId }, (tx) =>
@@ -2956,6 +2970,85 @@ async function reprenableAuN2(
     problem(409, 'campagne.commentaires_transmis', 'Commentaires déjà transmis');
   }
   return { moi, annee };
+}
+
+/**
+ * La fiche transmise pour signature sans envoi au N+2 part au N+2 après
+ * coup, comme si le N+1 l'avait coché (ADR-0448) : au N+2 de la fiche,
+ * celui qui en garde la copie finale, sinon celui d'aujourd'hui. Pas encore
+ * validée de l'agent, elle attend sa validation. Déjà partie à la DCH, elle
+ * en revient : ses annonces de départ quittent les cloches, et l'identité de
+ * l'agent se figera de nouveau à son retour (ADR-0314). Une fiche reprise
+ * au N+2, ou déjà commentée, ne lui repart pas (ADR-0278).
+ */
+async function envoyerAuN2Dans(
+  tx: Tx,
+  user: SessionUser,
+  employeeId: string,
+): Promise<{ annee: number }> {
+  const { moi, annee } = await monAgent(tx, user, employeeId);
+  await ficheNonVerrouillee(tx, annee);
+  await verrouillerLaFiche(tx, employeeId, annee);
+  const annuelle = await ficheDeLAnnee(tx, employeeId, annee);
+  if (!annuelle.evaluationTransmiseLe) {
+    problem(
+      409,
+      'campagne.evaluation_non_transmise',
+      'L’évaluation n’est pas encore transmise pour signature',
+    );
+  }
+  if (annuelle.n2ApresSignature || annuelle.repriseAuN2Le || annuelle.commentairesDuN2) {
+    problem(409, 'campagne.envoi_au_n2_decide', 'L’envoi au N+2 est déjà décidé');
+  }
+  // Partie à la DCH sans les deux validations, avant l'ADR-0417, la fiche y
+  // reste : revenue, elle n'arriverait pas chez le N+2.
+  if (annuelle.transmiseALaDCHLe && (!annuelle.valideeLe || !annuelle.reserveeValideeLe)) {
+    ficheTransmise();
+  }
+  // Revenue de la DCH, la fiche retourne à l'évaluateur d'aujourd'hui : il
+  // doit être celui qui l'y a vue partir, sans quoi elle changerait de main.
+  if (annuelle.transmiseALaDCHLe) {
+    const { rows } = await tx.execute<{ meme: boolean | null }>(sql`
+      SELECT COALESCE(f.evaluateur_employee_id, e.manager_employee_id) = ${moi} AS meme
+        FROM fiches_entretien f JOIN employees e ON e.id = f.employee_id
+       WHERE f.employee_id = ${employeeId} AND f.annee = ${annee}`);
+    if (!rows[0]?.meme) {
+      problem(
+        409,
+        'campagne.evaluateur_change',
+        'L’agent a changé d’évaluateur depuis le départ de sa fiche à la DCH',
+        'La fiche reste à la DCH.',
+      );
+    }
+  }
+  const vers =
+    annuelle.destinataireN2 ??
+    (annuelle.transmiseALaDCHLe ? null : await n2De(tx, employeeId, annee));
+  if (!vers) problem(409, 'campagne.sans_n2', 'Cet agent n’a pas de N+2');
+  // Revérifié sous le verrou de la ligne, comme la reprise (ADR-0289).
+  const { rows } = await tx.execute<{ id: string }>(sql`
+    UPDATE fiches_entretien f
+       SET n2_apres_signature = true, envoyee_n2_a = ${vers.id}::uuid,
+           transmise_dch_le = NULL, transmise_dch_par = NULL, identite_figee = NULL,
+           updated_at = now()
+      FROM employees e
+     WHERE f.employee_id = ${employeeId} AND f.annee = ${annee} AND e.id = f.employee_id
+       AND f.evaluation_transmise_le IS NOT NULL AND f.n2_apres_signature IS NOT TRUE
+       AND f.reprise_n2_le IS NULL AND f.commentaires_n2_transmis_le IS NULL
+       AND (f.transmise_dch_le IS NULL
+            OR (f.validee_le IS NOT NULL AND f.reservee_validee_le IS NOT NULL))
+       AND ${EVALUATEUR} = ${moi}
+       AND COALESCE(f.evaluateur_employee_id, e.manager_employee_id) = ${moi}
+    RETURNING f.id`);
+  const fiche = rows[0];
+  if (!fiche) ficheModifiee();
+  if (annuelle.transmiseALaDCHLe) {
+    // Revenue de la DCH : la personne qui la dirige et le N+2 n'ont plus à
+    // l'apprendre partie ; le N+2 l'apprendra arrivée chez lui.
+    await retirerLesAnnonces(tx, [fiche.id], 'transmise_dch');
+    await retirerLesAnnonces(tx, [fiche.id], 'copie_finale');
+  }
+  return { annee };
 }
 
 /**
