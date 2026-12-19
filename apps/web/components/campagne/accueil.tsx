@@ -23,6 +23,7 @@ import { CarteDeLaPeriode } from './periode';
 import { Icon } from '../icons';
 import { Onglets } from '../onglets';
 import { ApiError } from '../../lib/api';
+import { memoireDeLaSession, retenirPourLaSession } from '../../lib/session';
 import {
   ACCUEIL_DE_LA_CAMPAGNE,
   ADMINISTRATION_DE_LA_CAMPAGNE,
@@ -294,18 +295,15 @@ function etapeDe(a: AgentDeLEquipe): EtapeDeLAgent {
 }
 
 /**
- * L'onglet choisi se garde le temps de la session du navigateur : la page
- * d'un agent ouverte puis quittée, on retrouve l'onglet d'où l'on venait.
+ * L'onglet choisi se garde le temps de la session : la page d'un agent
+ * ouverte puis quittée, on retrouve l'onglet d'où l'on venait (ADR-0388).
+ * Chaque connexion l'oublie (ADR-0446).
  */
-const CLE_DE_L_ONGLET = 'campagne.a-evaluer.onglet';
+const CLE_DE_L_ONGLET = 'a-evaluer.onglet';
 
 function ongletGarde(): OngletDeLEquipe | null {
-  try {
-    const o = typeof window === 'undefined' ? null : sessionStorage.getItem(CLE_DE_L_ONGLET);
-    return o === 'auto' || o === 'evaluation' || o === 'evalue' || o === A_VALIDER ? o : null;
-  } catch {
-    return null;
-  }
+  const o = memoireDeLaSession(CLE_DE_L_ONGLET);
+  return o === 'auto' || o === 'evaluation' || o === 'evalue' || o === A_VALIDER ? o : null;
 }
 
 /** Une fiche que le N+2 a encore à valider : arrivée, ni transmise ni reprise (ADR-0417). */
@@ -342,22 +340,26 @@ function EvaluationsDeLEquipe({
     ...(n2 ? [A_VALIDER as OngletDeLEquipe] : []),
   ];
   // Sans onglet gardé, celui qui demande un geste : les agents à évaluer,
-  // sinon le premier qui a des cartes.
+  // sinon les auto-évaluations en cours, sinon les évalués (ADR-0418,
+  // ADR-0446).
   const parDefaut = (): OngletDeLEquipe =>
     parEtape('evaluation').length > 0
       ? 'evaluation'
       : (etapes.find((e) => parEtape(e.cle).length > 0)?.cle ?? etapes[0]?.cle ?? A_VALIDER);
-  const [choisi, setChoisi] = useState<OngletDeLEquipe | null>(ongletGarde);
+  // L'onglet gardé revient s'il a encore des cartes : vide, il n'a rien à
+  // rouvrir et laisse la place à celui qui demande un geste (ADR-0446).
+  const [choisi, setChoisi] = useState<OngletDeLEquipe | null>(() => {
+    const o = ongletGarde();
+    const cartes =
+      o === A_VALIDER ? aValider.length + copiesFinales.length : o && parEtape(o).length;
+    return o && cartes ? o : null;
+  });
   const onglet = choisi && visibles.includes(choisi) ? choisi : parDefaut();
   const choisir = (cle: string) => {
     const o = visibles.find((x) => x === cle);
     if (!o) return;
     setChoisi(o);
-    try {
-      sessionStorage.setItem(CLE_DE_L_ONGLET, o);
-    } catch {
-      // Sans stockage, l'onglet ne se garde pas : la page reste juste.
-    }
+    retenirPourLaSession(CLE_DE_L_ONGLET, o);
   };
   // Chaque carte ouvre la page de l'agent, l'auto-évaluation faite ou non
   // (ADR-0257). Ni point ni fiche sur la carte (ADR-0250) : l'onglet dit où

@@ -21,7 +21,43 @@ import { compteDe, effacerLesCopies, oublierLaCleDesCopies, purgerLesCopies } fr
      compte que celui du cache, tout le reste est relu.
    · Les copies des saisies (cf. lib/copies.ts) suivent la même règle : dès
      que /me répond, celles des autres comptes s'effacent, et les trop
-     vieilles avec elles (ADR-0291). */
+     vieilles avec elles (ADR-0291).
+   · Ce que l'onglet retient des choix d'affichage, comme l'onglet de
+     « À évaluer » (ADR-0388), s'oublie à chaque connexion, à chaque
+     déconnexion et sous un autre compte : chaque connexion s'ouvre sur ce
+     que la page propose (ADR-0446). */
+
+/** Le début des clés que l'onglet du navigateur garde pour la session. */
+const MEMOIRE = 'teranga.session.';
+
+/** Un choix d'affichage gardé le temps de la session, ou `null`. */
+export function memoireDeLaSession(cle: string): string | null {
+  try {
+    return typeof window === 'undefined' ? null : sessionStorage.getItem(MEMOIRE + cle);
+  } catch {
+    return null;
+  }
+}
+
+/** Garde un choix d'affichage le temps de la session. */
+export function retenirPourLaSession(cle: string, valeur: string): void {
+  try {
+    sessionStorage.setItem(MEMOIRE + cle, valeur);
+  } catch {
+    // Sans stockage, rien ne se garde : la page reste juste.
+  }
+}
+
+function oublierLaMemoireDeLaSession(): void {
+  try {
+    for (let i = sessionStorage.length - 1; i >= 0; i -= 1) {
+      const cle = sessionStorage.key(i);
+      if (cle?.startsWith(MEMOIRE)) sessionStorage.removeItem(cle);
+    }
+  } catch {
+    // Sans stockage, il n'y a rien à oublier.
+  }
+}
 
 type Evenement = 'ouverte' | 'fermee';
 
@@ -50,6 +86,7 @@ function annoncer(evenement: Evenement) {
  */
 export function ouvrirSession(client: QueryClient, compte?: SessionUser) {
   client.clear();
+  oublierLaMemoireDeLaSession();
   if (compte) client.setQueryData(['me'], compte);
   annoncer('ouverte');
 }
@@ -57,6 +94,7 @@ export function ouvrirSession(client: QueryClient, compte?: SessionUser) {
 /** La session de cet onglet vient de se fermer. */
 export function fermerSession(client: QueryClient) {
   client.clear();
+  oublierLaMemoireDeLaSession();
   annoncer('fermee');
 }
 
@@ -72,6 +110,8 @@ export function useGardeDeSession(client: QueryClient) {
       if (!u) return;
       const compte = compteDe(u);
       if (proprietaire !== null && proprietaire !== compte) {
+        // Les choix d'affichage du compte précédent ne le suivent pas.
+        oublierLaMemoireDeLaSession();
         // Hors de la notification en cours, mais avant le rendu suivant.
         queueMicrotask(() => void client.resetQueries(toutSaufMoi));
       }
@@ -85,10 +125,13 @@ export function useGardeDeSession(client: QueryClient) {
     });
 
     const ailleurs = (m: MessageEvent<Evenement>) => {
-      // Fermée ailleurs : tout se relit, /me répond 401 et la page de
-      // connexion prend le relais. Ouverte ailleurs : /me dira qui.
-      if (m.data === 'fermee') void client.resetQueries();
-      else if (m.data === 'ouverte') void client.invalidateQueries({ queryKey: ['me'] });
+      // Fermée ailleurs, elle l'est ici aussi : les choix d'affichage
+      // s'oublient, tout se relit, /me répond 401 et la page de connexion
+      // prend le relais. Ouverte ailleurs : /me dira qui.
+      if (m.data === 'fermee') {
+        oublierLaMemoireDeLaSession();
+        void client.resetQueries();
+      } else if (m.data === 'ouverte') void client.invalidateQueries({ queryKey: ['me'] });
     };
     leCanal()?.addEventListener('message', ailleurs);
 
