@@ -278,56 +278,6 @@ export class CampagneService {
     );
   }
 
-  /**
-   * La fiche d'un agent de son équipe, en PDF, telle que l'évaluation en
-   * cours la remplit, enregistrée ou non : ce que « Valider » affiche avant
-   * la transmission à l'agent (ADR-0260). C'est la fiche que l'agent
-   * signera, sans la partie réservée : l'entretien se tient devant l'agent,
-   * et la partie réservée se remplit après (ADR-0356). Rien ne
-   * s'enregistre. Une fois l'évaluation transmise, ou la période fermée,
-   * l'aperçu n'existe plus : le PDF de la fiche est celui qui se télécharge
-   * (ADR-0289).
-   */
-  async apercuDeLEvaluation(
-    user: SessionUser,
-    employeeId: string,
-    { evaluation }: EcritureDeLEvaluation,
-  ): Promise<{ filename: string; pdf: Buffer }> {
-    const d = await this.db.withTenant(
-      { tenantId: user.tenantId, userId: user.userId },
-      async (tx): Promise<DonneesDeLaFiche> => {
-        const { annee, agent, annuelle } = await evaluationEcrivable(tx, user, employeeId);
-        const { posteDepuis, aujourdhui } = await prisePoste(tx, employeeId);
-        // Pas encore transmise : la grille suit l'équipe d'aujourd'hui (ADR-0295).
-        const encadre = await aUneEquipe(tx, employeeId, annee);
-        const n1 = agent.evaluateur;
-        return {
-          annee,
-          personnel: personnelDeLaFiche(agent.personnel),
-          encadreUneEquipe: encadre,
-          agent: agentDuPdf(agent, posteDepuis, aujourdhui),
-          n1: n1 ? { prenom: n1.prenom, nom: n1.nom, fonction: n1.poste } : null,
-          dateDeLEntretien: evaluation.entretienConfirme ? evaluation.dateDeLEntretien : null,
-          objectifs: annuelle.objectifs,
-          auto: annuelle.auto ?? autoEvaluationVide(),
-          // Telle qu'elle partirait : sans les lignes de ses tableaux restées vides.
-          evaluation: sansLignesVides(
-            evaluationSurLaFiche(evaluation, annuelle.objectifs, encadre),
-          ),
-          reservee: null,
-          validations: { n1: null, agent: null },
-          commentairesDeLAgent: null,
-          n2: null,
-        };
-      },
-    );
-    return {
-      // Sans la partie réservée : le nom de la fiche de l'agent.
-      filename: nomDeLaFiche(d.annee, d.agent.matricule),
-      pdf: await ficheDEntretienPdf(d),
-    };
-  }
-
   /** Le brouillon de l'évaluation d'un agent de son équipe, gardé tel qu'il est. */
   async enregistrerEvaluation(
     user: SessionUser,
@@ -1084,9 +1034,9 @@ const partieReserveeOuverte = (annuelle: FicheDeLAnnee, phase: PhaseDeLaCampagne
 /**
  * L'évaluation d'un agent de son équipe, encore à écrire : son
  * auto-évaluation transmise, la période ouverte, l'évaluation ni transmise
- * ni validée. Sinon, le refus qui dit pourquoi. L'écriture et l'aperçu en
- * PDF passent par là : ce qui ne s'écrit plus ne se prévisualise plus
- * (ADR-0289).
+ * ni validée. Sinon, le refus qui dit pourquoi. L'écriture et la
+ * transmission passent par là (ADR-0289) ; l'aperçu en PDF de « Valider »
+ * n'existe plus (ADR-0445).
  */
 async function evaluationEcrivable(tx: Tx, user: SessionUser, employeeId: string) {
   const annee = await anneeDeLaCampagne(tx);

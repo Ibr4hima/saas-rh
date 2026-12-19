@@ -180,9 +180,8 @@ export interface SaisieDeLEntretien {
  * partie réservée sur la fiche du N+1 : il ferme la fiche (ADR-0265,
  * ADR-0424). Pendant la
  * saisie, le N+1 confirme l'avoir tenu, puis en donne la date, entre la
- * transmission de l'auto-évaluation et le jour même : sans les deux, ni
- * « Valider » ni « Transmettre ». En lecture, la date seule, s'il y en a
- * une.
+ * transmission de l'auto-évaluation et le jour même : sans les deux, la
+ * fiche ne se transmet pas. En lecture, la date seule, s'il y en a une.
  */
 function Entretien({
   evaluation: e,

@@ -443,8 +443,8 @@ export function useEnregistrementAuto<T>(
  * La barre au bas de la page, après la saisie : elle ne se voit qu'au bout
  * du défilement (ADR-0241). Où en est l'enregistrement, et le bouton qui
  * transmet, actif une fois tout l'obligatoire rempli ; elle ne dresse pas la
- * liste de ce qui manque (ADR-0254). À sa gauche, s'il y a lieu, un autre
- * geste (`avant`) : « Valider », « Modifier ».
+ * liste de ce qui manque (ADR-0254). Un seul geste : « Valider » et
+ * « Modifier », qui le précédaient, n'existent plus (ADR-0438, ADR-0445).
  */
 export function BarreDeTransmission({
   etat,
@@ -452,7 +452,6 @@ export function BarreDeTransmission({
   libelle,
   enCours,
   onTransmettre,
-  avant,
   indication,
 }: {
   etat: EtatDeLEnregistrement;
@@ -460,7 +459,6 @@ export function BarreDeTransmission({
   libelle: string;
   enCours: boolean;
   onTransmettre: () => void;
-  avant?: ReactNode;
   /** Sous l'enregistrement : pourquoi le bouton attend, quand ce n'est pas la saisie (ADR-0356). */
   indication?: ReactNode;
 }) {
@@ -484,9 +482,8 @@ export function BarreDeTransmission({
           </p>
         ) : null}
       </div>
-      {/* Sur un téléphone, les gestes l'un sous l'autre, sur toute la largeur. */}
+      {/* Sur un téléphone, le bouton sur toute la largeur. */}
       <div className="flex flex-col gap-2 *:w-full sm:flex-row sm:items-center sm:*:w-auto">
-        {avant}
         <Button
           className={cn('h-9 shrink-0 px-5', incomplete && 'opacity-50')}
           disabled={enCours}

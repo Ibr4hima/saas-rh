@@ -265,7 +265,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0257](0257-cartes-de-l-equipe-ouvertes.md)           | Mon équipe : toutes les cartes s'ouvrent, et l'auto-évaluation faite y dit sa date      | acceptée                                    |
 | [0258](0258-evaluation-par-le-n1.md)                  | Évaluation par le N+1, dans la période et dans la bande des étapes                      | acceptée                                    |
 | [0259](0259-lecture-des-reponses.md)                  | La lecture des réponses : le oui et ses puces ensemble, les puces au bord               | acceptée                                    |
-| [0260](0260-valider-l-evaluation-du-n1.md)            | Valider chez le N+1 : la fiche en PDF avant de la transmettre à l'agent                 | acceptée, révisée par 0289 et 0356          |
+| [0260](0260-valider-l-evaluation-du-n1.md)            | Valider chez le N+1 : la fiche en PDF avant de la transmettre à l'agent                 | remplacée par 0445                          |
 | [0261](0261-autres-realisations-en-puces.md)          | Autres réalisations en dehors des objectifs, en puces                                   | acceptée                                    |
 | [0262](0262-aide-a-la-redaction-des-objectifs.md)     | Comment définir des objectifs : une fiche d'aide à côté du titre des objectifs          | acceptée, révisée 4 fois, de 0263 à 0325    |
 | [0263](0263-fiche-des-objectifs-resserree.md)         | La fiche Comment définir des objectifs, resserrée : son titre, cinq parties             | acceptée                                    |
@@ -361,7 +361,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0353](0353-aucun-n2-sans-phrase.md)                  | « Aucun N+2 » sans phrase sur la fiche de suivi                                         | acceptée                                    |
 | [0354](0354-adresse-sans-arobase.md)                  | L'adresse professionnelle se tape sans « @ » : la partie locale seule                   | acceptée, révisée par 0355                  |
 | [0355](0355-adresse-des-fiches-employes.md)           | Les fiches employés saisissent l'adresse professionnelle comme la connexion             | acceptée                                    |
-| [0356](0356-partie-reservee-apres-la-transmission.md) | L'entretien s'arrête aux souhaits, la partie réservée suit la transmission              | acceptée, révisée par 0357, 0417 et 0422    |
+| [0356](0356-partie-reservee-apres-la-transmission.md) | L'entretien s'arrête aux souhaits, la partie réservée suit la transmission              | acceptée, rév. 0357, 0417, 0422 et 0445     |
 | [0357](0357-formations-sans-justification.md)         | Les besoins en formation sans justification, deux textes raccourcis                     | acceptée, révisée par 0385 et 0422          |
 | [0358](0358-synthese-en-deux-onglets.md)              | La synthèse des évaluations en deux onglets, des filtres à la mesure des onglets        | acceptée, révisée par 0367, 0368 et 0369    |
 | [0359](0359-type-de-contrat-vide.md)                  | Un type de contrat vide reste vide : ni CDI ni CDD déduit                               | acceptée                                    |
@@ -427,7 +427,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0419](0419-archive-des-fiches.md)                    | « Télécharger les fiches », l'archive des fiches transmises à la DCH                    | révisée par 0442, complétée par 0427        |
 | [0420](0420-missions-en-lien-avec-le-profil.md)       | La question des missions, en lien avec le profil de l'agent                             | acceptée                                    |
 | [0421](0421-liste-des-formations-de-la-dch.md)        | Les besoins en formation, cochés dans la liste de la DCH                                | acceptée, complétée par 0444                |
-| [0422](0422-partie-reservee-avec-l-evaluation.md)     | La partie réservée se remplit avec l'évaluation, avant la transmission pour signature   | acceptée, révisée par 0424, 0443            |
+| [0422](0422-partie-reservee-avec-l-evaluation.md)     | La partie réservée se remplit avec l'évaluation, avant la transmission pour signature   | acceptée, révisée par 0424, 0443, 0445      |
 | [0423](0423-synthese-bouton-excel-et-formations.md)   | La synthèse : le bouton « Excel », et les besoins en formation avant les agents         | acceptée                                    |
 | [0424](0424-partie-reservee-avant-l-entretien.md)     | La partie réservée avant la confirmation de l'entretien                                 | acceptée                                    |
 | [0425](0425-feuille-direction-du-classeur.md)         | Le classeur de la synthèse : la feuille « Direction »                                   | acceptée                                    |
@@ -443,10 +443,11 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0435](0435-objectifs-longs-comme-une-cellule.md)     | Un objectif aussi long qu'une cellule d'Excel, écrit en entier dans la fiche            | acceptée, révisée par 0436                  |
 | [0436](0436-objectif-de-1000-caracteres-au-plus.md)   | Un objectif porte 1 000 caractères au plus, écrit en entier dans la fiche               | acceptée                                    |
 | [0437](0437-descendre-aux-commentaires.md)            | « Valider mon évaluation » mène tout droit à la question des commentaires               | acceptée                                    |
-| [0438](0438-auto-evaluation-sans-valider.md)          | L'auto-évaluation se transmet sans « Valider », d'un seul bouton                        | acceptée                                    |
+| [0438](0438-auto-evaluation-sans-valider.md)          | L'auto-évaluation se transmet sans « Valider », d'un seul bouton                        | acceptée, complétée par 0445                |
 | [0439](0439-accueil-du-dg.md)                         | L'accueil du DG montre les deux temps de la période, sans consignes                     | acceptée                                    |
 | [0440](0440-dga-evalue-par-son-equipe.md)             | Le DGA est évalué par les personnes qu'il évalue                                        | acceptée                                    |
 | [0441](0441-reimport-des-objectifs-par-objectif.md)   | Un nouvel import des objectifs compare objectif par objectif et rouvre la fiche         | acceptée                                    |
 | [0442](0442-preparation-des-fiches-en-cours.md)       | La préparation des fiches se dit « en cours », sans durée annoncée                      | acceptée                                    |
 | [0443](0443-note-de-la-partie-reservee.md)            | La note de la partie réservée commence par ce qu'il faut faire                          | acceptée                                    |
 | [0444](0444-listes-deroulantes-sans-saut.md)          | Les listes déroulantes ne font plus sauter la page                                      | acceptée                                    |
+| [0445](0445-evaluation-du-n1-sans-valider.md)         | L'évaluation du N+1 se transmet sans « Valider », d'un seul bouton                      | acceptée                                    |

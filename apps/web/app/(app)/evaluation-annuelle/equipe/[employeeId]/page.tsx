@@ -36,7 +36,7 @@ import {
   statutDeMonEvaluation,
   type Statut,
 } from '../../../../../components/campagne/fiche';
-import { ApercuEnPdf, TelechargerApresApercu } from '../../../../../components/campagne/apercu';
+import { TelechargerApresApercu } from '../../../../../components/campagne/apercu';
 import { CommentairesLus } from '../../../../../components/campagne/commentaires-de-l-agent';
 import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
 import { Confirmation, messageDe } from '../../../../../components/campagne/saisie';
@@ -55,9 +55,9 @@ import { LectureImpossible } from '../../../../../components/campagne/lecture-im
    (ADR-0216). Avant, la page s'arrête aux étapes : toute carte de l'équipe
    s'ouvre, l'auto-évaluation faite ou non (ADR-0257).
    Chaque modification s'enregistre seule ; la barre au bas de la page dit
-   où en est l'enregistrement (ADR-0254) et porte « Valider », qui montre la
-   fiche en PDF à la place de la saisie, puis « Modifier » (ADR-0260), et
-   « Transmettre pour signature » (ADR-0241, ADR-0284).
+   où en est l'enregistrement (ADR-0254) et ne porte que « Transmettre pour
+   signature » (ADR-0241, ADR-0284) : « Valider », qui montrait la fiche en
+   PDF avant l'envoi, n'existe plus (ADR-0445).
    L'évaluation se fait devant l'agent : la fiche suit ses préoccupations
    et ses souhaits. Vient ensuite la partie réservée, que le N+1 remplit
    hors de la présence de l'agent, avec le reste de la fiche, puis la
@@ -246,13 +246,6 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
       v.objectifs.some((o) => (v.evaluation.objectifs[o.id]?.note ?? null) !== null) &&
       v.objectifs.some((o) => (v.evaluation.objectifs[o.id]?.note ?? null) === null),
   );
-  // Validée, la saisie se replie : la fiche s'affiche en PDF (ADR-0260).
-  const [validee, setValidee] = useState(false);
-  /** Valider, ou revenir à la saisie : la page repart de son haut. */
-  const basculer = (valider: boolean) => {
-    setValidee(valider);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
   // L'entretien se tient entre la première transmission de l'auto-évaluation
   // et aujourd'hui (ADR-0265, ADR-0296).
   const entretien = {
@@ -280,7 +273,7 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
 
   return (
     <>
-      {corrigee && !validee ? (
+      {corrigee ? (
         <Encart ton="attention">
           <p className="font-bold">
             Les objectifs de l’agent ont été corrigés
@@ -292,55 +285,28 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
           </p>
         </Encart>
       ) : null}
-      {validee ? (
-        // La fiche que l'agent signera, sans la partie réservée, telle que la
-        // saisie la remplit, enregistrée ou non (ADR-0356).
-        <ApercuEnPdf
-          chemin={`/campagne/equipe/${v.agent.employeeId}/apercu`}
-          corps={valeur}
-          cle={[...CLE_CAMPAGNE, 'equipe', v.agent.employeeId]}
-          titre={`Fiche d’entretien ${v.annee} de ${v.agent.prenom} ${v.agent.nom}`}
-        />
-      ) : (
-        // Après les souhaits de l'agent, la partie réservée, hors de sa
-        // présence (ADR-0422), puis l'entretien (ADR-0424).
-        <FicheDuN1
-          annee={v.annee}
-          objectifs={v.objectifs}
-          encadreUneEquipe={v.encadreUneEquipe}
-          auto={auto}
-          evaluation={valeur.evaluation}
-          reservee={valeur.reservee}
-          entretien={{
-            agent: `${v.agent.prenom} ${v.agent.nom}`,
-            ...entretien,
-          }}
-          onChange={changer}
-        />
-      )}
+      {/* La saisie reste ouverte jusqu'à la transmission (ADR-0445). Après
+          les souhaits de l'agent, la partie réservée, hors de sa présence
+          (ADR-0422), puis l'entretien (ADR-0424). */}
+      <FicheDuN1
+        annee={v.annee}
+        objectifs={v.objectifs}
+        encadreUneEquipe={v.encadreUneEquipe}
+        auto={auto}
+        evaluation={valeur.evaluation}
+        reservee={valeur.reservee}
+        entretien={{
+          agent: `${v.agent.prenom} ${v.agent.nom}`,
+          ...entretien,
+        }}
+        onChange={changer}
+      />
       <BarreDeTransmission
         etat={etat}
         manque={manque}
         libelle="Transmettre pour signature"
         enCours={transmettre.isPending}
         onTransmettre={() => setConfirmer(true)}
-        avant={
-          validee ? (
-            <Button variant="secondary" className="h-9 px-5" onClick={() => basculer(false)}>
-              <Icon name="edit" size={15} />
-              Modifier
-            </Button>
-          ) : (
-            <Button
-              variant="secondary"
-              className="h-9 px-5"
-              disabled={manque.length > 0 || transmettre.isPending}
-              onClick={() => basculer(true)}
-            >
-              Valider
-            </Button>
-          )
-        }
       />
       {confirmer ? (
         <Confirmation

@@ -825,33 +825,6 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     expect(erreur?.detail).not.toContain('Management');
   });
 
-  it('« Valider » montre la fiche en PDF, telle que l’évaluation la remplit, sans l’enregistrer (ADR-0260)', async () => {
-    const v = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
-    const ecriture: EcritureDeLEvaluation = {
-      evaluation: { ...v.evaluation, competences: { ...v.evaluation.competences, qualite: 'A' } },
-      reservee: v.reservee,
-    };
-    const { filename, pdf } = await campagne.apercuDeLEvaluation(
-      session('awa'),
-      agents.ibou,
-      ecriture,
-    );
-    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
-    // La fiche que l'agent signera, sans la partie réservée (ADR-0356).
-    expect(filename).toBe(`fiche-entretien-${ANNEE}-CAMP-IBOU.pdf`);
-    // Rien ne s'enregistre : le brouillon reste celui d'avant.
-    const apres = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
-    expect(apres.evaluation.competences).toEqual(v.evaluation.competences);
-    expect(apres.etatDeLEvaluation).toBe('en_cours');
-    // Hors de son équipe, l'agent est introuvable ; sans auto-évaluation transmise, pas de fiche.
-    await expect(
-      campagne.apercuDeLEvaluation(session('fatou'), agents.ibou, ecriture),
-    ).rejects.toMatchObject({ problem: { status: 404, code: 'campagne.agent_hors_equipe' } });
-    await expect(
-      campagne.apercuDeLEvaluation(session('awa'), agents.fatou, ecriture),
-    ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.auto_non_transmise' } });
-  });
-
   it('ne part qu’avec l’entretien confirmé et daté, entre l’auto-évaluation et le jour même (ADR-0265)', async () => {
     const v = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
     const ecriture = (entretien: Partial<EvaluationDuN1>): EcritureDeLEvaluation => ({
@@ -893,25 +866,6 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
       ecriture({ entretienConfirme: false, dateDeLEntretien: AUJOURD_HUI }),
     );
     expect(brouillon.evaluation.dateDeLEntretien).toBeNull();
-    // Le PDF de « Valider » imprime la date confirmée, au lieu de « À fixer ».
-    const textes = async (entretien: Partial<EvaluationDuN1>) => {
-      const espion = vi.spyOn(PDFDocument.prototype, 'text');
-      try {
-        await campagne.apercuDeLEvaluation(session('awa'), agents.ibou, ecriture(entretien));
-        // Les espaces insécables du PDF lus comme des espaces.
-        return espion.mock.calls
-          .map((appel) => String(appel[0]).replace(/[\u00a0\u202f]/g, ' '))
-          .join('\n');
-      } finally {
-        espion.mockRestore();
-      }
-    };
-    const date = await textes({ entretienConfirme: true, dateDeLEntretien: AUJOURD_HUI });
-    expect(date).toContain(dateEnLettres(AUJOURD_HUI));
-    // Devant l'agent, l'aperçu s'arrête avant la partie réservée (ADR-0356).
-    expect(date.toLowerCase()).not.toContain('réservée à la hiérarchie');
-    expect(date).not.toContain('À fixer');
-    expect(await textes({ entretienConfirme: false, dateDeLEntretien: null })).toContain('À fixer');
   });
 
   it('ne part qu’avec la partie réservée complète, remplie avec elle (ADR-0422)', async () => {
@@ -950,7 +904,7 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     ]).toEqual(['en_cours', true, null, null]);
   });
 
-  it('ne fixe plus les objectifs de l’année à venir (ADR-0272)', async () => {
+  it('ne fixe plus les objectifs de l’année à venir (ADR-0272)', () => {
     const complete = {
       ...evaluationDuN1Vide(),
       competences: competencesB(false),
@@ -964,21 +918,8 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
       objectifsAVenir: [{ objectif: 'Un objectif', indicateur: '', echeance: null }],
     };
     expect(evaluationDuN1Schema.parse(avant)).not.toHaveProperty('objectifsAVenir');
-    // Le PDF de « Valider » : la partie 5 ne garde que les formations.
-    const v = await campagne.agentDeLEquipe(session('awa'), agents.ibou);
-    const espion = vi.spyOn(PDFDocument.prototype, 'text');
-    try {
-      await campagne.apercuDeLEvaluation(session('awa'), agents.ibou, {
-        evaluation: v.evaluation,
-        reservee: v.reservee,
-      });
-      const textes = espion.mock.calls.map((appel) => String(appel[0])).join('\n');
-      expect(textes).toContain('BESOINS EN FORMATION');
-      expect(textes).not.toContain('OBJECTIFS ET PERSPECTIVES');
-      expect(textes).not.toContain(String(ANNEE + 1));
-    } finally {
-      espion.mockRestore();
-    }
+    // La partie 5 du PDF ne garde que les formations : voir la fiche
+    // transmise, plus bas (ADR-0445).
   });
 
   it('ne part pas sans le commentaire du N+1 sur chaque objectif, en une phrase au moins (ADR-0339)', async () => {
@@ -1165,10 +1106,26 @@ describe('l’évaluation du N+1 (ADR-0216)', () => {
     await expect(
       campagne.enregistrerEvaluation(session('awa'), agents.ibou, complete),
     ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.evaluation_transmise' } });
-    // Transmise, elle ne se prévisualise plus : le PDF est celui qui se télécharge.
-    await expect(
-      campagne.apercuDeLEvaluation(session('awa'), agents.ibou, complete),
-    ).rejects.toMatchObject({ problem: { status: 409, code: 'campagne.evaluation_transmise' } });
+    // Le PDF de la fiche transmise, celui qui se télécharge : la date de
+    // l'entretien confirmée, au lieu de « À fixer » (ADR-0265), et une
+    // partie 5 réduite aux formations (ADR-0272). L'aperçu de « Valider »,
+    // qui les montrait avant la transmission, n'existe plus (ADR-0445).
+    const espion = vi.spyOn(PDFDocument.prototype, 'text');
+    try {
+      await campagne.pdfDeLEquipe(session('awa'), agents.ibou);
+      // Les espaces insécables du PDF lus comme des espaces.
+      const textes = espion.mock.calls
+        .map((appel) => String(appel[0]).replace(/[\u00a0\u202f]/g, ' '))
+        .join('\n');
+      expect(textes).toContain(dateEnLettres(AUJOURD_HUI));
+      expect(textes).not.toContain('À fixer');
+      expect(textes).toContain('BESOINS EN FORMATION');
+      expect(textes).toContain('Gestion de projet');
+      expect(textes).not.toContain('OBJECTIFS ET PERSPECTIVES');
+      expect(textes).not.toContain(String(ANNEE + 1));
+    } finally {
+      espion.mockRestore();
+    }
   });
 
   it('sans équipe, dix compétences, même quand une équipe arrive après la transmission (ADR-0295)', async () => {
