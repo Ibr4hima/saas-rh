@@ -108,7 +108,7 @@ export default function NouveauMotDePassePage() {
       ouvrirSession(queryClient, user);
       // Sur un appareil qui le permet, la clé d'accès, facultative (ADR-0247),
       // quand les clés ne sont pas retirées (ADR-0434).
-      router.replace(clesPossibles() ? versLEcran('/login/cle') : pageDeRetour());
+      router.replace(clesPossibles() ? versLEcran('/login/cle') : pageDeRetour(user));
     } catch (err) {
       if (err instanceof ApiError && err.problem.code === 'auth.connexion_expiree') {
         return recommencer(err.message);

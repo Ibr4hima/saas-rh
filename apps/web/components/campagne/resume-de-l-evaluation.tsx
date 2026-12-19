@@ -66,7 +66,7 @@ export function ResumeDeLEvaluation({
           <Button variant="secondary" onClick={onClose}>
             Fermer
           </Button>
-          <Link href={ficheDeLaDCH(f.employeeId)} className={classesDeBouton('primary')}>
+          <Link href={ficheDeLaDCH(f.employeeId)} prefetch className={classesDeBouton('primary')}>
             Ouvrir la fiche complète
             <Icon name="arrow_forward" size={16} />
           </Link>

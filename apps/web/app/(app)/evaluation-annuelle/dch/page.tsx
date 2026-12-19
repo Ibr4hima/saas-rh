@@ -8,7 +8,6 @@ import {
   tauxEnPourCent,
   TITRE_DE_LA_FICHE,
   type FicheSuivie,
-  type SuiviDeLaDCH,
 } from '@teranga/contracts';
 import { classesDeBouton, cn, EmptyState, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
 import { ActionDeLaBarre, BoutonDeLaBarre } from '../../../../components/campagne/coque';
@@ -29,11 +28,11 @@ import {
   ThFiltre,
   type ChoixDuFiltre,
 } from '../../../../components/tableau';
-import { api, ApiError } from '../../../../lib/api';
+import { ApiError } from '../../../../lib/api';
 import { enregistrerFichier, lireFichier } from '../../../../lib/fichiers';
 import {
   BILAN_DES_EVALUATEURS,
-  CLE_CAMPAGNE,
+  lectureDuSuivi,
   SYNTHESE_DES_EVALUATIONS,
 } from '../../../../lib/campagne';
 import { useMe } from '../../../../lib/hooks';
@@ -82,11 +81,7 @@ const plat = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 
 export default function SuiviDeLaDCHPage() {
   const me = useMe();
-  const suivi = useQuery({
-    queryKey: [...CLE_CAMPAGNE, 'dch'],
-    queryFn: () => api<SuiviDeLaDCH>('/campagne/dch'),
-    retry: false,
-  });
+  const suivi = useQuery(lectureDuSuivi());
   const [recherche, setRecherche] = useState('');
   const [filtreAuto, setFiltreAuto] = useState<Reponse>('tout');
   const [filtreEvaluation, setFiltreEvaluation] = useState<Reponse>('tout');

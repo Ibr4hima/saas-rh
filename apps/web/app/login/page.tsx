@@ -15,6 +15,7 @@ import { cn } from '@teranga/ui';
 import { BoutonMarque } from '../../components/bouton-marque';
 import { BoutonOeil, ChampMarque, EcranMarque, SaisieMarque } from '../../components/ecran-marque';
 import { api, ApiError } from '../../lib/api';
+import { anticiperLaPage, useAnneeDeLaCampagne } from '../../lib/campagne';
 import {
   clesPossibles,
   gesteAnnule,
@@ -26,6 +27,7 @@ import {
   memoire,
   MOT_DE_PASSE_OUBLIE,
   oublierLaConnexion,
+  pageAttendue,
   pageDeRetour,
   PREMIERE_CONNEXION,
   useEcranDeConnexion,
@@ -74,11 +76,28 @@ export default function ConnexionPage() {
     setCles(clesPossibles());
   }, []);
 
-  /** La session ouverte : rien de ce qu'un autre compte a lu dans cet onglet ne lui survit. */
+  // La page d'après se charge pendant la saisie : la session ouverte, il ne
+  // reste plus que ses données à lire (ADR-0450).
+  const annee = useAnneeDeLaCampagne();
+  useEffect(() => {
+    if (annee === undefined) return;
+    const page = pageAttendue(annee !== null);
+    if (page) router.prefetch(page);
+  }, [annee, router]);
+
+  /**
+   * La session ouverte : rien de ce qu'un autre compte a lu dans cet onglet
+   * ne lui survit. La page du compte, directement, et ses données lues en
+   * même temps qu'elle s'affiche (ADR-0450).
+   */
   const entrer = (compte: SessionUser) => {
     oublierLaConnexion();
     ouvrirSession(queryClient, compte);
-    router.replace(pageDeRetour());
+    const page = pageDeRetour(compte);
+    router.replace(page);
+    // Après la remise à zéro que l'ouverture de session déclenche quand le
+    // compte change (cf. useGardeDeSession).
+    queueMicrotask(() => anticiperLaPage(queryClient, page));
   };
 
   /** La clé de l'appareil, ou d'un téléphone à côté : le système demande laquelle. */

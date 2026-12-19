@@ -56,8 +56,8 @@ import {
   useTriLocal,
   type ChoixDuFiltre,
 } from '../../../../../components/tableau';
-import { api, ApiError } from '../../../../../lib/api';
-import { CLE_CAMPAGNE, ficheDeLaDCH, SUIVI_DE_LA_DCH } from '../../../../../lib/campagne';
+import { ApiError } from '../../../../../lib/api';
+import { ficheDeLaDCH, lectureDeLaSynthese, SUIVI_DE_LA_DCH } from '../../../../../lib/campagne';
 import { enregistrerFichier, lireFichier, TYPE_XLSX } from '../../../../../lib/fichiers';
 import { useMe } from '../../../../../lib/hooks';
 import {
@@ -128,12 +128,7 @@ const pluriel = (n: number, mot: string, mots = `${mot}s`) => `${n} ${n > 1 ? mo
 export default function SyntheseDesEvaluationsPage() {
   const me = useMe();
   const dirige = me.data?.dirigeLaDCH === true;
-  const synthese = useQuery({
-    queryKey: [...CLE_CAMPAGNE, 'dch', 'synthese'],
-    queryFn: () => api<SyntheseDesEvaluations>('/campagne/dch/synthese'),
-    enabled: dirige,
-    retry: false,
-  });
+  const synthese = useQuery({ ...lectureDeLaSynthese(), enabled: dirige });
   const v = synthese.data;
   return (
     <div className="flex flex-col gap-4">
@@ -876,8 +871,11 @@ function ListeDAgents({
               className="flex items-center gap-4 border-t border-line-soft px-5 py-3.5 first:border-t-0"
             >
               <div className="min-w-0 flex-1">
+                {/* Une ligne par agent, des centaines : la fiche part au geste
+                    qui l'annonce, pas à chaque ligne qui défile (ADR-0450). */}
                 <Link
                   href={ficheDeLaDCH(f.employeeId)}
+                  prefetch={false}
                   className="text-[13.5px] font-semibold text-ink-strong hover:text-primary"
                 >
                   {f.prenom} {f.nom}
@@ -974,6 +972,7 @@ function BesoinsEnFormation({ fiches }: { fiches: readonly FicheDeLaSynthese[] }
                       <li key={a.employeeId} className="text-[12.5px] leading-snug">
                         <Link
                           href={ficheDeLaDCH(a.employeeId)}
+                          prefetch={false}
                           className="font-semibold text-ink-strong hover:text-primary"
                         >
                           {a.prenom} {a.nom}

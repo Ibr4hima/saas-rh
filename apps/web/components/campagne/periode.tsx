@@ -149,6 +149,7 @@ function Temps({
       {lien ? (
         <Link
           href={lien.href}
+          prefetch
           className="group mt-auto -ml-1 inline-flex items-center gap-1 self-start rounded-controle pt-5 pb-1 pl-1 text-[13px] font-semibold text-primary transition-colors duration-150 hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
         >
           {lien.libelle}

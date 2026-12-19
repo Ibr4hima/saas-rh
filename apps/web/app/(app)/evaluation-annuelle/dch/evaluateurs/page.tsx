@@ -9,7 +9,6 @@ import {
   TITRE_DE_LA_FICHE,
   type BilanDUnEvaluateur,
   type EvaluateurDuSuivi,
-  type SuiviDeLaDCH,
 } from '@teranga/contracts';
 import { cn, EmptyState, Table, TBody, Td, Th, THead, Tr } from '@teranga/ui';
 import { BilanDeLEvaluateur } from '../../../../../components/campagne/bilan-de-l-evaluateur';
@@ -26,8 +25,8 @@ import {
   useTriLocal,
   type ChoixDuFiltre,
 } from '../../../../../components/tableau';
-import { api, ApiError } from '../../../../../lib/api';
-import { CLE_CAMPAGNE, SUIVI_DE_LA_DCH } from '../../../../../lib/campagne';
+import { ApiError } from '../../../../../lib/api';
+import { lectureDuSuivi, SUIVI_DE_LA_DCH } from '../../../../../lib/campagne';
 import { LectureImpossible } from '../../../../../components/campagne/lecture-impossible';
 
 /* ────────────────────────────────────────────────────────────────
@@ -53,11 +52,7 @@ const directionDe = (e: EvaluateurDuSuivi) => e.direction ?? e.directionNom;
 const fichesDe = (b: BilanDUnEvaluateur) => b.transmises.length + b.nonTransmises.length;
 
 export default function BilanDesEvaluateursPage() {
-  const suivi = useQuery({
-    queryKey: [...CLE_CAMPAGNE, 'dch'],
-    queryFn: () => api<SuiviDeLaDCH>('/campagne/dch'),
-    retry: false,
-  });
+  const suivi = useQuery(lectureDuSuivi());
   const [filtre, setFiltre] = useState<string>(TOUT);
   // Le détail ouvert, par son évaluateur : il suit le suivi relu.
   const [ouvert, setOuvert] = useState<string | null>(null);

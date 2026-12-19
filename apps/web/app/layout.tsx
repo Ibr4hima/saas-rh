@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import './globals.css';
+import { SCRIPT_AMORCAGE } from '../components/amorcage';
 import { SCRIPT_CLAVIER } from '../components/clavier';
-import { SCRIPT_AMORCAGE } from '../components/preferences';
 import { iconeInstallee, logoInstalle } from '../lib/logo-installe';
 import { Providers } from './providers';
 
@@ -74,7 +74,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         ))}
         {/* Le navigateur efface la valeur du nonce une fois la page chargée,
             pour qu'un script injecté ne la lise pas : React trouverait
-            `nonce=""` là où le serveur l'a écrite. */}
+            `nonce=""` là où le serveur l'a écrite.
+            Rien de ce <head> ne vient d'un module 'use client' : ce serait
+            une référence à charger, et l'hydratation de toute la page
+            échouerait sur un appareil lent (ADR-0450). */}
         <script
           nonce={nonce}
           suppressHydrationWarning

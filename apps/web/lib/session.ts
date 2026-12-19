@@ -3,6 +3,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { SessionUser } from '@teranga/contracts';
 import { useEffect } from 'react';
+import { oublierLesLecturesAnticipees } from './anticipation';
 import { compteDe, effacerLesCopies, oublierLaCleDesCopies, purgerLesCopies } from './copies';
 
 /* Un cache, un compte.
@@ -86,6 +87,7 @@ function annoncer(evenement: Evenement) {
  */
 export function ouvrirSession(client: QueryClient, compte?: SessionUser) {
   client.clear();
+  oublierLesLecturesAnticipees();
   oublierLaMemoireDeLaSession();
   if (compte) client.setQueryData(['me'], compte);
   annoncer('ouverte');
@@ -94,6 +96,7 @@ export function ouvrirSession(client: QueryClient, compte?: SessionUser) {
 /** La session de cet onglet vient de se fermer. */
 export function fermerSession(client: QueryClient) {
   client.clear();
+  oublierLesLecturesAnticipees();
   oublierLaMemoireDeLaSession();
   annoncer('fermee');
 }

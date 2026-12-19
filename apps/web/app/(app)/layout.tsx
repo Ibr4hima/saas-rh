@@ -48,6 +48,7 @@ import {
 } from '../../components/entete';
 import { ANCRE_ONGLETS } from '../../components/onglets';
 import { RechercheAcademy } from '../../components/recherche-academy';
+import { useAnticipationDesLiens } from '../../lib/anticipation-des-liens';
 import { api, isUnauthorized } from '../../lib/api';
 import { versLaConnexion } from '../login/connexion';
 import {
@@ -1153,6 +1154,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const me = useMe();
   useVersLaConnexion(me);
+  // Chaque lien annonce sa page avant le clic (ADR-0450).
+  useAnticipationDesLiens();
   // L'évaluation annuelle garde sa coque, sans menu, en mode campagne
   // (ADR-0211) ; hors campagne, elle prend place dans la plateforme, avec
   // son menu (ADR-0315).

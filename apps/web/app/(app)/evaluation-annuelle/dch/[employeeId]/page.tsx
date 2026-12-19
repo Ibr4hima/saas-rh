@@ -2,7 +2,7 @@
 
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { nomDeLaFiche, type FicheAuDossier, type FichePourLaDCH } from '@teranga/contracts';
+import { nomDeLaFiche, type FichePourLaDCH } from '@teranga/contracts';
 import { Skeleton } from '@teranga/ui';
 import {
   CommentairesDuN2Lus,
@@ -18,8 +18,13 @@ import {
 import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
 import { TelechargerApresApercu } from '../../../../../components/campagne/apercu';
 import { Onglets, OngletsDeLEntete } from '../../../../../components/onglets';
-import { api, ApiError } from '../../../../../lib/api';
-import { CLE_CAMPAGNE, ficheDeLaDCH, SUIVI_DE_LA_DCH } from '../../../../../lib/campagne';
+import { ApiError } from '../../../../../lib/api';
+import {
+  ficheDeLaDCH,
+  lectureDeLaFicheDeLaDCH,
+  lectureDuDossier,
+  SUIVI_DE_LA_DCH,
+} from '../../../../../lib/campagne';
 import { useMe } from '../../../../../lib/hooks';
 import { LectureImpossible } from '../../../../../components/campagne/lecture-impossible';
 
@@ -45,23 +50,14 @@ export default function FicheDeLaDCHPage() {
 
   // Les années dont la fiche est transmise, la plus récente d'abord : celles
   // du dossier de l'agent (ADR-0313).
-  const dossier = useQuery({
-    queryKey: [...CLE_CAMPAGNE, 'dossier', employeeId],
-    queryFn: () => api<FicheAuDossier[]>(`/campagne/dossiers/${employeeId}`),
-    retry: false,
-  });
+  const dossier = useQuery(lectureDuDossier(employeeId));
   const annees = dossier.data?.map((f) => f.annee) ?? [];
   const annee = annees.includes(demandee) ? demandee : annees[0];
   // Sans année transmise, la fiche de la campagne est demandée quand même :
   // l'API dit pourquoi elle ne s'ouvre pas.
   const vue = useQuery({
-    queryKey: [...CLE_CAMPAGNE, 'dch', employeeId, annee ?? null],
-    queryFn: () =>
-      api<FichePourLaDCH>(
-        annee ? `/campagne/dch/${employeeId}?annee=${annee}` : `/campagne/dch/${employeeId}`,
-      ),
+    ...lectureDeLaFicheDeLaDCH(employeeId, annee),
     enabled: dossier.isSuccess,
-    retry: false,
   });
   const v = vue.data;
   const erreur = dossier.error ?? vue.error;

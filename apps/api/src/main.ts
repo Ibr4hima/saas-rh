@@ -4,6 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
+import { compressionDesReponses } from './common/compression';
 import { porteDesCorps } from './common/corps';
 import { Limiteur } from './common/limiteur';
 import { pourLeJournal, ProblemFilter } from './common/problem';
@@ -34,10 +35,17 @@ async function bootstrap(): Promise<void> {
   if (env.TRUST_PROXY !== undefined) {
     express.set('trust proxy', env.TRUST_PROXY);
   }
+  // Les réponses d'un kilo-octet et plus, compressées (ADR-0450).
+  app.use(compressionDesReponses());
   // Avant la porte des corps : un envoi qu'elle refuse garde ses en-têtes
   // CORS, et le navigateur lit la raison au lieu d'une erreur réseau.
   const origines = originesAutorisees(env);
-  app.enableCors({ origin: origines, credentials: true, maxAge: 600 });
+  // La question préalable du navigateur (OPTIONS), avant un envoi ou une
+  // lecture qui porte un en-tête à lui, se pose une fois par adresse et par
+  // deux heures, le plus que Chrome retienne, au lieu de dix minutes : un
+  // aller-retour de moins sur la plupart des enregistrements (ADR-0450). Le
+  // contrôle de l'origine, juste après, juge chaque requête quand même.
+  app.enableCors({ origin: origines, credentials: true, maxAge: 7200 });
   // Un geste venu d'un autre site s'arrête ici, avant toute lecture.
   app.use(controleDOrigine(origines));
   // Un chemin qui porte un caractère de contrôle ne va pas plus loin.

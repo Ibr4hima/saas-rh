@@ -1,7 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { cheminDeRetour, type AttenteDuCode, type CodeValide } from '@teranga/contracts';
+import {
+  cheminDeRetour,
+  type AttenteDuCode,
+  type CodeValide,
+  type SessionUser,
+} from '@teranga/contracts';
+import { ACCUEIL_DE_LA_CAMPAGNE, accueilDuCompte } from '../../lib/campagne';
 
 /** Les deux écrans qui demandent un code (ADR-0321). */
 export const PREMIERE_CONNEXION = '/login/premiere-connexion';
@@ -97,8 +103,20 @@ function suiteDeLaPage(): string | null {
   );
 }
 
-/** Où aller une fois la session ouverte. */
-export const pageDeRetour = (): string => suiteDeLaPage() ?? '/';
+/**
+ * Où aller une fois la session ouverte : la page d'où l'on venait, sinon
+ * celle du compte, sans passer par la page racine qui y renvoie (ADR-0450).
+ */
+export const pageDeRetour = (compte?: SessionUser): string =>
+  suiteDeLaPage() ?? (compte ? accueilDuCompte(compte) : '/');
+
+/**
+ * La page où mènera sans doute la connexion, à charger pendant la saisie
+ * (ADR-0450) : la page d'où l'on venait, sinon, en campagne, l'évaluation
+ * annuelle, où tout le monde arrive.
+ */
+export const pageAttendue = (campagneOuverte: boolean): string | null =>
+  suiteDeLaPage() ?? (campagneOuverte ? ACCUEIL_DE_LA_CAMPAGNE : null);
 
 const avecLaSuite = (chemin: string, suite: string | null) =>
   suite ? `${chemin}?suite=${encodeURIComponent(suite)}` : chemin;

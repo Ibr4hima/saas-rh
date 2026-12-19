@@ -34,14 +34,15 @@ import { MessageEnLigne } from './message';
  * à leur adresse professionnelle (ADR-0321). Le compte d'administration
  * s'ouvre aussi avec sa clé d'accès, au choix (ADR-0413) : elle se présente
  * sous le bouton, quand les clés ne sont pas retirées (ADR-0434).
- * `destination` : la page où aller une fois la session ouverte.
+ * `destination` : la page où aller une fois la session ouverte, celle du
+ * compte qui vient de l'ouvrir.
  */
 export function FormulaireMotDePasse({
   administration = false,
   destination,
 }: {
   administration?: boolean;
-  destination: () => string;
+  destination: (compte: SessionUser) => string;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -76,7 +77,7 @@ export function FormulaireMotDePasse({
         body: reponse,
       });
       ouvrirSession(queryClient, user);
-      router.replace(destination());
+      router.replace(destination(user));
     } catch (err) {
       setParCle(false);
       // Fenêtre du système fermée : rien à dire.
@@ -98,7 +99,7 @@ export function FormulaireMotDePasse({
       });
       // Rien de ce qu'un autre compte a lu dans cet onglet ne lui survit.
       ouvrirSession(queryClient, user);
-      router.replace(destination());
+      router.replace(destination(user));
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : 'Connexion impossible, réessayez.');
     }

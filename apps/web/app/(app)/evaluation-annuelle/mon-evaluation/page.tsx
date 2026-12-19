@@ -39,11 +39,14 @@ import { LectureImpossible } from '../../../../components/campagne/lecture-impos
 import { Confirmation, messageDe } from '../../../../components/campagne/saisie';
 import { Icon } from '../../../../components/icons';
 import { Encart } from '../../../../components/message';
+import { useLuePourLaVisite } from '../../../../lib/anticipation';
 import { api, ApiError } from '../../../../lib/api';
 import {
   ACCUEIL_DE_LA_CAMPAGNE,
   ANCRE_DES_COMMENTAIRES,
   CLE_CAMPAGNE,
+  CLE_DE_MON_EVALUATION,
+  lectureDeMonEvaluation,
 } from '../../../../lib/campagne';
 import { useArriveeALAncre } from '../../../../lib/defilement';
 
@@ -71,15 +74,12 @@ import { useArriveeALAncre } from '../../../../lib/defilement';
    ──────────────────────────────────────────────────────────────── */
 
 const CHEMIN = '/campagne/mon-evaluation';
-const CLE = [...CLE_CAMPAGNE, 'mon-evaluation'] as const;
+const CLE = CLE_DE_MON_EVALUATION;
 
 export default function MonEvaluationPage() {
   const router = useRouter();
-  const requete = useQuery({
-    queryKey: CLE,
-    queryFn: () => api<MonEvaluation>(CHEMIN),
-    retry: false,
-  });
+  const requete = useQuery(lectureDeMonEvaluation());
+  const lue = useLuePourLaVisite(requete, CLE);
   // Sans évaluation (au sommet de l'organigramme, en stage), retour à l'accueil.
   const sansEvaluation = requete.error instanceof ApiError && requete.error.problem.status === 404;
   useEffect(() => {
@@ -100,10 +100,10 @@ export default function MonEvaluationPage() {
       </div>
     );
   }
-  // Les commentaires partent de l'évaluation relue à l'ouverture, jamais
-  // d'une copie gardée en mémoire depuis une visite précédente (ADR-0280,
-  // ADR-0394).
-  if (!requete.data || !requete.isFetchedAfterMount) {
+  // Les commentaires partent de l'évaluation relue à l'ouverture, ou lue
+  // d'avance par le geste qui l'a ouverte, jamais d'une copie gardée en
+  // mémoire depuis une visite précédente (ADR-0280, ADR-0394, ADR-0450).
+  if (!requete.data || !lue) {
     return (
       <div className="flex flex-col gap-4">
         <RetourALAccueil libelle="Accueil" horsCampagne={{ libelle: 'Mon évaluation' }} />

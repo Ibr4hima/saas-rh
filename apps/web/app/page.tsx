@@ -2,11 +2,10 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { peut } from '@teranga/contracts';
 import { Skeleton } from '@teranga/ui';
 import { ServeurInjoignable } from '../components/serveur-injoignable';
 import { isUnauthorized } from '../lib/api';
-import { ACCUEIL_DE_LA_CAMPAGNE } from '../lib/campagne';
+import { accueilDuCompte } from '../lib/campagne';
 import { useMe } from '../lib/hooks';
 
 export default function HomePage() {
@@ -14,18 +13,10 @@ export default function HomePage() {
   const me = useMe();
 
   useEffect(() => {
-    // En campagne (ADR-0211), tout le monde arrive sur l'évaluation annuelle,
-    // l'administration comprise, qui y trouve ses pages (ADR-0222). Sinon, qui
-    // pilote arrive sur le tableau de bord ; un agent, sur son espace.
-    if (me.data) {
-      router.replace(
-        me.data.campagne
-          ? ACCUEIL_DE_LA_CAMPAGNE
-          : peut(me.data, 'pilotage')
-            ? '/dashboard'
-            : '/moi',
-      );
-    } else if (me.isError && isUnauthorized(me.error)) router.replace('/login');
+    // La page du compte : l'évaluation annuelle en campagne, sinon le
+    // tableau de bord ou son espace (cf. `accueilDuCompte`).
+    if (me.data) router.replace(accueilDuCompte(me.data));
+    else if (me.isError && isUnauthorized(me.error)) router.replace('/login');
   }, [me.data, me.isError, me.error, router]);
 
   if (me.isError && !isUnauthorized(me.error)) {

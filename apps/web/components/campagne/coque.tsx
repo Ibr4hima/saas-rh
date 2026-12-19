@@ -87,8 +87,11 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
         {/* La barre blanche, son filet toujours là, comme sur la plateforme de vote. */}
         <header className="sticky top-0 z-30 border-b border-line-soft bg-surface">
           <div className="mx-auto flex h-14 w-full max-w-page items-center gap-4 px-4 sm:h-[76px] sm:px-6">
+            {/* L'accueil, la page où l'on revient le plus : prête à
+                l'avance, au complet (ADR-0450). */}
             <Link
               href={ACCUEIL_DE_LA_CAMPAGNE}
+              prefetch
               className="flex min-w-0 items-center gap-4 rounded-controle focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
             >
               <BrandMark variant="barre" />
@@ -200,6 +203,7 @@ export function BoutonDeLaBarre({
   return (
     <Link
       href={href}
+      prefetch
       className={cn(
         'h-9 shrink-0 items-center rounded-controle bg-bouton-de-barre px-3.5 text-[12.5px] font-semibold whitespace-nowrap text-bouton-de-barre-ink shadow-bouton-borde transition-colors duration-150 hover:bg-bouton-de-barre-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         className,

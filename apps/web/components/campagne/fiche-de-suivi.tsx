@@ -44,7 +44,7 @@ export function FicheDeSuivi({ fiche: f, onClose }: { fiche: FicheSuivie; onClos
             Fermer
           </Button>
           {f.ouvrable ? (
-            <Link href={ficheDeLaDCH(f.employeeId)} className={classesDeBouton('primary')}>
+            <Link href={ficheDeLaDCH(f.employeeId)} prefetch className={classesDeBouton('primary')}>
               {transmise ? 'Ouvrir la fiche' : 'Fiches des années passées'}
               <Icon name="arrow_forward" size={16} />
             </Link>

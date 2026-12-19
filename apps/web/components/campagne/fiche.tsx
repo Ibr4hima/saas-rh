@@ -127,7 +127,9 @@ export function BoutonMAutoEvaluer({
   aCompleter?: boolean;
 }) {
   return (
-    <Link href={AUTO_EVALUATION} className={BOUTON_DU_BANDEAU}>
+    // La page part complète dès l'accueil affiché : au clic, elle n'attend
+    // plus que ses données (ADR-0450).
+    <Link href={AUTO_EVALUATION} prefetch className={BOUTON_DU_BANDEAU}>
       <Icon name="edit" size={17} />
       {/* Commencée, elle se continue (ADR-0280). */}
       {aCompleter
@@ -146,7 +148,7 @@ export function BoutonMAutoEvaluer({
  */
 export function BoutonValiderMonEvaluation() {
   return (
-    <Link href={VALIDER_MON_EVALUATION} className={BOUTON_DU_BANDEAU}>
+    <Link href={VALIDER_MON_EVALUATION} prefetch className={BOUTON_DU_BANDEAU}>
       <Icon name="task_alt" size={17} />
       Valider mon évaluation
     </Link>
@@ -404,6 +406,7 @@ export function RetourALAccueil({
   return (
     <Link
       href={vers.href}
+      prefetch
       className="-ml-1.5 inline-flex items-center gap-0.5 self-start rounded-controle py-1 pr-2 text-[12.5px] font-semibold text-ink-muted transition-colors duration-200 hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
     >
       <Icon name="chevron_backward" size={18} />

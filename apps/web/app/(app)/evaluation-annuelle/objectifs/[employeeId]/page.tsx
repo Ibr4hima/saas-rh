@@ -22,8 +22,14 @@ import {
 import { RetourALAccueil } from '../../../../../components/campagne/fiche';
 import { TableauDesObjectifs } from '../../../../../components/campagne/objectifs';
 import { Confirmation, messageDe } from '../../../../../components/campagne/saisie';
+import { useLuePourLaVisite } from '../../../../../lib/anticipation';
 import { api, ApiError } from '../../../../../lib/api';
-import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';
+import {
+  CLE_CAMPAGNE,
+  cleDesObjectifs,
+  EQUIPE_DE_LA_CAMPAGNE,
+  lectureDesObjectifs,
+} from '../../../../../lib/campagne';
 import { LectureImpossible } from '../../../../../components/campagne/lecture-impossible';
 
 /* ────────────────────────────────────────────────────────────────
@@ -42,13 +48,12 @@ import { LectureImpossible } from '../../../../../components/campagne/lecture-im
 export default function ObjectifsDeLAgentPage() {
   const { employeeId } = useParams<{ employeeId: string }>();
   const vue = useQuery({
-    queryKey: [...CLE_CAMPAGNE, 'objectifs', employeeId],
-    queryFn: () => api<ObjectifsDeLAgent>(`/campagne/objectifs/equipe/${employeeId}`),
-    retry: false,
+    ...lectureDesObjectifs(employeeId),
     // La saisie garde son propre état : relire les objectifs au retour sur
     // l'onglet n'apporterait rien.
     refetchOnWindowFocus: false,
   });
+  const lue = useLuePourLaVisite(vue, cleDesObjectifs(employeeId));
   const v = vue.data;
 
   return (
@@ -69,7 +74,7 @@ export default function ObjectifsDeLAgentPage() {
           enCours={vue.isFetching}
           onReessayer={() => void vue.refetch()}
         />
-      ) : !v || !vue.isFetchedAfterMount ? (
+      ) : !v || !lue ? (
         // La saisie part de la fiche relue à l'ouverture, jamais d'une copie
         // gardée en mémoire depuis une visite précédente (ADR-0280).
         <>

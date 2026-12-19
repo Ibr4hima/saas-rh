@@ -779,8 +779,12 @@ function CarteAgent({ carte: { agent: a, reperes, href } }: { carte: CarteDUnAge
   const forme =
     '@container flex h-full flex-col gap-3.5 rounded-bloc border border-card-line bg-surface px-5 pt-[18px] pb-4 text-left shadow-xs';
   return href ? (
+    // La page de la carte part complète dès l'accueil affiché, son code
+    // compris : au geste qui l'ouvre, elle n'attend plus que ses données
+    // (ADR-0450).
     <Link
       href={href}
+      prefetch
       className={cn(
         forme,
         'transition-[box-shadow,transform,border-color] duration-[180ms] hover:-translate-y-0.5 hover:border-card-line-hover hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:translate-y-0',

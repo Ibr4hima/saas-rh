@@ -285,7 +285,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0277](0277-moyennes-sans-zeros-inutiles.md)          | Les moyennes des objectifs s'écrivent sans zéros inutiles : 3 / 4, 2,5 / 4, 1,67 / 4    | acceptée, révisée par 0323                  |
 | [0278](0278-envoi-simultane-a-l-agent-et-au-n2.md)    | La fiche part à l'agent et, au choix du N+1, au N+2 en même temps                       | remplacée par 0417                          |
 | [0279](0279-telechargement-par-le-n1-et-le-n2.md)     | Le N+1 et le N+2 téléchargent aussi la fiche complète en PDF                            | acceptée, révisée par 0281, 0289 et 0370    |
-| [0280](0280-saisie-sans-perte.md)                     | La saisie ne se perd plus : relances, copie locale ; Continuer mon auto-évaluation      | acceptée, révisée par 0291                  |
+| [0280](0280-saisie-sans-perte.md)                     | La saisie ne se perd plus : relances, copie locale ; Continuer mon auto-évaluation      | acceptée, révisée par 0291 et 0450          |
 | [0281](0281-bouton-telecharger.md)                    | Le bouton de téléchargement dit Télécharger, partout                                    | acceptée                                    |
 | [0282](0282-polices-et-theme-sans-saut.md)            | Les polices et le thème justes dès le premier affichage, déconnexion comprise           | acceptée, révisée par 0430                  |
 | [0283](0283-case-de-l-entretien-et-section-8-4.md)    | La case de l'entretien ne parle plus des objectifs, et la section 8.4 disparaît         | acceptée                                    |
@@ -401,7 +401,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0393](0393-campagne-durcie.md)                       | Une campagne aux transitions sûres, au journal sobre et aux documents bornés            | acceptée                                    |
 | [0394](0394-saisies-sans-perte.md)                    | Des saisies qui ne se perdent pas, et des pages qui disent quoi faire                   | acceptée, complétée par 0432 et 0449        |
 | [0395](0395-version-des-saisies.md)                   | Deux onglets ne s'écrasent plus : la version de la saisie                               | acceptée                                    |
-| [0396](0396-fluidite.md)                              | Une plateforme plus légère : moins de code, rien qui saute, rien qui attend             | acceptée, complétée par 0444                |
+| [0396](0396-fluidite.md)                              | Une plateforme plus légère : moins de code, rien qui saute, rien qui attend             | acceptée, complétée par 0444 et 0450        |
 | [0397](0397-accessibilite.md)                         | Une plateforme lisible, au clavier comme au téléphone                                   | acceptée                                    |
 | [0398](0398-administration-sans-lecture.md)           | Le compte d'administration règle la campagne sans en lire le contenu                    | acceptée                                    |
 | [0399](0399-cle-d-acces-obligatoire.md)               | La clé d'accès, obligatoire pour l'administration et la DCH                             | remplacée par 0413                          |
@@ -455,3 +455,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0447](0447-cloche-vers-les-commentaires.md)          | « Votre évaluation est à valider », dans la cloche, mène aux commentaires               | acceptée                                    |
 | [0448](0448-transmettre-au-n2-apres-coup.md)          | « Transmettre au N+2 », au bas de la fiche, rattrape la case oubliée, même à la DCH     | acceptée                                    |
 | [0449](0449-session-refusee-sans-page-blanche.md)     | Une session refusée mène à la connexion, sans page blanche ni requêtes en boucle        | acceptée                                    |
+| [0450](0450-navigation-qui-devance-le-clic.md)        | Une navigation qui devance le clic : la page et ses données partent dès le geste        | acceptée                                    |

@@ -61,6 +61,14 @@ const nextConfig: NextConfig = {
   // Next compile la page, et laisse croire que l'application rame. Il n'existe
   // qu'en développement (ADR-0167).
   devIndicators: false,
+  experimental: {
+    // Une page déjà ouverte se rouvre sans redemander sa structure au
+    // serveur pendant trente secondes ; celle qu'un geste a annoncée
+    // (ADR-0450), pendant cinq minutes, comme le veut Next. Elle ne porte
+    // aucune donnée de la personne : les pages lisent les leurs auprès de
+    // l'API, à leur ouverture.
+    staleTimes: { dynamic: 30 },
+  },
   async headers() {
     return [
       {

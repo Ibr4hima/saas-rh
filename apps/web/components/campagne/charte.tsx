@@ -471,6 +471,7 @@ export function TuileDePilotage({
   return (
     <Link
       href={href}
+      prefetch
       className="group @container block rounded-bloc border border-card-line bg-surface shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-card-line-hover hover:shadow-md focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
     >
       <span className="flex flex-col gap-5 p-5 @[34rem]:flex-row @[34rem]:items-center">

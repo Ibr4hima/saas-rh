@@ -42,8 +42,14 @@ import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
 import { Confirmation, messageDe } from '../../../../../components/campagne/saisie';
 import { Icon } from '../../../../../components/icons';
 import { Encart } from '../../../../../components/message';
+import { useLuePourLaVisite } from '../../../../../lib/anticipation';
 import { api, ApiError } from '../../../../../lib/api';
-import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';
+import {
+  CLE_CAMPAGNE,
+  cleDeLAgent,
+  EQUIPE_DE_LA_CAMPAGNE,
+  lectureDeLAgent,
+} from '../../../../../lib/campagne';
 import { aujourdhui } from '../../../../../lib/temps';
 import { LectureImpossible } from '../../../../../components/campagne/lecture-impossible';
 
@@ -88,13 +94,12 @@ import { LectureImpossible } from '../../../../../components/campagne/lecture-im
 export default function AgentDeLEquipePage() {
   const { employeeId } = useParams<{ employeeId: string }>();
   const vue = useQuery({
-    queryKey: [...CLE_CAMPAGNE, 'equipe', employeeId],
-    queryFn: () => api<EvaluationDeLAgent>(`/campagne/equipe/${employeeId}`),
-    retry: false,
+    ...lectureDeLAgent(employeeId),
     // La saisie garde son propre état : relire la fiche au retour sur
     // l'onglet n'apporterait rien.
     refetchOnWindowFocus: false,
   });
+  const lue = useLuePourLaVisite(vue, cleDeLAgent(employeeId));
   const v = vue.data;
 
   return (
@@ -115,9 +120,10 @@ export default function AgentDeLEquipePage() {
           enCours={vue.isFetching}
           onReessayer={() => void vue.refetch()}
         />
-      ) : !v || !vue.isFetchedAfterMount ? (
-        // La saisie part de la fiche relue à l'ouverture, jamais d'une copie
-        // gardée en mémoire depuis une visite précédente (ADR-0280).
+      ) : !v || !lue ? (
+        // La saisie part de la fiche relue à l'ouverture, ou lue d'avance
+        // par le geste qui l'a ouverte, jamais d'une copie gardée en mémoire
+        // depuis une visite précédente (ADR-0280, ADR-0450).
         <>
           <Skeleton className="mb-4 h-[158px] w-full rounded-bloc" />
           <Skeleton className="h-[86px] w-full rounded-bloc" />

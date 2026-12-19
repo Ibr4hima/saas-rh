@@ -43,8 +43,14 @@ import {
 import { Confirmation, messageDe } from '../../../../components/campagne/saisie';
 import { Icon } from '../../../../components/icons';
 import { Encart } from '../../../../components/message';
+import { useLuePourLaVisite } from '../../../../lib/anticipation';
 import { api, ApiError } from '../../../../lib/api';
-import { ACCUEIL_DE_LA_CAMPAGNE, CLE_CAMPAGNE } from '../../../../lib/campagne';
+import {
+  ACCUEIL_DE_LA_CAMPAGNE,
+  CLE_CAMPAGNE,
+  CLE_DE_MON_AUTO,
+  lectureDeMonAuto,
+} from '../../../../lib/campagne';
 import { LectureImpossible } from '../../../../components/campagne/lecture-impossible';
 
 /* ────────────────────────────────────────────────────────────────
@@ -77,18 +83,17 @@ import { LectureImpossible } from '../../../../components/campagne/lecture-impos
    ──────────────────────────────────────────────────────────────── */
 
 const CHEMIN = '/campagne/auto-evaluation';
-const CLE_AUTO = [...CLE_CAMPAGNE, 'auto-evaluation'] as const;
+const CLE_AUTO = CLE_DE_MON_AUTO;
 
 export default function AutoEvaluationPage() {
   const router = useRouter();
   const requete = useQuery({
-    queryKey: CLE_AUTO,
-    queryFn: () => api<MonAutoEvaluation>(CHEMIN),
-    retry: false,
+    ...lectureDeMonAuto(),
     // La saisie garde son propre état : relire la fiche au retour sur
     // l'onglet n'apporterait rien.
     refetchOnWindowFocus: false,
   });
+  const lue = useLuePourLaVisite(requete, CLE_AUTO);
   const sansAuto = requete.error instanceof ApiError && requete.error.problem.status === 404;
   useEffect(() => {
     if (sansAuto) router.replace(ACCUEIL_DE_LA_CAMPAGNE);
@@ -108,9 +113,10 @@ export default function AutoEvaluationPage() {
       </div>
     );
   }
-  // La saisie part de l'auto-évaluation relue à l'ouverture, jamais d'une
-  // copie gardée en mémoire depuis une visite précédente (ADR-0280).
-  if (!requete.data || !requete.isFetchedAfterMount) {
+  // La saisie part de l'auto-évaluation relue à l'ouverture, ou lue d'avance
+  // par le geste qui l'a ouverte, jamais d'une copie gardée en mémoire
+  // depuis une visite précédente (ADR-0280, ADR-0450).
+  if (!requete.data || !lue) {
     return (
       <div className="flex flex-col gap-4">
         <RetourALAccueil libelle="Accueil" horsCampagne={{ libelle: 'Mon évaluation' }} />

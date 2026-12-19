@@ -34,8 +34,14 @@ import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
 import { TelechargerApresApercu } from '../../../../../components/campagne/apercu';
 import { Confirmation, messageDe, ZoneDeTexte } from '../../../../../components/campagne/saisie';
 import { Icon } from '../../../../../components/icons';
+import { useLuePourLaVisite } from '../../../../../lib/anticipation';
 import { api, ApiError } from '../../../../../lib/api';
-import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';
+import {
+  CLE_CAMPAGNE,
+  cleDuN2,
+  EQUIPE_DE_LA_CAMPAGNE,
+  lectureDuN2,
+} from '../../../../../lib/campagne';
 import { LectureImpossible } from '../../../../../components/campagne/lecture-impossible';
 import { Encart, MessageEnLigne } from '../../../../../components/message';
 
@@ -53,18 +59,15 @@ import { Encart, MessageEnLigne } from '../../../../../components/message';
    qu'au N+2 de l'agent.
    ──────────────────────────────────────────────────────────────── */
 
-const cleDe = (employeeId: string) => [...CLE_CAMPAGNE, 'n2', employeeId];
-
 export default function FicheDuN2Page() {
   const { employeeId } = useParams<{ employeeId: string }>();
   const vue = useQuery({
-    queryKey: cleDe(employeeId),
-    queryFn: () => api<FichePourLeN2>(`/campagne/n2/${employeeId}`),
-    retry: false,
+    ...lectureDuN2(employeeId),
     // La saisie garde son propre état : relire la fiche au retour sur
     // l'onglet n'apporterait rien.
     refetchOnWindowFocus: false,
   });
+  const lue = useLuePourLaVisite(vue, cleDuN2(employeeId));
   const v = vue.data;
 
   return (
@@ -85,7 +88,7 @@ export default function FicheDuN2Page() {
           enCours={vue.isFetching}
           onReessayer={() => void vue.refetch()}
         />
-      ) : !v || !vue.isFetchedAfterMount ? (
+      ) : !v || !lue ? (
         // La saisie part de la fiche relue à l'ouverture, jamais d'une copie
         // gardée en mémoire depuis une visite précédente (ADR-0280).
         <>
@@ -254,7 +257,7 @@ function Saisie({ vue: v, fiche }: { vue: FichePourLeN2; fiche: FicheComplete })
         }),
       ),
     onSuccess: async (vue) => {
-      qc.setQueryData(cleDe(v.agent.employeeId), vue);
+      qc.setQueryData(cleDuN2(v.agent.employeeId), vue);
       await qc.invalidateQueries({ queryKey: CLE_CAMPAGNE, exact: true });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },

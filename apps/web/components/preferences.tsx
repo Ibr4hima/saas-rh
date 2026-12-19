@@ -9,6 +9,7 @@ import {
   useLayoutEffect,
   useState,
 } from 'react';
+import { CLE_THEME, PAGES_EN_CLAIR } from './amorcage';
 
 /* ————————————————————————————————————————————————————————————————
    La préférence d'AFFICHAGE : le thème.
@@ -37,21 +38,6 @@ import {
    ———————————————————————————————————————————————————————————————— */
 
 export type Theme = 'clair' | 'sombre';
-
-export const CLE_THEME = 'teranga-theme';
-
-/**
- * Les pages toujours en clair (ADR-0187) : les pages publiques, vues par des
- * personnes extérieures. Les écrans de la connexion, de l'inscription et des
- * clés du compte suivent le thème de ce navigateur, comme l'application
- * (ADR-0430).
- */
-export const PAGES_EN_CLAIR = /^\/(postuler|verifier)\//;
-
-/** Le script inline du <head>. Écrit en une ligne, sans dépendance, et
-    tolérant à l'échec : en navigation privée, `localStorage` peut lever.
-    Les pages toujours en clair le sont dès le premier pixel. */
-export const SCRIPT_AMORCAGE = `try{document.documentElement.dataset.theme=/${PAGES_EN_CLAIR.source}/.test(location.pathname)||localStorage.getItem('${CLE_THEME}')!=='sombre'?'light':'dark'}catch(e){}`;
 
 /** Le thème gardé dans ce navigateur, le clair à défaut. */
 function themeGarde(): Theme {
