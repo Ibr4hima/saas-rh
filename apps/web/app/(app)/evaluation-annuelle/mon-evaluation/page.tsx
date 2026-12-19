@@ -38,7 +38,12 @@ import { LectureImpossible } from '../../../../components/campagne/lecture-impos
 import { Confirmation, messageDe } from '../../../../components/campagne/saisie';
 import { Icon } from '../../../../components/icons';
 import { api, ApiError } from '../../../../lib/api';
-import { ACCUEIL_DE_LA_CAMPAGNE, CLE_CAMPAGNE } from '../../../../lib/campagne';
+import {
+  ACCUEIL_DE_LA_CAMPAGNE,
+  ANCRE_DES_COMMENTAIRES,
+  CLE_CAMPAGNE,
+} from '../../../../lib/campagne';
+import { useArriveeALAncre } from '../../../../lib/defilement';
 
 /* ────────────────────────────────────────────────────────────────
    Son évaluation par le N+1 (ADR-0217), ouverte par le bouton « Valider mon
@@ -53,8 +58,9 @@ import { ACCUEIL_DE_LA_CAMPAGNE, CLE_CAMPAGNE } from '../../../../lib/campagne';
    page ne la reçoit pas. Tout en bas, « Souhaitez-vous ajouter des
    commentaires à votre évaluation ? », oui ou non, puis, sur un oui, le
    bloc de saisie, qui s'enregistre seul ; enfin « Valider mon évaluation »,
-   actif une fois la question répondue (ADR-0294). Le renvoi au N+1 n'existe
-   plus (ADR-0267). Validée, la fiche se lit et ne change plus, avec la
+   actif une fois la question répondue (ADR-0294). Ouverte par le bouton de
+   l'accueil, la page descend vite jusqu'à la question (ADR-0437). Le renvoi
+   au N+1 n'existe plus (ADR-0267). Validée, la fiche se lit et ne change plus, avec la
    réponse de l'agent au bas. « Télécharger », dans le bandeau, ouvre alors
    l'aperçu de la fiche en PDF, sans la partie réservée à la hiérarchie,
    puis l'enregistre au besoin (ADR-0268, ADR-0269, ADR-0370).
@@ -196,10 +202,12 @@ const lireLesCommentaires = (r: unknown) => (r as MonEvaluation).commentaires;
 
 /**
  * L'évaluation à valider : la fiche, la question des commentaires au bas,
- * puis « Valider mon évaluation », tout en bas (ADR-0294).
+ * puis « Valider mon évaluation », tout en bas (ADR-0294). Le bouton de
+ * l'accueil y mène tout droit (ADR-0437).
  */
 function AValider({ vue: v, evaluation }: { vue: MonEvaluation; evaluation: EvaluationDuN1 }) {
   const qc = useQueryClient();
+  useArriveeALAncre(ANCRE_DES_COMMENTAIRES);
   const { valeur, etat, changer, sousSaVersion, contenu } = useEnregistrementAuto(
     `${CHEMIN}/commentaires`,
     v.commentaires,

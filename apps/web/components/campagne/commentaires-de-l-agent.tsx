@@ -7,6 +7,7 @@ import {
   type CommentairesDeLAgent,
 } from '@teranga/contracts';
 import { Field } from '@teranga/ui';
+import { ANCRE_DES_COMMENTAIRES } from '../../lib/campagne';
 import { insecables } from '../../lib/mots';
 import { ZoneDeTexte } from './saisie';
 import { OuiNon } from '../saisie-de-fiche';
@@ -16,7 +17,8 @@ import { CarteDeLaFiche, PAR_L_AGENT } from './auto-evaluation';
    Les commentaires de l'agent sur son évaluation (ADR-0294). Au bas de la
    fiche, avant de la valider, l'agent répond oui ou non, obligatoirement ;
    sur un oui, le bloc de saisie s'ouvre, le curseur dedans. Le N+1, le N+2
-   et la DCH lisent la réponse une fois l'évaluation validée.
+   et la DCH lisent la réponse une fois l'évaluation validée. « Valider mon
+   évaluation », sur l'accueil, descend jusqu'à la question (ADR-0437).
    ──────────────────────────────────────────────────────────────── */
 
 const TITRE = 'Commentaires de l’agent';
@@ -35,7 +37,7 @@ export function SaisieDesCommentaires({
   const [ouvertALInstant, setOuvertALInstant] = useState(false);
   const oui = valeur.aDesCommentaires;
   return (
-    <CarteDeLaFiche titre={TITRE} qui={PAR_L_AGENT}>
+    <CarteDeLaFiche titre={TITRE} qui={PAR_L_AGENT} ancre={ANCRE_DES_COMMENTAIRES}>
       <div className="px-5 py-5">
         <Field
           label={insecables(QUESTION_DES_COMMENTAIRES)}

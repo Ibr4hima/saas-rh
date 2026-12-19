@@ -13,6 +13,12 @@ export const AUTO_EVALUATION = `${ACCUEIL_DE_LA_CAMPAGNE}/auto-evaluation`;
 /** Son évaluation par le N+1, à lire et à valider (ADR-0217). */
 export const MON_EVALUATION = `${ACCUEIL_DE_LA_CAMPAGNE}/mon-evaluation`;
 
+/** La question des commentaires, au bas de son évaluation, juste avant sa validation (ADR-0437). */
+export const ANCRE_DES_COMMENTAIRES = 'commentaires';
+
+/** Son évaluation, ouverte à la question des commentaires : « Valider mon évaluation » (ADR-0437). */
+export const VALIDER_MON_EVALUATION = `${MON_EVALUATION}#${ANCRE_DES_COMMENTAIRES}`;
+
 /** La fiche d'un agent dont on est le N+2, à commenter (ADR-0218). */
 export const ficheDuN2 = (employeeId: string) => `${ACCUEIL_DE_LA_CAMPAGNE}/n2/${employeeId}`;
 

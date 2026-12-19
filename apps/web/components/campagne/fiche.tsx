@@ -11,7 +11,11 @@ import {
   type PeriodeDeLaCampagne,
 } from '@teranga/contracts';
 import { Card, cn, type BadgeTone } from '@teranga/ui';
-import { ACCUEIL_DE_LA_CAMPAGNE, AUTO_EVALUATION, MON_EVALUATION } from '../../lib/campagne';
+import {
+  ACCUEIL_DE_LA_CAMPAGNE,
+  AUTO_EVALUATION,
+  VALIDER_MON_EVALUATION,
+} from '../../lib/campagne';
 import { useMe } from '../../lib/hooks';
 import { sansLeType } from '../../lib/mots';
 import { Courriel } from '../courriel';
@@ -124,10 +128,14 @@ export function BoutonMAutoEvaluer({ commencee = false }: { commencee?: boolean 
   );
 }
 
-/** Le bouton qui ouvre son évaluation à valider, à la place du précédent (ADR-0217). */
+/**
+ * Le bouton qui ouvre son évaluation à valider, à la place du précédent
+ * (ADR-0217). La page descend aussitôt à la question des commentaires,
+ * au-dessus de « Valider mon évaluation » (ADR-0437).
+ */
 export function BoutonValiderMonEvaluation() {
   return (
-    <Link href={MON_EVALUATION} className={BOUTON_DU_BANDEAU}>
+    <Link href={VALIDER_MON_EVALUATION} className={BOUTON_DU_BANDEAU}>
       <Icon name="task_alt" size={17} />
       Valider mon évaluation
     </Link>
