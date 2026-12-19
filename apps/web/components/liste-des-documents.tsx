@@ -1,8 +1,16 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { DocumentDeLaListe } from '@teranga/contracts';
-import { Card, CardTitle, Case, cn } from '@teranga/ui';
+import {
+  Card,
+  CardTitle,
+  Case,
+  cn,
+  garderEnPlace,
+  garderEnVue,
+  usePointeurQuiBouge,
+} from '@teranga/ui';
 import { Icon } from './icons';
 
 /*
@@ -159,6 +167,11 @@ export function ListeDesDocuments({
   const id = useId();
   const racine = useRef<HTMLDivElement>(null);
   const bouton = useRef<HTMLButtonElement>(null);
+  const liste = useRef<HTMLDivElement>(null);
+  // La ligne désignée au clavier se montre ; le survol ne fait rien défiler,
+  // et seul un pointeur qui bouge désigne (ADR-0444).
+  const montrer = useRef(false);
+  const bouge = usePointeurQuiBouge();
   const [ouvert, setOuvert] = useState(false);
   const [courant, setCourant] = useState<DocumentDeLaListe | null>(null);
   // Les familles qui ont un document à montrer ; une famille vide ne se montre pas.
@@ -185,10 +198,12 @@ export function ListeDesDocuments({
     setOuvert(true);
   };
   const choisir = (d: DocumentDeLaListe) => {
+    // Ce que le choix change dans la page ne déplace pas la liste à l'écran.
+    garderEnPlace(bouton.current);
     onChoisir(d);
     if (!multiple) {
       setOuvert(false);
-      bouton.current?.focus();
+      bouton.current?.focus({ preventScroll: true });
     }
   };
   const deplacer = (vers: 'suivant' | 'precedent' | 'premier' | 'dernier') => {
@@ -201,14 +216,16 @@ export function ListeDesDocuments({
           : vers === 'suivant'
             ? Math.min(i + 1, ouvrables.length - 1)
             : Math.max(i - 1, 0);
+    montrer.current = true;
     setCourant(ouvrables[cible] ?? null);
   };
 
-  // Au clavier, la ligne désignée reste en vue.
-  useEffect(() => {
-    if (ouvert && courant) {
-      document.getElementById(`${id}-${courant}`)?.scrollIntoView({ block: 'nearest' });
-    }
+  // Au clavier, la ligne désignée reste en vue : la liste défile, et la page
+  // seulement quand la ligne sort de l'écran.
+  useLayoutEffect(() => {
+    if (!ouvert || !courant || !montrer.current) return;
+    montrer.current = false;
+    garderEnVue(liste.current, document.getElementById(`${id}-${courant}`), true);
   }, [id, ouvert, courant]);
 
   const texte =
@@ -276,6 +293,7 @@ export function ListeDesDocuments({
       {ouvert ? (
         <div className={MENU}>
           <div
+            ref={liste}
             id={`${id}-liste`}
             role="listbox"
             aria-label={libelle}
@@ -322,7 +340,7 @@ export function ListeDesDocuments({
                       aria-selected={coche}
                       // Le bouton garde le focus : la liste se ferme sur son départ.
                       onMouseDown={(e) => e.preventDefault()}
-                      onMouseEnter={() => setCourant(d)}
+                      onPointerMove={(e) => bouge(e) && setCourant(d)}
                       onClick={() => choisir(d)}
                       className={cn(
                         'flex cursor-pointer items-center gap-2.5 rounded-controle-sm px-3 py-[7px] text-[13px] leading-snug transition-colors duration-150',

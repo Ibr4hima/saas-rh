@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type {
   AgentDeLaCible,
   ChampRepris,
@@ -53,6 +53,9 @@ import {
   EmptyState,
   Field,
   Select,
+  garderEnPlace,
+  garderEnVue,
+  usePointeurQuiBouge,
 } from '@teranga/ui';
 import { Page } from './gabarit';
 import { Icon } from './icons';
@@ -878,6 +881,12 @@ function ChoixDeLAgent({
   const [cherche, setCherche] = useState('');
   const [ouverte, setOuverte] = useState(false);
   const [courant, setCourant] = useState(0);
+  const champ = useRef<HTMLInputElement>(null);
+  const liste = useRef<HTMLUListElement>(null);
+  // La ligne désignée au clavier se montre ; le survol ne fait rien défiler,
+  // et seul un pointeur qui bouge désigne (ADR-0444).
+  const montrer = useRef(false);
+  const bouge = usePointeurQuiBouge();
 
   // Le nom retenu, tel que le champ le montre, ne cherche rien : la liste
   // montre toute la cible.
@@ -888,10 +897,14 @@ function ChoixDeLAgent({
   }, [texte, agent]);
   useEffect(() => {
     setCourant(0);
+    if (liste.current) liste.current.scrollTop = 0;
   }, [cherche]);
-  // Au clavier, la ligne désignée reste en vue.
-  useEffect(() => {
-    document.getElementById(`${id}-${courant}`)?.scrollIntoView({ block: 'nearest' });
+  // Au clavier, la ligne désignée reste en vue : la liste défile, et la page
+  // seulement quand la ligne sort de l'écran.
+  useLayoutEffect(() => {
+    if (!montrer.current) return;
+    montrer.current = false;
+    garderEnVue(liste.current, document.getElementById(`${id}-${courant}`), true);
   }, [id, courant]);
 
   const resultats = useQuery({
@@ -908,14 +921,18 @@ function ChoixDeLAgent({
   useEffect(() => {
     if (!ouverte || cherche || !agent) return;
     const i = (resultats.data ?? []).findIndex((a) => a.id === agent.id);
-    if (i >= 0) setCourant(i);
-  }, [ouverte, cherche, agent, resultats.data]);
+    if (i < 0) return;
+    setCourant(i);
+    garderEnVue(liste.current, document.getElementById(`${id}-${i}`));
+  }, [id, ouverte, cherche, agent, resultats.data]);
   // Les dossiers inactifs se signalent quand la cible les mêle aux autres.
   const mele = CIBLES_DES_CHOIX[doc].dossiers === 'tous';
 
   const remettre = () => setTexte(agent ? nomDe(agent) : '');
   const choisir = (a: AgentDeLaCible | undefined) => {
     if (!a) return;
+    // Ce que le choix change dans la page ne déplace pas le champ à l'écran.
+    garderEnPlace(champ.current);
     setOuverte(false);
     setTexte(nomDe(a));
     onChoisir(a);
@@ -929,6 +946,7 @@ function ChoixDeLAgent({
         className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted/70"
       />
       <input
+        ref={champ}
         id={idDuChamp}
         role="combobox"
         aria-label="Agent"
@@ -967,9 +985,11 @@ function ChoixDeLAgent({
           if (e.key === 'ArrowDown') {
             e.preventDefault();
             setOuverte(true);
+            montrer.current = true;
             setCourant((c) => Math.min(c + 1, Math.max(agents.length - 1, 0)));
           } else if (e.key === 'ArrowUp') {
             e.preventDefault();
+            montrer.current = true;
             setCourant((c) => Math.max(c - 1, 0));
           } else if (e.key === 'Enter' && visible) {
             e.preventDefault();
@@ -987,6 +1007,7 @@ function ChoixDeLAgent({
       {visible ? (
         <div className={MENU}>
           <ul
+            ref={liste}
             id={`${id}-liste`}
             role="listbox"
             aria-label="Agents"
@@ -1004,7 +1025,7 @@ function ChoixDeLAgent({
                   role="option"
                   aria-selected={a.id === agent?.id}
                   onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => setCourant(i)}
+                  onPointerMove={(e) => bouge(e) && setCourant(i)}
                   onClick={() => choisir(a)}
                   className={cn(
                     'flex cursor-pointer items-center gap-3 rounded-controle-sm px-2.5 py-2 transition-colors duration-150',

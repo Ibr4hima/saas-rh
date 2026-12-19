@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from './cn';
+import { garderEnPlace, garderEnVue, usePointeurQuiBouge } from './en-place';
 
 /**
  * Liste de choix.
@@ -134,6 +135,15 @@ export function positionSous(b: DOMRect): Position {
   };
 }
 
+/** Deux positions identiques : la liste ne se redessine pas pour rien. */
+export const memePosition = (a: Position, b: Position) =>
+  a.left === b.left &&
+  a.width === b.width &&
+  a.maxWidth === b.maxWidth &&
+  a.top === b.top &&
+  a.bottom === b.bottom &&
+  a.maxHeight === b.maxHeight;
+
 export function Select({
   className,
   children,
@@ -156,6 +166,10 @@ export function Select({
   const [actif, setActif] = React.useState(0);
   const [valeur, setValeur] = React.useState('');
   const [position, setPosition] = React.useState<Position | null>(null);
+  // L'option courante se montre à l'ouverture et au clavier ; le survol ne
+  // fait rien défiler, et seul un pointeur qui bouge désigne (ADR-0444).
+  const montrer = React.useRef(false);
+  const bouge = usePointeurQuiBouge();
 
   // Rester d'accord avec le `<select>` : lui seul détient la vérité, qu'elle
   // vienne d'un rendu contrôlé ou d'un `reset()` posé par la référence.
@@ -172,25 +186,31 @@ export function Select({
 
   const placer = React.useCallback(() => {
     const b = declencheur.current?.getBoundingClientRect();
-    if (b) setPosition(positionSous(b));
+    if (!b) return;
+    const p = positionSous(b);
+    setPosition((avant) => (avant && memePosition(avant, p) ? avant : p));
   }, []);
 
   const ouvrir = React.useCallback(() => {
     if (disabled || choix.length === 0) return;
     setActif(indexCourant);
+    montrer.current = true;
     placer();
     setOuvert(true);
   }, [disabled, choix.length, indexCourant, placer]);
 
   const fermer = React.useCallback(() => {
     setOuvert(false);
-    declencheur.current?.focus();
+    declencheur.current?.focus({ preventScroll: true });
   }, []);
 
   const choisir = React.useCallback(
     (i: number) => {
       const c = choix[i];
       if (!c || c.desactive || !natif.current) return;
+      // Ce que le choix change autour du bouton, un tableau filtré plus
+      // court par exemple, ne le déplace pas à l'écran (ADR-0444).
+      garderEnPlace(declencheur.current);
       poserLaValeur(natif.current, c.valeur);
       fermer();
     },
@@ -201,7 +221,10 @@ export function Select({
   // porte peut défiler sous elle (une fenêtre de saisie, la page entière).
   React.useLayoutEffect(() => {
     if (!ouvert) return;
-    const suivre = () => placer();
+    // La liste qui défile ne déplace pas son bouton : rien à replacer.
+    const suivre = (e: Event) => {
+      if (!liste.current?.contains(e.target as Node)) placer();
+    };
     window.addEventListener('scroll', suivre, true);
     window.addEventListener('resize', suivre);
     return () => {
@@ -221,13 +244,14 @@ export function Select({
     return () => document.removeEventListener('mousedown', dehors);
   }, [ouvert]);
 
-  // L'option courante reste visible quand on descend au clavier.
-  React.useEffect(() => {
-    if (!ouvert) return;
-    liste.current?.querySelector<HTMLElement>(`[data-rang="${actif}"]`)?.scrollIntoView({
-      block: 'nearest',
-    });
-  }, [actif, ouvert]);
+  // À l'ouverture et au clavier, l'option courante se montre : la liste
+  // défile, jamais la page. Avant l'image, pour ne pas montrer la liste en
+  // haut puis la faire sauter.
+  React.useLayoutEffect(() => {
+    if (!ouvert || !montrer.current || !liste.current) return;
+    montrer.current = false;
+    garderEnVue(liste.current, liste.current.querySelector<HTMLElement>(`[data-rang="${actif}"]`));
+  }, [actif, ouvert, position]);
 
   /**
    * Saisie au vol : taper « sén » sélectionne « Sénégalaise », « sen » aussi :
@@ -246,8 +270,9 @@ export function Select({
     const cible = sansAccents(f.texte);
     const i = choix.findIndex((c) => !c.desactive && sansAccents(c.libelle).startsWith(cible));
     if (i < 0) return;
-    if (ouvert) setActif(i);
-    else choisir(i);
+    if (!ouvert) return choisir(i);
+    montrer.current = true;
+    setActif(i);
   };
 
   const auClavier = (e: React.KeyboardEvent) => {
@@ -270,6 +295,7 @@ export function Select({
       e.preventDefault();
       if (!ouvert) return ouvrir();
       const pas = e.key === 'ArrowDown' ? 1 : -1;
+      montrer.current = true;
       setActif((i) => {
         let j = i;
         for (let n = 0; n < choix.length; n += 1) {
@@ -283,6 +309,7 @@ export function Select({
     if (e.key === 'Home' || e.key === 'End') {
       if (!ouvert) return;
       e.preventDefault();
+      montrer.current = true;
       setActif(e.key === 'Home' ? 0 : choix.length - 1);
       return;
     }
@@ -383,7 +410,7 @@ export function Select({
                     role="option"
                     aria-selected={choisi}
                     aria-disabled={c.desactive || undefined}
-                    onMouseEnter={() => !c.desactive && setActif(i)}
+                    onPointerMove={(e) => bouge(e) && !c.desactive && setActif(i)}
                     // Le focus ne doit pas quitter le bouton : sans cela, le
                     // simple fait d'appuyer ferait perdre `aria-activedescendant`.
                     onMouseDown={(e) => e.preventDefault()}

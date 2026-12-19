@@ -256,7 +256,8 @@ export function DateInput({
   };
   const fermer = React.useCallback((rendreLeFocus: boolean) => {
     setOuvert(false);
-    if (rendreLeFocus) champ.current?.focus();
+    // Le champ est à l'écran : y revenir ne fait pas défiler la page (ADR-0444).
+    if (rendreLeFocus) champ.current?.focus({ preventScroll: true });
   }, []);
 
   const frapper = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -296,7 +297,7 @@ export function DateInput({
         document
           .getElementById(calendrierId)
           ?.querySelector<HTMLElement>('[data-actif="vrai"]')
-          ?.focus();
+          ?.focus({ preventScroll: true });
     } else if (e.key === 'Escape' && ouvert) {
       e.preventDefault();
       // Le calendrier ouvert sur une fenêtre de saisie : Échap ne ferme que lui.
@@ -465,7 +466,11 @@ export function CalendrierFlottant({
   const pose = position !== null;
   React.useEffect(() => {
     if (!pose || !rejoindre.current || vue !== 'jours') return;
-    calendrier.current?.querySelector<HTMLElement>('[data-actif="vrai"]')?.focus();
+    // Le calendrier flotte à l'écran : son jour prend le focus sans faire
+    // défiler la page dessous (ADR-0444).
+    calendrier.current
+      ?.querySelector<HTMLElement>('[data-actif="vrai"]')
+      ?.focus({ preventScroll: true });
   }, [pose, vue, actif]);
 
   React.useLayoutEffect(() => {

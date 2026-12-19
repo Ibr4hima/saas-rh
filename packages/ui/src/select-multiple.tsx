@@ -3,7 +3,8 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from './cn';
-import { Chevron, positionSous, type Position } from './select';
+import { garderEnPlace, garderEnVue, usePointeurQuiBouge } from './en-place';
+import { Chevron, memePosition, positionSous, type Position } from './select';
 
 /**
  * Liste de choix multiples, pour filtrer.
@@ -44,6 +45,10 @@ export function SelectMultiple({
   // 0 est la ligne « Toutes… », les options suivent à partir de 1.
   const [actif, setActif] = React.useState(0);
   const [position, setPosition] = React.useState<Position | null>(null);
+  // La ligne courante se montre au clavier ; le survol ne fait rien défiler,
+  // et seul un pointeur qui bouge désigne (ADR-0444).
+  const montrer = React.useRef(false);
+  const bouge = usePointeurQuiBouge();
 
   const inactif = disabled || options.length === 0;
   // Dans l'ordre de la liste, pas dans l'ordre des clics.
@@ -57,7 +62,9 @@ export function SelectMultiple({
 
   const placer = React.useCallback(() => {
     const b = declencheur.current?.getBoundingClientRect();
-    if (b) setPosition(positionSous(b));
+    if (!b) return;
+    const p = positionSous(b);
+    setPosition((avant) => (avant && memePosition(avant, p) ? avant : p));
   }, []);
 
   const ouvrir = () => {
@@ -69,10 +76,13 @@ export function SelectMultiple({
 
   const fermer = React.useCallback(() => {
     setOuvert(false);
-    declencheur.current?.focus();
+    declencheur.current?.focus({ preventScroll: true });
   }, []);
 
   const basculer = (rang: number) => {
+    // Le tableau que le filtre raccourcit ne déplace pas le bouton à
+    // l'écran, ni la liste ouverte sous le pointeur (ADR-0444).
+    garderEnPlace(declencheur.current);
     if (rang === 0) {
       onChange([]);
       fermer();
@@ -89,7 +99,10 @@ export function SelectMultiple({
   React.useLayoutEffect(() => {
     if (!ouvert) return;
     placer();
-    const suivre = () => placer();
+    // La liste qui défile ne déplace pas son bouton : rien à replacer.
+    const suivre = (e: Event) => {
+      if (!liste.current?.contains(e.target as Node)) placer();
+    };
     window.addEventListener('scroll', suivre, true);
     window.addEventListener('resize', suivre);
     return () => {
@@ -109,11 +122,11 @@ export function SelectMultiple({
     return () => document.removeEventListener('mousedown', dehors);
   }, [ouvert]);
 
-  React.useEffect(() => {
-    if (!ouvert) return;
-    liste.current?.querySelector<HTMLElement>(`[data-rang="${actif}"]`)?.scrollIntoView({
-      block: 'nearest',
-    });
+  // Au clavier, la ligne courante se montre : la liste défile, jamais la page.
+  React.useLayoutEffect(() => {
+    if (!ouvert || !montrer.current || !liste.current) return;
+    montrer.current = false;
+    garderEnVue(liste.current, liste.current.querySelector<HTMLElement>(`[data-rang="${actif}"]`));
   }, [actif, ouvert]);
 
   const auClavier = (e: React.KeyboardEvent) => {
@@ -135,12 +148,14 @@ export function SelectMultiple({
       e.preventDefault();
       if (!ouvert) return ouvrir();
       const pas = e.key === 'ArrowDown' ? 1 : -1;
+      montrer.current = true;
       setActif((i) => (i + pas + n) % n);
       return;
     }
     if (e.key === 'Home' || e.key === 'End') {
       if (!ouvert) return;
       e.preventDefault();
+      montrer.current = true;
       setActif(e.key === 'Home' ? 0 : n - 1);
       return;
     }
@@ -210,7 +225,7 @@ export function SelectMultiple({
                     data-rang={l.rang}
                     role="option"
                     aria-selected={l.coche}
-                    onMouseEnter={() => setActif(l.rang)}
+                    onPointerMove={(e) => bouge(e) && setActif(l.rang)}
                     // Le focus reste sur le bouton, comme dans `Select`.
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => basculer(l.rang)}

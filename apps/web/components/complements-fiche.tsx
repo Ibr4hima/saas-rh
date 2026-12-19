@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useState, type ChangeEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
   BANQUES,
   cniGroupee,
@@ -18,7 +18,15 @@ import {
   type RemunerationInput,
   type VueRemuneration,
 } from '@teranga/contracts';
-import { cn, Field, Input, Select } from '@teranga/ui';
+import {
+  cn,
+  Field,
+  garderEnPlace,
+  garderEnVue,
+  Input,
+  Select,
+  usePointeurQuiBouge,
+} from '@teranga/ui';
 import { api } from '../lib/api';
 import { saisieEnCapitales } from '../lib/capitales';
 import { champDeChiffres } from '../lib/chiffres';
@@ -711,6 +719,12 @@ export function ChoixDUnAgent({
   const [cherche, setCherche] = useState('');
   const [ouverte, setOuverte] = useState(false);
   const [courant, setCourant] = useState(0);
+  const champ = useRef<HTMLInputElement>(null);
+  const liste = useRef<HTMLUListElement>(null);
+  // La ligne désignée au clavier se montre ; le survol ne fait rien défiler,
+  // et seul un pointeur qui bouge désigne (ADR-0444).
+  const montrer = useRef(false);
+  const bouge = usePointeurQuiBouge();
 
   useEffect(() => {
     const saisi = agent && texte === agent.nom ? '' : texte.trim();
@@ -718,6 +732,11 @@ export function ChoixDUnAgent({
     return () => clearTimeout(t);
   }, [texte, agent]);
   useEffect(() => setCourant(0), [cherche]);
+  useLayoutEffect(() => {
+    if (!montrer.current) return;
+    montrer.current = false;
+    garderEnVue(liste.current, document.getElementById(`${id}-${courant}`), true);
+  }, [id, courant]);
 
   const resultats = useQuery({
     queryKey: ['employees', 'choix', cherche],
@@ -733,6 +752,8 @@ export function ChoixDUnAgent({
   const remettre = () => setTexte(agent?.nom ?? '');
   const choisir = (a: EmployeeListItem | undefined) => {
     if (!a) return;
+    // Ce que le choix change dans la page ne déplace pas le champ à l'écran.
+    garderEnPlace(champ.current);
     setOuverte(false);
     setTexte(nomDe(a));
     onChoisir({ id: a.id, nom: nomDe(a), matricule: a.employeeNumber });
@@ -746,6 +767,7 @@ export function ChoixDUnAgent({
         className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted/70"
       />
       <Input
+        ref={champ}
         id={idDuChamp}
         role="combobox"
         aria-expanded={ouverte}
@@ -771,9 +793,11 @@ export function ChoixDUnAgent({
           if (e.key === 'ArrowDown') {
             e.preventDefault();
             setOuverte(true);
+            montrer.current = true;
             setCourant((c) => Math.min(c + 1, Math.max(agents.length - 1, 0)));
           } else if (e.key === 'ArrowUp') {
             e.preventDefault();
+            montrer.current = true;
             setCourant((c) => Math.max(c - 1, 0));
           } else if (e.key === 'Enter' && ouverte) {
             e.preventDefault();
@@ -802,6 +826,7 @@ export function ChoixDUnAgent({
       {ouverte ? (
         <div className={MENU}>
           <ul
+            ref={liste}
             id={`${id}-liste`}
             role="listbox"
             aria-label="Agents"
@@ -819,7 +844,7 @@ export function ChoixDUnAgent({
                   role="option"
                   aria-selected={a.id === agent?.id}
                   onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => setCourant(i)}
+                  onPointerMove={(e) => bouge(e) && setCourant(i)}
                   onClick={() => choisir(a)}
                   className={cn(
                     'cursor-pointer rounded-controle-sm px-2.5 py-2 transition-colors duration-150',

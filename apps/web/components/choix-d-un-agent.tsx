@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useId, useMemo, useState } from 'react';
-import { cn } from '@teranga/ui';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { cn, garderEnPlace, garderEnVue, usePointeurQuiBouge } from '@teranga/ui';
 import { Icon } from './icons';
 import { CHAMP, DEFILEMENT } from './liste-des-documents';
 
@@ -50,7 +50,18 @@ export function ChoixDUnAgent({
   const [texte, setTexte] = useState(retenu?.nom ?? '');
   const [ouverte, setOuverte] = useState(false);
   const [courant, setCourant] = useState(0);
+  const champ = useRef<HTMLInputElement>(null);
+  const liste = useRef<HTMLUListElement>(null);
+  // La ligne désignée au clavier se montre ; le survol ne fait rien défiler,
+  // et seul un pointeur qui bouge désigne (ADR-0444).
+  const montrer = useRef(false);
+  const bouge = usePointeurQuiBouge();
   useEffect(() => setTexte(retenu?.nom ?? ''), [retenu?.nom]);
+  useLayoutEffect(() => {
+    if (!montrer.current) return;
+    montrer.current = false;
+    garderEnVue(liste.current, document.getElementById(`${id}-${courant}`), true);
+  }, [id, courant]);
 
   // Le nom retenu, tel que le champ le montre, ne filtre rien.
   const cherche = retenu && texte === retenu.nom ? '' : texte.trim();
@@ -67,9 +78,17 @@ export function ChoixDUnAgent({
   useEffect(() => setCourant(0), [cherche]);
 
   const remettre = () => setTexte(retenu?.nom ?? '');
+  /**
+   * La liste se referme sous le champ : ce qui suit remonte, le champ reste
+   * où il est, même au bas de la page (ADR-0444).
+   */
+  const refermer = () => {
+    if (ouverte) garderEnPlace(champ.current);
+    setOuverte(false);
+  };
   const choisir = (a: AgentAChoisir | undefined) => {
     if (!a) return;
-    setOuverte(false);
+    refermer();
     setTexte(a.nom);
     onChoisir(a.cle);
   };
@@ -83,6 +102,7 @@ export function ChoixDUnAgent({
           className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted/70"
         />
         <input
+          ref={champ}
           id={idDuChamp}
           role="combobox"
           aria-label={label}
@@ -103,22 +123,24 @@ export function ChoixDUnAgent({
             setOuverte(true);
           }}
           onBlur={() => {
-            setOuverte(false);
+            refermer();
             remettre();
           }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') {
               e.preventDefault();
               setOuverte(true);
+              montrer.current = true;
               setCourant((c) => Math.min(c + 1, Math.max(trouves.length - 1, 0)));
             } else if (e.key === 'ArrowUp') {
               e.preventDefault();
+              montrer.current = true;
               setCourant((c) => Math.max(c - 1, 0));
             } else if (e.key === 'Enter' && ouverte) {
               e.preventDefault();
               choisir(trouves[courant]);
             } else if (e.key === 'Escape') {
-              setOuverte(false);
+              refermer();
               remettre();
             }
           }}
@@ -130,6 +152,7 @@ export function ChoixDUnAgent({
       </div>
       {ouverte ? (
         <ul
+          ref={liste}
           id={`${id}-liste`}
           role="listbox"
           aria-label={label}
@@ -148,7 +171,7 @@ export function ChoixDUnAgent({
                 role="option"
                 aria-selected={a.cle === valeur}
                 onMouseDown={(e) => e.preventDefault()}
-                onMouseEnter={() => setCourant(i)}
+                onPointerMove={(e) => bouge(e) && setCourant(i)}
                 onClick={() => choisir(a)}
                 className={cn(
                   'cursor-pointer rounded-controle-sm px-2.5 py-2 transition-colors duration-150',

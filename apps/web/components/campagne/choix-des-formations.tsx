@@ -1,12 +1,12 @@
 'use client';
 
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CATALOGUE_DES_FORMATIONS,
   LIBELLES_DES_FAMILLES_DE_FORMATION,
   type FormationSouhaitee,
 } from '@teranga/contracts';
-import { Case, cn } from '@teranga/ui';
+import { Case, cn, garderEnPlace, garderEnVue, usePointeurQuiBouge } from '@teranga/ui';
 import { Icon } from '../icons';
 import { CHAMP, DEFILEMENT } from '../liste-des-documents';
 
@@ -88,7 +88,8 @@ export function ChoixDesFormations({
  * suivante. Rien ne s'y tape : au clavier, les flèches passent d'une
  * formation à l'autre, Entrée ou Espace la coche, et les premières lettres
  * d'un intitulé y mènent. Une fois le maximum atteint, les autres attendent
- * qu'une formation se retire.
+ * qu'une formation se retire. La formation cochée s'ajoute au-dessus de la
+ * liste sans la déplacer à l'écran : elle reste sous le pointeur (ADR-0444).
  */
 function ListeDesFormations({
   retenues,
@@ -105,6 +106,12 @@ function ListeDesFormations({
 }) {
   const id = useId();
   const racine = useRef<HTMLDivElement>(null);
+  const bouton = useRef<HTMLButtonElement>(null);
+  const liste = useRef<HTMLDivElement>(null);
+  // La ligne désignée au clavier se montre ; le survol ne fait rien défiler,
+  // et seul un pointeur qui bouge désigne (ADR-0444).
+  const montrer = useRef(false);
+  const bouge = usePointeurQuiBouge();
   const [ouverte, setOuverte] = useState(false);
   const [courant, setCourant] = useState(0);
   // Les lettres tapées à la suite mènent à l'intitulé qui commence par elles.
@@ -138,9 +145,12 @@ function ListeDesFormations({
     return () => document.removeEventListener('pointerdown', auClic);
   }, [ouverte]);
 
-  // Au clavier, la ligne désignée reste en vue.
-  useEffect(() => {
-    if (ouverte) document.getElementById(`${id}-${courant}`)?.scrollIntoView({ block: 'nearest' });
+  // Au clavier, la ligne désignée reste en vue : la liste défile, et la page
+  // seulement quand la ligne sort de l'écran.
+  useLayoutEffect(() => {
+    if (!ouverte || !montrer.current) return;
+    montrer.current = false;
+    garderEnVue(liste.current, document.getElementById(`${id}-${courant}`), true);
   }, [id, ouverte, courant]);
 
   const ouvrir = () => {
@@ -151,6 +161,9 @@ function ListeDesFormations({
   const basculer = (rang: number) => {
     const intitule = intitules[rang];
     if (!intitule || !ouvrable(rang)) return;
+    // La liste des formations retenues change au-dessus : la liste reste où
+    // elle est à l'écran.
+    garderEnPlace(bouton.current);
     if (cochee(rang)) onDecocher(intitule);
     else onCocher(intitule);
   };
@@ -158,6 +171,7 @@ function ListeDesFormations({
   const deplacer = (pas: number, depuis = courant) => {
     for (let rang = depuis + pas; rang >= 0 && rang < intitules.length; rang += pas) {
       if (ouvrable(rang)) {
+        montrer.current = true;
         setCourant(rang);
         return;
       }
@@ -173,6 +187,7 @@ function ListeDesFormations({
     for (let k = 0; k < intitules.length; k++) {
       const rang = (depart + k) % intitules.length;
       if (ouvrable(rang) && aPlat(intitules[rang]!).startsWith(cible)) {
+        montrer.current = true;
         setCourant(rang);
         return;
       }
@@ -190,6 +205,7 @@ function ListeDesFormations({
         </span>
       </div>
       <button
+        ref={bouton}
         type="button"
         role="combobox"
         aria-labelledby={`${id}-libelle`}
@@ -244,17 +260,13 @@ function ListeDesFormations({
       {ouverte ? (
         <div className="overflow-hidden rounded-bloc border border-card-line bg-surface shadow-sm">
           <div
+            ref={liste}
             id={`${id}-liste`}
             role="listbox"
             aria-labelledby={`${id}-libelle`}
             aria-multiselectable
             className={cn(DEFILEMENT, 'max-h-[min(22rem,calc(100dvh_-_12rem))]')}
           >
-            {plein ? (
-              <p className="px-3 pt-1.5 pb-1 text-[12px] text-ink-muted">
-                {max} formations au plus : décochez-en une pour en choisir une autre.
-              </p>
-            ) : null}
             {groupes.map((g, k) => (
               <Fragment key={g.theme}>
                 {k === 0 || groupes[k - 1]!.famille !== g.famille ? (
@@ -287,7 +299,7 @@ function ListeDesFormations({
                         aria-disabled={libre ? undefined : true}
                         // Le bouton garde le focus : la liste se ferme sur son départ.
                         onMouseDown={(e) => e.preventDefault()}
-                        onMouseEnter={() => libre && setCourant(rang)}
+                        onPointerMove={(e) => bouge(e) && libre && setCourant(rang)}
                         onClick={() => basculer(rang)}
                         className={cn(
                           'flex items-center gap-2.5 rounded-controle-sm px-3 py-[7px] text-[13px] leading-snug transition-colors duration-150',
@@ -307,6 +319,13 @@ function ListeDesFormations({
               </Fragment>
             ))}
           </div>
+          {/* Sous la liste, pas en tête : les formations ne descendent pas sous
+              le pointeur quand le maximum est atteint (ADR-0444). */}
+          {plein ? (
+            <p className="border-t border-line-soft px-4 py-2 text-[12px] text-ink-muted">
+              {max} formations au plus : décochez-en une pour en choisir une autre.
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

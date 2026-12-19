@@ -6,6 +6,7 @@ export { CalendrierFlottant, DateInput } from './date';
 export { Label } from './label';
 export { Field } from './field';
 export { positionSous, Select, type Position } from './select';
+export { garderEnPlace, garderEnVue, usePointeurQuiBouge } from './en-place';
 export { Case, SelectMultiple } from './select-multiple';
 export { Textarea } from './textarea';
 export { Badge, type BadgeTone } from './badge';

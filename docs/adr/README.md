@@ -401,7 +401,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0393](0393-campagne-durcie.md)                       | Une campagne aux transitions sûres, au journal sobre et aux documents bornés            | acceptée                                    |
 | [0394](0394-saisies-sans-perte.md)                    | Des saisies qui ne se perdent pas, et des pages qui disent quoi faire                   | acceptée, complétée par 0432                |
 | [0395](0395-version-des-saisies.md)                   | Deux onglets ne s'écrasent plus : la version de la saisie                               | acceptée                                    |
-| [0396](0396-fluidite.md)                              | Une plateforme plus légère : moins de code, rien qui saute, rien qui attend             | acceptée                                    |
+| [0396](0396-fluidite.md)                              | Une plateforme plus légère : moins de code, rien qui saute, rien qui attend             | acceptée, complétée par 0444                |
 | [0397](0397-accessibilite.md)                         | Une plateforme lisible, au clavier comme au téléphone                                   | acceptée                                    |
 | [0398](0398-administration-sans-lecture.md)           | Le compte d'administration règle la campagne sans en lire le contenu                    | acceptée                                    |
 | [0399](0399-cle-d-acces-obligatoire.md)               | La clé d'accès, obligatoire pour l'administration et la DCH                             | remplacée par 0413                          |
@@ -426,7 +426,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0418](0418-onglets-a-evaluer-et-a-valider.md)        | « À évaluer » sans « Tout », et « À valider » détaché pour le N+2                       | acceptée                                    |
 | [0419](0419-archive-des-fiches.md)                    | « Télécharger les fiches », l'archive des fiches transmises à la DCH                    | révisée par 0442, complétée par 0427        |
 | [0420](0420-missions-en-lien-avec-le-profil.md)       | La question des missions, en lien avec le profil de l'agent                             | acceptée                                    |
-| [0421](0421-liste-des-formations-de-la-dch.md)        | Les besoins en formation, cochés dans la liste de la DCH                                | acceptée                                    |
+| [0421](0421-liste-des-formations-de-la-dch.md)        | Les besoins en formation, cochés dans la liste de la DCH                                | acceptée, complétée par 0444                |
 | [0422](0422-partie-reservee-avec-l-evaluation.md)     | La partie réservée se remplit avec l'évaluation, avant la transmission pour signature   | acceptée, révisée par 0424, 0443            |
 | [0423](0423-synthese-bouton-excel-et-formations.md)   | La synthèse : le bouton « Excel », et les besoins en formation avant les agents         | acceptée                                    |
 | [0424](0424-partie-reservee-avant-l-entretien.md)     | La partie réservée avant la confirmation de l'entretien                                 | acceptée                                    |
@@ -449,3 +449,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0441](0441-reimport-des-objectifs-par-objectif.md)   | Un nouvel import des objectifs compare objectif par objectif et rouvre la fiche         | acceptée                                    |
 | [0442](0442-preparation-des-fiches-en-cours.md)       | La préparation des fiches se dit « en cours », sans durée annoncée                      | acceptée                                    |
 | [0443](0443-note-de-la-partie-reservee.md)            | La note de la partie réservée commence par ce qu'il faut faire                          | acceptée                                    |
+| [0444](0444-listes-deroulantes-sans-saut.md)          | Les listes déroulantes ne font plus sauter la page                                      | acceptée                                    |
