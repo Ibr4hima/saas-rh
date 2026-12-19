@@ -189,6 +189,12 @@ export interface AgentDeLEquipe {
   /** Où en est son évaluation par la personne connectée (ADR-0216). */
   evaluation: EtatDeLEvaluation;
   /**
+   * AAAA-MM-JJ : le jour où l'évaluation est partie à l'agent pour
+   * signature ; `null` avant. Sur la carte d'un évalué, avec le jour de
+   * l'auto-évaluation (ADR-0453).
+   */
+  evaluationTransmiseLe: string | null;
+  /**
    * Où en sont les commentaires du N+2 ; `null` : le N+1 n'envoie pas la
    * fiche au N+2 (ADR-0218, ADR-0417).
    */

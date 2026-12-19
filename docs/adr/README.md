@@ -262,7 +262,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0254](0254-barre-sans-ce-qui-manque.md)              | La barre au bas de la fiche ne dresse plus la liste de ce qui manque                    | acceptée                                    |
 | [0255](0255-fiches-a-commenter.md)                    | Fiches d'évaluation à commenter : sur l'accueil du N+2, les fiches validées par l'agent | révisée par 0278, 0286, 0289, 0417, 0418    |
 | [0256](0256-suivi-des-evaluations-dans-la-barre.md)   | Le suivi des évaluations s'ouvre d'un bouton de la barre, à gauche de la date           | acceptée, compl. 0285, révisée par 0326     |
-| [0257](0257-cartes-de-l-equipe-ouvertes.md)           | Mon équipe : toutes les cartes s'ouvrent, et l'auto-évaluation faite y dit sa date      | acceptée                                    |
+| [0257](0257-cartes-de-l-equipe-ouvertes.md)           | Mon équipe : toutes les cartes s'ouvrent, et l'auto-évaluation faite y dit sa date      | acceptée, complétée par 0453                |
 | [0258](0258-evaluation-par-le-n1.md)                  | Évaluation par le N+1, dans la période et dans la bande des étapes                      | acceptée                                    |
 | [0259](0259-lecture-des-reponses.md)                  | La lecture des réponses : le oui et ses puces ensemble, les puces au bord               | acceptée                                    |
 | [0260](0260-valider-l-evaluation-du-n1.md)            | Valider chez le N+1 : la fiche en PDF avant de la transmettre à l'agent                 | remplacée par 0445                          |
@@ -458,3 +458,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0450](0450-navigation-qui-devance-le-clic.md)        | Une navigation qui devance le clic : la page et ses données partent dès le geste        | acceptée, complétée par 0451 et 0452        |
 | [0451](0451-logo-annee-et-entete-avec-la-page.md)     | Le logo, l'année et l'en-tête de la campagne paraissent avec la page                    | acceptée                                    |
 | [0452](0452-api-a-l-adresse-du-site.md)               | L'API à l'adresse du site : un passage prêt, qui attend la fin de la campagne           | acceptée                                    |
+| [0453](0453-carte-d-un-evalue-et-ses-deux-jours.md)   | La carte d'un évalué : le jour de l'auto-évaluation, puis celui de l'évaluation         | acceptée                                    |

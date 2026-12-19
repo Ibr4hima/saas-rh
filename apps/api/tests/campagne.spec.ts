@@ -338,6 +338,8 @@ describe('l’équipe d’un N+1', () => {
       poste: 'Gestionnaire de l’administration du personnel',
       email: 'moussa.sarr@camp.test',
       auto: { transmiseLe: AUJOURD_HUI },
+      // Pas encore évalué : sa carte n'a pas le jour de l'évaluation (ADR-0453).
+      evaluationTransmiseLe: null,
     });
     // Sans adresse professionnelle au dossier, la carte n'en a pas (ADR-0234).
     expect(equipe[0]!.email).toBeNull();
@@ -1651,6 +1653,10 @@ describe('les commentaires du N+2 (ADR-0218)', () => {
     expect(equipe.find((a) => a.employeeId === agents.ibou)).toMatchObject({
       commentaires: 'transmis',
       dch: 'transmise',
+      // Évalué : sa carte porte le jour où l'évaluation est partie à sa
+      // signature, avec celui de l'auto-évaluation (ADR-0453).
+      evaluationTransmiseLe: AUJOURD_HUI,
+      auto: { transmiseLe: AUJOURD_HUI },
     });
     // Transmise, elle quitte les fiches à valider du N+2 pour ses copies finales.
     const cheikh = await campagne.accueil(session('dg'));

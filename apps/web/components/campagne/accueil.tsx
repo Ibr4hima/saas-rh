@@ -364,18 +364,32 @@ function EvaluationsDeLEquipe({
   // Chaque carte ouvre la page de l'agent, l'auto-évaluation faite ou non
   // (ADR-0257). Ni point ni fiche sur la carte (ADR-0250) : l'onglet dit où
   // en est l'agent. Faite, l'auto-évaluation donne sa date sur la carte, à
-  // la place du statut.
+  // la place du statut. Évalué, l'agent a ses deux jours côte à côte, dans
+  // l'ordre de la campagne : l'auto-évaluation, puis l'évaluation partie à
+  // sa signature ; l'adresse prend alors toute sa ligne (ADR-0453).
   const carte = (a: AgentDeLEquipe): CarteDUnAgent => ({
     agent: a,
-    reperes: [
-      emailDe(a),
-      a.auto.etat === 'transmise'
-        ? { libelle: 'Auto-évaluation', valeur: statutDeLAgent(a.auto).libelle }
-        : {
-            libelle: 'Statut',
-            valeur: a.personnel ? LIBELLES_DU_PERSONNEL[a.personnel] : null,
-          },
-    ],
+    reperes:
+      etapeDe(a) === 'evalue'
+        ? [
+            { ...emailDe(a), pleineLargeur: true },
+            { libelle: 'Auto-évaluation', valeur: statutDeLAgent(a.auto).libelle },
+            {
+              libelle: 'Évaluation',
+              valeur: a.evaluationTransmiseLe
+                ? `Faite le ${jourCourt(a.evaluationTransmiseLe)}`
+                : 'Faite',
+            },
+          ]
+        : [
+            emailDe(a),
+            a.auto.etat === 'transmise'
+              ? { libelle: 'Auto-évaluation', valeur: statutDeLAgent(a.auto).libelle }
+              : {
+                  libelle: 'Statut',
+                  valeur: a.personnel ? LIBELLES_DU_PERSONNEL[a.personnel] : null,
+                },
+          ],
     href: `${ACCUEIL_DE_LA_CAMPAGNE}/equipe/${a.employeeId}`,
   });
   // Les fiches du N+2 : chaque carte dit le N+1 de l'agent (ADR-0218) ; une
@@ -593,7 +607,9 @@ interface CarteDUnAgent {
    * Les repères sous le filet, deux par ligne : d'abord l'adresse
    * professionnelle (ADR-0234), puis, dans « À évaluer », l'auto-évaluation
    * faite et sa date, sinon le statut, cadre ou non cadre, même inconnu
-   * (ADR-0235, ADR-0257). Pour le N+2, le N+1 de l'agent (ADR-0255) ; une
+   * (ADR-0235, ADR-0257) ; évalué, l'adresse seule sur sa ligne, puis les
+   * jours de l'auto-évaluation et de l'évaluation (ADR-0453). Pour le N+2,
+   * le N+1 de l'agent (ADR-0255) ; une
    * copie finale, sans l'adresse, le N+1 et le jour de la transmission à la
    * DCH (ADR-0418). Pour les objectifs, où ils en sont (ADR-0274).
    */
@@ -601,11 +617,15 @@ interface CarteDUnAgent {
   href?: string;
 }
 
-/** Un repère de la carte. `surUneLigne` : trop longue, la valeur s'arrête sur « … ». */
+/**
+ * Un repère de la carte. `surUneLigne` : trop longue, la valeur s'arrête sur
+ * « … ». `pleineLargeur` : le repère prend toute sa ligne.
+ */
 interface RepereDUneCarte {
   libelle: string;
   valeur: string | null;
   surUneLigne?: boolean;
+  pleineLargeur?: boolean;
 }
 
 /** L'adresse professionnelle, premier repère de la carte (ADR-0234), sur une ligne. */
@@ -711,13 +731,15 @@ function RepereDeLaCarte({
   libelle,
   valeur,
   surUneLigne = false,
+  pleineLargeur = false,
 }: {
   libelle: string;
   valeur: string | null;
   surUneLigne?: boolean;
+  pleineLargeur?: boolean;
 }) {
   return (
-    <div className="min-w-0">
+    <div className={cn('min-w-0', pleineLargeur && 'col-span-2')}>
       <dt className="text-[10px] leading-none font-extrabold tracking-[0.12em] text-ink-muted uppercase">
         {libelle}
       </dt>
@@ -757,8 +779,10 @@ function CarteAgent({ carte: { agent: a, reperes, href } }: { carte: CarteDUnAge
       </div>
       {/* Les repères, deux par ligne, comme la date et le lieu d'un
           événement (ADR-0235) : l'adresse, puis, dans « À évaluer »,
-          l'auto-évaluation faite ou le statut (ADR-0257) ; pour le N+2, le
-          N+1 (ADR-0255) ; une copie finale, le N+1 et sa transmission. */}
+          l'auto-évaluation faite ou le statut (ADR-0257) ; évalué, les jours
+          de l'auto-évaluation et de l'évaluation sous l'adresse (ADR-0453) ;
+          pour le N+2, le N+1 (ADR-0255) ; une copie finale, le N+1 et sa
+          transmission. */}
       <dl
         className={cn(
           'mt-auto grid gap-x-5 gap-y-3 border-t border-line-soft pt-3.5',
@@ -771,6 +795,7 @@ function CarteAgent({ carte: { agent: a, reperes, href } }: { carte: CarteDUnAge
             libelle={r.libelle}
             valeur={r.valeur}
             surUneLigne={r.surUneLigne}
+            pleineLargeur={r.pleineLargeur}
           />
         ))}
       </dl>

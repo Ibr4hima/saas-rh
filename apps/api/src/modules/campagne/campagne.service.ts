@@ -2300,7 +2300,7 @@ async function equipeDe(tx: Tx, id: string, annee: number): Promise<AgentDeLEqui
     commencee: boolean;
     transmise_le: string | null;
     evaluation_commencee: boolean;
-    evaluation_transmise: boolean;
+    evaluation_transmise_le: string | null;
     evaluation_validee: boolean;
     n2_apres_signature: boolean;
     envoyee_n2: boolean;
@@ -2321,7 +2321,7 @@ async function equipeDe(tx: Tx, id: string, annee: number): Promise<AgentDeLEqui
            f.auto IS NOT NULL AS commencee, f.auto_transmise_le::date::text AS transmise_le,
            f.objectifs_a_noter IS NOT NULL AS rendue,
            f.evaluation IS NOT NULL AS evaluation_commencee,
-           f.evaluation_transmise_le IS NOT NULL AS evaluation_transmise,
+           f.evaluation_transmise_le::date::text AS evaluation_transmise_le,
            f.validee_le IS NOT NULL AS evaluation_validee
       FROM employees e
       JOIN persons p ON p.id = e.person_id
@@ -2340,9 +2340,10 @@ async function equipeDe(tx: Tx, id: string, annee: number): Promise<AgentDeLEqui
     auto: autoDe(r.commencee, r.transmise_le, r.rendue),
     evaluation: etatDeLEvaluation({
       commencee: r.evaluation_commencee,
-      transmise: r.evaluation_transmise,
+      transmise: r.evaluation_transmise_le !== null,
       validee: r.evaluation_validee,
     }),
+    evaluationTransmiseLe: r.evaluation_transmise_le,
     // Sans envoi au N+2, la fiche n'a pas de commentaires du N+2 (ADR-0278).
     commentaires: r.n2_apres_signature
       ? etatDesCommentairesDe({
