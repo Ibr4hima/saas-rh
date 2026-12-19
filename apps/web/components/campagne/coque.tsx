@@ -8,6 +8,7 @@ import { litLesEvaluations, premierDuMois } from '@teranga/contracts';
 import { cn, Skeleton } from '@teranga/ui';
 import { ACCUEIL_DE_LA_CAMPAGNE, SUIVI_DE_LA_DCH } from '../../lib/campagne';
 import { isUnauthorized } from '../../lib/api';
+import { ANNEE_COMPILEE } from '../../lib/campagne-compilee';
 import { useMe } from '../../lib/hooks';
 import { majuscule } from '../../lib/mots';
 import { BrandMark } from '../brand-mark';
@@ -68,8 +69,9 @@ export function CoqueDeLaCampagne({ children }: { children: React.ReactNode }) {
   const places = useMemo(() => ({ barre, page: tete, compter }), [barre, tete, compter]);
 
   // L'année et le bouton du suivi se lisent sur la session : la coque ne
-  // relit pas l'accueil de la campagne sur chaque page (ADR-0396).
-  const annee = me.data?.campagne ?? null;
+  // relit pas l'accueil de la campagne sur chaque page (ADR-0396). Avant
+  // elle, l'année de la compilation : le titre paraît entier (ADR-0451).
+  const annee = me.data?.campagne ?? ANNEE_COMPILEE;
   const titre = `Évaluation annuelle${annee ? ` ${annee}` : ''}`;
   // Le suivi des évaluations, pour qui tient le « Tableau de bord » de la DCH,
   // pas pour le seul compte d'administration (ADR-0398). Sur sa propre page,

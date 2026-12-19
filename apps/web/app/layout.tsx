@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import './globals.css';
 import { SCRIPT_AMORCAGE } from '../components/amorcage';
 import { SCRIPT_CLAVIER } from '../components/clavier';
+import { ANNEE_COMPILEE } from '../lib/campagne-compilee';
 import { iconeInstallee, logoInstalle } from '../lib/logo-installe';
 import { Providers } from './providers';
 
@@ -21,12 +22,14 @@ const POLICES_PRECHARGEES = [
  * Le titre de chaque page, et l'icône de l'onglet : le logo de
  * l'organisation, centré à ses proportions dans un carré sans fond, quand
  * il est installé (ADR-0415, ADR-0433). Lus à chaque rendu, comme le logo :
- * un logo déposé paraît sans recompiler.
+ * un logo déposé paraît sans recompiler. En campagne, la plateforme se
+ * présente comme celle de l'évaluation annuelle jusque dans l'onglet
+ * (ADR-0211), dès la page reçue (ADR-0451).
  */
 export function generateMetadata(): Metadata {
   const icone = iconeInstallee();
   return {
-    title: 'SGRH · APIX S.A',
+    title: ANNEE_COMPILEE ? 'Évaluation annuelle · APIX S.A' : 'SGRH · APIX S.A',
     description:
       'La gestion RH et la paie de la zone UEMOA, au niveau des meilleurs SaaS mondiaux.',
     ...(icone

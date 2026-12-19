@@ -58,6 +58,9 @@ export function BrandMark({
         ref={img}
         src={src}
         alt="Logo de l'organisation"
+        // En tête de chaque écran : il part avant les autres images, au
+        // rang des feuilles de style et des polices (ADR-0451).
+        fetchPriority="high"
         className={cn(
           // La plaque est TRANSPARENTE en clair : le logo se pose directement
           // sur la barre. Elle réapparaît en sombre, faute de quoi un logo à

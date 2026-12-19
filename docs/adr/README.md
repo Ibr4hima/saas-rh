@@ -454,5 +454,6 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0446](0446-onglet-a-evaluer-a-la-connexion.md)       | À chaque connexion, « À évaluer » s'ouvre sur l'onglet qui demande un geste             | acceptée, complétée par 0449                |
 | [0447](0447-cloche-vers-les-commentaires.md)          | « Votre évaluation est à valider », dans la cloche, mène aux commentaires               | acceptée                                    |
 | [0448](0448-transmettre-au-n2-apres-coup.md)          | « Transmettre au N+2 », au bas de la fiche, rattrape la case oubliée, même à la DCH     | acceptée                                    |
-| [0449](0449-session-refusee-sans-page-blanche.md)     | Une session refusée mène à la connexion, sans page blanche ni requêtes en boucle        | acceptée                                    |
-| [0450](0450-navigation-qui-devance-le-clic.md)        | Une navigation qui devance le clic : la page et ses données partent dès le geste        | acceptée                                    |
+| [0449](0449-session-refusee-sans-page-blanche.md)     | Une session refusée mène à la connexion, sans page blanche ni requêtes en boucle        | acceptée, révisée par 0451                  |
+| [0450](0450-navigation-qui-devance-le-clic.md)        | Une navigation qui devance le clic : la page et ses données partent dès le geste        | acceptée, complétée par 0451                |
+| [0451](0451-logo-annee-et-entete-avec-la-page.md)     | Le logo, l'année et l'en-tête de la campagne paraissent avec la page                    | acceptée                                    |

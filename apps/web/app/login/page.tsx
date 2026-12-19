@@ -84,7 +84,6 @@ export default function ConnexionPage() {
   // reste plus que ses données à lire (ADR-0450).
   const annee = useAnneeDeLaCampagne();
   useEffect(() => {
-    if (annee === undefined) return;
     const page = pageAttendue(annee !== null);
     if (page) router.prefetch(page);
   }, [annee, router]);

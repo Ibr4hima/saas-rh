@@ -21,10 +21,14 @@ export function Providers({
     // cela, une session échue en silence laissait la page sur un refus
     // (ADR-0394).
     const sessionRefusee = (erreur: unknown, cle?: readonly unknown[]) => {
-      if (isUnauthorized(erreur) && cle?.[0] !== 'me') {
-        // Une relecture déjà partie suffit.
-        void nouveau.invalidateQueries({ queryKey: ['me'] }, { cancelRefetch: false });
-      }
+      if (!isUnauthorized(erreur) || cle?.[0] === 'me') return;
+      // Une session que /me vient de refuser ne se redemande pas : l'écran de
+      // connexion est en route. Une page ouverte sans session lit ses données
+      // avec /me (ADR-0451) ; leur refus, arrivé après le sien, relançait /me.
+      const moi = nouveau.getQueryState(['me']);
+      if (moi?.status === 'error' && isUnauthorized(moi.error)) return;
+      // Une relecture déjà partie suffit.
+      void nouveau.invalidateQueries({ queryKey: ['me'] }, { cancelRefetch: false });
     };
     const nouveau: QueryClient = new QueryClient({
       defaultOptions: {

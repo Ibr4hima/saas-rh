@@ -36,29 +36,20 @@ export function EcranMarque({
   children: React.ReactNode;
 }) {
   // En campagne (ADR-0211), ces écrans présentent la plateforme de
-  // l'évaluation annuelle, jusque dans l'onglet. Le temps de le savoir, la
-  // signature reste vide plutôt que d'annoncer la mauvaise plateforme.
+  // l'évaluation annuelle, jusque dans l'onglet. L'année est connue dès le
+  // premier affichage : la signature paraît avec la page (ADR-0451).
   const annee = useAnneeDeLaCampagne();
   React.useEffect(() => {
-    if (annee) document.title = 'Évaluation annuelle · APIX S.A';
+    document.title = annee ? 'Évaluation annuelle · APIX S.A' : 'SGRH · APIX S.A';
   }, [annee]);
   return (
     <SceneDeLaCharte
       signature={
-        annee === undefined ? (
-          // Le temps de le savoir, la place de la signature de la campagne,
-          // à sa mesure et sans texte lisible : la carte ne saute pas quand
-          // elle s'écrit (ADR-0396).
-          <span aria-hidden className="invisible">
-            Plateforme d’évaluation annuelle&nbsp;·&nbsp;Année&nbsp;0000
-          </span>
-        ) : annee ? (
-          // Sur un téléphone, la ligne se coupe après « d’évaluation » :
-          // l'année ne reste jamais seule.
-          `Plateforme d’évaluation annuelle\u00a0·\u00a0Année\u00a0${annee}`
-        ) : (
-          'Système de Gestion des Ressources Humaines'
-        )
+        annee
+          ? // Sur un téléphone, la ligne se coupe après « d’évaluation » :
+            // l'année ne reste jamais seule.
+            `Plateforme d’évaluation annuelle\u00a0·\u00a0Année\u00a0${annee}`
+          : 'Système de Gestion des Ressources Humaines'
       }
       droite="Plateforme à usage interne"
     >

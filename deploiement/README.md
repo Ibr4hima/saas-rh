@@ -361,11 +361,12 @@ sudo nano /etc/saas-rh/saas-rh.env
 sudo systemctl restart saas-rh-api
 ```
 
-`NEXT_PUBLIC_API_URL` est inscrite dans la compilation du site : la changer
-demande une nouvelle version (`sudo saas-rh-mettre-a-jour`). L'an prochain,
-`CAMPAGNE_D_EVALUATION=2027`. Relancer `sudo saas-rh-configurer` ne touche
-pas à une valeur changée à la main ; il ajoute seulement les réglages qu'un
-nouveau modèle aurait apportés.
+`NEXT_PUBLIC_API_URL` et `CAMPAGNE_D_EVALUATION` sont inscrites dans la
+compilation du site : les changer demande une nouvelle version
+(`sudo saas-rh-mettre-a-jour`). L'an prochain, `CAMPAGNE_D_EVALUATION=2027`,
+puis `sudo saas-rh-mettre-a-jour`. Relancer `sudo saas-rh-configurer` ne
+touche pas à une valeur changée à la main ; il ajoute seulement les réglages
+qu'un nouveau modèle aurait apportés.
 
 ### Une migration qui détruit des données
 

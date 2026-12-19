@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -54,6 +54,7 @@ import { versLaConnexion } from '../login/connexion';
 import {
   ACCUEIL_DE_LA_CAMPAGNE,
   ADMINISTRATION_DE_LA_CAMPAGNE,
+  anticiperLaPage,
   BILAN_DES_EVALUATEURS,
   enCampagne as estEnCampagne,
   EQUIPE_DE_LA_CAMPAGNE,
@@ -61,6 +62,7 @@ import {
   SYNTHESE_DES_EVALUATIONS,
 } from '../../lib/campagne';
 import { CoqueDeLaCampagne } from '../../components/campagne/coque';
+import { ANNEE_COMPILEE } from '../../lib/campagne-compilee';
 import { useMe } from '../../lib/hooks';
 
 interface NavChild {
@@ -1156,13 +1158,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useVersLaConnexion(me);
   // Chaque lien annonce sa page avant le clic (ADR-0450).
   useAnticipationDesLiens();
+  useLecturesDeLArrivee();
   // L'évaluation annuelle garde sa coque, sans menu, en mode campagne
   // (ADR-0211) ; hors campagne, elle prend place dans la plateforme, avec
   // son menu (ADR-0315).
   if (entreeDeLEvaluation(pathname)) {
-    if (me.data?.campagne) return <CoqueDeLaCampagne>{children}</CoqueDeLaCampagne>;
-    // Le mode se lit avec la session : jusque-là, le fond seul. Refusée, le
-    // fond reste jusqu'à l'écran de connexion (ADR-0449).
+    // Le mode est celui de la compilation tant que la session n'est pas
+    // lue : la coque paraît avec la page, son logo et son titre, sans
+    // attendre /me. La session lue a le dernier mot (ADR-0451).
+    if (me.data ? me.data.campagne : ANNEE_COMPILEE) {
+      return <CoqueDeLaCampagne>{children}</CoqueDeLaCampagne>;
+    }
+    // Hors campagne compilée, le mode se lit avec la session : jusque-là, le
+    // fond seul. Refusée, le fond reste jusqu'à l'écran de connexion
+    // (ADR-0449).
     if (!me.data && (!me.isError || isUnauthorized(me.error))) {
       return <div className="min-h-dvh bg-bg" />;
     }
@@ -1172,6 +1181,21 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <AppShell>{children}</AppShell>
     </PageTitleProvider>
   );
+}
+
+/**
+ * La page ouverte d'emblée (le lien d'un courriel, une page rechargée) lit
+ * ses données en même temps que la session, et non après elle : sans quoi
+ * elle attendrait /me, puis son propre aller-retour. Une fois, à l'arrivée ;
+ * ensuite, ce sont les gestes qui annoncent les pages (ADR-0450). Cette
+ * lecture est celle de l'ouverture de la page : elle ne sert qu'à cette
+ * visite (ADR-0280, ADR-0451).
+ */
+function useLecturesDeLArrivee() {
+  const client = useQueryClient();
+  useEffect(() => {
+    anticiperLaPage(client, `${window.location.pathname}${window.location.search}`);
+  }, [client]);
 }
 
 /**

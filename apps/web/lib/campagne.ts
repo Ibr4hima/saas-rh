@@ -17,6 +17,7 @@ import {
 } from '@teranga/contracts';
 import { anticiper, relireALOuverture } from './anticipation';
 import { api } from './api';
+import { ANNEE_COMPILEE } from './campagne-compilee';
 
 /** L'accueil de la campagne d'évaluation annuelle (ADR-0211). */
 export const ACCUEIL_DE_LA_CAMPAGNE = '/evaluation-annuelle';
@@ -78,16 +79,23 @@ export const accueilDuCompte = (u: SessionUser): string =>
 
 /**
  * L'année de la campagne en cours, pour les écrans d'avant la connexion :
- * `null` hors campagne, `undefined` le temps de la demander.
+ * `null` hors campagne. Celle de la compilation, dès le premier affichage,
+ * sans rien attendre (ADR-0451) ; l'API la confirme une fois, et sa réponse
+ * l'emporte si le réglage a changé sans nouvelle version. Sans réponse, la
+ * valeur compilée reste.
  */
-export function useAnneeDeLaCampagne(): number | null | undefined {
+export function useAnneeDeLaCampagne(): number | null {
   const q = useQuery({
     queryKey: ['campagne-en-cours'],
     queryFn: () => api<{ annee: number | null }>('/auth/campagne'),
-    staleTime: Infinity,
+    initialData: { annee: ANNEE_COMPILEE },
+    initialDataUpdatedAt: 0,
+    // La valeur compilée se fait confirmer ; la réponse de l'API, une fois
+    // arrivée, ne se redemande plus.
+    staleTime: (requete) => (requete.state.dataUpdatedAt === 0 ? 0 : Infinity),
     retry: false,
   });
-  return q.isError ? null : q.data?.annee;
+  return q.data.annee;
 }
 
 /* ────────────────────────────────────────────────────────────────

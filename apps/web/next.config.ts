@@ -46,6 +46,11 @@ const nextConfig: NextConfig = {
   distDir:
     process.env.NODE_ENV === 'development' ? (process.env.WEB_DIST_DIR ?? '.next-dev') : '.next',
   reactStrictMode: true,
+  // L'année de la campagne, inscrite dans la compilation comme
+  // NEXT_PUBLIC_API_URL : les écrans la montrent dès leur premier affichage
+  // (cf. lib/campagne-compilee.ts, ADR-0451). La changer demande une nouvelle
+  // version.
+  env: { CAMPAGNE_D_EVALUATION: process.env.CAMPAGNE_D_EVALUATION ?? '' },
   transpilePackages: ['@teranga/ui', '@teranga/contracts'],
   webpack(config: { resolve: { alias?: Record<string, string> } }) {
     if (existsSync(CONTRATS_SOURCE)) {
@@ -104,6 +109,16 @@ const nextConfig: NextConfig = {
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' },
         ],
+      },
+      {
+        // Le logo porte la date de son fichier dans son adresse (cf.
+        // lib/logo-installe.ts) : un nouveau logo, une nouvelle adresse.
+        // Gardé un an sans se redemander, il paraît d'emblée à chaque
+        // chargement, sans attendre que le serveur confirme qu'il n'a pas
+        // changé (ADR-0451).
+        source: '/logo-apix.:format(svg|png)',
+        has: [{ type: 'query', key: 'v' }],
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
     ];
   },
