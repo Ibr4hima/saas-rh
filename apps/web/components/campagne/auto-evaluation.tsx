@@ -165,19 +165,32 @@ export function DeuxParDeux({ children, className }: { children: ReactNode; clas
   );
 }
 
-/** Le rang et l'intitulé d'un objectif, comme sur la fiche, sans ses indicateurs (ADR-0324). */
+/**
+ * Le rang et l'intitulé d'un objectif, comme sur la fiche, sans ses
+ * indicateurs (ADR-0324). Ajouté par une correction des objectifs, il le
+ * dit : c'est lui qui reste à noter (ADR-0441).
+ */
 export function EnTeteDeLObjectif({
   objectif: o,
   rang,
+  nouveau = false,
 }: {
   objectif: ObjectifEvalue;
   rang: number;
+  nouveau?: boolean;
 }) {
   return (
     <div>
-      <p className="text-[10.5px] font-bold tracking-[0.12em] text-accent-text uppercase">
-        Objectif {rang}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <p className="text-[10.5px] font-bold tracking-[0.12em] text-accent-text uppercase">
+          Objectif {rang}
+        </p>
+        {nouveau ? (
+          <span className="inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold text-primary">
+            Nouvel objectif
+          </span>
+        ) : null}
+      </div>
       <p className="mt-1.5 text-[14px] leading-snug font-bold text-ink-strong">{o.intitule}</p>
     </div>
   );
@@ -343,6 +356,10 @@ function ChampDeLaQuestion({
  * de chaque compétence (ADR-0297), puis les questions des préoccupations et
  * des souhaits (ADR-0238, ADR-0345). Sous les objectifs,
  * le relevé de ses notes et leur moyenne.
+ *
+ * Rendue par une correction des objectifs (ADR-0441), elle marque les
+ * nouveaux objectifs ; quand eux seuls s'écrivent, le reste se lit, tel
+ * qu'il a été transmis.
  */
 export function SaisieDeLAuto({
   annee,
@@ -350,6 +367,8 @@ export function SaisieDeLAuto({
   encadreUneEquipe,
   auto,
   onChange,
+  aNoter = null,
+  seulementEux = false,
 }: {
   annee: number;
   objectifs: readonly ObjectifEvalue[];
@@ -357,6 +376,10 @@ export function SaisieDeLAuto({
   encadreUneEquipe: boolean;
   auto: AutoEvaluation;
   onChange: Changement<AutoEvaluation>;
+  /** Les objectifs ajoutés par la correction, à noter ; `null` hors d'un complément. */
+  aNoter?: readonly string[] | null;
+  /** Seuls les objectifs à noter s'écrivent (ADR-0441). */
+  seulementEux?: boolean;
 }) {
   const texte = (cle: CleDeTexte) => (v: string) => onChange((a) => ({ ...a, [cle]: v }));
   const objectif =
@@ -372,13 +395,17 @@ export function SaisieDeLAuto({
 
   return (
     <>
-      <CarteDeLaFiche titre="Récapitulatif et faits marquants">
-        <DeuxParDeux>
-          {BILAN.map((q) => (
-            <ChampDeLaQuestion key={q.cle} q={q} auto={auto} onChange={onChange} />
-          ))}
-        </DeuxParDeux>
-      </CarteDeLaFiche>
+      {seulementEux ? (
+        <RecapitulatifEnLecture auto={auto} />
+      ) : (
+        <CarteDeLaFiche titre="Récapitulatif et faits marquants">
+          <DeuxParDeux>
+            {BILAN.map((q) => (
+              <ChampDeLaQuestion key={q.cle} q={q} auto={auto} onChange={onChange} />
+            ))}
+          </DeuxParDeux>
+        </CarteDeLaFiche>
+      )}
 
       <CarteDeLaFiche
         titre="Évaluation des résultats"
@@ -391,9 +418,22 @@ export function SaisieDeLAuto({
             {objectifs.map((o, i) => {
               const a = auto.objectifs[o.id] ?? appreciationVide();
               const changer = objectif(o.id);
+              const nouveau = aNoter?.includes(o.id) ?? false;
+              // Hors des objectifs à noter, la note et les résultats se lisent.
+              if (seulementEux && !nouveau) {
+                return (
+                  <li
+                    key={o.id}
+                    className="flex flex-col gap-4 border-b border-line-soft px-5 py-5"
+                  >
+                    <EnTeteDeLObjectif objectif={o} rang={i + 1} />
+                    <AppreciationDeLAgentEnLecture appreciation={auto.objectifs[o.id]} />
+                  </li>
+                );
+              }
               return (
                 <li key={o.id} className="flex flex-col gap-4 border-b border-line-soft px-5 py-5">
-                  <EnTeteDeLObjectif objectif={o} rang={i + 1} />
+                  <EnTeteDeLObjectif objectif={o} rang={i + 1} nouveau={nouveau} />
                   <div>
                     <p className="mb-1.5 text-sm font-medium text-ink-strong">
                       Note<span className="text-danger"> *</span>
@@ -419,31 +459,49 @@ export function SaisieDeLAuto({
         {/* La moyenne de ses notes, note après note (ADR-0275). */}
         <ReleveDesNotes objectifs={objectifs} auto={auto} />
         {/* En puces, comme les réponses en liste (ADR-0261). */}
-        <div className="px-5 py-5">
-          <QuestionEnPuces
-            question="Autres réalisations en dehors des objectifs"
-            valeur={auto.autresRealisations}
-            onChange={texte('autresRealisations')}
+        {seulementEux ? (
+          <AutresRealisationsEnLecture auto={auto} />
+        ) : (
+          <div className="px-5 py-5">
+            <QuestionEnPuces
+              question="Autres réalisations en dehors des objectifs"
+              valeur={auto.autresRealisations}
+              onChange={texte('autresRealisations')}
+            />
+          </div>
+        )}
+      </CarteDeLaFiche>
+
+      {seulementEux ? (
+        Object.keys(auto.competences).length > 0 ? (
+          <GrilleDesCompetences
+            encadreUneEquipe={encadreUneEquipe}
+            niveaux={auto.competences}
+            phrases={PHRASES_DE_L_AGENT}
           />
-        </div>
-      </CarteDeLaFiche>
+        ) : null
+      ) : (
+        <GrilleDesCompetences
+          encadreUneEquipe={encadreUneEquipe}
+          niveaux={auto.competences}
+          phrases={PHRASES_DE_L_AGENT}
+          onChange={(cle, niveau) =>
+            onChange((a) => ({ ...a, competences: { ...a.competences, [cle]: niveau } }))
+          }
+        />
+      )}
 
-      <GrilleDesCompetences
-        encadreUneEquipe={encadreUneEquipe}
-        niveaux={auto.competences}
-        phrases={PHRASES_DE_L_AGENT}
-        onChange={(cle, niveau) =>
-          onChange((a) => ({ ...a, competences: { ...a.competences, [cle]: niveau } }))
-        }
-      />
-
-      <CarteDeLaFiche titre="Préoccupations et souhaits">
-        <DeuxParDeux>
-          {SOUHAITS.map((q) => (
-            <ChampDeLaQuestion key={q.cle} q={q} auto={auto} onChange={onChange} />
-          ))}
-        </DeuxParDeux>
-      </CarteDeLaFiche>
+      {seulementEux ? (
+        <SouhaitsEnLecture auto={auto} />
+      ) : (
+        <CarteDeLaFiche titre="Préoccupations et souhaits">
+          <DeuxParDeux>
+            {SOUHAITS.map((q) => (
+              <ChampDeLaQuestion key={q.cle} q={q} auto={auto} onChange={onChange} />
+            ))}
+          </DeuxParDeux>
+        </CarteDeLaFiche>
+      )}
     </>
   );
 }

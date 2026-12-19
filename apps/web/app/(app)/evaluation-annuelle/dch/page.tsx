@@ -386,6 +386,12 @@ function Ligne({ fiche: f, onOuvrir }: { fiche: FicheSuivie; onOuvrir: () => voi
         >
           {nom}
         </button>
+        {/* Ses objectifs corrigés en cours de campagne : la fiche de suivi dit quand (ADR-0441). */}
+        {f.parcours.objectifsCorrigesLe ? (
+          <span className="ml-2 inline-flex rounded-full bg-primary-soft px-2 py-0.5 align-middle text-[11px] font-bold whitespace-nowrap text-primary">
+            Objectifs corrigés
+          </span>
+        ) : null}
       </Td>
       {/* L'abrégé, comme au personnel ; le nom entier en infobulle (ADR-0309). */}
       <Td className="max-md:hidden" title={f.directionNom ?? undefined}>

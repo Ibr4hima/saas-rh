@@ -25,6 +25,18 @@ const COLONNES: Record<SaisieVersionnee, readonly string[]> = {
   objectifs: ['objectifs_brouillon', 'objectifs'],
 };
 
+/**
+ * Les saisies qu'une correction des objectifs fait relire (ADR-0441) : leur
+ * version change avec elle, et une page restée ouverte pendant l'import ne
+ * réécrit pas la fiche. Sans correction, leur version ne change pas.
+ */
+const APRES_UNE_CORRECTION: ReadonlySet<SaisieVersionnee> = new Set([
+  'auto',
+  'evaluation',
+  'n2',
+  'agent',
+]);
+
 /** La version d'une saisie sans ligne : rien d'écrit. */
 export const VERSION_SANS_FICHE = createHash('md5').update('').digest('hex');
 
@@ -37,7 +49,10 @@ export function versionSql(saisie: SaisieVersionnee, ligne: 'f' | 'fiches_entret
   const parties = COLONNES[saisie]
     .map((c) => `coalesce(${ligne}.${c}::text, '')`)
     .join(` || '|' || `);
-  return sql.raw(`md5(${parties})`);
+  const correction = APRES_UNE_CORRECTION.has(saisie)
+    ? ` || coalesce('|' || extract(epoch from ${ligne}.objectifs_corriges_le)::text, '')`
+    : '';
+  return sql.raw(`md5(${parties}${correction})`);
 }
 
 /** La condition d'une écriture : la saisie telle que la page l'a lue ; sans version, aucune. */

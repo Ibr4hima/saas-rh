@@ -1151,6 +1151,15 @@ export const fichesEntretien = pgTable('fiches_entretien', {
   objectifsTransmisLe: timestamp('objectifs_transmis_le', { withTimezone: true }),
   /** Les commentaires de l'agent à la validation : le brouillon, puis sa réponse (0151, ADR-0294). */
   commentairesAgent: jsonb('commentaires_agent'),
+  /**
+   * Les objectifs corrigés par un import en cours de campagne (0173,
+   * ADR-0441) : le jour de la correction ; les objectifs ajoutés que
+   * l'agent note seuls, l'auto-évaluation rendue, jusqu'à sa transmission ;
+   * les dates du parcours d'avant la correction, pour l'historique.
+   */
+  objectifsCorrigesLe: timestamp('objectifs_corriges_le', { withTimezone: true }),
+  objectifsANoter: jsonb('objectifs_a_noter'),
+  avantLaCorrection: jsonb('avant_la_correction'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

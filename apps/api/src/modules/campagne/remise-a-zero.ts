@@ -33,6 +33,10 @@ export const COLONNES_DE_LA_CAMPAGNE = [
   'transmise_dch_le',
   'transmise_dch_par',
   'identite_figee',
+  // La correction des objectifs d'une fiche commencée (ADR-0441).
+  'objectifs_corriges_le',
+  'objectifs_a_noter',
+  'avant_la_correction',
 ] as const;
 
 /** Vrai quand la campagne a écrit quelque chose sur la fiche `f`. */
@@ -41,16 +45,19 @@ export const ficheCommencee = (f: string): string =>
 
 /**
  * Jusqu'où est allée la fiche `f` (un `AvancementDeLaFiche`) ; NULL quand
- * la campagne n'y a rien écrit, ou qu'il n'y a pas de fiche.
+ * la campagne n'y a rien écrit, ou qu'il n'y a pas de fiche. Rendue à
+ * l'agent par une correction des objectifs (ADR-0441), l'auto-évaluation
+ * est de nouveau en cours, même si le N+1 avait commencé : son brouillon
+ * reste, et attend la nouvelle transmission.
  */
 export const avancementDeLaFiche = (f: string): string => `CASE
     WHEN NOT ${ficheCommencee(f)} THEN NULL
     WHEN ${f}.transmise_dch_le IS NOT NULL THEN 'transmise_a_la_dch'
     WHEN ${f}.validee_le IS NOT NULL THEN 'validee'
     WHEN ${f}.evaluation_transmise_le IS NOT NULL THEN 'transmise_a_l_agent'
+    WHEN ${f}.auto_transmise_le IS NULL THEN 'auto_commencee'
     WHEN ${f}.evaluation IS NOT NULL OR ${f}.reservee IS NOT NULL THEN 'evaluation_commencee'
-    WHEN ${f}.auto_transmise_le IS NOT NULL THEN 'auto_transmise'
-    ELSE 'auto_commencee'
+    ELSE 'auto_transmise'
   END`;
 
 /**

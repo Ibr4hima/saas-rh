@@ -8,6 +8,7 @@ import {
   autoEvaluationVide,
   avecSonArrondi,
   ceQuiManqueALAutoEvaluation,
+  ceQuiManqueAuxObjectifsANoter,
   ceQuiManqueALaValidation,
   ceQuiManqueALaPartieReservee,
   ceQuiManqueALaTransmission,
@@ -55,6 +56,7 @@ import {
   type DatesDesObjectifs,
   type EcritureDeLEvaluation,
   type EtapeDeLaFiche,
+  type AvantLaCorrection,
   type FaitsDuParcours,
   type FicheDeLaSynthese,
   type FormationSouhaitee,
@@ -203,10 +205,14 @@ import {
    période, rien ne les annonce.
    ──────────────────────────────────────────────────────────────── */
 
-/** L'état d'une auto-évaluation : transmise, commencée, ou encore à faire. */
-const autoDe = (commencee: boolean, transmiseLe: string | null): AutoDeLAgent => ({
+/**
+ * L'état d'une auto-évaluation : transmise, commencée, ou encore à faire ;
+ * rendue par une correction des objectifs, à compléter (ADR-0441).
+ */
+const autoDe = (commencee: boolean, transmiseLe: string | null, rendue = false): AutoDeLAgent => ({
   etat: transmiseLe ? 'transmise' : commencee ? 'en_cours' : 'a_faire',
   transmiseLe,
+  aCompleter: rendue && !transmiseLe,
 });
 
 @Injectable()
@@ -645,6 +651,8 @@ export class CampagneService {
     user: SessionUser,
     fichier: Buffer,
     appliquer: boolean,
+    /** Les corrections décochées, par ligne du classeur (ADR-0441). */
+    separes: ReadonlyMap<number, ReadonlySet<number>> = new Map(),
   ): Promise<ImportDesObjectifs> {
     reserveALAdministration(user);
     // Le classeur se lit d'abord, hors de la base (ADR-0391).
@@ -654,7 +662,13 @@ export class CampagneService {
       await ficheNonVerrouillee(tx, annee);
       return importerLesObjectifsDans(
         tx,
-        { tenantId: user.tenantId, annee, soi: await dossiersDuCompte(tx, user.userId) },
+        {
+          tenantId: user.tenantId,
+          annee,
+          soi: await dossiersDuCompte(tx, user.userId),
+          separes,
+          expediteur: this.expediteur,
+        },
         feuille,
         appliquer,
       );
@@ -1041,6 +1055,7 @@ async function agentDans(
     repriseAuN2Le: annuelle.repriseAuN2Le,
     dch: etatDeLaTransmission(annuelle),
     transmiseALaDCHLe: annuelle.transmiseALaDCHLe,
+    objectifsCorrigesLe: annuelle.objectifsCorrigesLe,
     modifiable:
       autoTransmise &&
       evaluationOuverte(phase) &&
@@ -1200,9 +1215,12 @@ async function ecrireEvaluation(
            evaluation_transmise_le = ${transmettre ? sql`now()` : sql`NULL`},
            reservee_validee_le = ${transmettre ? sql`now()` : sql`NULL`},
            encadre_une_equipe = ${transmettre ? encadre : null},
-           n2_apres_signature = ${n2 !== null},
+           -- Le brouillon garde le choix d'envoi au N+2 : celui d'une fiche
+           -- rendue par une correction des objectifs, qui refait son
+           -- parcours (ADR-0441) ; la transmission le fixe.
+           n2_apres_signature = ${transmettre ? sql`${n2 !== null}` : sql`f.n2_apres_signature`},
            envoyee_n2_le = NULL,
-           envoyee_n2_a = ${n2?.id ?? null},
+           envoyee_n2_a = ${transmettre ? sql`${n2?.id ?? null}::uuid` : sql`f.envoyee_n2_a`},
            updated_at = now()
       FROM employees e
      WHERE f.employee_id = ${employeeId} AND f.annee = ${annee} AND e.id = f.employee_id
@@ -1379,6 +1397,8 @@ async function monAutoDans(
   const { fiche, auto, id } = await monDossierEvalue(tx, user, annee);
   const { periode, phase } = await periodeDe(tx, annee);
   const annuelle = await ficheDeLAnnee(tx, id, annee);
+  const complement = auto.etat === 'transmise' ? null : complementDe(annuelle, phase);
+  const directeur = await directeurAEvaluer(tx, enc, user.tenantId, annee, id);
   return {
     annee,
     matricule: fiche.matricule,
@@ -1390,13 +1410,44 @@ async function monAutoDans(
     transmiseLe: auto.transmiseLe,
     evaluateur: fiche.evaluateur,
     encadreUneEquipe: await encadreUneEquipeDe(tx, id, annee, annuelle),
-    modifiable: phase === 'auto_evaluation' && auto.etat !== 'transmise',
+    modifiable: auto.etat !== 'transmise' && autoOuverte(phase, complement),
+    objectifsANoter: complement?.aNoter ?? null,
+    seulementLesObjectifsANoter: complement?.seulement ?? false,
+    objectifsCorrigesLe: annuelle.objectifsCorrigesLe,
     reprenable:
       phase === 'auto_evaluation' && auto.etat === 'transmise' && !annuelle.evaluationCommencee,
-    directeur: await directeurAEvaluer(tx, enc, user.tenantId, annee, id),
+    // Le complément ne redemande pas la dernière partie : envoyée, elle se
+    // relit ; sinon, elle ne se fait plus (ADR-0441).
+    directeur: complement?.seulement && directeur && !directeur.envoyee ? null : directeur,
     version: annuelle.versions.auto,
   };
 }
+
+/**
+ * Le complément d'une auto-évaluation rendue par une correction des
+ * objectifs (ADR-0441) : les objectifs à noter, et si eux seuls
+ * s'écrivent. Tant que la période d'auto-évaluation est ouverte et que le
+ * N+1 n'a rien écrit, tout se reprend, comme après « Reprendre »
+ * (ADR-0296) ; sinon, le reste est gardé tel que le N+1 l'a lu. `null`
+ * hors d'un complément.
+ */
+function complementDe(
+  annuelle: FicheDeLAnnee,
+  phase: PhaseDeLaCampagne,
+): { aNoter: string[]; seulement: boolean } | null {
+  if (!annuelle.objectifsANoter) return null;
+  return {
+    aNoter: annuelle.objectifsANoter,
+    seulement: phase !== 'auto_evaluation' || annuelle.evaluationCommencee,
+  };
+}
+
+/**
+ * L'auto-évaluation s'écrit pendant sa période ; rendue par une correction
+ * des objectifs, jusqu'à la fin de la campagne (ADR-0441).
+ */
+const autoOuverte = (phase: PhaseDeLaCampagne, complement: unknown) =>
+  phase === 'auto_evaluation' || (complement !== null && phase === 'evaluation');
 
 /**
  * L'agent reprend son auto-évaluation transmise (ADR-0296) : elle redevient
@@ -1458,7 +1509,9 @@ async function autoReprenable(tx: Tx, user: SessionUser): Promise<{ annee: numbe
 /**
  * Écrit son auto-évaluation : le brouillon, ou la version transmise, une
  * fois complète. Seulement pendant l'auto-évaluation, et tant qu'elle n'est
- * pas transmise.
+ * pas transmise. Rendue par une correction des objectifs, elle prend, selon
+ * le complément, tout ce que l'agent écrit, ou les seuls objectifs à noter
+ * (ADR-0441) ; transmise, elle n'a plus rien à compléter.
  */
 async function ecrireMonAuto(
   tx: Tx,
@@ -1473,22 +1526,29 @@ async function ecrireMonAuto(
   /** La version du brouillon de la dernière partie (ADR-0403) ; `null` : sans condition. */
   versionDuDirecteur: string | null = null,
 ): Promise<string> {
-  const { annee, id } = await autoEcrivable(tx, user);
-  const { objectifs } = await ficheDeLAnnee(tx, id, annee);
+  const { annee, id, phase } = await autoEcrivable(tx, user);
+  // Sous le verrou de la ligne : une correction des objectifs ne se glisse
+  // pas entre la lecture de la fiche et son écriture (ADR-0441).
+  await verrouillerLaFiche(tx, id, annee);
+  const annuelle = await ficheDeLAnnee(tx, id, annee);
+  const { objectifs } = annuelle;
+  const complement = complementDe(annuelle, phase);
   // La grille des compétences suit l'équipe d'aujourd'hui (ADR-0295, ADR-0297).
   const encadre = await aUneEquipe(tx, id, annee);
-  const propre = autoSurLaFiche(auto, objectifs, encadre);
+  const seulement = complement?.seulement ? complement.aNoter : null;
+  const propre = seulement
+    ? avecLesObjectifsANoter(annuelle.auto ?? autoEvaluationVide(), auto, objectifs, seulement)
+    : autoSurLaFiche(auto, objectifs, encadre);
   let envoi: { directeur: string; reponses: ReponsesAuDirecteur } | null = null;
   if (transmettre) {
-    const manque = ceQuiManqueALAutoEvaluation(propre, objectifs, encadre);
-    const partie = await dernierePartieAEnvoyer(
-      tx,
-      enc,
-      user.tenantId,
-      annee,
-      id,
-      niveauxDuDirecteur,
-    );
+    // Le complément ne vérifie que les objectifs à noter, et ne redemande
+    // pas la dernière partie (ADR-0441).
+    const manque = seulement
+      ? ceQuiManqueAuxObjectifsANoter(propre, objectifs, seulement)
+      : ceQuiManqueALAutoEvaluation(propre, objectifs, encadre);
+    const partie = seulement
+      ? { manque: null, envoi: null }
+      : await dernierePartieAEnvoyer(tx, enc, user.tenantId, annee, id, niveauxDuDirecteur);
     if (partie.manque) manque.push(partie.manque);
     envoi = partie.envoi;
     if (manque.length > 0) {
@@ -1517,6 +1577,8 @@ async function ecrireMonAuto(
            auto_premiere_transmission_le = COALESCE(
              fiches_entretien.auto_premiere_transmission_le,
              EXCLUDED.auto_premiere_transmission_le),
+           -- Transmise, l'auto-évaluation rendue n'a plus rien à compléter (ADR-0441).
+           objectifs_a_noter = ${transmettre ? sql`NULL` : sql`fiches_entretien.objectifs_a_noter`},
            updated_at = now()
      WHERE fiches_entretien.auto_transmise_le IS NULL
        AND ${siLaVersion('auto', 'fiches_entretien', attendue)}
@@ -1553,18 +1615,22 @@ const autoDejaTransmise = (): never =>
 
 /**
  * Son auto-évaluation, encore à écrire : pendant sa période, et tant
- * qu'elle n'est pas transmise. Son écriture et celle de la dernière partie
- * passent par là.
+ * qu'elle n'est pas transmise ; rendue par une correction des objectifs,
+ * jusqu'à la fin de la campagne (ADR-0441). Son écriture et celle de la
+ * dernière partie passent par là.
  */
-async function autoEcrivable(tx: Tx, user: SessionUser): Promise<{ annee: number; id: string }> {
+async function autoEcrivable(
+  tx: Tx,
+  user: SessionUser,
+): Promise<{ annee: number; id: string; phase: PhaseDeLaCampagne }> {
   const annee = await anneeDeLaCampagne(tx);
   const { id, auto } = await monDossierEvalue(tx, user, annee);
   const { phase } = await periodeDe(tx, annee);
-  if (phase !== 'auto_evaluation') {
+  if (!autoOuverte(phase, auto.aCompleter ? true : null)) {
     problem(409, 'campagne.auto_fermee', 'L’auto-évaluation n’est pas ouverte');
   }
   if (auto.etat === 'transmise') autoDejaTransmise();
-  return { annee, id };
+  return { annee, id, phase };
 }
 
 /**
@@ -1596,6 +1662,29 @@ async function partieDeLAgent(tx: Tx, id: string, annee: number): Promise<Donnee
     validations: { n1: null, agent: null },
     commentairesDeLAgent: null,
     n2: null,
+  };
+}
+
+/**
+ * L'auto-évaluation gardée, et ce que l'agent écrit des seuls objectifs à
+ * noter (ADR-0441) : le reste ne change pas. Les appréciations des
+ * objectifs que la fiche n'a plus partent.
+ */
+function avecLesObjectifsANoter(
+  gardee: AutoEvaluation,
+  ecrite: AutoEvaluation,
+  objectifs: readonly ObjectifEvalue[],
+  aNoter: readonly string[],
+): AutoEvaluation {
+  const aEcrire = new Set(aNoter);
+  return {
+    ...gardee,
+    objectifs: Object.fromEntries(
+      objectifs.flatMap((o) => {
+        const a = aEcrire.has(o.id) ? ecrite.objectifs[o.id] : gardee.objectifs[o.id];
+        return a ? [[o.id, a] as const] : [];
+      }),
+    ),
   };
 }
 
@@ -1688,6 +1777,17 @@ interface FicheDeLAnnee {
   transmisePar: PersonneDeLaCampagne | null;
   /** L'identité de l'agent, figée à la transmission à la DCH (ADR-0314) ; `null` avant. */
   identiteFigee: IdentiteFigee | null;
+  /**
+   * AAAA-MM-JJ : la dernière correction des objectifs par un import, la
+   * fiche déjà commencée (ADR-0441) ; `null` sans correction.
+   */
+  objectifsCorrigesLe: string | null;
+  /**
+   * Les objectifs ajoutés que l'agent note, son auto-évaluation rendue par
+   * la correction, jusqu'à sa nouvelle transmission (ADR-0441) ; `null`
+   * hors de ce complément.
+   */
+  objectifsANoter: string[] | null;
 }
 
 /**
@@ -1756,6 +1856,8 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     t_nom: string | null;
     t_poste: string | null;
     identite_figee: unknown;
+    objectifs_corriges_le: string | null;
+    objectifs_a_noter: unknown;
     v_auto: string;
     v_evaluation: string;
     v_n2: string;
@@ -1784,7 +1886,8 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
            f.reprise_n2_le::date::text AS reprise_n2_le,
            f.transmise_dch_le::date::text AS transmise_dch_le,
            pt.given_name AS t_prenom, pt.family_name AS t_nom, atr.position_title AS t_poste,
-           f.identite_figee
+           f.identite_figee,
+           f.objectifs_corriges_le::date::text AS objectifs_corriges_le, f.objectifs_a_noter
       FROM fiches_entretien f
       -- Chaque signature avec le poste du jour de son geste : elle ne
       -- change plus quand la personne change de poste ou part.
@@ -1822,6 +1925,7 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     ? commentairesDeLAgentSchema.safeParse(r.commentaires_agent)
     : null;
   const figee = r?.identite_figee ? identiteFigeeSchema.safeParse(r.identite_figee) : null;
+  const aNoter: unknown = r?.objectifs_a_noter;
   return {
     objectifs: objectifs.success ? objectifs.data : [],
     auto: auto?.success ? autoEvaluationRelue(auto.data) : null,
@@ -1853,6 +1957,10 @@ async function ficheDeLAnnee(tx: Tx, employeeId: string, annee: number): Promise
     transmiseALaDCHLe: r?.transmise_dch_le ?? null,
     transmisePar: r?.t_nom ? { prenom: r.t_prenom!, nom: r.t_nom, poste: r.t_poste } : null,
     identiteFigee: figee?.success ? figee.data : null,
+    objectifsCorrigesLe: r?.objectifs_corriges_le ?? null,
+    objectifsANoter: Array.isArray(aNoter)
+      ? aNoter.filter((id): id is string => typeof id === 'string')
+      : null,
     versions: {
       auto: r?.v_auto ?? VERSION_SANS_FICHE,
       evaluation: r?.v_evaluation ?? VERSION_SANS_FICHE,
@@ -2003,6 +2111,7 @@ async function monEvaluationDans(tx: Tx, user: SessionUser): Promise<MonEvaluati
     evaluateur: fiche.evaluateur,
     ...recue,
     validable: recue.etat === 'a_valider' && !evaluationTerminee(phase),
+    objectifsCorrigesLe: annuelle.objectifsCorrigesLe,
     commentaires:
       recue.etat === 'en_attente'
         ? commentairesDeLAgentVides()
@@ -2152,6 +2261,7 @@ async function ficheDe(tx: Tx, id: string, annee: number): Promise<AgentDeLaCamp
     evalue: boolean;
     commencee: boolean;
     transmise_le: string | null;
+    rendue: boolean;
     ev_prenom: string | null;
     ev_nom: string | null;
     ev_poste: string | null;
@@ -2163,6 +2273,7 @@ async function ficheDe(tx: Tx, id: string, annee: number): Promise<AgentDeLaCamp
            ${directionDeLUnite(sql`a.org_unit_id`, 'short_name')} AS direction_abregee,
            ${evaluable(sql`e`, annee)} AS evalue,
            f.auto IS NOT NULL AS commencee, f.auto_transmise_le::date::text AS transmise_le,
+           f.objectifs_a_noter IS NOT NULL AS rendue,
            pv.given_name AS ev_prenom, pv.family_name AS ev_nom, av.position_title AS ev_poste,
            pv.gender AS ev_genre
       FROM employees e
@@ -2194,7 +2305,7 @@ async function ficheDe(tx: Tx, id: string, annee: number): Promise<AgentDeLaCamp
           genre: r.ev_genre === 'female' || r.ev_genre === 'male' ? r.ev_genre : null,
         }
       : null,
-    auto: r.evalue ? autoDe(r.commencee, r.transmise_le) : null,
+    auto: r.evalue ? autoDe(r.commencee, r.transmise_le, r.rendue) : null,
   };
 }
 
@@ -2233,6 +2344,7 @@ async function equipeDe(tx: Tx, id: string, annee: number): Promise<AgentDeLEqui
     commentaires_transmis: boolean;
     reprise: boolean;
     transmise_dch: boolean;
+    rendue: boolean;
   }>(sql`
     SELECT e.id, p.given_name AS prenom, p.family_name AS nom, e.employee_number AS matricule,
            a.position_title AS poste, e.work_email AS email, e.personnel,
@@ -2243,6 +2355,7 @@ async function equipeDe(tx: Tx, id: string, annee: number): Promise<AgentDeLEqui
            f.reprise_n2_le IS NOT NULL AS reprise,
            f.transmise_dch_le IS NOT NULL AS transmise_dch,
            f.auto IS NOT NULL AS commencee, f.auto_transmise_le::date::text AS transmise_le,
+           f.objectifs_a_noter IS NOT NULL AS rendue,
            f.evaluation IS NOT NULL AS evaluation_commencee,
            f.evaluation_transmise_le IS NOT NULL AS evaluation_transmise,
            f.validee_le IS NOT NULL AS evaluation_validee
@@ -2260,7 +2373,7 @@ async function equipeDe(tx: Tx, id: string, annee: number): Promise<AgentDeLEqui
     poste: r.poste,
     email: r.email,
     personnel: r.personnel,
-    auto: autoDe(r.commencee, r.transmise_le),
+    auto: autoDe(r.commencee, r.transmise_le, r.rendue),
     evaluation: etatDeLEvaluation({
       commencee: r.evaluation_commencee,
       transmise: r.evaluation_transmise,
@@ -2521,6 +2634,7 @@ async function ficheDuN2Dans(
     transmisLe: annuelle.commentairesDuN2?.le ?? null,
     repriseLe: annuelle.repriseAuN2Le,
     transmiseALaDCHLe: annuelle.transmiseALaDCHLe,
+    objectifsCorrigesLe: annuelle.objectifsCorrigesLe,
     modifiable:
       (etat === 'a_commenter' || etat === 'en_cours') &&
       !annuelle.transmiseALaDCHLe &&
@@ -2949,6 +3063,8 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
     n2_poste: string | null;
     identite_figee: unknown;
     une_fiche_transmise: boolean;
+    objectifs_corriges_le: string | null;
+    avant_la_correction: unknown;
   }>(sql`
     SELECT e.id, p.given_name AS prenom, p.family_name AS nom, e.employee_number AS matricule,
            a.position_title AS poste,
@@ -2969,6 +3085,8 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
            p1.given_name AS n1_prenom, p1.family_name AS n1_nom, a1.position_title AS n1_poste,
            p2.given_name AS n2_prenom, p2.family_name AS n2_nom, a2.position_title AS n2_poste,
            f.identite_figee,
+           f.objectifs_corriges_le::date::text AS objectifs_corriges_le,
+           f.avant_la_correction,
            EXISTS (SELECT 1 FROM fiches_entretien t
                     WHERE t.employee_id = e.id AND t.transmise_dch_le IS NOT NULL)
              AS une_fiche_transmise
@@ -3030,6 +3148,8 @@ async function suiviDans(tx: Tx, user: SessionUser): Promise<SuiviDeLaDCH> {
         commentairesDuN2Le: r.commentaires_n2_le,
         repriseAuN2Le: r.reprise_n2_le,
         transmiseALaDCHLe: r.transmise_le,
+        objectifsCorrigesLe: r.objectifs_corriges_le,
+        avantLaCorrection: avantLaCorrectionDe(r.avant_la_correction),
       };
       return {
         employeeId: r.id,
@@ -3294,6 +3414,26 @@ async function directeursPercus(
  * est faite ou ne l'est pas : un brouillon ne compte pas (ADR-0226). Le
  * statut de la fiche de suivi se lit des mêmes faits (ADR-0347).
  */
+/** L'historique d'une fiche rendue par une correction des objectifs (ADR-0441), tel que la base le garde. */
+function avantLaCorrectionDe(lu: unknown): AvantLaCorrection | null {
+  if (!lu || typeof lu !== 'object' || Array.isArray(lu)) return null;
+  const jours = Object.entries(lu).filter(
+    (e): e is [keyof AvantLaCorrection, string] =>
+      JOURS_AVANT_LA_CORRECTION.has(e[0]) &&
+      typeof e[1] === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(e[1]),
+  );
+  return jours.length > 0 ? Object.fromEntries(jours) : null;
+}
+
+const JOURS_AVANT_LA_CORRECTION: ReadonlySet<string> = new Set([
+  'autoTransmiseLe',
+  'evaluationTransmiseLe',
+  'valideeLe',
+  'commentairesDuN2Le',
+  'transmiseALaDCHLe',
+] satisfies (keyof AvantLaCorrection)[]);
+
 function etapeDe(f: FaitsDuParcours): EtapeDeLaFiche {
   if (f.transmiseALaDCHLe) return 'transmise';
   if (!f.autoTransmiseLe) return 'auto_non_faite';

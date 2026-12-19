@@ -45,6 +45,8 @@ const fiche = (nom: string, evaluateurId: string | null, etape: EtapeDeLaFiche):
     commentairesDuN2Le: null,
     repriseAuN2Le: null,
     transmiseALaDCHLe: etape === 'transmise' ? '2026-12-10' : null,
+    objectifsCorrigesLe: null,
+    avantLaCorrection: null,
   },
   transmiseLe: etape === 'transmise' ? '2026-12-10' : null,
   ouvrable: etape === 'transmise',

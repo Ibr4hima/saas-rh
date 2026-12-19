@@ -29,7 +29,7 @@ import {
   CarteDEtape,
   Etapes,
   jourCourt,
-  periodeDeLAuto,
+  periodeDeLAutoDeLAgent,
   periodeDeLEvaluation,
   RetourALAccueil,
   statutDeLAgent,
@@ -41,6 +41,7 @@ import { CommentairesLus } from '../../../../../components/campagne/commentaires
 import { BandeauDeLAgent } from '../../../../../components/campagne/charte';
 import { Confirmation, messageDe } from '../../../../../components/campagne/saisie';
 import { Icon } from '../../../../../components/icons';
+import { Encart } from '../../../../../components/message';
 import { api, ApiError } from '../../../../../lib/api';
 import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';
 import { aujourdhui } from '../../../../../lib/temps';
@@ -77,6 +78,10 @@ import { LectureImpossible } from '../../../../../components/campagne/lecture-im
    la fiche complète, partie réservée comprise, puis son enregistrement au
    besoin (ADR-0279, ADR-0370). Cette page ne s'ouvre qu'à l'évaluateur de
    l'agent.
+   Une correction des objectifs par la DCH rend l'auto-évaluation à l'agent
+   (ADR-0441) : un encart le dit sous les étapes. Revenue, la fiche garde
+   l'évaluation commencée, la partie réservée et l'entretien ; un encart
+   demande de noter les nouveaux objectifs, et le choix du N+2 reste coché.
    ──────────────────────────────────────────────────────────────── */
 
 export default function AgentDeLEquipePage() {
@@ -140,7 +145,7 @@ function Agent({ vue: v }: { vue: EvaluationDeLAgent }) {
     <CarteDEtape
       titre="Auto-évaluation"
       etat={auto.libelle}
-      periode={v.agent.auto?.etat === 'transmise' ? null : periodeDeLAuto(v.periode)}
+      periode={periodeDeLAutoDeLAgent(v.agent.auto, v.periode)}
     />
   ) : null;
   return (
@@ -174,6 +179,18 @@ function Agent({ vue: v }: { vue: EvaluationDeLAgent }) {
           periode={v.dch === 'transmise' ? null : periodeDeLEvaluation(v.periode)}
         />
       </Etapes>
+      {/* Rendue à l'agent par une correction de ses objectifs (ADR-0441). */}
+      {!v.autoEvaluation && v.agent.auto?.aCompleter ? (
+        <Encart>
+          Les objectifs de l’agent ont été corrigés
+          {v.objectifsCorrigesLe ? ` le ${dateEnLettres(v.objectifsCorrigesLe)}` : ''} :
+          l’auto-évaluation lui est revenue pour les nouveaux objectifs. Vous la retrouverez ici une
+          fois transmise de nouveau
+          {v.etatDeLEvaluation === 'a_faire'
+            ? '.'
+            : ', avec votre évaluation gardée : seuls les nouveaux objectifs resteront à noter.'}
+        </Encart>
+      ) : null}
       {/* Sans auto-évaluation transmise, la page s'arrête aux étapes (ADR-0257). */}
       {v.autoEvaluation ? (
         <>
@@ -217,8 +234,18 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
   );
   const [confirmer, setConfirmer] = useState(false);
   // La fiche part ensuite au N+2, une fois validée de l'agent, au choix du
-  // N+1 (ADR-0417).
-  const [auN2, setAuN2] = useState(false);
+  // N+1 (ADR-0417). Revenue après une correction des objectifs, elle garde
+  // le choix d'avant ; reprise au N+2, elle n'y retourne plus (ADR-0441).
+  const versLeN2 = v.n2 !== null && v.repriseAuN2Le === null;
+  const [auN2, setAuN2] = useState(versLeN2 && v.n2ApresSignature);
+  // L'évaluation commencée avant une correction des objectifs garde ses
+  // notes : il reste les nouveaux objectifs (ADR-0441).
+  const [corrigee] = useState(
+    () =>
+      v.objectifsCorrigesLe !== null &&
+      v.objectifs.some((o) => (v.evaluation.objectifs[o.id]?.note ?? null) !== null) &&
+      v.objectifs.some((o) => (v.evaluation.objectifs[o.id]?.note ?? null) === null),
+  );
   // Validée, la saisie se replie : la fiche s'affiche en PDF (ADR-0260).
   const [validee, setValidee] = useState(false);
   /** Valider, ou revenir à la saisie : la page repart de son haut. */
@@ -240,7 +267,7 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
       sousSaVersion((entetes) =>
         api<EvaluationDeLAgent>(`${chemin}/transmission`, {
           method: 'POST',
-          body: { ...contenu(), envoyerAuN2: v.n2 !== null && auN2 },
+          body: { ...contenu(), envoyerAuN2: versLeN2 && auN2 },
           entetes,
         }),
       ),
@@ -253,6 +280,18 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
 
   return (
     <>
+      {corrigee && !validee ? (
+        <Encart ton="attention">
+          <p className="font-bold">
+            Les objectifs de l’agent ont été corrigés
+            {v.objectifsCorrigesLe ? ` le ${dateEnLettres(v.objectifsCorrigesLe)}` : ''}
+          </p>
+          <p className="mt-1">
+            Notez les nouveaux objectifs, puis transmettez de nouveau la fiche pour signature. Le
+            reste de votre évaluation, la partie réservée et l’entretien sont gardés.
+          </p>
+        </Encart>
+      ) : null}
       {validee ? (
         // La fiche que l'agent signera, sans la partie réservée, telle que la
         // saisie la remplit, enregistrée ou non (ADR-0356).
@@ -323,7 +362,7 @@ function Saisie({ vue: v, auto }: { vue: EvaluationDeLAgent; auto: AutoEvaluatio
           , sans la partie réservée à la hiérarchie{' '}
           <strong className="font-semibold text-ink-strong">pour&nbsp;signature</strong>. Elle ne
           pourra plus être modifiée, partie réservée comprise.
-          {v.n2 ? (
+          {v.n2 && versLeN2 ? (
             // Le choix se fait là, ou jamais (ADR-0278) ; la fiche part au N+2
             // une fois validée de l'agent (ADR-0417, ADR-0422).
             <label className="mt-4 flex cursor-pointer items-start gap-3">

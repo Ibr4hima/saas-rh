@@ -394,7 +394,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0386](0386-classeur-de-la-synthese.md)               | La synthèse des évaluations, téléchargée en classeur Excel                              | acceptée, rév. 0421/0423, compl. 0419/0425  |
 | [0387](0387-contrats-compiles-au-demarrage.md)        | pnpm dev:complet recompile les contrats à chaque démarrage                              | acceptée                                    |
 | [0388](0388-a-evaluer-et-ses-onglets.md)              | Accueil : « À évaluer », et des onglets par étape avec leur nombre                      | acceptée, révisée par 0418                  |
-| [0389](0389-import-des-objectifs.md)                  | Importer les objectifs de l'année depuis le classeur de la DCH                          | acceptée, révisée par 0435                  |
+| [0389](0389-import-des-objectifs.md)                  | Importer les objectifs de l'année depuis le classeur de la DCH                          | acceptée, révisée par 0435, 0441            |
 | [0390](0390-dependances-sans-faille-connue.md)        | Des dépendances sans faille connue, et une CI qui y veille                              | acceptée                                    |
 | [0391](0391-classeurs-lus-sans-piege.md)              | Des classeurs lus en un seul passage, et des textes que la base accepte                 | acceptée, révisée par 0435                  |
 | [0392](0392-connexion-durcie.md)                      | Une connexion qu'un tiers ne bloque pas, et qui ne mène qu'au site                      | acceptée                                    |
@@ -446,3 +446,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0438](0438-auto-evaluation-sans-valider.md)          | L'auto-évaluation se transmet sans « Valider », d'un seul bouton                        | acceptée                                    |
 | [0439](0439-accueil-du-dg.md)                         | L'accueil du DG montre les deux temps de la période, sans consignes                     | acceptée                                    |
 | [0440](0440-dga-evalue-par-son-equipe.md)             | Le DGA est évalué par les personnes qu'il évalue                                        | acceptée                                    |
+| [0441](0441-reimport-des-objectifs-par-objectif.md)   | Un nouvel import des objectifs compare objectif par objectif et rouvre la fiche         | acceptée                                    |

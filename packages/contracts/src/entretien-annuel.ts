@@ -951,6 +951,27 @@ export function ceQuiManqueALAutoEvaluation(
 }
 
 /**
+ * Ce qui manque aux seuls objectifs à noter d'une auto-évaluation rendue
+ * par une correction des objectifs (ADR-0441) : leur note et leurs
+ * résultats, sous leur numéro sur la fiche. Le reste, déjà transmis, est
+ * gardé tel quel.
+ */
+export function ceQuiManqueAuxObjectifsANoter(
+  auto: AutoEvaluation,
+  objectifs: readonly ObjectifEvalue[],
+  aNoter: readonly string[],
+): string[] {
+  const manque: string[] = [];
+  objectifs.forEach((o, i) => {
+    if (!aNoter.includes(o.id)) return;
+    const a = auto.objectifs[o.id];
+    if ((a?.note ?? null) === null) manque.push(`la note de l’objectif ${i + 1}`);
+    if (!a?.resultats.trim()) manque.push(`les résultats de l’objectif ${i + 1}`);
+  });
+  return manque;
+}
+
+/**
  * Les réponses obligatoires d'une auto-évaluation : six questions, deux par
  * objectif (ADR-0238), et une par compétence de la grille (ADR-0297).
  */

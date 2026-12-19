@@ -6,9 +6,10 @@
  * objectifs de sa fiche de l'année. Les autres colonnes sont ignorées.
  *
  * Ce qui compte : l'aperçu n'écrit rien ; un matricule qui désigne une autre
- * personne que le nom de la ligne ne relie rien ; une fiche dont
- * l'évaluation est transmise à l'agent garde ses objectifs ; un objectif
- * dont l'intitulé ne change pas garde son identifiant, et ses notes.
+ * personne que le nom de la ligne ne relie rien ; un objectif dont
+ * l'intitulé ne change pas garde son identifiant, et ses notes ; un nouvel
+ * objectif sur une fiche déjà transmise la rend à l'agent (ADR-0441, dont
+ * le parcours se vérifie dans campagne-objectifs-corriges.spec.ts).
  */
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
@@ -291,10 +292,32 @@ describe('l’import des objectifs de l’année (ADR-0389)', () => {
       [10, 'invalide', null],
       [11, 'hors_evaluation', 'lamine'],
       [12, 'sans_objectif', 'awa'],
-      [13, 'refusee', 'mariama'],
+      [13, 'a_poser', 'mariama'],
       [14, 'a_poser', 'ibou'],
     ]);
     const parLigne = new Map(r.lignes.map((l) => [l.ligne, l]));
+    // Ce que l'import fera de chaque fiche (ADR-0441).
+    expect(r.lignes.map((l) => l.suite)).toEqual([
+      'pose',
+      'pose',
+      'pose',
+      null,
+      'pose',
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      'fiche_rouverte',
+      'pose',
+    ]);
+    expect(parLigne.get(2)!.changements).toEqual({
+      ajoutes: ['Ob A', 'Ob B'],
+      retires: [],
+      corrections: [],
+    });
+    expect(parLigne.get(5)!.changements).toBeNull();
     // Les objectifs dans l'ordre des colonnes ; ni l'évaluateur ni le commentaire.
     expect(parLigne.get(2)!.objectifs).toEqual(['Ob A', 'Ob B']);
     expect(parLigne.get(9)!.message).toBe(
@@ -312,8 +335,9 @@ describe('l’import des objectifs de l’année (ADR-0389)', () => {
     );
     expect(parLigne.get(14)!.message).toBe('Matricule inconnu : ligne reliée par le nom.');
     expect(parLigne.get(2)!.message).toBeNull();
+    // Transmise à l'agent, la fiche lui revient pour le nouvel objectif.
     expect(parLigne.get(13)!.message).toBe(
-      'L’évaluation est déjà transmise à l’agent : la fiche garde ses objectifs.',
+      'L’évaluation est transmise à l’agent. La fiche revient à l’agent pour le nouvel objectif, puis refait son parcours jusqu’à la DCH, tout le reste gardé : le N+1 note à son tour le nouvel objectif.',
     );
     // Rien n'est écrit.
     expect(await objectifsDe('moussa')).toEqual([]);
@@ -328,8 +352,21 @@ describe('l’import des objectifs de l’année (ADR-0389)', () => {
     expect((await objectifsDe('fatou')).map((o) => o.intitule)).toEqual(['Ob F1', 'Ob F2']);
     expect((await objectifsDe('fatou2')).map((o) => o.intitule)).toEqual(['Ob Z']);
     expect((await objectifsDe('ibou')).map((o) => o.intitule)).toEqual(['Ob I']);
-    // La fiche transmise à l'agent, celle de l'agent hors évaluation : rien.
-    expect(await objectifsDe('mariama')).toEqual([]);
+    // La fiche transmise à l'agent lui revient ; celle de l'agent hors
+    // évaluation : rien.
+    expect((await objectifsDe('mariama')).map((o) => o.intitule)).toEqual(['Ob M']);
+    const { rows: rendue } = await raw(
+      `SELECT auto_transmise_le, evaluation_transmise_le, objectifs_a_noter,
+              objectifs_corriges_le IS NOT NULL AS corrigee
+         FROM fiches_entretien WHERE employee_id = $1 AND annee = $2`,
+      [agents.mariama, ANNEE],
+    );
+    expect(rendue[0]).toEqual({
+      auto_transmise_le: null,
+      evaluation_transmise_le: null,
+      objectifs_a_noter: [(await objectifsDe('mariama'))[0]!.id],
+      corrigee: true,
+    });
     expect(await objectifsDe('lamine')).toEqual([]);
     // Les objectifs se lisent sur la fiche de l'agent.
     const fiche = await campagne.monAuto(session('moussa'));
@@ -338,7 +375,7 @@ describe('l’import des objectifs de l’année (ADR-0389)', () => {
     const encore = await importer(FICHIER());
     expect(encore.lignes.filter((l) => l.etat === 'a_poser')).toEqual([]);
     expect(encore.lignes.filter((l) => l.etat === 'inchanges').map((l) => l.ligne)).toEqual([
-      2, 3, 4, 6, 14,
+      2, 3, 4, 6, 13, 14,
     ]);
   });
 
@@ -359,8 +396,9 @@ describe('l’import des objectifs de l’année (ADR-0389)', () => {
     expect(apercu.lignes[0]).toMatchObject({
       etat: 'a_poser',
       objectifsAvant: 2,
-      message:
-        'Remplace les 2 objectifs de la fiche. L’auto-évaluation est commencée : l’agent notera les nouveaux objectifs.',
+      suite: 'brouillon',
+      changements: { ajoutes: ['Ob C'], retires: ['Ob B'], corrections: [] },
+      message: 'L’auto-évaluation est en cours : le nouvel objectif s’y ajoute, à noter.',
     });
     await importer(fichier, true);
     const apres = await objectifsDe('moussa');
@@ -501,7 +539,7 @@ describe('l’aperçu se demande tel quel (ADR-0391)', () => {
     const req = { sessionUser: session('admin'), body: Buffer.from('PK') } as never;
     return {
       appels,
-      reponse: controleur.importerLesObjectifs(req, apercu as string | undefined),
+      reponse: controleur.importerLesObjectifs(req, apercu as string | undefined, undefined),
     };
   };
 

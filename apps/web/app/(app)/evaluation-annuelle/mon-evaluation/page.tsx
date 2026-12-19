@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ceQuiManqueALaValidation,
+  dateEnLettres,
   LIBELLES_DES_PARTS,
   moyenneEnChiffres,
   nomDeLaFiche,
@@ -37,6 +38,7 @@ import { TelechargerApresApercu } from '../../../../components/campagne/apercu';
 import { LectureImpossible } from '../../../../components/campagne/lecture-impossible';
 import { Confirmation, messageDe } from '../../../../components/campagne/saisie';
 import { Icon } from '../../../../components/icons';
+import { Encart } from '../../../../components/message';
 import { api, ApiError } from '../../../../lib/api';
 import {
   ACCUEIL_DE_LA_CAMPAGNE,
@@ -63,7 +65,9 @@ import { useArriveeALAncre } from '../../../../lib/defilement';
    au N+1 n'existe plus (ADR-0267). Validée, la fiche se lit et ne change plus, avec la
    réponse de l'agent au bas. « Télécharger », dans le bandeau, ouvre alors
    l'aperçu de la fiche en PDF, sans la partie réservée à la hiérarchie,
-   puis l'enregistre au besoin (ADR-0268, ADR-0269, ADR-0370).
+   puis l'enregistre au besoin (ADR-0268, ADR-0269, ADR-0370). Après une
+   correction des objectifs par la DCH, un encart le dit au-dessus de la
+   fiche à valider (ADR-0441).
    ──────────────────────────────────────────────────────────────── */
 
 const CHEMIN = '/campagne/mon-evaluation';
@@ -164,6 +168,12 @@ function Evaluation({ vue: v }: { vue: MonEvaluation }) {
         ]}
       />
 
+      {v.validable && v.objectifsCorrigesLe ? (
+        <Encart>
+          Vos objectifs de l’année ont été corrigés le {dateEnLettres(v.objectifsCorrigesLe)} par la
+          DCH : relisez votre évaluation avant de la valider. Vos commentaires sont gardés.
+        </Encart>
+      ) : null}
       {v.etat === 'en_attente' ? (
         <Card>
           <EmptyState

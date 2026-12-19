@@ -54,6 +54,7 @@ import { AccesGuard, FermeAuxInactifs } from '../auth/acces.guard';
 import { AuthenticatedRequest, SessionGuard } from '../auth/session.guard';
 import { CampagneService } from './campagne.service';
 import { prendreLeTourDeLArchive } from './archive-des-fiches';
+import { lireLesSepares } from './import-des-objectifs';
 import { LimiteDesArchives, LimiteDesDocuments } from './limite-des-documents.guard';
 import { versionAttendue } from './versions';
 
@@ -342,13 +343,16 @@ export class CampagneController {
    * Les objectifs de l'année, importés d'un classeur de la DCH (ADR-0389).
    * Le classeur arrive en BINAIRE, et le même envoi sert deux fois :
    * `?apercu=1` lit et dit ce que deviendra chaque ligne, sans rien écrire ;
-   * sans le paramètre, l'import s'applique.
+   * sans le paramètre, l'import s'applique. `?separes=12-2,15-1` décoche des
+   * corrections : l'objectif 2 de la ligne 12, l'objectif 1 de la ligne 15
+   * deviennent de nouveaux objectifs (ADR-0441).
    */
   @Post('administration/objectifs/import')
   @HttpCode(200)
   importerLesObjectifs(
     @Req() req: AuthenticatedRequest,
     @Query('apercu') apercu: string | undefined,
+    @Query('separes') separes: string | undefined,
   ) {
     // L'aperçu se demande tel quel : « ?apercu=oui » ou « ?apercu=1&apercu=1 »
     // n'appliquent pas l'import par mégarde (ADR-0391).
@@ -359,7 +363,15 @@ export class CampagneController {
     if (!Buffer.isBuffer(fichier) || fichier.length === 0) {
       problem(415, 'import.corps_absent', 'Envoyez le classeur .xlsx en corps de requête');
     }
-    return this.campagne.importerLesObjectifs(req.sessionUser, fichier, apercu === undefined);
+    if (separes !== undefined && typeof separes !== 'string') {
+      problem(400, 'import.separes_invalide', 'Paramètre « separes » donné plusieurs fois');
+    }
+    return this.campagne.importerLesObjectifs(
+      req.sessionUser,
+      fichier,
+      apercu === undefined,
+      lireLesSepares(separes),
+    );
   }
 
   /** La fiche de l'année d'un agent, remise à zéro par l'administration (ADR-0271). */

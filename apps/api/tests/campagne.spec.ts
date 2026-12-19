@@ -293,7 +293,7 @@ describe('la fiche de qui se connecte', () => {
         poste: 'Responsable du département',
         genre: 'female',
       },
-      auto: { etat: 'transmise', transmiseLe: AUJOURD_HUI },
+      auto: { etat: 'transmise', transmiseLe: AUJOURD_HUI, aCompleter: false },
     });
     expect(equipe).toEqual([]);
   });
@@ -302,10 +302,12 @@ describe('la fiche de qui se connecte', () => {
     expect((await campagne.accueil(session('fatou'))).moi?.auto).toEqual({
       etat: 'en_cours',
       transmiseLe: null,
+      aCompleter: false,
     });
     expect((await campagne.accueil(session('awa'))).moi?.auto).toEqual({
       etat: 'a_faire',
       transmiseLe: null,
+      aCompleter: false,
     });
   });
 

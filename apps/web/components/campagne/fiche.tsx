@@ -118,12 +118,23 @@ export const BOUTON_DU_BANDEAU =
   'inline-flex h-11 w-full items-center justify-center gap-2 rounded-controle bg-white px-5 text-[13.5px] font-bold whitespace-nowrap text-[#004f91] shadow-[0_10px_24px_-12px_rgb(0_0_0/0.55)] transition-[background-color,transform] duration-150 hover:bg-[#eaf3fd] active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:w-auto';
 
 /** Le bouton qui ouvre son auto-évaluation, dans le bandeau de l'accueil. */
-export function BoutonMAutoEvaluer({ commencee = false }: { commencee?: boolean }) {
+export function BoutonMAutoEvaluer({
+  commencee = false,
+  aCompleter = false,
+}: {
+  commencee?: boolean;
+  /** Rendue par une correction des objectifs : les nouveaux sont à noter (ADR-0441). */
+  aCompleter?: boolean;
+}) {
   return (
     <Link href={AUTO_EVALUATION} className={BOUTON_DU_BANDEAU}>
       <Icon name="edit" size={17} />
       {/* Commencée, elle se continue (ADR-0280). */}
-      {commencee ? 'Continuer mon auto-évaluation' : 'M’auto-évaluer'}
+      {aCompleter
+        ? 'Compléter mon auto-évaluation'
+        : commencee
+          ? 'Continuer mon auto-évaluation'
+          : 'M’auto-évaluer'}
     </Link>
   );
 }
@@ -205,9 +216,11 @@ export const jourCourt = (iso: string) =>
 /**
  * L'auto-évaluation d'un agent, vue par son N+1 ou son N+2 : faite, en vert,
  * ou non faite, en rouge. Un brouillon commencé n'est pas une auto-évaluation
- * faite (ADR-0226).
+ * faite (ADR-0226). Rendue par une correction des objectifs, elle attend
+ * l'agent, en orange (ADR-0441).
  */
 export function statutDeLAgent(auto: AutoDeLAgent): Statut {
+  if (auto.aCompleter) return { libelle: 'À compléter', ton: 'orange' };
   if (auto.etat !== 'transmise') return { libelle: 'Non faite', ton: 'rouge' };
   return {
     libelle: auto.transmiseLe ? `Faite le ${jourCourt(auto.transmiseLe)}` : 'Faite',
@@ -292,6 +305,19 @@ export function periodeDeLEvaluationDuN1(periode: PeriodeDeLaCampagne | null): s
 /** « Jusqu'au 31 décembre 2026 » : le temps de l'évaluation du N+1, qui suit l'auto-évaluation. */
 export function periodeDeLEvaluation(periode: PeriodeDeLaCampagne | null): string {
   return periode ? `Jusqu’au ${dateEnLettres(periode.au)}` : 'Période non fixée';
+}
+
+/**
+ * Le temps de l'auto-évaluation d'un agent, sur la carte de son étape :
+ * rien une fois faite (ADR-0371) ; rendue par une correction des objectifs,
+ * jusqu'à la fin de la campagne (ADR-0441).
+ */
+export function periodeDeLAutoDeLAgent(
+  auto: AutoDeLAgent | null,
+  periode: PeriodeDeLaCampagne | null,
+): string | null {
+  if (auto?.etat === 'transmise') return null;
+  return auto?.aCompleter ? periodeDeLEvaluation(periode) : periodeDeLAuto(periode);
 }
 
 /**

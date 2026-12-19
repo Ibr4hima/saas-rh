@@ -18,7 +18,9 @@ import { nonEvalue } from './evaluable';
    - l'évaluation validée par l'agent : le N+1, avec la suite de la fiche ;
    - la fiche arrivée chez le N+2, validée de l'agent et du N+1 : le N+2,
      quand le N+1 la lui envoie (ADR-0417) ;
-   - la fiche transmise à la DCH par le N+2 : le N+1.
+   - la fiche transmise à la DCH par le N+2 : le N+1 ;
+   - des objectifs ajoutés par un import à une fiche commencée : l'agent,
+     dont l'auto-évaluation peut revenir (ADR-0441).
 
    Le courriel se met en file dans la transaction de l'étape : l'étape
    refusée, rien ne part. Il remplace celui de la même étape qui attend
@@ -64,6 +66,10 @@ type Fiche = {
   ensuite: 'n2' | 'dch';
   avec_commentaires: boolean;
   au: string | null;
+  rendue: boolean;
+  a_noter: number;
+  auto_au: string | null;
+  auto_ouverte: boolean;
 };
 
 /** Une personne à prévenir : en activité ; son adresse professionnelle et son compte, s'il y en a. */
@@ -117,7 +123,16 @@ export async function annoncerLEtape(
                      AND f.reprise_n2_le IS NULL AND f.commentaires_n2_transmis_le IS NULL
                 THEN 'n2' ELSE 'dch' END AS ensuite,
            btrim(COALESCE(f.commentaires_n2, '')) <> '' AS avec_commentaires,
-           per.au::text AS au
+           per.au::text AS au,
+           -- Les objectifs corrigés (ADR-0441) : l'auto-évaluation rendue a
+           -- ses nouveaux objectifs à noter ; en cours, ceux encore sans note.
+           f.objectifs_a_noter IS NOT NULL AS rendue,
+           CASE WHEN f.objectifs_a_noter IS NOT NULL THEN jsonb_array_length(f.objectifs_a_noter)
+                ELSE (SELECT count(*)::int FROM jsonb_array_elements(f.objectifs) o
+                       WHERE jsonb_typeof(f.auto #> ARRAY['objectifs', o ->> 'id', 'note'])
+                             IS DISTINCT FROM 'number') END AS a_noter,
+           COALESCE(per.auto_au, per.au)::text AS auto_au,
+           CURRENT_DATE <= COALESCE(per.auto_au, per.au) AS auto_ouverte
       FROM fiches_entretien f
       JOIN employees e ON e.id = f.employee_id
       JOIN persons pa ON pa.id = e.person_id
@@ -154,6 +169,22 @@ export async function annoncerLEtape(
   } else if (etape === 'fiche_au_n2') {
     a = destinataire(f.n2_prenom, f.n2_email, f.n2_compte, f.n2_actif);
     if (a) gabarit = { nom: etape, ...commun, prenom: a.prenom, n1, agent, agentId: f.agent_id };
+  } else if (etape === 'objectifs_corriges') {
+    // Une auto-évaluation en cours dont la période est passée ne se
+    // complète plus : rien à annoncer. Rendue, elle se complète jusqu'à la
+    // fin de la campagne.
+    a = destinataire(f.agent_prenom, f.agent_email, f.agent_compte, f.agent_actif);
+    const jusquau = f.rendue ? f.au : f.auto_ouverte ? f.auto_au : null;
+    if (a && jusquau) {
+      gabarit = {
+        nom: etape,
+        ...commun,
+        prenom: a.prenom,
+        rendue: f.rendue,
+        aNoter: f.a_noter,
+        jusquau,
+      };
+    }
   } else if (etape === 'evaluation_validee') {
     a = destinataire(f.n1_prenom, f.n1_email, f.n1_compte, f.n1_actif);
     if (a) {
@@ -214,7 +245,8 @@ export async function annoncerLEtape(
  * La fiche `ficheId` vient d'être transmise à la DCH par le compte
  * `parUserId` : la personne qui dirige la DCH l'apprend dans sa cloche,
  * sans courriel, et ouvre de là la fiche de l'agent (ADR-0373). Rien pour
- * une fiche transmise de sa propre main.
+ * une fiche transmise de sa propre main. Revenue après une correction de
+ * ses objectifs, la fiche le dit (ADR-0441).
  */
 export async function annoncerALaDCH(
   tx: Tx,
@@ -224,8 +256,16 @@ export async function annoncerALaDCH(
 ): Promise<void> {
   const directeur = (await directionDuPersonnel(tx))?.directeur;
   if (!directeur || directeur.userId === parUserId) return;
-  const { rows } = await tx.execute<{ agent_id: string; prenom: string; nom: string }>(sql`
-    SELECT e.id AS agent_id, pa.given_name AS prenom, pa.family_name AS nom
+  const { rows } = await tx.execute<{
+    agent_id: string;
+    prenom: string;
+    nom: string;
+    corrigee: boolean;
+    deja: boolean;
+  }>(sql`
+    SELECT e.id AS agent_id, pa.given_name AS prenom, pa.family_name AS nom,
+           f.avant_la_correction IS NOT NULL AS corrigee,
+           f.avant_la_correction ? 'transmiseALaDCHLe' AS deja
       FROM fiches_entretien f
       JOIN employees e ON e.id = f.employee_id
       JOIN persons pa ON pa.id = e.person_id
@@ -236,7 +276,7 @@ export async function annoncerALaDCH(
   await notifier(tx, tenantId, directeur.userId, {
     type: 'campagne.transmise_dch',
     sujet: 'campagne',
-    title: `L’évaluation de ${nomDe(f.prenom, f.nom)} a été transmise à la DCH`,
+    title: `L’évaluation de ${nomDe(f.prenom, f.nom)} a été transmise ${f.deja ? 'de nouveau ' : ''}à la DCH${f.corrigee ? ', objectifs corrigés' : ''}`,
     link: `/evaluation-annuelle/dch/${f.agent_id}`,
     dedupeKey: `${cle}${uuidv7()}`,
     remplace: cle,

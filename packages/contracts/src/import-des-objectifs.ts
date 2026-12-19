@@ -7,15 +7,20 @@
 
    Le même envoi sert deux fois : l'aperçu dit ce que deviendra chaque
    ligne, sans rien écrire ; l'import l'applique.
+
+   Un nouvel import en cours de campagne compare chaque fiche objectif par
+   objectif (ADR-0441) : un même intitulé garde ses notes, un objectif
+   ajouté est à noter, un objectif retiré part avec ses notes. Une fiche
+   sans objectif ajouté ni retiré ne change pas.
    ──────────────────────────────────────────────────────────────── */
 
 /** Ce que devient une ligne du classeur. */
 export type EtatDUneLigneDObjectifs =
   /** Les objectifs vont sur la fiche de l'agent. */
   | 'a_poser'
-  /** La fiche porte déjà exactement ces objectifs. */
+  /** La fiche porte déjà ces objectifs, dans cet ordre ou un autre. */
   | 'inchanges'
-  /** La fiche est trop avancée pour changer d'objectifs. */
+  /** Ses propres objectifs (ADR-0398), ou une fiche qui a changé pendant l'import. */
   | 'refusee'
   /** Aucun agent de la campagne ne correspond à la ligne. */
   | 'introuvable'
@@ -42,6 +47,59 @@ export const LIBELLES_DE_L_IMPORT_DES_OBJECTIFS: Record<EtatDUneLigneDObjectifs,
   invalide: 'À corriger',
 };
 
+/**
+ * Ce que l'import fait d'une fiche dont les objectifs changent, selon
+ * l'endroit où elle en est (ADR-0441).
+ */
+export type SuiteDeLImport =
+  /** Rien n'est commencé : les objectifs se posent. */
+  | 'pose'
+  /** L'auto-évaluation est en cours : les nouveaux objectifs s'y ajoutent. */
+  | 'brouillon'
+  /** Transmise, le N+1 n'a rien écrit : l'auto-évaluation revient à l'agent, ses réponses gardées. */
+  | 'auto_rendue'
+  /**
+   * Le N+1 a commencé, ou la fiche est plus loin : elle revient à l'agent,
+   * puis refait son parcours, où chaque personne ne note que les nouveaux
+   * objectifs.
+   */
+  | 'fiche_rouverte'
+  /** Rien d'ajouté : la fiche reste où elle en est, sans les objectifs retirés. */
+  | 'en_place';
+
+export const LIBELLES_DES_SUITES_DE_L_IMPORT: Record<SuiteDeLImport, string> = {
+  pose: 'Objectifs posés',
+  brouillon: 'Auto-évaluation en cours',
+  auto_rendue: 'Auto-évaluation rendue',
+  fiche_rouverte: 'Fiche rouverte',
+  en_place: 'Reste en place',
+};
+
+/** Un intitulé proche d'un objectif de la fiche (ADR-0441). */
+export interface CorrectionDUnObjectif {
+  /** Son rang dans la ligne, à partir de 1 : « Objectif 2 ». */
+  rang: number;
+  /** L'intitulé de la fiche. */
+  avant: string;
+  /** L'intitulé du classeur. */
+  apres: string;
+  /**
+   * Simple correction, l'objectif garde ses notes : coché d'avance. Décoché,
+   * l'ancien part avec ses notes, et le nouveau est à noter.
+   */
+  gardeLesNotes: boolean;
+}
+
+/** Ce que la ligne change sur la fiche, objectif par objectif (ADR-0441). */
+export interface ChangementsDesObjectifs {
+  /** Les intitulés nouveaux, à noter. */
+  ajoutes: string[];
+  /** Les intitulés qui quittent la fiche, avec leurs notes. */
+  retires: string[];
+  /** Les intitulés proches d'un ancien. */
+  corrections: CorrectionDUnObjectif[];
+}
+
 /** La personne qu'une ligne désigne. */
 export interface AgentDUneLigneDObjectifs {
   employeeId: string;
@@ -67,6 +125,10 @@ export interface LigneDImportDesObjectifs {
   etat: EtatDUneLigneDObjectifs;
   /** La raison d'un refus, ou ce qu'il faut savoir avant d'importer. */
   message: string | null;
+  /** Ce qui change sur la fiche ; `null` hors d'une ligne à importer. */
+  changements: ChangementsDesObjectifs | null;
+  /** Ce que l'import fait de la fiche ; `null` hors d'une ligne à importer. */
+  suite: SuiteDeLImport | null;
 }
 
 export interface ImportDesObjectifs {

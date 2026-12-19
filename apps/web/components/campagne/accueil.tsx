@@ -168,10 +168,14 @@ export function AccueilDeLaCampagne({ vue = 'accueil' }: { vue?: 'accueil' | 'eq
   const transmise = auto?.etat === 'transmise';
   // Le bouton, tant que l'auto-évaluation est ouverte et pas encore transmise ;
   // puis, l'évaluation du N+1 arrivée, celui qui l'ouvre pour la valider, tant
-  // que la campagne n'est pas terminée (ADR-0273).
-  const aFaire = auto !== null && !transmise && v.phase === 'auto_evaluation';
+  // que la campagne n'est pas terminée (ADR-0273). Rendue par une correction
+  // des objectifs, elle se complète jusqu'à la fin de la campagne (ADR-0441).
+  const aFaire =
+    auto !== null &&
+    !transmise &&
+    (v.phase === 'auto_evaluation' || (auto.aCompleter && v.phase === 'evaluation'));
   const action = aFaire ? (
-    <BoutonMAutoEvaluer commencee={auto.etat === 'en_cours'} />
+    <BoutonMAutoEvaluer commencee={auto.etat === 'en_cours'} aCompleter={auto.aCompleter} />
   ) : recue?.etat === 'a_valider' && v.phase !== 'terminee' ? (
     <BoutonValiderMonEvaluation />
   ) : null;

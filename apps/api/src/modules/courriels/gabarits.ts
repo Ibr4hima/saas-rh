@@ -85,6 +85,16 @@ export type EtapeDeLaCampagne = { prenom: string; organisation: string; annee: n
       /** Le N+2 a écrit un mot ; sinon, la fiche est partie sans commentaire. */
       avecCommentaires: boolean;
     }
+  | {
+      /** Un import de la DCH a ajouté des objectifs à sa fiche commencée (ADR-0441). */
+      nom: 'objectifs_corriges';
+      /** L'auto-évaluation déjà transmise lui revient, ses réponses gardées. */
+      rendue: boolean;
+      /** Les objectifs à noter : les nouveaux, rendue ; sinon, ceux encore sans note. */
+      aNoter: number;
+      /** AAAA-MM-JJ : la fin de la campagne, rendue ; sinon, celle de l'auto-évaluation. */
+      jusquau: string;
+    }
 );
 
 /** La suite de la fiche, une fois validée par l'agent (ADR-0417). */
@@ -136,6 +146,7 @@ const SURTITRES: Record<Gabarit['nom'], string> = {
   fiche_au_n2: 'Évaluation annuelle',
   evaluation_validee: 'Évaluation annuelle',
   commentaires_du_n2: 'Évaluation annuelle',
+  objectifs_corriges: 'Évaluation annuelle',
 };
 
 const echapper = (v: string) =>
@@ -255,6 +266,24 @@ function etapeDeLaCampagne(g: EtapeDeLaCampagne): {
         }. Sa version finale se consulte sur la plateforme.`,
         chemin: `${CAMPAGNE}/equipe/${g.agentId}`,
         apres: [],
+      };
+    case 'objectifs_corriges':
+      return {
+        objet: 'Vos objectifs de l’année ont été corrigés',
+        titre: 'Objectifs corrigés',
+        texte: g.rendue
+          ? `La DCH a corrigé vos objectifs de l’année. Votre auto-évaluation vous revient, toutes vos réponses gardées : notez ${
+              g.aNoter > 1 ? `les ${g.aNoter} nouveaux objectifs` : 'le nouvel objectif'
+            }, puis transmettez-la à nouveau à votre N+1.`
+          : `La DCH a corrigé vos objectifs de l’année : votre auto-évaluation en cours les reprend. ${
+              g.aNoter > 1
+                ? `${g.aNoter} objectifs sont à noter`
+                : g.aNoter === 1
+                  ? 'Un objectif est à noter'
+                  : 'Tous vos objectifs sont notés'
+            } avant de la transmettre à votre N+1.`,
+        chemin: `${CAMPAGNE}/auto-evaluation`,
+        apres: [`Vous pouvez la compléter jusqu’au ${dateLongue(g.jusquau)}.`],
       };
   }
 }

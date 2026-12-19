@@ -148,6 +148,11 @@ async function annulerCeQuiNaPlusLieu(tx: Tx): Promise<void> {
              WHEN 'commentaires_du_n2' THEN NOT EXISTS (
                SELECT 1 FROM fiches_entretien f
                 WHERE f.id = o.subject_id AND f.commentaires_n2_transmis_le IS NOT NULL)
+             -- Les objectifs corrigés (ADR-0441) : tant que l'auto-évaluation
+             -- n'est pas repartie au N+1.
+             WHEN 'objectifs_corriges' THEN NOT EXISTS (
+               SELECT 1 FROM fiches_entretien f
+                WHERE f.id = o.subject_id AND f.auto_transmise_le IS NULL)
              -- L'entretien ne se fixe plus sur la plateforme (ADR-0348) : ce
              -- qui en restait en file ne part pas.
              WHEN 'entretien_fixe' THEN TRUE

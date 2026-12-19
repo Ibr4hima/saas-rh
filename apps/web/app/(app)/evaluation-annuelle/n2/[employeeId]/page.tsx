@@ -24,7 +24,7 @@ import {
 import {
   CarteDEtape,
   Etapes,
-  periodeDeLAuto,
+  periodeDeLAutoDeLAgent,
   RetourALAccueil,
   statutDeLAgent,
   statutDeMonEvaluation,
@@ -37,7 +37,7 @@ import { Icon } from '../../../../../components/icons';
 import { api, ApiError } from '../../../../../lib/api';
 import { CLE_CAMPAGNE, EQUIPE_DE_LA_CAMPAGNE } from '../../../../../lib/campagne';
 import { LectureImpossible } from '../../../../../components/campagne/lecture-impossible';
-import { MessageEnLigne } from '../../../../../components/message';
+import { Encart, MessageEnLigne } from '../../../../../components/message';
 
 /* ────────────────────────────────────────────────────────────────
    La fiche d'un agent, ouverte par son N+2 depuis l'accueil (ADR-0218) :
@@ -136,7 +136,7 @@ function Fiche({ vue: v }: { vue: FichePourLeN2 }) {
         <CarteDEtape
           titre="Auto-évaluation"
           etat={auto?.libelle}
-          periode={v.agent.auto?.etat === 'transmise' ? null : periodeDeLAuto(v.periode)}
+          periode={periodeDeLAutoDeLAgent(v.agent.auto, v.periode)}
         />
         <CarteDEtape
           titre="Évaluation par le N+1"
@@ -162,7 +162,16 @@ function Fiche({ vue: v }: { vue: FichePourLeN2 }) {
           />
         </Card>
       ) : v.modifiable ? (
-        <Saisie vue={v} fiche={v.fiche} />
+        <>
+          {/* Revenue après une correction des objectifs (ADR-0441). */}
+          {v.objectifsCorrigesLe ? (
+            <Encart>
+              Les objectifs de l’agent ont été corrigés le {dateEnLettres(v.objectifsCorrigesLe)}{' '}
+              par la DCH : relisez la fiche avant de la transmettre. Vos commentaires sont gardés.
+            </Encart>
+          ) : null}
+          <Saisie vue={v} fiche={v.fiche} />
+        </>
       ) : (
         <>
           {v.transmiseALaDCHLe ? (

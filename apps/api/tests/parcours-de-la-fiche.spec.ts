@@ -20,6 +20,8 @@ const RIEN: FaitsDuParcours = {
   commentairesDuN2Le: null,
   repriseAuN2Le: null,
   transmiseALaDCHLe: null,
+  objectifsCorrigesLe: null,
+  avantLaCorrection: null,
 };
 /** L'évaluation transmise le 5 décembre à l'agent, pour signature. */
 const EN_SIGNATURE: FaitsDuParcours = {
@@ -249,5 +251,47 @@ describe('la fiche de suivi de la DCH (ADR-0347, ADR-0417)', () => {
       etat: 'faite',
       faits: [{ texte: 'Validée par l’agent', le: '2026-12-07' }],
     });
+  });
+
+  it('rendue par une correction des objectifs, la fiche refait son parcours, l’historique gardé (ADR-0441)', () => {
+    // Transmise à la DCH le 10 décembre, rendue à l'agent le 12.
+    const rendue: Partial<FaitsDuParcours> = {
+      evaluationCommencee: true,
+      n2ApresSignature: true,
+      objectifsCorrigesLe: '2026-12-12',
+      avantLaCorrection: {
+        autoTransmiseLe: '2026-11-20',
+        evaluationTransmiseLe: '2026-12-05',
+        valideeLe: '2026-12-07',
+        commentairesDuN2Le: '2026-12-10',
+        transmiseALaDCHLe: '2026-12-10',
+      },
+    };
+    const p = lu(rendue);
+    expect([p.statut, p.attend]).toEqual(['auto_en_cours', ['agent']]);
+    expect(p.etapes.map((e) => [e.cle, e.etat, e.faits.map((f) => f.texte)])).toEqual([
+      ['auto', 'en_cours', ['Transmise au N+1 avant la correction', 'Objectifs corrigés']],
+      ['evaluation', 'a_venir', ['Transmise à l’agent avant la correction']],
+      ['validation', 'a_venir', ['Validée par l’agent avant la correction']],
+      ['n2', 'a_venir', ['Transmise par le N+2 avant la correction']],
+      ['transmission', 'a_venir', ['Transmise à la DCH avant la correction']],
+    ]);
+    // Revenue chez le N+1 : les jours d'avant, puis ceux d'après.
+    const revenue = lu({ ...rendue, autoTransmiseLe: '2026-12-13' });
+    expect([revenue.statut, revenue.depuis]).toEqual(['evaluation_en_cours', null]);
+    expect(revenue.etapes[0]!.faits).toEqual([
+      { texte: 'Transmise au N+1 avant la correction', le: '2026-11-20' },
+      { texte: 'Objectifs corrigés', le: '2026-12-12' },
+      { texte: 'Transmise au N+1', le: '2026-12-13' },
+    ]);
+  });
+
+  it('un objectif retiré après la transmission : la correction se lit à son jour (ADR-0441)', () => {
+    const p = lu({ ...EN_SIGNATURE, objectifsCorrigesLe: '2026-12-06' });
+    expect(p.statut).toBe('validation_par_l_agent_et_le_n1');
+    expect(p.etapes[0]!.faits).toEqual([
+      { texte: 'Transmise au N+1', le: '2026-11-20' },
+      { texte: 'Objectifs corrigés', le: '2026-12-06' },
+    ]);
   });
 });

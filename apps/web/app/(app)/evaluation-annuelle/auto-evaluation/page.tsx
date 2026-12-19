@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ceQuiManqueALAutoEvaluation,
   ceQuiManqueALEvaluationDuDirecteur,
+  ceQuiManqueAuxObjectifsANoter,
   COMPETENCES_DU_DIRECTEUR,
   dateEnLettres,
   intituleDeLEvaluationDuDirecteur,
@@ -41,6 +42,7 @@ import {
 } from '../../../../components/campagne/evaluation-du-directeur';
 import { Confirmation, messageDe } from '../../../../components/campagne/saisie';
 import { Icon } from '../../../../components/icons';
+import { Encart } from '../../../../components/message';
 import { api, ApiError } from '../../../../lib/api';
 import { ACCUEIL_DE_LA_CAMPAGNE, CLE_CAMPAGNE } from '../../../../lib/campagne';
 import { LectureImpossible } from '../../../../components/campagne/lecture-impossible';
@@ -67,6 +69,11 @@ import { LectureImpossible } from '../../../../components/campagne/lecture-impos
    Elle part avec la transmission, de façon anonyme, à la DCH ; ni la fiche
    ni le PDF ne la portent, le N+1 ne la reçoit pas. Envoyée, elle se relit
    ici.
+
+   Rendue par une correction des objectifs (ADR-0441), l'auto-évaluation se
+   complète jusqu'à la fin de la campagne : un encart le dit, les nouveaux
+   objectifs se marquent. Le N+1 déjà au travail, ou la période passée,
+   seuls ces objectifs s'écrivent, et l'avancement ne compte qu'eux.
    ──────────────────────────────────────────────────────────────── */
 
 const CHEMIN = '/campagne/auto-evaluation';
@@ -157,15 +164,25 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
     directeur?.niveaux ?? {},
     directeur?.version,
   );
-  const manque = [
-    ...ceQuiManqueALAutoEvaluation(auto, vue.objectifs, vue.encadreUneEquipe),
-    ...(aEvaluer ? ceQuiManqueALEvaluationDuDirecteur(brouillon.niveaux) : []),
-  ];
-  const total =
-    reponsesObligatoiresDeLAuto(vue.objectifs, vue.encadreUneEquipe) +
-    (directeur ? COMPETENCES_DU_DIRECTEUR.length : 0);
+  // Rendue par une correction des objectifs, les nouveaux sont à noter (ADR-0441).
+  const aNoter = vue.modifiable ? vue.objectifsANoter : null;
+  const nouveaux = aNoter ? vue.objectifs.filter((o) => aNoter.includes(o.id)) : [];
+  const seulementEux = aNoter !== null && vue.seulementLesObjectifsANoter;
+  const manque = seulementEux
+    ? ceQuiManqueAuxObjectifsANoter(auto, vue.objectifs, aNoter)
+    : [
+        ...ceQuiManqueALAutoEvaluation(auto, vue.objectifs, vue.encadreUneEquipe),
+        ...(aEvaluer ? ceQuiManqueALEvaluationDuDirecteur(brouillon.niveaux) : []),
+      ];
+  const total = seulementEux
+    ? 2 * nouveaux.length
+    : reponsesObligatoiresDeLAuto(vue.objectifs, vue.encadreUneEquipe) +
+      (directeur ? COMPETENCES_DU_DIRECTEUR.length : 0);
   const n1 = vue.evaluateur;
-  const fin = vue.periode ? (vue.periode.autoAu ?? vue.periode.au) : null;
+  // « Modifier » ne reprend l'auto-évaluation que pendant sa période ; à
+  // compléter, elle s'écrit jusqu'à la fin de la campagne (ADR-0441).
+  const finDeLaReprise = vue.periode ? (vue.periode.autoAu ?? vue.periode.au) : null;
+  const fin = aNoter && vue.periode ? vue.periode.au : finDeLaReprise;
   const transmettre = useMutation({
     mutationFn: async () => {
       await brouillon.attendre();
@@ -266,6 +283,27 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
         ]}
       />
 
+      {aNoter ? (
+        <Encart ton="attention">
+          <p className="font-bold">
+            Vos objectifs de l’année ont été corrigés
+            {vue.objectifsCorrigesLe ? ` le ${dateEnLettres(vue.objectifsCorrigesLe)}` : ''}
+          </p>
+          <p className="mt-1">
+            {nouveaux.length > 1
+              ? `Notez les ${nouveaux.length} nouveaux objectifs, marqués « Nouvel objectif », puis transmettez`
+              : nouveaux.length === 1
+                ? 'Notez le nouvel objectif, marqué « Nouvel objectif », puis transmettez'
+                : 'Transmettez'}{' '}
+            de nouveau votre auto-évaluation à votre N+1
+            {fin ? `, au plus tard le ${dateEnLettres(fin)}` : ''}.{' '}
+            {seulementEux
+              ? 'Le reste de vos réponses est gardé tel quel.'
+              : 'Vos autres réponses sont gardées, et vous pouvez encore les modifier.'}
+          </p>
+        </Encart>
+      ) : null}
+
       {vue.modifiable ? (
         <>
           <SaisieDeLAuto
@@ -274,6 +312,8 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
             encadreUneEquipe={vue.encadreUneEquipe}
             auto={auto}
             onChange={changer}
+            aNoter={aNoter}
+            seulementEux={seulementEux}
           />
           {directeur ? (
             <EvaluationDuDirecteur
@@ -321,14 +361,18 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
           }}
         >
           {/* « Monsieur » ou « Madame » selon le dossier du N+1 (ADR-0248). */}
-          Votre auto-évaluation sera transmise à{' '}
+          Votre auto-évaluation sera transmise {aNoter ? 'de nouveau ' : ''}à{' '}
           {n1 ? (
             <span className="font-semibold text-ink-strong">{nomAvecCivilite(n1)}</span>
           ) : (
             'votre N+1'
           )}
-          . Vous pourrez encore la modifier{fin ? ` jusqu’au ${dateEnLettres(fin)}` : ''}, tant que
-          votre N+1 n’aura pas commencé votre évaluation.
+          {/* Après une correction des objectifs, le N+1 note à son tour les nouveaux (ADR-0441). */}
+          {seulementEux
+            ? ', qui notera à son tour les nouveaux objectifs. Elle ne pourra plus être modifiée.'
+            : `. Vous pourrez encore la modifier${
+                finDeLaReprise ? ` jusqu’au ${dateEnLettres(finDeLaReprise)}` : ''
+              }, tant que votre N+1 n’aura pas commencé votre évaluation.`}
           {aEvaluer && directeur ? (
             <span className="mt-2.5 block">
               {`L’${intituleDeLEvaluationDuDirecteur(directeur.genre).replace(/^É/, 'é')} sera automatiquement et uniquement transmise à la DCH de façon anonyme. Elle ne pourra plus être modifiée après transmission.`}
@@ -350,7 +394,7 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
           }}
         >
           Votre N+1 ne la verra plus jusqu’à ce que vous la transmettiez à nouveau
-          {fin ? `, au plus tard le ${dateEnLettres(fin)}` : ''}.
+          {finDeLaReprise ? `, au plus tard le ${dateEnLettres(finDeLaReprise)}` : ''}.
         </Confirmation>
       ) : null}
     </div>

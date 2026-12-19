@@ -116,6 +116,12 @@ export interface AutoDeLAgent {
   etat: EtatDeLAuto;
   /** AAAA-MM-JJ : le jour de la transmission au N+1. */
   transmiseLe: string | null;
+  /**
+   * Rendue à l'agent par une correction de ses objectifs (ADR-0441) : les
+   * nouveaux objectifs sont à noter, puis l'auto-évaluation repart au N+1,
+   * jusqu'à la fin de la campagne.
+   */
+  aCompleter: boolean;
 }
 
 /** La période de l'année, AAAA-MM-JJ. */
@@ -333,6 +339,12 @@ export interface EvaluationDeLAgent {
   /** AAAA-MM-JJ : le jour de sa transmission à la DCH. */
   transmiseALaDCHLe: string | null;
   /**
+   * AAAA-MM-JJ : le jour où un import de la DCH a corrigé les objectifs de
+   * la fiche déjà commencée (ADR-0441) ; `null` sans correction. Les
+   * objectifs encore sans note sont les nouveaux : le reste est gardé.
+   */
+  objectifsCorrigesLe: string | null;
+  /**
    * Ouverte à l'écriture du N+1 : l'auto-évaluation transmise, pendant la
    * période de l'année, tant que l'évaluation n'est pas transmise.
    */
@@ -392,8 +404,25 @@ export interface MonAutoEvaluation {
    * compétences managériales (ADR-0295, ADR-0297).
    */
   encadreUneEquipe: boolean;
-  /** Ouverte à l'écriture : pendant l'auto-évaluation, tant qu'elle n'est pas transmise. */
+  /**
+   * Ouverte à l'écriture : pendant l'auto-évaluation, tant qu'elle n'est pas
+   * transmise ; rendue par une correction des objectifs, jusqu'à la fin de
+   * la campagne (ADR-0441).
+   */
   modifiable: boolean;
+  /**
+   * Les objectifs ajoutés par une correction de la DCH, à noter avant de
+   * transmettre à nouveau (ADR-0441) ; `null` hors de ce complément.
+   */
+  objectifsANoter: string[] | null;
+  /**
+   * Seuls les objectifs à noter s'écrivent : le reste de l'auto-évaluation,
+   * déjà lu par le N+1 ou sa période passée, est gardé tel quel (ADR-0441).
+   * Faux : tout se reprend, comme après « Reprendre » (ADR-0296).
+   */
+  seulementLesObjectifsANoter: boolean;
+  /** AAAA-MM-JJ : le jour de la dernière correction des objectifs (ADR-0441) ; `null` sans. */
+  objectifsCorrigesLe: string | null;
   /**
    * Transmise, l'agent peut encore la reprendre pour la corriger : pendant
    * la période d'auto-évaluation, tant que le N+1 n'a rien saisi de son
@@ -441,6 +470,11 @@ export interface MonEvaluation extends EvaluationRecue {
   evaluateur: PersonneDeLaCampagne | null;
   /** À valider : transmise, pas encore validée. */
   validable: boolean;
+  /**
+   * AAAA-MM-JJ : le jour où un import de la DCH a corrigé les objectifs de
+   * la fiche déjà commencée (ADR-0441) ; `null` sans correction.
+   */
+  objectifsCorrigesLe: string | null;
   /**
    * Ses commentaires sur l'évaluation (ADR-0294) : le brouillon tant
    * qu'elle n'est pas validée, puis la réponse donnée à la validation.
@@ -503,6 +537,11 @@ export interface FichePourLeN2 {
   repriseLe: string | null;
   /** AAAA-MM-JJ : le jour de la transmission à la DCH : la fiche est la copie finale (ADR-0417). */
   transmiseALaDCHLe: string | null;
+  /**
+   * AAAA-MM-JJ : le jour où un import de la DCH a corrigé les objectifs de
+   * la fiche déjà commencée (ADR-0441) ; `null` sans correction.
+   */
+  objectifsCorrigesLe: string | null;
   /**
    * Ouverts à l'écriture : la fiche arrivée chez le N+2, tant qu'elle n'est
    * ni transmise à la DCH ni reprise.
