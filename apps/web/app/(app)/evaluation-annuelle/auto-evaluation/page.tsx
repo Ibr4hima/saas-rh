@@ -15,7 +15,7 @@ import {
   type AutoEvaluation,
   type MonAutoEvaluation,
 } from '@teranga/contracts';
-import { Button, Skeleton } from '@teranga/ui';
+import { Skeleton } from '@teranga/ui';
 import {
   AutoEvaluationEnLecture,
   SaisieDeLAuto,
@@ -33,7 +33,7 @@ import {
   superieurHierarchique,
 } from '../../../../components/campagne/fiche';
 import { Repere } from '../../../../components/fiche';
-import { ApercuEnPdf, TelechargerApresApercu } from '../../../../components/campagne/apercu';
+import { TelechargerApresApercu } from '../../../../components/campagne/apercu';
 import { BandeauDePage, GestesDuBandeau } from '../../../../components/campagne/charte';
 import {
   EvaluationDuDirecteur,
@@ -53,14 +53,13 @@ import { LectureImpossible } from '../../../../components/campagne/lecture-impos
    qui la recevra, la date limite, l'avancement des réponses obligatoires.
    Dessous, les cartes de la fiche. Chaque modification s'enregistre seule,
    un peu après la dernière frappe ; au bas de la page, une barre dit où en
-   est l'enregistrement, ce qui manque, et porte « Valider » et
-   « Transmettre à mon N+1 » (ADR-0241). « Valider » replie la saisie et
-   montre la fiche de l'agent en PDF, comme un document généré ;
-   « Modifier » rouvre la saisie. Transmise, l'auto-évaluation se lit ;
-   « Modifier » la reprend en brouillon, pendant la période d'auto-évaluation
-   et tant que le N+1 n'a rien saisi (ADR-0296). « Télécharger », sur le
-   bandeau à côté de « Modifier » (ADR-0350), l'ouvre en PDF dans une
-   fenêtre, d'où elle s'enregistre (ADR-0303). Sans auto-évaluation à faire
+   est l'enregistrement, ce qui manque, et porte « Transmettre à mon N+1 »
+   (ADR-0241), seul : « Valider », qui montrait la fiche en PDF avant
+   l'envoi, prêtait à confusion (ADR-0438). Transmise, l'auto-évaluation se
+   lit ; « Modifier » la reprend en brouillon, pendant la période
+   d'auto-évaluation et tant que le N+1 n'a rien saisi (ADR-0296).
+   « Télécharger », sur le bandeau à côté de « Modifier » (ADR-0350),
+   l'ouvre en PDF dans une fenêtre, d'où elle s'enregistre (ADR-0303). Sans auto-évaluation à faire
    (au sommet de l'organigramme, en stage), la page renvoie à l'accueil.
 
    Après les cartes de la fiche, la dernière partie : l'évaluation des
@@ -149,8 +148,6 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
   });
   const [confirmer, setConfirmer] = useState(false);
   const [confirmerLaReprise, setConfirmerLaReprise] = useState(false);
-  // Validée, la saisie se replie : la fiche s'affiche en PDF (ADR-0241).
-  const [validee, setValidee] = useState(false);
   const transmise = vue.etat === 'transmise';
   // La dernière partie, à remplir tant qu'elle n'est pas partie (ADR-0344).
   const directeur = vue.directeur;
@@ -169,11 +166,6 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
     (directeur ? COMPETENCES_DU_DIRECTEUR.length : 0);
   const n1 = vue.evaluateur;
   const fin = vue.periode ? (vue.periode.autoAu ?? vue.periode.au) : null;
-  /** Valider, ou revenir à la saisie : la page repart de son haut. */
-  const basculer = (valider: boolean) => {
-    setValidee(valider);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
   const transmettre = useMutation({
     mutationFn: async () => {
       await brouillon.attendre();
@@ -233,15 +225,8 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
                 titre={`Mon auto-évaluation ${vue.annee}`}
               />
             ) : null}
-            {/* La fiche affichée, « Modifier » rouvre la saisie depuis le
-                bandeau (ADR-0242) ; transmise, il reprend l'auto-évaluation
-                (ADR-0296). */}
-            {vue.modifiable && validee ? (
-              <button type="button" className={BOUTON_DU_BANDEAU} onClick={() => basculer(false)}>
-                <Icon name="edit" size={17} />
-                Modifier
-              </button>
-            ) : transmise && vue.reprenable ? (
+            {/* Transmise, « Modifier » reprend l'auto-évaluation (ADR-0296). */}
+            {transmise && vue.reprenable ? (
               <button
                 type="button"
                 className={BOUTON_DU_BANDEAU}
@@ -283,58 +268,29 @@ function AutoEvaluation({ vue }: { vue: MonAutoEvaluation }) {
 
       {vue.modifiable ? (
         <>
-          {validee ? (
-            // La partie de l'agent, en PDF ; « Modifier » se tient sur le
-            // bandeau et dans la barre (ADR-0242).
-            <ApercuEnPdf
-              chemin={`${CHEMIN}/apercu`}
-              corps={{ auto }}
-              cle={CLE_AUTO}
-              titre={`Mon auto-évaluation ${vue.annee}`}
+          <SaisieDeLAuto
+            annee={vue.annee}
+            objectifs={vue.objectifs}
+            encadreUneEquipe={vue.encadreUneEquipe}
+            auto={auto}
+            onChange={changer}
+          />
+          {directeur ? (
+            <EvaluationDuDirecteur
+              directeur={directeur}
+              niveaux={aEvaluer ? brouillon.niveaux : directeur.niveaux}
+              onChange={aEvaluer ? brouillon.changer : undefined}
+              erreur={aEvaluer ? brouillon.erreur : null}
+              onGarder={aEvaluer && brouillon.conflit ? brouillon.garder : undefined}
             />
-          ) : (
-            <>
-              <SaisieDeLAuto
-                annee={vue.annee}
-                objectifs={vue.objectifs}
-                encadreUneEquipe={vue.encadreUneEquipe}
-                auto={auto}
-                onChange={changer}
-              />
-              {directeur ? (
-                <EvaluationDuDirecteur
-                  directeur={directeur}
-                  niveaux={aEvaluer ? brouillon.niveaux : directeur.niveaux}
-                  onChange={aEvaluer ? brouillon.changer : undefined}
-                  erreur={aEvaluer ? brouillon.erreur : null}
-                  onGarder={aEvaluer && brouillon.conflit ? brouillon.garder : undefined}
-                />
-              ) : null}
-            </>
-          )}
+          ) : null}
+          {/* Un seul geste au bas de la page : « Valider » n'y est plus (ADR-0438). */}
           <BarreDeTransmission
             etat={etat}
             manque={manque}
             libelle="Transmettre à mon N+1"
             enCours={transmettre.isPending}
             onTransmettre={() => setConfirmer(true)}
-            avant={
-              validee ? (
-                <Button variant="secondary" className="h-9 px-5" onClick={() => basculer(false)}>
-                  <Icon name="edit" size={15} />
-                  Modifier
-                </Button>
-              ) : (
-                <Button
-                  variant="secondary"
-                  className="h-9 px-5"
-                  disabled={manque.length > 0 || transmettre.isPending}
-                  onClick={() => basculer(true)}
-                >
-                  Valider
-                </Button>
-              )
-            }
           />
         </>
       ) : (

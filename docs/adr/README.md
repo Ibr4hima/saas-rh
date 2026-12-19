@@ -246,8 +246,8 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0238](0238-reponses-oui-non-et-puces.md)             | Les réponses par oui ou non et en puces de l'auto-évaluation, souhaits obligatoires     | compl. 0251/0259/0261/0320, rév. 0345/0382  |
 | [0239](0239-trois-a-cinq-objectifs-a-venir.md)        | De trois à cinq objectifs pour l'année à venir, fixés par le N+1                        | compl. 0262, rempl. 0272, reprise 0274      |
 | [0240](0240-titres-de-section-plus-petits.md)         | Les titres de section de la campagne, un peu plus petits                                | acceptée                                    |
-| [0241](0241-valider-l-auto-evaluation.md)             | Valider son auto-évaluation, la fiche en PDF, et la barre au bas de la page             | rév. 0242/0254/0289/0297, compl. 0260/0303  |
-| [0242](0242-bandeau-de-l-auto-evaluation.md)          | Le bandeau de l'auto-évaluation, sans icône, Modifier à droite                          | acceptée, complétée par 0350                |
+| [0241](0241-valider-l-auto-evaluation.md)             | Valider son auto-évaluation, la fiche en PDF, et la barre au bas de la page             | rév. 5 fois (0242 à 0438), compl. 0260/0303 |
+| [0242](0242-bandeau-de-l-auto-evaluation.md)          | Le bandeau de l'auto-évaluation, sans icône, Modifier à droite                          | révisée par 0438, complétée par 0350        |
 | [0243](0243-date-de-la-campagne-dans-un-cadre.md)     | La date de la barre de la campagne, dans un cadre                                       | acceptée                                    |
 | [0244](0244-fiche-sans-objectif-sans-echelle.md)      | La fiche sans objectif, la mention seule, sans l'échelle                                | acceptée, compl. 0275, révisée par 0324     |
 | [0245](0245-puce-de-l-entretien-avec-le-n1.md)        | La puce de l'entretien : votre N+1, au lieu de votre supérieur hiérarchique             | acceptée                                    |
@@ -443,3 +443,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0435](0435-objectifs-longs-comme-une-cellule.md)     | Un objectif aussi long qu'une cellule d'Excel, écrit en entier dans la fiche            | acceptée, révisée par 0436                  |
 | [0436](0436-objectif-de-1000-caracteres-au-plus.md)   | Un objectif porte 1 000 caractères au plus, écrit en entier dans la fiche               | acceptée                                    |
 | [0437](0437-descendre-aux-commentaires.md)            | « Valider mon évaluation » mène tout droit à la question des commentaires               | acceptée                                    |
+| [0438](0438-auto-evaluation-sans-valider.md)          | L'auto-évaluation se transmet sans « Valider », d'un seul bouton                        | acceptée                                    |

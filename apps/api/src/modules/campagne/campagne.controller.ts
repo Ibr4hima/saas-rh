@@ -633,25 +633,6 @@ export class CampagneController {
   }
 
   /**
-   * La partie de l'agent de sa fiche, en PDF, telle que son formulaire la
-   * montre : ce que « Valider » affiche (ADR-0241). En POST, comme la
-   * génération d'un document : les réponses restent hors de l'adresse.
-   */
-  @UseGuards(LimiteDesDocuments)
-  @Post('auto-evaluation/apercu')
-  async apercu(
-    @Req() req: AuthenticatedRequest,
-    @Body(new ZodValidationPipe(ecritureDeLAutoSchema)) body: EcritureDeLAuto,
-    @Res() res: Response,
-  ) {
-    const { filename, pdf } = await this.campagne.apercuDeMonAuto(req.sessionUser, body.auto);
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', contentDisposition('inline', filename));
-    res.setHeader('Cache-Control', 'no-store');
-    res.end(pdf);
-  }
-
-  /**
    * Son auto-évaluation transmise, en PDF : l'agent la consulte en aperçu,
    * puis l'enregistre au besoin (ADR-0303).
    */

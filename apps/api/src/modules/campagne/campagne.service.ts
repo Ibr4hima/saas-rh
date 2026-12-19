@@ -850,29 +850,10 @@ export class CampagneService {
   }
 
   /**
-   * La partie de l'agent de sa fiche, en PDF, telle que son formulaire la
-   * montre, enregistrée ou non : ce que « Valider » affiche avant la
-   * transmission (ADR-0241). Transmise, ou la période passée, l'aperçu
-   * n'existe plus (ADR-0289).
-   */
-  async apercuDeMonAuto(
-    user: SessionUser,
-    auto: AutoEvaluation,
-  ): Promise<{ filename: string; pdf: Buffer }> {
-    const d = await this.db.withTenant(
-      { tenantId: user.tenantId, userId: user.userId },
-      async (tx) => {
-        const { annee, id } = await autoEcrivable(tx, user);
-        return partieDeLAgent(tx, id, annee, auto);
-      },
-    );
-    return { filename: nomDeLaFiche(d.annee, d.agent.matricule), pdf: await ficheDeLAgentPdf(d) };
-  }
-
-  /**
    * Son auto-évaluation transmise, en PDF : la partie de l'agent de sa
-   * fiche, comme « Valider » la montrait avant la transmission (ADR-0241).
-   * L'agent la consulte en aperçu, puis l'enregistre au besoin (ADR-0303).
+   * fiche (ADR-0241). L'agent la consulte en aperçu, puis l'enregistre au
+   * besoin (ADR-0303). Avant la transmission, elle ne se montre pas en PDF :
+   * « Valider » n'existe plus (ADR-0438).
    */
   async pdfDeMonAuto(user: SessionUser): Promise<{ filename: string; pdf: Buffer }> {
     const d = await this.db.withTenant(
@@ -883,7 +864,7 @@ export class CampagneService {
         if (auto.etat !== 'transmise') {
           problem(409, 'campagne.auto_non_transmise', 'Votre auto-évaluation n’est pas transmise');
         }
-        return partieDeLAgent(tx, id, annee, null);
+        return partieDeLAgent(tx, id, annee);
       },
     );
     return {
@@ -1572,7 +1553,8 @@ const autoDejaTransmise = (): never =>
 
 /**
  * Son auto-évaluation, encore à écrire : pendant sa période, et tant
- * qu'elle n'est pas transmise. L'écriture et l'aperçu passent par là.
+ * qu'elle n'est pas transmise. Son écriture et celle de la dernière partie
+ * passent par là.
  */
 async function autoEcrivable(tx: Tx, user: SessionUser): Promise<{ annee: number; id: string }> {
   const annee = await anneeDeLaCampagne(tx);
@@ -1587,15 +1569,9 @@ async function autoEcrivable(tx: Tx, user: SessionUser): Promise<{ annee: number
 
 /**
  * La partie de l'agent de sa fiche de l'année, pour le PDF : l'auto-évaluation
- * `auto` telle que le formulaire la porte, ou, sans elle, celle qui est
  * enregistrée (ADR-0241, ADR-0303).
  */
-async function partieDeLAgent(
-  tx: Tx,
-  id: string,
-  annee: number,
-  auto: AutoEvaluation | null,
-): Promise<DonneesDeLaFiche> {
+async function partieDeLAgent(tx: Tx, id: string, annee: number): Promise<DonneesDeLaFiche> {
   const annuelle = await ficheDeLAnnee(tx, id, annee);
   const { objectifs } = annuelle;
   const { agent, posteDepuis, aujourdhui } = await identiteDeLaFiche(tx, id, annee, annuelle);
@@ -1614,7 +1590,7 @@ async function partieDeLAgent(
       : null,
     dateDeLEntretien: null,
     objectifs,
-    auto: autoSurLaFiche(auto ?? annuelle.auto ?? autoEvaluationVide(), objectifs, encadre),
+    auto: autoSurLaFiche(annuelle.auto ?? autoEvaluationVide(), objectifs, encadre),
     evaluation: evaluationDuN1Vide(),
     reservee: null,
     validations: { n1: null, agent: null },

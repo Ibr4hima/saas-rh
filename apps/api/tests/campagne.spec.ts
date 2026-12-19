@@ -500,13 +500,8 @@ describe('l’auto-évaluation (ADR-0215)', () => {
     expect((await campagne.monAuto(session('ibou'))).etat).toBe('en_cours');
   });
 
-  it('se montre en PDF, la partie de l’agent, telle que le formulaire la porte (ADR-0241)', async () => {
-    const { filename, pdf } = await campagne.apercuDeMonAuto(session('ibou'), complete);
-    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
-    expect(filename).toBe(`fiche-entretien-${ANNEE}-CAMP-IBOU.pdf`);
-    // Rien ne s'enregistre : le brouillon reste celui d'avant.
-    expect((await campagne.monAuto(session('ibou'))).auto.avenir).toBe('');
-    // « Télécharger » attend la transmission (ADR-0303).
+  it('ne se montre en PDF qu’une fois transmise (ADR-0303, ADR-0438)', async () => {
+    // « Télécharger » attend la transmission ; l'aperçu de « Valider » n'existe plus.
     await expect(campagne.pdfDeMonAuto(session('ibou'))).rejects.toMatchObject({
       problem: { status: 409, code: 'campagne.auto_non_transmise' },
     });
@@ -552,10 +547,6 @@ describe('l’auto-évaluation (ADR-0215)', () => {
     const { equipe } = await campagne.accueil(session('awa'));
     expect(equipe.find((a) => a.employeeId === agents.ibou)?.auto.etat).toBe('transmise');
     await expect(campagne.enregistrerMonAuto(session('ibou'), complete)).rejects.toMatchObject({
-      problem: { status: 409, code: 'campagne.auto_transmise' },
-    });
-    // Transmise, elle ne se prévisualise plus : ce qui ne s'écrit plus ne s'imprime plus.
-    await expect(campagne.apercuDeMonAuto(session('ibou'), complete)).rejects.toMatchObject({
       problem: { status: 409, code: 'campagne.auto_transmise' },
     });
     // Elle se télécharge, telle qu'elle est partie (ADR-0303).
