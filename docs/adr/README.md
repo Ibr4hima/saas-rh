@@ -225,7 +225,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0217](0217-validation-par-l-agent.md)                | La validation de l'évaluation par l'agent, ou son renvoi au N+1 avec un mot             | compl. 0218/0268, rév. 0220 à 0294 (6 fois) |
 | [0218](0218-commentaires-du-n2.md)                    | Les commentaires du N+2, sur la fiche validée par l'agent, transmis au N+1              | compl. 0221, révisée 9 fois, de 0226 à 0417 |
 | [0219](0219-date-dans-la-barre-de-la-campagne.md)     | La date du jour dans la barre de la campagne, sans le calendrier des jours fériés       | acceptée, révisée par 0243                  |
-| [0220](0220-periode-d-evaluation-sur-l-accueil.md)    | La période d'évaluation annuelle sur l'accueil, ses deux temps expliqués                | acceptée, révisée par 0223, 0227 et 0258    |
+| [0220](0220-periode-d-evaluation-sur-l-accueil.md)    | La période d'évaluation annuelle sur l'accueil, ses deux temps expliqués                | acceptée, rév. 0223/0227/0258, compl. 0439  |
 | [0221](0221-transmission-a-la-dch.md)                 | La transmission de la fiche à la DCH par le N+1, et le suivi de la DCH                  | rév. 13 fois (0226-0417), compl. 4 fois     |
 | [0222](0222-administration-de-la-campagne.md)         | L'administration de la campagne : les dates, qui évalue qui, l'import du personnel      | compl. 0271/0274, rév. 0227/0233/0289/0310  |
 | [0223](0223-statut-et-puces-de-la-periode.md)         | Le statut en toutes lettres, et les puces de la période aux textes de l'APIX            | acceptée, rév. par 0236, 0237, 0245, 0298   |
@@ -444,3 +444,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0436](0436-objectif-de-1000-caracteres-au-plus.md)   | Un objectif porte 1 000 caractères au plus, écrit en entier dans la fiche               | acceptée                                    |
 | [0437](0437-descendre-aux-commentaires.md)            | « Valider mon évaluation » mène tout droit à la question des commentaires               | acceptée                                    |
 | [0438](0438-auto-evaluation-sans-valider.md)          | L'auto-évaluation se transmet sans « Valider », d'un seul bouton                        | acceptée                                    |
+| [0439](0439-accueil-du-dg.md)                         | L'accueil du DG montre les deux temps de la période, sans consignes                     | acceptée                                    |

@@ -49,10 +49,12 @@ import { LectureImpossible } from './lecture-impossible';
    barre du haut (ADR-0256).
    Puis des sections titrées en Anton : la période d'évaluation annuelle et
    ses deux temps, numérotés, chacun avec sa période, ce qu'il demande, et
-   la coche bleue une fois fait (ADR-0220) ; si la personne évalue des
-   agents, « À évaluer », une carte par agent, comme celles des événements
-   de la plateforme de l'APIX (ADR-0234), et à côté du titre des onglets
-   qui disent où en est chaque agent, avec leur nombre (ADR-0388, ADR-0418) ;
+   la coche bleue une fois fait (ADR-0220). Le DG, qui évalue sans être
+   évalué, n'y voit que les deux temps et leurs dates (ADR-0439). Si la
+   personne évalue des agents, « À évaluer », une carte par agent, comme
+   celles des événements de la plateforme de l'APIX (ADR-0234), et à côté
+   du titre des onglets qui disent où en est chaque agent, avec leur
+   nombre (ADR-0388, ADR-0418) ;
    pour le N+2, à droite sur la même ligne, l'onglet « À valider » et son
    drapeau, ses fiches et ses copies finales (ADR-0418). Chaque
    carte ouvre la page de l'agent : son évaluation par le N+1 une fois
@@ -174,6 +176,9 @@ export function AccueilDeLaCampagne({ vue = 'accueil' }: { vue?: 'accueil' | 'eq
     <BoutonValiderMonEvaluation />
   ) : null;
   const objectifs = v.objectifs;
+  // Évaluer des agents, sans être évalué : le DG (ADR-0439).
+  const evalueDesAgents =
+    v.equipe.length > 0 || v.aCommenter.length > 0 || v.copiesFinales.length > 0;
   let rang = 0;
   return (
     <div className="flex flex-col gap-8 sm:gap-10">
@@ -195,7 +200,7 @@ export function AccueilDeLaCampagne({ vue = 'accueil' }: { vue?: 'accueil' | 'eq
           <ObjectifsDeLEquipe objectifs={objectifs} />
         </Bloc>
       ) : null}
-      {auto ? (
+      {auto || evalueDesAgents ? (
         <Bloc rang={rang++}>
           <CarteDeLaPeriode annee={v.annee} periode={v.periode} auto={auto} recue={recue} />
         </Bloc>
@@ -205,7 +210,7 @@ export function AccueilDeLaCampagne({ vue = 'accueil' }: { vue?: 'accueil' | 'eq
           <MesEvaluationsPassees fiches={v.mesFichesPassees} matricule={v.moi.matricule} />
         </Bloc>
       ) : null}
-      {v.equipe.length > 0 || v.aCommenter.length > 0 || v.copiesFinales.length > 0 ? (
+      {evalueDesAgents ? (
         <Bloc rang={rang++}>
           <EvaluationsDeLEquipe
             equipe={v.equipe}
