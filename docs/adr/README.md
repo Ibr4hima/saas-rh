@@ -458,4 +458,5 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0450](0450-navigation-qui-devance-le-clic.md)        | Une navigation qui devance le clic : la page et ses données partent dès le geste        | acceptée, complétée par 0451 et 0452        |
 | [0451](0451-logo-annee-et-entete-avec-la-page.md)     | Le logo, l'année et l'en-tête de la campagne paraissent avec la page                    | acceptée                                    |
 | [0452](0452-api-a-l-adresse-du-site.md)               | L'API à l'adresse du site : un passage prêt, qui attend la fin de la campagne           | acceptée                                    |
-| [0453](0453-carte-d-un-evalue-et-ses-deux-jours.md)   | La carte d'un évalué : le jour de l'auto-évaluation, puis celui de l'évaluation         | acceptée                                    |
+| [0453](0453-carte-d-un-evalue-et-ses-deux-jours.md)   | La carte d'un évalué : le jour de l'auto-évaluation, puis celui de l'évaluation         | acceptée, révisée par 0454                  |
+| [0454](0454-carte-d-un-evalue-sans-l-adresse.md)      | La carte d'un évalué sans l'adresse professionnelle                                     | acceptée                                    |
