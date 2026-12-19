@@ -789,9 +789,10 @@ function Reservee({
               puis validez-la au bas de la page.
             </span>
           ) : (
+            // La note de la saisie, tant que la partie n'est pas complète (ADR-0443).
             <span>
-              L’agent ne voit jamais cette partie : remplissez-la hors de sa présence, avant de
-              transmettre pour signature.
+              Remplissez cette partie hors de la présence de l’agent, avant de transmettre pour
+              signature.
             </span>
           )}
         </p>

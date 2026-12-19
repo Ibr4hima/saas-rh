@@ -427,7 +427,7 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0419](0419-archive-des-fiches.md)                    | « Télécharger les fiches », l'archive des fiches transmises à la DCH                    | révisée par 0442, complétée par 0427        |
 | [0420](0420-missions-en-lien-avec-le-profil.md)       | La question des missions, en lien avec le profil de l'agent                             | acceptée                                    |
 | [0421](0421-liste-des-formations-de-la-dch.md)        | Les besoins en formation, cochés dans la liste de la DCH                                | acceptée                                    |
-| [0422](0422-partie-reservee-avec-l-evaluation.md)     | La partie réservée se remplit avec l'évaluation, avant la transmission pour signature   | acceptée, révisée par 0424                  |
+| [0422](0422-partie-reservee-avec-l-evaluation.md)     | La partie réservée se remplit avec l'évaluation, avant la transmission pour signature   | acceptée, révisée par 0424, 0443            |
 | [0423](0423-synthese-bouton-excel-et-formations.md)   | La synthèse : le bouton « Excel », et les besoins en formation avant les agents         | acceptée                                    |
 | [0424](0424-partie-reservee-avant-l-entretien.md)     | La partie réservée avant la confirmation de l'entretien                                 | acceptée                                    |
 | [0425](0425-feuille-direction-du-classeur.md)         | Le classeur de la synthèse : la feuille « Direction »                                   | acceptée                                    |
@@ -448,3 +448,4 @@ Format : contexte → décision → conséquences. Statuts : `acceptée` | `remp
 | [0440](0440-dga-evalue-par-son-equipe.md)             | Le DGA est évalué par les personnes qu'il évalue                                        | acceptée                                    |
 | [0441](0441-reimport-des-objectifs-par-objectif.md)   | Un nouvel import des objectifs compare objectif par objectif et rouvre la fiche         | acceptée                                    |
 | [0442](0442-preparation-des-fiches-en-cours.md)       | La préparation des fiches se dit « en cours », sans durée annoncée                      | acceptée                                    |
+| [0443](0443-note-de-la-partie-reservee.md)            | La note de la partie réservée commence par ce qu'il faut faire                          | acceptée                                    |
