@@ -24,8 +24,8 @@ démonstration.
   synthèse de la DCH compris.
 - **L'écran de connexion se redessinait en entier** sur un appareil lent,
   environ une fois sur trois (erreur React n° 418). React jetait la page
-  reçue du serveur pour la refaire : le champ de l'adresse perdait le
-  curseur, et ce que la personne avait déjà tapé disparaissait. La cause
+  reçue du serveur pour la refaire, et le champ de l'adresse perdait le
+  curseur. La cause
   remonte à bien avant cette ADR : le même défaut a été mesuré sur la
   version précédente, 4 chargements sur 16. Le script du thème, écrit dans
   le `<head>`, était importé d'un module `'use client'`. Il voyageait donc
@@ -33,6 +33,11 @@ démonstration.
   Or React 19.2, quand il reprend un `<head>` qui a attendu, repart du
   mauvais endroit dans le `<body>` : il n'y trouve plus le `<main>` et
   abandonne l'hydratation.
+- **Ce qui était tapé avant que la page ne soit prête s'effaçait**, erreur
+  ou non. Sur un appareil lent, la page paraît, son champ déjà actif, une
+  seconde ou plus avant que React ne la prenne en main. React laisse alors
+  au champ ce qui y a été tapé, puis le remplace au rendu suivant par la
+  valeur de son état, vide.
 
 ## Décision
 
@@ -79,6 +84,12 @@ thème vit dans `components/amorcage.ts`, un module ordinaire, comme celui
 du clavier : il arrive dans la page comme un texte, et l'hydratation ne
 l'attend plus.
 
+**Ce qui a été tapé avant que la page ne soit prête est repris.** À la
+connexion (l'adresse, le mot de passe) et à la demande d'un code (le nom,
+l'adresse), chaque champ est relu au montage. Sa valeur passe dans l'état,
+corrigée comme une frappe : l'adresse réduite à sa partie locale, le nom
+en capitales.
+
 ## Conséquences
 
 - Mesuré dans les mêmes conditions. Avant : version précédente. Après
@@ -111,6 +122,9 @@ l'attend plus.
     contre 4 à 6 sur 16 avant ;
   - le champ de l'adresse garde le curseur ;
   - les pages de la DCH, chargées en entier : 0 sur 20.
+- Une adresse et un mot de passe tapés pendant le chargement, sur un
+  appareil lent, sont toujours là quatre secondes après. Avant, les deux
+  champs se vidaient.
 - 2 089 tests de l'API passent, dont 6 nouveaux pour la compression. La
   mise à jour installe une nouvelle dépendance de l'API, `compression`.
 - Restent possibles :

@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   adresseProfessionnelle,
   CLES_D_ACCES_OUVERTES,
@@ -22,6 +22,7 @@ import {
   presenterUneCle,
   signalerUneCleInconnue,
 } from '../../lib/cles-d-acces';
+import { useSaisieDAvantLaPage } from '../../lib/saisie-avant-la-page';
 import { ouvrirSession } from '../../lib/session';
 import {
   memoire,
@@ -58,6 +59,9 @@ export default function ConnexionPage() {
   const ecran = useEcranDeConnexion();
   const [email, setEmail] = useState('');
   const [motDePasse, setMotDePasse] = useState('');
+  // Tapé avant que la page ne soit prête, le mot de passe reste (ADR-0450).
+  const champMotDePasse = useRef<HTMLInputElement>(null);
+  useSaisieDAvantLaPage(champMotDePasse, motDePasse, setMotDePasse);
   const [visible, setVisible] = useState(false);
   const [majuscules, setMajuscules] = useState(false);
   // Ce que l'écran précédent avait à dire (une saisie perdue à la
@@ -202,6 +206,7 @@ export default function ConnexionPage() {
           indication={majuscules ? 'Verrouillage majuscules activé sur votre clavier.' : undefined}
         >
           <SaisieMarque
+            ref={champMotDePasse}
             id="password"
             type={visible ? 'text' : 'password'}
             autoComplete="current-password"

@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { DOMAINE_COURRIEL_PRO, type AttenteDuCode } from '@teranga/contracts';
+import { useEffect, useRef, useState } from 'react';
+import { DOMAINE_COURRIEL_PRO, partieLocaleDe, type AttenteDuCode } from '@teranga/contracts';
 import { BoutonMarque } from '../../components/bouton-marque';
 import { ChampMarque, EcranMarque, SaisieMarque } from '../../components/ecran-marque';
 import { api, ApiError } from '../../lib/api';
 import { useSaisieDeLaPartieLocale } from '../../lib/partie-locale';
+import { useSaisieDAvantLaPage } from '../../lib/saisie-avant-la-page';
 import {
   memoire,
   nomEnCapitales,
@@ -66,9 +67,13 @@ export function ChampAdresseProfessionnelle({
   autoFocus?: boolean;
 }) {
   const saisie = useSaisieDeLaPartieLocale(valeur, onChange);
+  // Tapée avant que la page ne soit prête, l'adresse reste (ADR-0450).
+  const champ = useRef<HTMLInputElement>(null);
+  useSaisieDAvantLaPage(champ, valeur, (tapee) => onChange(partieLocaleDe(tapee)));
   return (
     <ChampMarque id="email" label="Email professionnel" icone="mail">
       <SaisieMarque
+        ref={champ}
         id="email"
         type="text"
         inputMode="email"
@@ -118,6 +123,8 @@ export function DemandeDeCode({
   const [email, setEmail] = useState(memoire.depart === depart ? memoire.email : '');
   const [erreur, setErreur] = useState<string | null>(memoire.erreur);
   const [envoi, setEnvoi] = useState(false);
+  const champNom = useRef<HTMLInputElement>(null);
+  useSaisieDAvantLaPage(champNom, nom, (tapee) => setNom(nomEnCapitales(tapee)));
 
   // L'erreur rapportée de l'écran du code ne se montre qu'une fois.
   useEffect(() => {
@@ -152,6 +159,7 @@ export function DemandeDeCode({
             de ses fiches (ADR-0229). */}
         <ChampMarque id="nom" label="Nom de famille" icone="person">
           <SaisieMarque
+            ref={champNom}
             id="nom"
             type="text"
             autoComplete="off"
